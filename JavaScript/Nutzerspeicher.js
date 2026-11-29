@@ -30,6 +30,7 @@ const Nutzerspeicher = {
 
         // Initialisiere Konten-System
         this.initialisiereKonten();
+        window.UserStatus?.init?.();
 
         this._wallpaperStorageReady = this._initializeWallpaperStorage()
             .then(() => this._restoreSavedBackground())
@@ -139,9 +140,11 @@ const Nutzerspeicher = {
      * Aktualisiert die UI mit den Daten des aktiven Kontos
      * @param {Object} konto - Das Konto-Objekt
      */
-    aktualisiereUIMitKonto(konto) {
+    aktualisiereUIMitKonto(konto, { animate = false } = {}) {
         const usernameElement = document.getElementById('username');
         const userpfpElement = document.getElementById('userpfp');
+        const userbannerElement = document.getElementById('userbanner');
+        const defaultBanner = '/Res/Bild/Hintergrund/Default-Banner.png';
         
         if (usernameElement) {
             usernameElement.textContent = konto.username || 'Gast!';
@@ -149,6 +152,25 @@ const Nutzerspeicher = {
         
         if (userpfpElement) {
             userpfpElement.src = konto.profilbildUrl || '/Res/Bild/Logo/AddText_07-03-07.27.32.png';
+        }
+
+        if (userbannerElement) {
+            userbannerElement.onerror = () => {
+                userbannerElement.onerror = null;
+                userbannerElement.src = defaultBanner;
+            };
+            userbannerElement.src = konto.bannerUrl || defaultBanner;
+        }
+
+        if (animate) {
+            const profile = document.querySelector('.Nutzerui');
+            if (profile) {
+                profile.classList.remove('is-account-switching');
+                requestAnimationFrame(() => {
+                    profile.classList.add('is-account-switching');
+                    window.setTimeout(() => profile.classList.remove('is-account-switching'), 1100);
+                });
+            }
         }
         
         console.log('[Nutzerspeicher] UI aktualisiert mit Konto:', konto.username);
@@ -1076,13 +1098,23 @@ const Nutzerspeicher = {
         }
         
         konten.splice(index, 1);
-        this._speichereKonten(konten);
+        if (!this._speichereKonten(konten)) return false;
         
         // Wenn das gelöschte Konto aktiv war, wechsle zum ersten Konto
         if (aktiveId === kontoId) {
             this.setAktivesKonto(konten[0].id);
-            this.aktualisiereUIMitKonto(konten[0]);
+            this.aktualisiereUIMitKonto(konten[0], { animate: true });
+            window.dispatchEvent(new CustomEvent('astrie-account-changed', {
+                detail: {
+                    kontoId: konten[0].id,
+                    previousKontoId: kontoId,
+                    announce: true,
+                    reason: 'deleted-account-fallback'
+                }
+            }));
         }
+
+        window.UserStatus?.deleteAccountProgress?.(kontoId);
         
         console.log('[Nutzerspeicher] Konto gelöscht:', kontoId);
         return true;
@@ -1102,9 +1134,13 @@ const Nutzerspeicher = {
             return false;
         }
         
+        const previousKontoId = this.getAktiveKontoId();
+        if (previousKontoId === kontoId) return true;
         this.setAktivesKonto(kontoId);
-        this.aktualisiereUIMitKonto(konto);
-        window.dispatchEvent(new CustomEvent('astrie-account-changed', { detail: { kontoId } }));
+        this.aktualisiereUIMitKonto(konto, { animate: true });
+        window.dispatchEvent(new CustomEvent('astrie-account-changed', {
+            detail: { kontoId, previousKontoId, announce: true, reason: 'account-switch' }
+        }));
         
         console.log('[Nutzerspeicher] Zu Konto gewechselt:', konto.username);
         return true;
@@ -1409,11 +1445,11 @@ const Nutzerspeicher = {
     },
 };
 
+window.Nutzerspeicher = Nutzerspeicher;
+
 // Initialisiere beim Laden der Seite
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => Nutzerspeicher.init());
 } else {
     Nutzerspeicher.init();
 }
-
-window.Nutzerspeicher = Nutzerspeicher;

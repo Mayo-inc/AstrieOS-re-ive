@@ -9,6 +9,7 @@ const Nutzerkonto = {
     userCustomElement: null,
     kontoDashboard: null,
     cropDialog: null,
+    accountNoticeTimer: null,
     maxProfileImageBytes: 20 * 1024 * 1024,
 
     /**
@@ -148,6 +149,65 @@ const Nutzerkonto = {
             this.ladeUndZeigeBenutzerdaten();
             console.log('[Nutzerkonto] Zu Konto gewechselt:', kontoId);
         }
+    },
+
+    zeigeKontoWechselMitteilung(konto) {
+        if (!konto) return;
+        let region = document.querySelector('.Account-switch-region');
+        if (!region) {
+            region = document.createElement('div');
+            region.className = 'Account-switch-region';
+            region.setAttribute('aria-live', 'polite');
+            region.setAttribute('aria-relevant', 'additions');
+            document.body.append(region);
+        }
+        if (this.accountNoticeTimer) window.clearTimeout(this.accountNoticeTimer);
+
+        const notice = document.createElement('article');
+        notice.className = 'Account-switch-notice';
+        notice.setAttribute('role', 'status');
+        const banner = document.createElement('img');
+        banner.className = 'Account-switch-banner';
+        banner.alt = '';
+        banner.setAttribute('aria-hidden', 'true');
+        banner.src = konto.bannerUrl || '/Res/Bild/Hintergrund/Default-Banner.png';
+        banner.onerror = () => {
+            banner.onerror = null;
+            banner.src = '/Res/Bild/Hintergrund/Default-Banner.png';
+        };
+
+        const profile = document.createElement('div');
+        profile.className = 'Account-switch-profile';
+        const avatar = document.createElement('img');
+        avatar.className = 'Account-switch-avatar';
+        avatar.alt = '';
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.src = konto.profilbildUrl || '/Res/Bild/Logo/AddText_07-03-07.27.32.png';
+        avatar.onerror = () => {
+            avatar.onerror = null;
+            avatar.src = '/Res/Bild/Logo/AddText_07-03-07.27.32.png';
+        };
+        const copy = document.createElement('div');
+        copy.className = 'Account-switch-copy';
+        const label = document.createElement('span');
+        label.textContent = 'Aktives Konto';
+        const username = document.createElement('strong');
+        username.textContent = konto.username || 'Gast!';
+        const detail = document.createElement('small');
+        detail.textContent = 'Persönlicher Fortschritt geladen';
+        copy.append(label, username, detail);
+        profile.append(avatar, copy);
+        notice.append(banner, profile);
+        region.replaceChildren(notice);
+
+        this.accountNoticeTimer = window.setTimeout(() => {
+            this.accountNoticeTimer = null;
+            notice.classList.add('is-leaving');
+            window.setTimeout(() => {
+                notice.remove();
+                if (!region.childElementCount) region.remove();
+            }, 240);
+        }, 4_500);
     },
 
     /**
@@ -704,3 +764,8 @@ if (document.readyState === 'loading') {
 
 // Mache Nutzerkonto global verfügbar
 window.Nutzerkonto = Nutzerkonto;
+window.addEventListener('astrie-account-changed', event => {
+    if (!event.detail?.announce || event.detail.previousKontoId === event.detail.kontoId) return;
+    const account = window.Nutzerspeicher?.getAktivesKonto?.();
+    if (account) Nutzerkonto.zeigeKontoWechselMitteilung(account);
+});

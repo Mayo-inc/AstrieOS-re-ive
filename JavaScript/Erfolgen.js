@@ -74,10 +74,14 @@ const achievementDefinitions = [
 
 const UserStatus = {
     storageKey: 'astrieos-user-status-v1',
+    accountStoragePrefix: 'astrieos-user-status-account-v1:',
     idleAfter: 60_000,
     achievementDefinitions,
     achievementNames: Object.fromEntries(achievementDefinitions.map(item => [item.id, item.title])),
     data: null,
+    accountId: null,
+    legacyMigrationPending: false,
+    legacyMigrationResolved: false,
     listeners: new Set(),
     lastTick: 0,
     lastActivity: 0,
@@ -86,12 +90,13 @@ const UserStatus = {
 
     init() {
         if (this.initialized) return;
+        const accountId = this._activeAccountId();
+        if (!accountId) return false;
         this.initialized = true;
         const now = Date.now();
-        this.data = this._load();
-        this.data.visits += 1;
-        this.data.firstSeen ||= now;
-        this.data.lastVisit = now;
+        this.accountId = accountId;
+        this.data = this._loadForAccount(accountId);
+        this._recordVisit(now);
         this.lastTick = now;
         this.lastActivity = now;
 
@@ -109,6 +114,10 @@ const UserStatus = {
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) this.lastActivity = Date.now();
             this._save();
+        });
+        window.addEventListener('astrie-account-changed', event => {
+            const nextAccountId = event.detail?.kontoId || this._activeAccountId();
+            this.switchAccount(nextAccountId);
         });
         document.addEventListener('play', event => {
             if (!event.target?.matches?.('[data-music-player]')) return;
@@ -130,28 +139,137 @@ const UserStatus = {
         window.setInterval(() => this._tick(), 1000);
         this.notificationsReady = true;
         this._notify();
+        return true;
     },
 
     subscribe(listener) {
         this.listeners.add(listener);
-        listener(this.snapshot());
+        if (this.data) listener(this.snapshot());
         return () => this.listeners.delete(listener);
     },
 
     snapshot() {
+        const data = this.data || this._createDefaults();
         const unlocked = this.achievementDefinitions
-            .filter(item => Boolean(this.data.achievements[item.id]))
+            .filter(item => Boolean(data.achievements[item.id]))
             .map(item => item.id);
         return {
-            ...this.data,
+            ...data,
             activeSession: this._activeSession(Date.now()),
             unlocked,
             unlockedCount: unlocked.length,
-            totalCount: this.achievementDefinitions.length
+            totalCount: this.achievementDefinitions.length,
+            accountId: this.accountId
         };
     },
 
+    _activeAccountId() {
+        try {
+            return window.Nutzerspeicher?.getAktiveKontoId?.()
+                || localStorage.getItem('astrieos_active_account')
+                || 'guest';
+        } catch {
+            return 'guest';
+        }
+    },
+
+    _accountStorageKey(accountId) {
+        return `${this.accountStoragePrefix}${encodeURIComponent(String(accountId))}`;
+    },
+
+    _createDefaults() {
+        return {
+            visits: 0, firstSeen: null, lastVisit: null, clicks: 0, errors: 0,
+            musicStarts: 0, gamepadConnections: 0,
+            activeMilliseconds: 0, afkMilliseconds: 0, longestSessionMilliseconds: 0,
+            sessionStartActiveMilliseconds: 0, achievements: {}
+        };
+    },
+
+    _normalize(saved) {
+        const defaults = this._createDefaults();
+        const data = { ...defaults, ...(saved || {}) };
+        ['visits', 'clicks', 'errors', 'musicStarts', 'gamepadConnections', 'activeMilliseconds', 'afkMilliseconds', 'longestSessionMilliseconds']
+            .forEach(key => {
+                const value = Number(data[key]);
+                data[key] = Number.isFinite(value) ? Math.max(0, value) : defaults[key];
+            });
+        data.achievements = { ...defaults.achievements, ...(saved?.achievements || {}) };
+        data.sessionStartActiveMilliseconds = data.activeMilliseconds;
+        return data;
+    },
+
+    _loadForAccount(accountId) {
+        this.legacyMigrationPending = false;
+        try {
+            const saved = localStorage.getItem(this._accountStorageKey(accountId));
+            if (saved) {
+                const data = this._normalize(JSON.parse(saved));
+                this.legacyMigrationResolved = true;
+                try { localStorage.removeItem(this.storageKey); } catch { /* The account copy is authoritative. */ }
+                return data;
+            }
+        } catch (error) {
+            console.warn('[UserStatus] Konto-Fortschritt konnte nicht gelesen werden:', error);
+        }
+
+        if (!this.legacyMigrationResolved) {
+            try {
+                const legacy = localStorage.getItem(this.storageKey);
+                this.legacyMigrationResolved = true;
+                if (legacy) {
+                    this.legacyMigrationPending = true;
+                    return this._normalize(JSON.parse(legacy));
+                }
+            } catch (error) {
+                this.legacyMigrationResolved = true;
+                console.warn('[UserStatus] Alter Fortschritt konnte nicht migriert werden:', error);
+            }
+        }
+        return this._createDefaults();
+    },
+
+    _recordVisit(now) {
+        this.data.visits += 1;
+        this.data.firstSeen ||= now;
+        this.data.lastVisit = now;
+        this.data.sessionStartActiveMilliseconds = this.data.activeMilliseconds;
+    },
+
+    switchAccount(accountId) {
+        const nextAccountId = String(accountId || '');
+        if (!nextAccountId || !this.initialized || nextAccountId === this.accountId) return false;
+
+        this._save();
+        const now = Date.now();
+        this.accountId = nextAccountId;
+        this.data = this._loadForAccount(nextAccountId);
+        this._recordVisit(now);
+        this.lastTick = now;
+        this.lastActivity = now;
+        this._updateAchievements(false);
+        this._save();
+        this._notify();
+        return true;
+    },
+
+    deleteAccountProgress(accountId) {
+        if (!accountId) return false;
+        try {
+            localStorage.removeItem(this._accountStorageKey(accountId));
+            if (String(accountId) === this.accountId) {
+                this.accountId = null;
+                this.data = this._createDefaults();
+            }
+            return true;
+        } catch (error) {
+            console.error('[UserStatus] Konto-Fortschritt konnte nicht gelöscht werden:', error);
+            return false;
+        }
+    },
+
     _recordActivity(event) {
+        if (!this.data) return;
         this.lastActivity = Date.now();
         if (event.type === 'pointerdown' && event.button !== undefined && event.button !== 0) return;
         if (event.type === 'pointerdown') {
@@ -161,6 +279,7 @@ const UserStatus = {
     },
 
     _tick() {
+        if (!this.data || !this.accountId) return;
         const now = Date.now();
         const elapsed = Math.max(0, Math.min(now - this.lastTick, 10_000));
         this.lastTick = now;
@@ -174,6 +293,7 @@ const UserStatus = {
     },
 
     _activeSession(now) {
+        if (!this.data) return 0;
         return this.data.activeMilliseconds - this.data.sessionStartActiveMilliseconds +
             (!document.hidden && now - this.lastActivity < this.idleAfter ? Math.max(0, now - this.lastTick) : 0);
     },
@@ -238,32 +358,18 @@ const UserStatus = {
         return unlocked;
     },
 
-    _load() {
-        const defaults = {
-            visits: 0, firstSeen: null, lastVisit: null, clicks: 0, errors: 0,
-            musicStarts: 0, gamepadConnections: 0,
-            activeMilliseconds: 0, afkMilliseconds: 0, longestSessionMilliseconds: 0,
-            sessionStartActiveMilliseconds: 0, achievements: {}
-        };
-        try {
-            const saved = JSON.parse(localStorage.getItem(this.storageKey));
-            const data = { ...defaults, ...(saved || {}) };
-            ['visits', 'clicks', 'errors', 'musicStarts', 'gamepadConnections', 'activeMilliseconds', 'afkMilliseconds', 'longestSessionMilliseconds']
-                .forEach(key => {
-                    const value = Number(data[key]);
-                    data[key] = Number.isFinite(value) ? Math.max(0, value) : defaults[key];
-                });
-            data.achievements = { ...defaults.achievements, ...(saved?.achievements || {}) };
-            data.sessionStartActiveMilliseconds = data.activeMilliseconds;
-            return data;
-        } catch {
-            return defaults;
-        }
-    },
-
     _saveAndNotify() { this._save(); this._notify(); },
     _save() {
-        try { localStorage.setItem(this.storageKey, JSON.stringify(this.data)); } catch { /* Storage is optional. */ }
+        if (!this.accountId || !this.data) return false;
+        try {
+            localStorage.setItem(this._accountStorageKey(this.accountId), JSON.stringify(this.data));
+            if (this.legacyMigrationPending) {
+                this.legacyMigrationPending = false;
+                this.legacyMigrationResolved = true;
+                try { localStorage.removeItem(this.storageKey); } catch { /* The migrated account copy is already saved. */ }
+            }
+            return true;
+        } catch { /* Storage is optional. */ return false; }
     },
     _notify() {
         const status = this.snapshot();
@@ -286,4 +392,4 @@ function formatUserDuration(milliseconds) {
 }
 
 window.UserStatus = UserStatus;
-UserStatus.init();
+if (window.Nutzerspeicher?.getAktiveKontoId?.()) UserStatus.init();

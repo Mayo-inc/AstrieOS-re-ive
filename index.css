@@ -507,14 +507,55 @@ body {
 }
 
 .Nutzerui {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 8px;
     width: 240px;
+    min-height: 72px;
+    box-sizing: border-box;
+    overflow: hidden;
+    isolation: isolate;
+    padding: 4px 9px 4px 4px;
+    background: color-mix(in srgb, var(--material-you-surface, #19171f) 74%, transparent);
     border-radius: 14px;
     font-size: 1rem;
-    transition: all 0.14s ease;
+    transition: background-color 0.14s ease, box-shadow 0.2s ease;
     cursor: pointer;
+}
+
+.Nutzerui-banner {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: .68;
+    transition: opacity .3s ease, transform .7s cubic-bezier(.2,.8,.2,1);
+}
+
+.Nutzerui::after {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: linear-gradient(100deg,
+        color-mix(in srgb, var(--material-you-surface, #19171f) 88%, transparent) 0%,
+        color-mix(in srgb, var(--material-you-primary, #bd82eb) 42%, transparent) 100%);
+    content: '';
+    pointer-events: none;
+}
+
+.Nutzerui > :not(.Nutzerui-banner) { position: relative; z-index: 1; }
+.Nutzerui.is-account-switching { box-shadow: 0 0 0 1px var(--material-you-outline, #d8b9ed), 0 0 24px var(--material-you-glow, rgb(189 130 235 / .3)); }
+.Nutzerui.is-account-switching .Nutzerui-banner { opacity: .96; transform: scale(1.08); }
+.Nutzerui.is-account-switching::after { animation: Nutzerui-account-gradient 1.1s ease-out; }
+
+@keyframes Nutzerui-account-gradient {
+    0% { opacity: .58; }
+    40% { opacity: 1; }
+    100% { opacity: 1; }
 }
 
 .Nutzerui:hover, .Topbar-btn:hover {
@@ -524,7 +565,54 @@ body {
 
 .Nutzerpfp {
     border-radius: 12px;
+    object-fit: cover;
 }
+
+.Account-switch-region {
+    position: fixed;
+    top: 110px;
+    left: 14px;
+    z-index: 10000003;
+    width: min(360px, calc(100vw - 28px));
+    pointer-events: none;
+}
+
+.Account-switch-notice {
+    position: relative;
+    display: flex;
+    min-height: 92px;
+    box-sizing: border-box;
+    align-items: center;
+    overflow: hidden;
+    padding: 14px;
+    border: 1px solid color-mix(in srgb, var(--material-you-outline, #d8b9ed) 45%, transparent);
+    border-radius: 18px;
+    color: var(--material-you-dark-text, #fff);
+    background: var(--material-you-surface, #19171f);
+    animation: Account-switch-in .32s cubic-bezier(.2,.8,.2,1) both;
+}
+
+.Account-switch-notice::after {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(105deg,
+        color-mix(in srgb, var(--material-you-surface, #19171f) 92%, transparent) 4%,
+        color-mix(in srgb, var(--material-you-primary, #bd82eb) 62%, transparent) 100%);
+    content: '';
+}
+
+.Account-switch-banner { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .72; }
+.Account-switch-profile { position: relative; z-index: 1; display: flex; min-width: 0; align-items: center; gap: 12px; }
+.Account-switch-avatar { width: 54px; height: 54px; flex: 0 0 auto; border: 2px solid color-mix(in srgb, #fff 80%, transparent); border-radius: 16px; background: var(--material-you-surface-variant, #302b38); object-fit: cover; box-shadow: 0 4px 16px rgb(0 0 0 / .3); }
+.Account-switch-copy { display: grid; min-width: 0; gap: 3px; text-shadow: 0 1px 8px rgb(0 0 0 / .42); }
+.Account-switch-copy span { opacity: .74; font-size: .75rem; }
+.Account-switch-copy strong { overflow: hidden; font-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
+.Account-switch-copy small { opacity: .8; font-size: .78rem; }
+.Account-switch-notice.is-leaving { animation: Account-switch-out .22s ease-in forwards; }
+
+@keyframes Account-switch-in { from { opacity: 0; transform: translateY(-12px) } to { opacity: 1; transform: translateY(0) } }
+@keyframes Account-switch-out { to { opacity: 0; transform: translateX(-100%); } }
 
 .Topbar-btn {
     display: flex;
@@ -1745,6 +1833,7 @@ button.Placeholder-d-btn {
 @media (max-width: 620px) {
     .Benachrichtigung-content { left: 12px; right: 12px; width: auto; }
     .Release-toast-stack { top: 12px; right: 12px; width: calc(100vw - 24px); }
+    .Account-switch-region { top: 88px; left: 12px; width: min(360px, calc(100vw - 24px)); }
 }
 
 .Benachricht-btn {
@@ -2231,7 +2320,7 @@ button.Placeholder-d-btn {
     margin-bottom: 8px;
     display: flex;
     justify-content: space-between;
-    padding: 4px 18px;
+    padding: 8px 18px;
     border-radius: 14px;
     background-color: #0000003e;
     transition: all 0.18s ease;
