@@ -13,8 +13,6 @@ const Mediaplayer = {
     initListenersBound: false,
     libraryReady: null,
     seekDragging: false,
-    beatmapHitTimes: [],
-    nextHitIndex: 0,
     fadingPlayers: new Set(),
     audioContext: null,
     analyser: null,
@@ -222,10 +220,8 @@ const Mediaplayer = {
             this.gameplayWindowIndex = 0;
             this.activeGameplaySliders.clear();
             document.querySelector('.Mediaplayer-gameplay')?.replaceChildren();
-            const beatmap = this.tracks[this.currentIndex]?.beatmap;
-            const now = this.audio.currentTime * 1000;
-            this.nextHitIndex = beatmap?.hitTimes?.findIndex(time => time >= now) ?? 0;
-            if (this.nextHitIndex < 0) this.nextHitIndex = beatmap?.hitTimes?.length || 0;
+            const track = this.tracks[this.currentIndex];
+            if (track?.type === 'osu') Osu.seek(track, this.audio.currentTime * 1000);
         });
         this.audio.addEventListener('play', () => {
             this.renderPlayButton(true);
@@ -239,6 +235,7 @@ const Mediaplayer = {
             this.renderPlayButton(false);
             this.syncCoverPlayback(false);
             this.stopGameplayLoop();
+            Osu.pause();
         });
         this.audio.addEventListener('error', () => this.setStatus('Diese Audiodatei kann der Browser nicht abspielen.'));
         this.backgroundVolumeFactor = document.hidden ? 1 : 0;
@@ -269,7 +266,7 @@ const Mediaplayer = {
 
             for (const mapFile of beatmaps) {
                 try {
-                    const metadata = this.parseBeatmap(await mapFile.text());
+                    const metadata = Osu.parseBeatmap(await mapFile.text());
                     if (metadata.audioFilename) beatmapAudioNames.add(metadata.audioFilename.split('/').pop().toLowerCase());
                     const audioFile = fileMap.get(metadata.audioFilename.toLowerCase()) || files.find(file => file.name.toLowerCase().split('/').pop() === metadata.audioFilename.split('/').pop().toLowerCase());
                     if (audioFile) {
@@ -293,7 +290,7 @@ const Mediaplayer = {
                         failed++;
                         continue;
                     }
-                    const metadata = this.parseBeatmap(await mapEntry.blob.text());
+                    const metadata = Osu.parseBeatmap(await mapEntry.blob.text());
                     if (metadata.audioFilename) beatmapAudioNames.add(metadata.audioFilename.split('/').pop().toLowerCase());
                     const audioEntry = entries.find(entry => entry.name.toLowerCase().split('/').pop() === metadata.audioFilename.toLowerCase());
                     if (audioEntry) {
@@ -353,251 +350,6 @@ const Mediaplayer = {
                 'notification-error'
             );
         }
-    },
-
-    parseBeatmap(text) {
-        const section = text.match(/\[General\]([\s\S]*?)(?:\r?\n\[|$)/i)?.[1] || '';
-        const metadata = text.match(/\[Metadata\]([\s\S]*?)(?:\r?\n\[|$)/i)?.[1] || '';
-        const events = text.match(/\[Events\]([\s\S]*?)(?:\r?\n\[|$)/i)?.[1] || '';
-        const hitObjects = text.match(/\[HitObjects\]([\s\S]*?)(?:\r?\n\[|$)/i)?.[1] || '';
-        const colours = text.match(/\[(?:Colours|Colors)\]([\s\S]*?)(?:\r?\n\[|$)/i)?.[1] || '';
-        const difficulty = text.match(/\[Difficulty\]([\s\S]*?)(?:\r?\n\[|$)/i)?.[1] || '';
-        const timing = text.match(/\[TimingPoints\]([\s\S]*?)(?:\r?\n\[|$)/i)?.[1] || '';
-        const value = (source, key) => source.match(new RegExp(`^${key}:(.*)$`, 'mi'))?.[1]?.trim() || '';
-        const videoLine = events.match(/^Video,\s*([^,]+),\s*"([^"]+)"/mi);
-        const backgroundLine = events.match(/^0,\s*0,\s*"([^"]+)"/mi);
-        const mode = Number(value(section, 'Mode')) || 0;
-        const approachRateValue = Number(value(difficulty, 'ApproachRate'));
-        const sliderMultiplier = Number(value(difficulty, 'SliderMultiplier')) || 1.4;
-        const sliderTickRate = Number(value(difficulty, 'SliderTickRate')) || 1;
-        const timingPoints = timing.split(/\r?\n/).map(line => {
-            const fields = line.split(',');
-            const time = Number(fields[0]);
-            const beatLength = Number(fields[1]);
-            if (!Number.isFinite(time) || !Number.isFinite(beatLength)) return null;
-            return { time, beatLength, uninherited: fields[6] === '1' };
-        }).filter(Boolean).sort((a, b) => a.time - b.time);
-
-        const hitObjectData = [];
-        const hitEvents = [];
-        const comboColors = this._parseComboColors(colours);
-        let comboColorIndex = -1;
-        hitObjects.split(/\r?\n/).forEach(line => {
-            const fields = line.split(',');
-            const x = Number(fields[0]);
-            const y = Number(fields[1]);
-            const time = Number(fields[2]);
-            const type = Number(fields[3]);
-            if (![x, y, time, type].every(Number.isFinite)) return;
-
-            const kind = type & 8 ? 'spinner' : type & 2 ? 'slider' : type & 1 ? 'circle' : null;
-            if (!kind) return;
-            if (type & 4) comboColorIndex = comboColorIndex < 0 ? 0 : comboColorIndex + 1 + ((type >> 4) & 7);
-            if (comboColorIndex < 0) comboColorIndex = 0;
-
-            const sampleField = fields[kind === 'slider' ? 10 : kind === 'spinner' ? 6 : 5] || '';
-            const sampleParts = sampleField.split(':');
-            const object = {
-                x: kind === 'spinner' ? 256 : x,
-                y: kind === 'spinner' ? 192 : y,
-                time,
-                endTime: kind === 'spinner' ? Number(fields[5]) || time : time,
-                kind,
-                hitSound: Number(fields[4]) || 0,
-                comboColorIndex,
-                sampleSet: Number(sampleParts[0]) || 0,
-                additionSet: Number(sampleParts[1]) || 0,
-                sampleIndex: Number(sampleParts[2]) || 0,
-                sampleVolume: Number(sampleParts[3]) || 0,
-                customSample: sampleParts.slice(4).join(':') || ''
-            };
-
-            if (kind === 'slider') {
-                const curve = fields[5] || '';
-                const [curveType = 'B', ...rawPoints] = curve.split('|');
-                const controlPoints = [{ x, y }, ...rawPoints.map(point => {
-                    const [pointX, pointY] = point.split(':').map(Number);
-                    return Number.isFinite(pointX) && Number.isFinite(pointY) ? { x: pointX, y: pointY } : null;
-                }).filter(Boolean)];
-                const timingAt = timingPoints.filter(point => point.time <= time);
-                const baseTiming = [...timingAt].reverse().find(point => point.uninherited && point.beatLength > 0);
-                const inheritedTiming = [...timingAt].reverse().find(point => !point.uninherited && point.beatLength < 0);
-                const beatLength = baseTiming?.beatLength || 500;
-                const velocity = inheritedTiming ? Math.min(10, 100 / -inheritedTiming.beatLength) : 1;
-                const spanCount = Math.max(1, Number(fields[6]) || 1);
-                const pixelLength = Math.max(0, Number(fields[7]) || 0);
-                const spanDuration = pixelLength / (100 * sliderMultiplier * velocity) * beatLength;
-
-                object.curveType = curveType;
-                object.pathPoints = this._fitBeatmapPath(
-                    this._sampleBeatmapPath(curveType, controlPoints),
-                    pixelLength
-                );
-                object.pathLength = this._measureBeatmapPath(object.pathPoints);
-                object.spanCount = spanCount;
-                object.spanDuration = spanDuration;
-                object.duration = spanDuration * spanCount;
-                object.endTime = time + object.duration;
-                object.hitSample = sampleField;
-
-                const tickInterval = beatLength / sliderTickRate / velocity;
-                if (tickInterval > 0 && spanDuration > 0) {
-                    for (let span = 0; span < spanCount; span += 1) {
-                        for (let tick = tickInterval; tick < spanDuration - 10; tick += tickInterval) {
-                            hitEvents.push({ time: time + span * spanDuration + tick, object, kind: 'tick' });
-                        }
-                        if (span < spanCount - 1) {
-                            hitEvents.push({ time: time + (span + 1) * spanDuration, object, kind: 'repeat' });
-                        }
-                    }
-                }
-            } else if (kind === 'spinner') {
-                object.hitSample = sampleField;
-            } else {
-                object.hitSample = sampleField;
-            }
-
-            hitObjectData.push(object);
-            hitEvents.push({ time, object, kind: 'head' });
-        });
-
-        hitEvents.sort((a, b) => a.time - b.time);
-        return {
-            mode,
-            sampleSet: value(section, 'SampleSet').toLowerCase() || 'normal',
-            comboColors,
-            audioFilename: value(section, 'AudioFilename'),
-            title: value(metadata, 'TitleUnicode') || value(metadata, 'Title'),
-            artist: value(metadata, 'ArtistUnicode') || value(metadata, 'Artist'),
-            videoFilename: videoLine?.[2] || '',
-            videoOffset: Number(videoLine?.[1]) || 0,
-            backgroundFilename: backgroundLine?.[1] || '',
-            circleSize: Number(value(difficulty, 'CircleSize')) || 5,
-            approachRate: Number.isFinite(approachRateValue) ? approachRateValue : 5,
-            hitObjects: hitObjectData,
-            hitEvents,
-            hitTimes: hitEvents.map(event => event.time)
-        };
-    },
-
-    _parseComboColors(sectionText) {
-        return sectionText.split(/\r?\n/).map(line => {
-            const match = line.match(/^Combo(\d+)\s*:\s*(.+)$/i);
-            if (!match) return null;
-            const color = this._parseRgbColor(match[2]);
-            return color ? { index: Number(match[1]), color } : null;
-        }).filter(Boolean).sort((a, b) => a.index - b.index).map(item => item.color);
-    },
-
-    _parseRgbColor(value) {
-        const channels = String(value).match(/^\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*$/);
-        if (!channels) return '';
-        const color = channels.slice(1).map(channel => Math.max(0, Math.min(255, Number(channel))));
-        return color.every(Number.isFinite) ? `rgb(${color.join(', ')})` : '';
-    },
-
-    _parseSkinConfig(text) {
-        const colours = text.match(/\[(?:Colours|Colors)\]([\s\S]*?)(?:\r?\n\[|$)/i)?.[1] || '';
-        const readColor = key => {
-            const value = colours.match(new RegExp(`^${key}\\s*:\\s*(.+)$`, 'mi'))?.[1];
-            return value ? this._parseRgbColor(value) : '';
-        };
-        const overlayAboveNumber = text.match(/^HitCircleOverlayAboveNumber\s*:\s*(\d+)/mi)?.[1];
-        return {
-            comboColors: this._parseComboColors(colours),
-            sliderBorderColor: readColor('SliderBorder'),
-            sliderTrackColor: readColor('SliderTrackOverride'),
-            hitCircleOverlayAboveNumber: overlayAboveNumber === '1'
-        };
-    },
-
-    _sampleBeatmapPath(curveType, points) {
-        if (points.length < 2 || curveType === 'L') return points;
-        const sampled = [];
-        const segments = curveType === 'C' ? points.length - 1 : 48;
-        for (let step = 0; step <= segments; step += 1) {
-            const t = step / segments;
-            if (curveType === 'C' && points.length > 2) {
-                const position = t * (points.length - 1);
-                const index = Math.min(points.length - 2, Math.floor(position));
-                const local = position - index;
-                const p0 = points[Math.max(0, index - 1)];
-                const p1 = points[index];
-                const p2 = points[index + 1];
-                const p3 = points[Math.min(points.length - 1, index + 2)];
-                const local2 = local * local;
-                const local3 = local2 * local;
-                sampled.push({
-                    x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * local + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * local2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * local3),
-                    y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * local + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * local2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * local3)
-                });
-                continue;
-            }
-
-            let current = points.map(point => ({ ...point }));
-            while (current.length > 1) {
-                current = current.slice(1).map((point, index) => ({
-                    x: current[index].x + (point.x - current[index].x) * t,
-                    y: current[index].y + (point.y - current[index].y) * t
-                }));
-            }
-            sampled.push(current[0]);
-        }
-        return sampled;
-    },
-
-    _measureBeatmapPath(points) {
-        return points.slice(1).reduce((length, point, index) => {
-            const previous = points[index];
-            return length + Math.hypot(point.x - previous.x, point.y - previous.y);
-        }, 0);
-    },
-
-    _fitBeatmapPath(points, targetLength) {
-        if (points.length < 2 || targetLength <= 0) return points;
-        const fitted = [points[0]];
-        let length = 0;
-        for (let index = 1; index < points.length; index += 1) {
-            const start = points[index - 1];
-            const end = points[index];
-            const segmentLength = Math.hypot(end.x - start.x, end.y - start.y);
-            if (length + segmentLength >= targetLength) {
-                const fraction = segmentLength ? (targetLength - length) / segmentLength : 0;
-                fitted.push({
-                    x: start.x + (end.x - start.x) * fraction,
-                    y: start.y + (end.y - start.y) * fraction
-                });
-                return fitted;
-            }
-            fitted.push(end);
-            length += segmentLength;
-        }
-        if (length < targetLength) {
-            const last = fitted[fitted.length - 1];
-            const previous = fitted[fitted.length - 2] || last;
-            const angle = Math.atan2(last.y - previous.y, last.x - previous.x);
-            fitted.push({
-                x: last.x + Math.cos(angle) * (targetLength - length),
-                y: last.y + Math.sin(angle) * (targetLength - length)
-            });
-        }
-        return fitted;
-    },
-
-    _pointOnBeatmapPath(points, distance, totalLength) {
-        if (points.length < 2 || !totalLength) return points[0] || { x: 256, y: 192 };
-        let remaining = Math.max(0, Math.min(totalLength, distance));
-        for (let index = 1; index < points.length; index += 1) {
-            const start = points[index - 1];
-            const end = points[index];
-            const segmentLength = Math.hypot(end.x - start.x, end.y - start.y);
-            if (remaining <= segmentLength) {
-                const amount = segmentLength ? remaining / segmentLength : 0;
-                return { x: start.x + (end.x - start.x) * amount, y: start.y + (end.y - start.y) * amount };
-            }
-            remaining -= segmentLength;
-        }
-        return points[points.length - 1];
     },
 
     async extractZip(file) {
@@ -776,13 +528,23 @@ const Mediaplayer = {
         this.renderBeatmapGameplay();
         this.syncBeatmapWallpaper();
         if (!this.audio.paused) this.startGameplayLoop();
-        if (track.type === 'osu' && Nutzerspeicher.getSetting('osuOptions', {}).enabled) {
-            this.beatmapHitTimes = track.beatmap?.hitTimes || [];
-            this.nextHitIndex = this.beatmapHitTimes.findIndex(time => time >= this.audio.currentTime * 1000);
-            if (this.nextHitIndex < 0) this.nextHitIndex = this.beatmapHitTimes.length;
+        if (track.type === 'osu') {
+            Osu.reset(track, this.audio.currentTime * 1000);
+            // Ältere Imports haben noch keine Kiai-/Timing-Daten: im Hintergrund neu einlesen.
+            Osu.upgradeTrack(track).then(upgraded => {
+                if (!upgraded || this.tracks[this.currentIndex] !== track) return;
+                Osu.reset(track, this.audio.currentTime * 1000);
+                this.gameplayHandled.clear();
+                this.gameplayElements.clear();
+                this.gameplaySliderPaths.clear();
+                this.gameplaySliderBalls.clear();
+                this.gameplayWindowIndex = 0;
+                this.activeGameplaySliders.clear();
+                document.querySelector('.Mediaplayer-gameplay')?.replaceChildren();
+                this.renderBeatmapGameplay();
+            });
         } else {
-            this.beatmapHitTimes = [];
-            this.nextHitIndex = 0;
+            Osu.stop();
         }
         if (play) {
             this.setAudioVolume(this.audio, crossfadeSeconds > 0 ? 0 : this.effectiveTargetVolume());
@@ -951,7 +713,7 @@ const Mediaplayer = {
 
     renderBeatmapGameplay() {
         const track = this.tracks[this.currentIndex];
-        const options = Nutzerspeicher.getSetting('osuOptions', {});
+        const options = Osu.options();
         const container = document.querySelector('.Mediaplayer-cover');
         const enabled = Boolean(
             track?.type === 'osu'
@@ -1175,13 +937,13 @@ const Mediaplayer = {
         const span = Math.min(object.spanCount - 1, Math.floor(elapsed / spanDuration));
         let progress = Math.min(1, (elapsed - span * spanDuration) / spanDuration);
         if (span % 2) progress = 1 - progress;
-        const point = this._pointOnBeatmapPath(object.pathPoints, object.pathLength * progress, object.pathLength);
+        const point = Osu.pointOnPath(object.pathPoints, object.pathLength * progress, object.pathLength);
         ball.style.left = `${point.x / 512 * 100}%`;
         ball.style.top = `${point.y / 384 * 100}%`;
         ball.style.width = `${diameter / 512 * 100}%`;
         const comboColor = this._comboColor(this.tracks[this.currentIndex]?.beatmap, object);
         if (comboColor) ball.style.setProperty('--osu-combo-color', comboColor);
-        if (Nutzerspeicher.getSetting('osuOptions', {}).gameplay_autoplay_standard) {
+        if (Osu.options().gameplay_autoplay_standard) {
             this._moveGameplayCursor(point.x, point.y);
         }
     },
@@ -1271,26 +1033,23 @@ const Mediaplayer = {
 
     startGameplayLoop() {
         const track = this.tracks[this.currentIndex];
-        const options = Nutzerspeicher.getSetting('osuOptions', {});
+        const options = Osu.options();
         if (this.audio.paused || track?.type !== 'osu' || !options.enabled) return;
-        if (this.gameplayFrame) return;
-        const renderFrame = () => {
-            this.gameplayFrame = 0;
-            if (this.audio.paused) return;
+        if (RenderKern.isActive('osu-gameplay')) return;
+        // Läuft auch im versteckten Tab weiter (Hitsounds/Kiai), zeichnet dann aber nichts.
+        RenderKern.run('osu-gameplay', () => {
+            if (this.audio.paused) return false;
             const activeTrack = this.tracks[this.currentIndex];
-            const activeOptions = Nutzerspeicher.getSetting('osuOptions', {});
-            if (activeTrack?.type !== 'osu' || !activeOptions.enabled) return;
-            this.playBeatmapHits();
-            if (activeTrack.beatmap?.mode === 0 && activeOptions.gameplay_standard) this.renderBeatmapGameplay();
-            this.gameplayFrame = window.requestAnimationFrame(renderFrame);
-        };
-        this.gameplayFrame = window.requestAnimationFrame(renderFrame);
+            const activeOptions = Osu.options();
+            if (activeTrack?.type !== 'osu' || !activeOptions.enabled) return false;
+            Osu.tick(activeTrack, this.audio.currentTime * 1000);
+            if (!document.hidden && activeTrack.beatmap?.mode === 0 && activeOptions.gameplay_standard) this.renderBeatmapGameplay();
+            return true;
+        }, { priority: 30, background: true });
     },
 
     stopGameplayLoop() {
-        if (!this.gameplayFrame) return;
-        window.cancelAnimationFrame(this.gameplayFrame);
-        this.gameplayFrame = 0;
+        RenderKern.stop('osu-gameplay');
     },
 
     async syncBeatmapWallpaper() {
@@ -1442,8 +1201,7 @@ const Mediaplayer = {
         this.objectUrls.clear();
         this.tracks = [];
         this.currentIndex = -1;
-        this.beatmapHitTimes = [];
-        this.nextHitIndex = 0;
+        Osu.stop();
         this.gameplayHandled.clear();
         this.gameplayElements.clear();
         this.gameplaySliderPaths.clear();
@@ -1679,98 +1437,6 @@ const Mediaplayer = {
 
     stopFadeOutPlayers() {
         [...this.fadingPlayers].forEach(player => this.stopFadeOutPlayer(player));
-    },
-
-    playBeatmapHits() {
-        const track = this.tracks[this.currentIndex];
-        const events = track?.beatmap?.hitEvents || [];
-        if (!events.length || !Nutzerspeicher.getSetting('osuOptions', {}).enabled) return;
-        const now = this.audio.currentTime * 1000;
-        while (this.nextHitIndex < events.length && events[this.nextHitIndex].time <= now + 35) {
-            const event = events[this.nextHitIndex];
-            if (event.time >= now - 100) {
-                this._playBeatmapEvent(track, event);
-                if (event.kind === 'head' && Nutzerspeicher.getSetting('osuOptions', {}).starFountains) this.spawnHitStar();
-            }
-            this.nextHitIndex++;
-        }
-    },
-
-    _playBeatmapEvent(track, event) {
-        const object = event.object;
-        const volume = Math.max(0, Math.min(100, Number(Nutzerspeicher.getSetting('osuHitsoundVolume', 24)))) / 100;
-        if (!volume) return;
-
-        const sampleSets = ['normal', 'normal', 'soft', 'drum'];
-        const beatmapSet = sampleSets[object.sampleSet] || sampleSets[
-            ({ normal: 1, soft: 2, drum: 3 })[track.beatmap?.sampleSet] || 1
-        ];
-        const additionSet = sampleSets[object.additionSet] || beatmapSet;
-        const hitSound = object.hitSound || 0;
-        const soundTypes = event.kind === 'tick'
-            ? ['slidertick']
-            : event.kind === 'repeat'
-                ? ['sliderslide', 'hitnormal']
-                : ['hitnormal'];
-        if (event.kind === 'head' && hitSound & 2) soundTypes.push('hitwhistle');
-        if (event.kind === 'head' && hitSound & 4) soundTypes.push('hitfinish');
-        if (event.kind === 'head' && hitSound & 8) soundTypes.push('hitclap');
-
-        const files = track.files || [];
-        const customName = object.customSample?.toLowerCase();
-        const customFile = customName && files.find(file => file.name.toLowerCase().split('/').pop() === customName.split('/').pop());
-        let played = false;
-        if (customFile && event.kind === 'head') {
-            played = this._playAudioSample(this.assetUrl(track, customFile), volume * this._sampleVolume(object));
-        }
-
-        const sets = event.kind === 'head' ? [beatmapSet, additionSet] : [beatmapSet];
-        soundTypes.forEach((type, index) => {
-            if (played && type === 'hitnormal') return;
-            const set = sets[Math.min(index, sets.length - 1)];
-            const sample = this._findSkinHitSound(set, type, object.sampleIndex);
-            if (sample && this._playAudioSample(sample, volume * this._sampleVolume(object))) played = true;
-        });
-        if (!played && typeof Sound !== 'undefined') Sound.play('cursor-tap', 1, volume * this._sampleVolume(object));
-    },
-
-    _sampleVolume(object) {
-        return object.sampleVolume > 0 ? Math.min(1, object.sampleVolume / 100) : 1;
-    },
-
-    _findSkinHitSound(set, type, sampleIndex = 0) {
-        const sounds = this.activeSkin?.assets?.hitSounds || {};
-        const prefix = `${set}-${type}`;
-        const indexed = sampleIndex ? `${prefix}${sampleIndex}.` : '';
-        const candidates = [indexed, `${prefix}.`, `${prefix}0.`].filter(Boolean);
-        const key = Object.keys(sounds).find(name => candidates.some(candidate => name.startsWith(candidate)));
-        if (!key) return '';
-        const cacheKey = `${this.activeSkin.id}:sound:${key}`;
-        if (!this.skinObjectUrls.has(cacheKey)) this.skinObjectUrls.set(cacheKey, URL.createObjectURL(sounds[key]));
-        return this.skinObjectUrls.get(cacheKey);
-    },
-
-    _playAudioSample(url, volume) {
-        if (!url) return false;
-        try {
-            const player = new Audio(url);
-            player.volume = Math.max(0, Math.min(1, volume));
-            player.play().catch(() => {});
-            return true;
-        } catch {
-            return false;
-        }
-    },
-
-    spawnHitStar() {
-        const cover = document.querySelector('.Mediaplayer-cover');
-        if (!cover) return;
-        const star = document.createElement('span');
-        star.className = 'Mediaplayer-hit-star';
-        star.textContent = '✦';
-        star.style.left = `${15 + Math.random() * 70}%`;
-        cover.appendChild(star);
-        star.addEventListener('animationend', () => star.remove(), { once: true });
     },
 
     step(direction, crossfadeSeconds = null) {
@@ -2211,11 +1877,14 @@ const Mediaplayer = {
                     options.video = false;
                     options.storyboard = false;
                     options.starFountains = false;
+                    options.kiaiFlash = false;
+                    options.kiaiSound = false;
                     options.gameplay_standard = false;
                     options.gameplay_autoplay_standard = false;
                     options['wallpaper-override'] = false;
                 }
                 Nutzerspeicher.setSetting('osuOptions', options);
+                Osu.invalidateOptions();
                 renderOptions();
                 this.gameplayElements.clear();
                 this.gameplaySliderPaths.clear();
@@ -2301,7 +1970,7 @@ const Mediaplayer = {
         const sliders = [
             ['Audio-slider-id', 'playerVolume', 'Audio-nummer', 12, () => this.updateVolume()],
             ['crossfaded-id', 'crossfadeSeconds', 'crossfaded-nummer', 8, value => {}],
-            ['osu-betamap-hitsound-id', 'osuHitsoundVolume', 'osu-beatmap-hitsounds-nummer', 24, value => {}],
+            ['osu-betamap-hitsound-id', 'osuHitsoundVolume', 'osu-beatmap-hitsounds-nummer', 24, value => Osu.setHitsoundVolume(value)],
             ['Visualizer-bass-id', 'visualizerBass', 'Visualizer-bass-nummer', 100, value => this.setVisualizerBand('bass', value)],
             ['Visualizer-mid-id', 'visualizerMid', 'Visualizer-mid-nummer', 100, value => this.setVisualizerBand('mid', value)],
             ['Visualizer-treble-id', 'visualizerTreble', 'Visualizer-treble-nummer', 100, value => this.setVisualizerBand('treble', value)]
@@ -2359,6 +2028,8 @@ const Mediaplayer = {
                     this.skins = skins;
                     this.activeSkin = skins.find(skin => skin.id === Nutzerspeicher.getSetting('osuSkinId', '')) || null;
                     this.skinsLoaded = true;
+                    const track = this.tracks[this.currentIndex];
+                    if (track?.type === 'osu') Osu.preload(track);
                     this.renderOsuSkins();
                     this.renderBeatmapGameplay();
                 })
@@ -2382,7 +2053,7 @@ const Mediaplayer = {
         const config = entries.find(entry => entry.name.toLowerCase().endsWith('skin.ini'));
         const configText = config ? await config.blob.text() : '';
         const configuredName = configText.match(/^Name\s*:\s*(.+)$/mi)?.[1]?.trim();
-        const skinConfig = this._parseSkinConfig(configText);
+        const skinConfig = Osu.parseSkinConfig(configText);
         const hitSounds = {};
         entries.forEach(entry => {
             const basename = entry.name.toLowerCase().split('/').pop();
@@ -2421,6 +2092,8 @@ const Mediaplayer = {
         this.activeGameplaySliders.clear();
         document.querySelector('.Mediaplayer-gameplay')?.replaceChildren();
         this.renderBeatmapGameplay();
+        const track = this.tracks[this.currentIndex];
+        if (track?.type === 'osu') Osu.preload(track);
     },
 
     async removeOsuSkin(id) {
