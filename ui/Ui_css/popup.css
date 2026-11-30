@@ -180,6 +180,42 @@
 .popup-action-danger { background: #a9435b; color: #fff; }
 .popup-action-danger:hover { background: #c24e68; }
 
+/* Gefährliche Aktion: gedrückt halten, bis der Balken voll ist. */
+.popup-action-hold {
+    position: relative;
+    display: grid;
+    gap: 2px;
+    overflow: hidden;
+    isolation: isolate;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    --hold-progress: 0;
+}
+.popup-action-hold::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(90deg, #e2647f, #ff8fa6);
+    transform: scaleX(var(--hold-progress));
+    transform-origin: left center;
+}
+/* Beim Loslassen weich zurücklaufen, beim Halten direkt dem Fortschritt folgen. */
+.popup-action-hold:not(.is-holding)::before { transition: transform 260ms ease; }
+.popup-action-hold:hover { transform: none; }
+.popup-action-hold.is-holding { transform: scale(0.98); }
+.popup-hold-label { font-weight: 700; }
+.popup-hold-hint { color: rgb(255 255 255 / 0.78); font-size: 0.72rem; font-weight: 500; }
+.popup-action-hold.is-early { animation: popup-hold-shake 260ms ease; }
+.popup-action-hold.is-confirmed::before { transform: scaleX(1); }
+@keyframes popup-hold-shake {
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(2px); }
+}
+
 .popup-toasts {
     position: fixed;
     right: 22px;
@@ -236,4 +272,5 @@
 @media (prefers-reduced-motion: reduce) {
     .popup-backdrop, .popup-dialog, .popup-toast { animation-duration: 1ms; }
     .popup-action, .popup-close { transition-duration: 1ms; }
+    .popup-action-hold.is-early { animation: none; }
 }

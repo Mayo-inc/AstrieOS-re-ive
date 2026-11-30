@@ -18,6 +18,15 @@ const Sound = {
         });
     },
 
+    // Zusätzliche Sounds aus anderen Ordnern registrieren (z. B. Popup-Sounds).
+    register(name, src) {
+        if (this.sounds[name]) return;
+        const audio = new Audio();
+        audio.preload = 'auto';
+        audio.src = src;
+        this.sounds[name] = audio;
+    },
+
     play(name, playbackRate = 1, volume = this.volume) {
         const audio = this.sounds[name];
         if (!audio) return;
@@ -51,6 +60,8 @@ document.addEventListener('mouseover', (e) => {
 });
 
 document.addEventListener('click', (e) => {
+    // Popups spielen eigene Bestätigen-/Abbrechen-Sounds.
+    if (e.target.closest?.('.popup-system')) return;
     const el = e.target.closest('button, .Topbar-btn, .Taskbar-app, .Placeholder-btn, a, .Benachricht-clear-btn, .Benachricht-clear, .Hintergrund-nutzer-upload, .Hintergrund-nutzer-wallhaven, .Hintergrund-audio-erlauben, .Mediaplayer-maincore-btn');
     if (el) Sound.play('default-select');
 });

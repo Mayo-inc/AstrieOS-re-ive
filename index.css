@@ -2376,16 +2376,17 @@ button.Placeholder-d-btn {
     pointer-events: none;
     opacity: 1;
     transform: scale(1);
+    /* Nur Opacity und Transform: beides läuft auf der GPU, ohne Neuzeichnen pro Frame
+       (ein animierter Blur-Filter hat beim Crossfade gestottert). */
+    will-change: opacity, transform;
     transition:
         opacity var(--cover-fade-duration, 1s) ease-in-out,
-        transform var(--cover-fade-duration, 1s) ease-out,
-        filter var(--cover-fade-duration, 1s) ease-in;
+        transform var(--cover-fade-duration, 1s) ease-out;
 }
 
 .cover-fade-layer.is-leaving {
     opacity: 0;
     transform: scale(1.04);
-    filter: blur(6px);
 }
 
 .cover-fade-image {
@@ -2405,7 +2406,7 @@ button.Placeholder-d-btn {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .cover-fade-layer.is-leaving { transform: none; filter: none; }
+    .cover-fade-layer.is-leaving { transform: none; }
 }
 
 .Mediaplayer-beatmap-video {

@@ -51,6 +51,36 @@ const achievementDefinitions = [
         progress: data => ({ current: data.musicStarts, target: 10 })
     },
     {
+        id: 'kiai_first', title: 'Kiai-Time!', description: 'Erlebe deine erste Kiai-Time in einer osu!-Beatmap.',
+        category: 'osu!', isUnlocked: data => data.kiaiStarts >= 1,
+        progress: data => ({ current: data.kiaiStarts, target: 1 })
+    },
+    {
+        id: 'kiai_regular', title: 'Sternenregen', description: 'Erlebe insgesamt 25 Kiai-Times.',
+        category: 'osu!', isUnlocked: data => data.kiaiStarts >= 25,
+        progress: data => ({ current: data.kiaiStarts, target: 25 })
+    },
+    {
+        id: 'kiai_full', title: 'Bis zum Schluss', description: 'Erlebe eine Kiai-Time komplett vom Anfang bis zum Ende, ohne zu springen.',
+        category: 'osu!', isUnlocked: data => data.kiaiCompleted >= 1,
+        progress: data => ({ current: data.kiaiCompleted, target: 1 })
+    },
+    {
+        id: 'kiai_styles', title: 'Fontänen-Sammler', description: 'Sieh alle drei Fontänen-Stile: Wellen, Geradeaus und Geradeaus mit Wellen.',
+        category: 'osu!', isUnlocked: data => data.kiaiStyles.length >= 3,
+        progress: data => ({ current: data.kiaiStyles.length, target: 3 })
+    },
+    {
+        id: 'kiai_stars', title: 'Sternenhimmel', description: 'Lass insgesamt 10.000 Sterne aus Kiai-Fontänen steigen.',
+        category: 'osu!', isUnlocked: data => data.kiaiStars >= 10_000,
+        progress: data => ({ current: data.kiaiStars, target: 10_000 })
+    },
+    {
+        id: 'kiai_max', title: 'Volle Ladung', description: 'Lass eine Kiai-Fontäne mit 256 Sternen steigen.',
+        category: 'osu!', isUnlocked: data => data.kiaiBiggestFountain >= 256,
+        progress: data => ({ current: data.kiaiBiggestFountain, target: 256 })
+    },
+    {
         id: 'controller_gerate', title: 'Extra Gerät', description: 'Verbinde einen Controller mit AstrieOS.',
         category: 'Geräte', isUnlocked: data => data.gamepadConnections >= 1,
         progress: data => ({ current: data.gamepadConnections, target: 1 })
@@ -125,6 +155,19 @@ const UserStatus = {
             this._updateAchievements();
             this._saveAndNotify();
         }, true);
+        // osu! Kiai-Time (Events aus Osu.js)
+        window.addEventListener('astrie-kiai', event => {
+            const detail = event.detail || {};
+            if (detail.type === 'start') this.data.kiaiStarts += 1;
+            else if (detail.type === 'end' && detail.complete) this.data.kiaiCompleted += 1;
+            else if (detail.type === 'fountain') {
+                this.data.kiaiStars += Math.max(0, Number(detail.count) || 0);
+                this.data.kiaiBiggestFountain = Math.max(this.data.kiaiBiggestFountain, Number(detail.configured) || 0);
+                if (detail.style && !this.data.kiaiStyles.includes(detail.style)) this.data.kiaiStyles.push(detail.style);
+            } else return;
+            this._updateAchievements();
+            this._saveAndNotify();
+        });
         window.addEventListener('gamepadconnected', () => {
             this.data.gamepadConnections = Math.max(1, this.data.gamepadConnections + 1);
             this._updateAchievements();
@@ -181,6 +224,7 @@ const UserStatus = {
         return {
             visits: 0, firstSeen: null, lastVisit: null, clicks: 0, errors: 0,
             musicStarts: 0, gamepadConnections: 0,
+            kiaiStarts: 0, kiaiCompleted: 0, kiaiStars: 0, kiaiBiggestFountain: 0, kiaiStyles: [],
             activeMilliseconds: 0, afkMilliseconds: 0, longestSessionMilliseconds: 0,
             sessionStartActiveMilliseconds: 0, achievements: {}
         };
@@ -189,11 +233,13 @@ const UserStatus = {
     _normalize(saved) {
         const defaults = this._createDefaults();
         const data = { ...defaults, ...(saved || {}) };
-        ['visits', 'clicks', 'errors', 'musicStarts', 'gamepadConnections', 'activeMilliseconds', 'afkMilliseconds', 'longestSessionMilliseconds']
+        ['visits', 'clicks', 'errors', 'musicStarts', 'gamepadConnections', 'activeMilliseconds', 'afkMilliseconds', 'longestSessionMilliseconds',
+            'kiaiStarts', 'kiaiCompleted', 'kiaiStars', 'kiaiBiggestFountain']
             .forEach(key => {
                 const value = Number(data[key]);
                 data[key] = Number.isFinite(value) ? Math.max(0, value) : defaults[key];
             });
+        data.kiaiStyles = Array.isArray(saved?.kiaiStyles) ? [...new Set(saved.kiaiStyles.filter(style => typeof style === 'string'))] : [];
         data.achievements = { ...defaults.achievements, ...(saved?.achievements || {}) };
         data.sessionStartActiveMilliseconds = data.activeMilliseconds;
         return data;

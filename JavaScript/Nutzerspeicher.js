@@ -11,6 +11,7 @@ const Nutzerspeicher = {
     _materialYouSyncId: 0,
     _materialYouLiveTimer: null,
     _materialYouLastSavedAt: 0,
+    _appliedPaletteKey: null,
     MATERIAL_YOU_DEFAULT: '#bd82eb',
 
     /**
@@ -381,6 +382,7 @@ const Nutzerspeicher = {
         ];
         if (!enabled) {
             variables.forEach(name => root.style.removeProperty(name));
+            this._appliedPaletteKey = null;
             return;
         }
 
@@ -402,6 +404,10 @@ const Nutzerspeicher = {
                 '--material-you-outline': palette.outline,
                 '--material-you-glow': palette.glow
             };
+            // Gleiche Palette nicht erneut setzen: jede Änderung zeichnet die ganze Seite neu.
+            const key = Object.values(roles).join('|');
+            if (key === this._appliedPaletteKey) return;
+            this._appliedPaletteKey = key;
             Object.entries(roles).forEach(([name, value]) => root.style.setProperty(name, value));
         };
         const generatedPalette = this._createMaterialYouPalette(settings.materialYouColor || this.MATERIAL_YOU_DEFAULT, settings.materialYouPaletteName);
@@ -416,20 +422,15 @@ const Nutzerspeicher = {
         const useCover = Boolean(coverUrl);
         const background = this.hintergrundLaden();
         const isVideo = !useCover && background.type === 'video';
-        let media;
-        if (useCover) {
-            media = new Image();
-            media.src = coverUrl;
-        } else {
-            media = document.querySelector(isVideo ? '.Desktop-video-wallpaper' : '.Desktop-wallpaper');
-        }
-        if (!media) return;
+        let media = useCover ? null : document.querySelector(isVideo ? '.Desktop-video-wallpaper' : '.Desktop-wallpaper');
+        if (!useCover && !media) return;
 
         let frameReadFailed = false;
         const sampleFrame = () => {
             if (frameReadFailed || syncId !== this._materialYouSyncId) return;
+            if (!media) return;
             if (isVideo && media.readyState < 2) return;
-            if (!isVideo && !media.naturalWidth) return;
+            if (!isVideo && !(media.naturalWidth || media.width)) return;
             try {
                 const canvas = document.createElement('canvas');
                 canvas.width = canvas.height = 32;
@@ -461,6 +462,33 @@ const Nutzerspeicher = {
                 console.info('[Nutzerspeicher] Hintergrundframe nicht auslesbar; aktuelle Akzentfarbe bleibt erhalten.', error);
             }
         };
+
+        if (useCover) {
+            // Cover außerhalb des Hauptthreads dekodieren und gleich auf 32×32 verkleinern,
+            // und erst in einem ruhigen Moment – nicht im selben Frame wie der Songwechsel/Crossfade.
+            const sampleCover = () => {
+                if (syncId !== this._materialYouSyncId) return;
+                const fallback = () => {
+                    const image = new Image();
+                    image.decoding = 'async';
+                    image.addEventListener('load', () => { media = image; sampleFrame(); }, { once: true });
+                    image.src = coverUrl;
+                };
+                if (typeof createImageBitmap !== 'function') return fallback();
+                fetch(coverUrl)
+                    .then(response => response.blob())
+                    .then(blob => createImageBitmap(blob, { resizeWidth: 32, resizeHeight: 32, resizeQuality: 'medium' }))
+                    .then(bitmap => {
+                        media = bitmap;
+                        sampleFrame();
+                        bitmap.close?.();
+                    })
+                    .catch(fallback);
+            };
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(sampleCover, { timeout: 1500 });
+            else window.setTimeout(sampleCover, 200);
+            return;
+        }
 
         if (isVideo) {
             if (media.readyState >= 2) sampleFrame();

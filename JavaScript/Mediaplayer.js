@@ -463,6 +463,7 @@ const Mediaplayer = {
         this.tracks.forEach((track, index) => {
             const row = document.createElement('div');
             row.className = 'Mediaplayer-btn';
+            row.dataset.trackId = track.id;
             row.setAttribute('aria-current', String(index === this.currentIndex));
             const title = document.createElement('span');
             title.className = 'Mediaplayer-btn-title';
@@ -486,6 +487,23 @@ const Mediaplayer = {
             row.addEventListener('click', () => this.select(index, true));
             list.appendChild(row);
         });
+    },
+
+    // Beim Songwechsel nur die Markierung umsetzen statt die ganze Playlist neu zu bauen.
+    whenIdle(task, timeout = 1500) {
+        return new Promise(resolve => {
+            const run = () => resolve(task());
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout });
+            else window.setTimeout(run, 200);
+        });
+    },
+
+    markCurrentInPlaylist() {
+        const list = document.querySelector('.Mediaplayer-box-scroll');
+        const rows = list ? [...list.querySelectorAll('.Mediaplayer-btn[data-track-id]')] : [];
+        const matches = rows.length === this.tracks.length && rows.every((row, index) => row.dataset.trackId === this.tracks[index].id);
+        if (!matches) return this.renderPlaylist();
+        rows.forEach((row, index) => row.setAttribute('aria-current', String(index === this.currentIndex)));
     },
 
     select(index, play = false, requestedCrossfadeSeconds = null) {
@@ -514,7 +532,7 @@ const Mediaplayer = {
         this.updateTitleScroll();
         document.getElementById('Mediaplayer-arthur-id').textContent = track.artist || 'Unbekannt';
         Nutzerspeicher.setSetting('mediaplayerCurrentTrack', track.id);
-        this.renderPlaylist();
+        this.markCurrentInPlaylist();
         const coverSnapshot = play && wasPlaying && crossfadeSeconds > 0 ? this.snapshotCover() : null;
         this.renderCover(track);
         if (coverSnapshot) this.fadeOutCoverSnapshot(coverSnapshot, Math.min(4, Math.max(0.6, crossfadeSeconds / 2)));
@@ -531,7 +549,7 @@ const Mediaplayer = {
         if (track.type === 'osu') {
             Osu.reset(track, this.audio.currentTime * 1000);
             // Ältere Imports haben noch keine Kiai-/Timing-Daten: im Hintergrund neu einlesen.
-            Osu.upgradeTrack(track).then(upgraded => {
+            this.whenIdle(() => Osu.upgradeTrack(track)).then(upgraded => {
                 if (!upgraded || this.tracks[this.currentIndex] !== track) return;
                 Osu.reset(track, this.audio.currentTime * 1000);
                 this.gameplayHandled.clear();
@@ -644,18 +662,22 @@ const Mediaplayer = {
         const layer = document.createElement('div');
         layer.className = 'cover-fade-layer';
         layer.setAttribute('aria-hidden', 'true');
+        // Das alte, schon dekodierte Bild selbst in die Ausblend-Ebene verschieben (keine zweite Dekodierung)
+        // und an seiner Stelle ein frisches <img> für das neue Cover einsetzen.
         const image = overlay.querySelector('.cover-center');
-        const source = image?.currentSrc || image?.src;
-        if (source) {
-            const copy = new Image();
-            copy.className = 'cover-fade-image';
-            copy.decoding = 'sync';
-            copy.src = source;
-            if (image.style.objectFit) copy.style.objectFit = image.style.objectFit;
-            layer.append(copy);
+        if (image?.currentSrc || image?.src) {
+            const fresh = document.createElement('img');
+            fresh.className = 'cover-center';
+            fresh.decoding = 'async';
+            fresh.alt = image.alt || '';
+            image.replaceWith(fresh);
+            image.className = 'cover-fade-image';
+            layer.append(image);
         }
         const video = overlay.querySelector('.Mediaplayer-beatmap-video');
         if (video) {
+            // Letztes Bild einfrieren: sonst dekodieren während der Überblendung zwei Videos gleichzeitig.
+            video.pause();
             video.className = 'cover-fade-video';
             layer.append(video);
         }
@@ -679,15 +701,15 @@ const Mediaplayer = {
             if (started) return;
             started = true;
             layer.style.setProperty('--cover-fade-duration', `${seconds}s`);
-            layer.getBoundingClientRect();
-            layer.classList.add('is-leaving');
-            window.setTimeout(cleanup, seconds * 1000 + 150);
+            // Im nächsten Frame starten, damit die Transition greift (ohne erzwungenes Layout).
+            requestAnimationFrame(() => layer.classList.add('is-leaving'));
+            window.setTimeout(cleanup, seconds * 1000 + 250);
         };
-        // Erst ausblenden, wenn das neue Cover geladen ist – sonst blitzt kurz das alte/leere Bild durch.
-        if (image && !image.complete) {
-            image.addEventListener('load', begin, { once: true });
-            image.addEventListener('error', begin, { once: true });
-            window.setTimeout(begin, 800);
+        // Erst ausblenden, wenn das neue Cover fertig dekodiert ist (decode() läuft außerhalb des Hauptthreads),
+        // sonst blitzt kurz das leere Bild durch oder die Dekodierung bremst den ersten Frame.
+        if (image?.src && typeof image.decode === 'function') {
+            image.decode().then(begin, begin);
+            window.setTimeout(begin, 1200);
         } else begin();
     },
 
@@ -1978,6 +2000,7 @@ const Mediaplayer = {
             ['Visualizer-mid-id', 'visualizerMid', 'Visualizer-mid-nummer', 100, value => this.setVisualizerBand('mid', value)],
             ['Visualizer-treble-id', 'visualizerTreble', 'Visualizer-treble-nummer', 100, value => this.setVisualizerBand('treble', value)]
         ];
+        Osu.bindSettings();
         sliders.forEach(([id, key, outputId, fallback, apply]) => {
             const slider = document.getElementById(id);
             const output = document.getElementById(outputId);

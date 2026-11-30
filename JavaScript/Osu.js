@@ -17,8 +17,17 @@ const Osu = {
         burstEveryBars: 4,      // Nachschub-Fontäne alle n Takte während Kiai
         startBurstSeconds: 1.4,
         rebustSeconds: 0.7,
-        soundVolume: 0.8        // relativ zur Treffsound-Lautstärke
+        soundVolume: 0.8,       // relativ zur Treffsound-Lautstärke
+        starsMinDefault: 28,    // Sterne pro Fontäne (zufällig zwischen min und max)
+        starsMaxDefault: 68,
+        starsLimit: 256,        // höchstens so viele Sterne pro Fontäne
+        flashDefault: 40,       // Blitzlicht-Stärke in %, bei der flashStrong/flashWeak gelten
+        flashWarnAbove: 75,     // darüber fragt ein Sicherheits-Popup nach
+        // Fontänen-Stile; pro Kiai wird zufällig einer gewählt (nie zweimal hintereinander derselbe).
+        styles: ['wellen', 'gerade', 'gerade-wellen']
     },
+    _kiaiStarRange: null,
+    _kiaiFlash: null,
 
     _options: null,
     _hitsoundVolume: null,
@@ -55,6 +64,126 @@ const Osu = {
 
     setHitsoundVolume(value) {
         this._hitsoundVolume = Math.max(0, Math.min(100, Number(value) || 0)) / 100;
+    },
+
+    // Sterne pro Fontäne: zufällig zwischen min und max (je 0–256).
+    kiaiStarRange() {
+        if (!this._kiaiStarRange) {
+            this.setKiaiStarRange(
+                Nutzerspeicher.getSetting('osuKiaiStarsMin', this.KIAI.starsMinDefault),
+                Nutzerspeicher.getSetting('osuKiaiStarsMax', this.KIAI.starsMaxDefault)
+            );
+        }
+        return this._kiaiStarRange;
+    },
+
+    setKiaiStarRange(min, max) {
+        const clamp = (value, fallback) => {
+            const number = Math.round(Number(value));
+            return Number.isFinite(number) ? Math.max(0, Math.min(this.KIAI.starsLimit, number)) : fallback;
+        };
+        const low = clamp(min, this.KIAI.starsMinDefault);
+        const high = clamp(max, this.KIAI.starsMaxDefault);
+        this._kiaiStarRange = { min: Math.min(low, high), max: Math.max(low, high) };
+    },
+
+    // Blitzlicht-Stärke in % (0–100, Standard 40 = bisherige Helligkeit).
+    kiaiFlash() {
+        if (this._kiaiFlash === null) this.setKiaiFlash(Nutzerspeicher.getSetting('osuKiaiFlash', this.KIAI.flashDefault));
+        return this._kiaiFlash;
+    },
+
+    setKiaiFlash(value) {
+        this._kiaiFlash = Math.max(0, Math.min(100, Number(value)));
+        if (!Number.isFinite(this._kiaiFlash)) this._kiaiFlash = this.KIAI.flashDefault;
+    },
+
+    // Regler in Einstellungen → osu! misc. Über 75 % Blitzlicht erst nach Sicherheitsabfrage.
+    bindSettings() {
+        const bind = (inputId, outputId, onInput) => {
+            const slider = document.getElementById(inputId);
+            const output = document.getElementById(outputId);
+            if (!slider || slider.dataset.bound) return null;
+            slider.dataset.bound = 'true';
+            onInput(slider, output, true);
+            slider.addEventListener('input', () => onInput(slider, output, false));
+            return slider;
+        };
+
+        // Min/Max schieben sich gegenseitig mit, damit min nie über max liegt.
+        const starLabel = value => `${value} ${value === 1 ? 'Stern' : 'Sterne'}`;
+        const syncStars = (changed, initial) => {
+            const minSlider = document.getElementById('osu-kiai-stars-min-id');
+            const maxSlider = document.getElementById('osu-kiai-stars-max-id');
+            if (!minSlider || !maxSlider) return;
+            if (initial) {
+                const range = this.kiaiStarRange();
+                minSlider.value = String(range.min);
+                maxSlider.value = String(range.max);
+            }
+            let min = Number(minSlider.value);
+            let max = Number(maxSlider.value);
+            if (min > max) {
+                if (changed === 'min') max = min;
+                else min = max;
+                minSlider.value = String(min);
+                maxSlider.value = String(max);
+            }
+            const minOutput = document.getElementById('osu-kiai-stars-min-nummer');
+            const maxOutput = document.getElementById('osu-kiai-stars-max-nummer');
+            if (minOutput) minOutput.textContent = starLabel(min);
+            if (maxOutput) maxOutput.textContent = starLabel(max);
+            this.setKiaiStarRange(min, max);
+            if (!initial) {
+                Nutzerspeicher.setSetting('osuKiaiStarsMin', min);
+                Nutzerspeicher.setSetting('osuKiaiStarsMax', max);
+            }
+        };
+        bind('osu-kiai-stars-min-id', 'osu-kiai-stars-min-nummer', (slider, output, initial) => syncStars('min', initial));
+        bind('osu-kiai-stars-max-id', 'osu-kiai-stars-max-nummer', (slider, output, initial) => syncStars('max', initial));
+
+        const limit = this.KIAI.flashWarnAbove;
+        let confirmedAbove = this.kiaiFlash() > limit;
+        const flashSlider = bind('osu-kiai-flash-id', 'osu-kiai-flash-nummer', (slider, output, initial) => {
+            if (initial) slider.value = String(this.kiaiFlash());
+            const value = Number(slider.value);
+            const pending = value > limit && !confirmedAbove;
+            if (output) output.textContent = pending ? `${value}% ⚠` : `${value}%`;
+            if (value <= limit) confirmedAbove = false;
+            // Bis zur Bestätigung höchstens 75 % anwenden.
+            const applied = pending ? limit : value;
+            this.setKiaiFlash(applied);
+            if (!initial) Nutzerspeicher.setSetting('osuKiaiFlash', applied);
+        });
+        flashSlider?.addEventListener('change', async () => {
+            const value = Number(flashSlider.value);
+            if (value <= limit || confirmedAbove) return;
+            const output = document.getElementById('osu-kiai-flash-nummer');
+            const message = `Über ${limit} % wird das Kiai-Blitzlicht sehr hell und flackert im Takt der Musik. `
+                + 'Das kann für die Augen anstrengend sein und bei lichtempfindlichen Menschen '
+                + '(z. B. mit photosensitiver Epilepsie) Anfälle auslösen.\n\n'
+                + 'Aktiviere das nur, wenn du starkes Flackern sicher verträgst, und mach bei Unwohlsein sofort eine Pause.';
+            const confirmed = window.Popup
+                ? await window.Popup.confirm(message, {
+                    title: 'Achtung: starkes Blitzlicht',
+                    type: 'warning',
+                    confirmLabel: 'Verstanden, aktivieren',
+                    cancelLabel: `Bei ${limit} % bleiben`,
+                    danger: true
+                })
+                : window.confirm(message);
+            if (confirmed) {
+                confirmedAbove = true;
+                this.setKiaiFlash(value);
+                Nutzerspeicher.setSetting('osuKiaiFlash', value);
+                if (output) output.textContent = `${value}%`;
+            } else {
+                flashSlider.value = String(limit);
+                this.setKiaiFlash(limit);
+                Nutzerspeicher.setSetting('osuKiaiFlash', limit);
+                if (output) output.textContent = `${limit}%`;
+            }
+        });
     },
 
     // ------------------------------------------------------------------ Parser
@@ -522,6 +651,8 @@ const Osu = {
         this.state.lastTime = now;
         const point = this._stateAt(this.timelineFor(track?.beatmap) || [{}], now);
         if (!point.kiai && this.state.kiai) this._kiaiEnd();
+        // Gesprungen: die aktuelle Kiai-Time zählt nicht mehr als „komplett erlebt“.
+        this.state.kiaiNatural = false;
         this.state.kiai = Boolean(point.kiai);
         this.state.lastBeat = point.beatLength > 0 ? Math.floor((now - point.beatOffset) / point.beatLength) : null;
     },
@@ -548,6 +679,7 @@ const Osu = {
 
     stop() {
         this.pause();
+        this.state.kiaiNatural = false;
         this.state.kiai = false;
         this.state.lastBeat = null;
     },
@@ -726,7 +858,7 @@ const Osu = {
         if (kiai !== this.state.kiai) {
             this.state.kiai = kiai;
             if (kiai) this._kiaiStart();
-            else this._kiaiEnd();
+            else this._kiaiEnd(true);
         }
         if (!kiai || !(point.beatLength > 0)) return;
 
@@ -746,7 +878,16 @@ const Osu = {
         }
     },
 
+    // Für Erfolge (Erfolgen.js hört auf „astrie-kiai“).
+    _announce(type, detail = {}) {
+        window.dispatchEvent(new CustomEvent('astrie-kiai', { detail: { type, ...detail } }));
+    },
+
     _kiaiStart() {
+        const styles = this.KIAI.styles.filter(style => style !== this.fx.style);
+        this.fx.style = styles[Math.floor(Math.random() * styles.length)];
+        this.state.kiaiNatural = true;
+        this._announce('start', { fountains: this.effect('starFountains') });
         this.fx.flashColor = this._flashColor();
         this._flash(this.KIAI.flashStrong * 1.4);
         this._burst('left', 1, this.KIAI.startBurstSeconds);
@@ -755,7 +896,9 @@ const Osu = {
         document.querySelector('.Mediaplayer-cover')?.classList.add('is-kiai');
     },
 
-    _kiaiEnd() {
+    _kiaiEnd(reachedEnd = false) {
+        if (this.state.kiaiNatural) this._announce('end', { complete: reachedEnd });
+        this.state.kiaiNatural = false;
         this.fx.spawners = [];
         this._stopLoop();
         document.querySelector('.Mediaplayer-cover')?.classList.remove('is-kiai');
@@ -775,8 +918,11 @@ const Osu = {
         return match ? match.slice(0, 3).join(', ') : '255, 255, 255';
     },
 
-    _flash(strength) {
+    _flash(baseStrength) {
         if (!this.effect('kiaiFlash') || this._reducedMotion()) return;
+        // Regler „Blitzlicht-Stärke“: 40 % entspricht den Grundwerten.
+        const strength = baseStrength * this.kiaiFlash() / this.KIAI.flashDefault;
+        if (strength <= 0.001) return;
         const cover = document.querySelector('.Mediaplayer-cover');
         if (cover) {
             let flash = cover.querySelector('.Osu-kiai-cover-flash');
@@ -787,9 +933,9 @@ const Osu = {
                 cover.append(flash);
             }
             flash.style.setProperty('--osu-flash-color', `rgb(${this.fx.flashColor})`);
-            flash.animate([{ opacity: Math.min(0.5, strength * 2.4) }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
+            flash.animate([{ opacity: Math.min(0.9, strength * 2.4) }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
         }
-        this.fx.flash = Math.max(this.fx.flash, strength);
+        this.fx.flash = Math.min(0.6, Math.max(this.fx.flash, strength));
         this._startFx();
     },
 
@@ -797,8 +943,60 @@ const Osu = {
         if (!this.effect('starFountains')) return;
         const reduced = this._reducedMotion();
         const quality = window.RenderQualitaet ? RenderQualitaet.profile().particles : 1;
-        this.fx.spawners.push({ side, rate: (reduced ? 18 : 70) * strength * quality, until: seconds, carry: 0, strength });
+        const { min, max } = this.kiaiStarRange();
+        // Eingestellte Anzahl für diese Fontäne; Nachschub-Fontänen (strength < 1) fallen kleiner aus,
+        // Grafikqualität und „weniger Bewegung“ reduzieren zusätzlich.
+        const configured = Math.round((min + Math.random() * (max - min)) * strength);
+        const count = Math.round(configured * quality * (reduced ? 0.25 : 1));
+        if (count <= 0) return;
+        this.fx.spawners.push({
+            side, strength, carry: 0, elapsed: 0,
+            style: this.fx.style || 'wellen',
+            remaining: count,
+            rate: count / seconds
+        });
+        this._announce('fountain', { count, configured, style: this.fx.style || 'wellen' });
         this._startFx();
+    },
+
+    _spawnStar(spawner, width, height, dpr) {
+        const left = spawner.side === 'left';
+        const inward = left ? 1 : -1;
+        const power = 0.75 + 0.25 * spawner.strength;
+        let angle;
+        let speed;
+        let x = left ? width * 0.03 : width * 0.97;
+        let wobble = null;
+        if (spawner.style === 'gerade' || spawner.style === 'gerade-wellen') {
+            x = left ? width * 0.06 : width * 0.94;
+            angle = -Math.PI / 2 + inward * 0.03 + (Math.random() - 0.5) * 0.04;
+            speed = height * (1.1 + Math.random() * 0.3) * power;
+            if (spawner.style === 'gerade-wellen') {
+                wobble = {
+                    amplitude: (16 + Math.random() * 14) * dpr,
+                    frequency: 7 + Math.random() * 3,
+                    // Beide Seiten gegenläufig, damit es symmetrisch wirkt.
+                    phase: (left ? 0 : Math.PI) + spawner.elapsed * 0.5
+                };
+            }
+        } else {
+            // Wellen: Abschusswinkel schwenkt sinusförmig zwischen fast senkrecht und schräg zur Mitte.
+            const sweep = 0.5 + 0.5 * Math.sin(spawner.elapsed * Math.PI * 2 * 1.1 + (left ? 0 : Math.PI));
+            angle = -Math.PI / 2 + inward * (0.08 + sweep * 0.5) + (Math.random() - 0.5) * 0.06;
+            speed = height * (1.1 + Math.random() * 0.25) * power;
+        }
+        return {
+            x,
+            y: height + 12 * dpr,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            rotation: Math.random() * Math.PI * 2,
+            spin: (Math.random() - 0.5) * 8,
+            size: (14 + Math.random() * 18) * dpr,
+            life: 1.3 + Math.random() * 0.6,
+            age: 0,
+            wobble
+        };
     },
 
     _ensureLayer() {
@@ -836,28 +1034,19 @@ const Osu = {
         }
         const gravity = height * 1.25;
 
-        // Neue Sterne aus den unteren Ecken schießen (leicht zur Mitte geneigt).
+        // Neue Sterne aus den unteren Ecken schießen – je nach Kiai-Stil:
+        //   wellen:        der Strahl schwenkt hin und her (Wellenform)
+        //   gerade:        enge, gerade Säule nach oben
+        //   gerade-wellen: gerade nach oben, jeder Stern schlängelt sich seitlich
         fx.spawners = fx.spawners.filter(spawner => {
-            spawner.until -= delta;
+            spawner.elapsed += delta;
             spawner.carry += spawner.rate * delta;
-            while (spawner.carry >= 1) {
+            while (spawner.carry >= 1 && spawner.remaining > 0) {
                 spawner.carry -= 1;
-                const left = spawner.side === 'left';
-                const angle = (-Math.PI / 2) + (left ? 1 : -1) * (0.32 + (Math.random() - 0.5) * 0.35);
-                const speed = height * (1.05 + Math.random() * 0.45) * (0.75 + 0.25 * spawner.strength);
-                fx.particles.push({
-                    x: left ? width * 0.03 : width * 0.97,
-                    y: height + 12 * dpr,
-                    vx: Math.cos(angle) * speed,
-                    vy: Math.sin(angle) * speed,
-                    rotation: Math.random() * Math.PI * 2,
-                    spin: (Math.random() - 0.5) * 8,
-                    size: (14 + Math.random() * 18) * dpr,
-                    life: 1.3 + Math.random() * 0.6,
-                    age: 0
-                });
+                spawner.remaining -= 1;
+                fx.particles.push(this._spawnStar(spawner, width, height, dpr));
             }
-            return spawner.until > 0;
+            return spawner.remaining > 0;
         });
 
         context.clearRect(0, 0, width, height);
@@ -879,10 +1068,14 @@ const Osu = {
             particle.x += particle.vx * delta;
             particle.y += particle.vy * delta;
             particle.rotation += particle.spin * delta;
+            // Seitliches Schlängeln („gerade-wellen“), weich eingeblendet.
+            const wobble = particle.wobble
+                ? Math.sin(particle.age * particle.wobble.frequency + particle.wobble.phase) * particle.wobble.amplitude * Math.min(1, particle.age * 3)
+                : 0;
             const fade = Math.min(1, particle.age / 0.12) * Math.min(1, (particle.life - particle.age) / 0.45);
             context.globalAlpha = fade;
             context.save();
-            context.translate(particle.x, particle.y);
+            context.translate(particle.x + wobble, particle.y);
             context.rotate(particle.rotation);
             if (star) context.drawImage(star, -particle.size / 2, -particle.size / 2, particle.size, particle.size);
             else {

@@ -1,4 +1,6 @@
 [
   { "version": "0.1.4", "title": "AstrieOS re-ive 0.1.4", "file": "2026-10-24.md" },
-  { "version": "0.1.6", "title": "AstrieOS re-ive 0.1.6", "file": "2026-11-30.md" }
+  { "version": "0.1.6", "title": "AstrieOS re-ive 0.1.6", "file": "2026-11-30.md" },
+  { "version": "0.1.6 (hotfix)", "title": "AstrieOS re-ive 0.1.6 (hotfix)", "file": "2026-11-30-hotfix.md" },
+  { "version": "0.1.7", "title": "AstrieOS re-ive 0.1.6", "file": "2026-12-12.md" }
 ]
