@@ -16,8 +16,8 @@
     place-items: center;
     padding: 20px;
     background: rgb(9 7 16 / 0.5);
-    backdrop-filter: blur(9px);
-    -webkit-backdrop-filter: blur(9px);
+    backdrop-filter: var(--ui-backdrop-override, blur(calc(9px * var(--ui-blur-scale, 1))));
+    -webkit-backdrop-filter: var(--ui-backdrop-override, blur(calc(9px * var(--ui-blur-scale, 1))));
     animation: popup-backdrop-in 180ms ease both;
 }
 
@@ -202,8 +202,8 @@
     border-radius: 17px;
     background: rgb(28 24 42 / 0.92);
     box-shadow: 0 12px 38px rgb(0 0 0 / 0.3);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: var(--ui-backdrop-override, blur(calc(18px * var(--ui-blur-scale, 1))));
+    -webkit-backdrop-filter: var(--ui-backdrop-override, blur(calc(18px * var(--ui-blur-scale, 1))));
     pointer-events: auto;
     animation: popup-toast-in 220ms cubic-bezier(.2,.8,.2,1) both;
 }

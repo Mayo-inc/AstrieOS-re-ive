@@ -51,8 +51,21 @@
                 <div id="Settings_display" class="Einstellungen-header"><img class="Einstellungen-icon-header" src="/Res/Bild/Icon/EInstellungen/monitor_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><h2>Display</h2></div>
                 <p>Grafik</p>
                 <div class="Einstellungen-links">
-                    <div class="Placeholder-btn"><p>Fps anzeigen</p></div>
-                    <div class="Placeholder-btn"><p>Fps limit</p></div>
+                    <button class="Placeholder-btn" type="button" data-render-quality aria-pressed="true"><p>Grafikqualität: <span data-render-quality-label>Automatisch · Schön</span></p></button>
+                </div>
+                <div class="Einstellungen-links">
+                    <button class="Placeholder-btn" type="button" data-fps-show aria-pressed="false"><p>Fps anzeigen: <span id="fps-counter-id">Aus</span></p></button>
+                    <button class="Placeholder-btn" type="button" data-fps-limit-toggle aria-expanded="false" aria-controls="Fps-limit-menu"><img class="Placeholder-icon" src="/Res/Bild/Icon/EInstellungen/keyboard_arrow_down_24dp_FFFFFF_FILL1_wght500_GRAD0_opsz24.svg" alt=""><p>Fps limit: <span id="fps-limit-id" data-fps-limit-label>vsync</span></p></button>
+                </div>
+                <div class="Einstellungen-fps-limit-display" id="Fps-limit-menu" role="group" aria-label="FPS-Limit auswählen">
+                    <button class="Placeholder-f-btn" type="button" data-fps-limit="0" aria-pressed="false"><p>VSync (Bildschirm)</p></button>
+                    <button class="Placeholder-f-btn" type="button" data-fps-limit="30" aria-pressed="false"><p>30 FPS</p></button>
+                    <button class="Placeholder-f-btn" type="button" data-fps-limit="60" aria-pressed="false"><p>60 FPS</p></button>
+                    <button class="Placeholder-f-btn" type="button" data-fps-limit="75" aria-pressed="false"><p>75 FPS</p></button>
+                    <button class="Placeholder-f-btn" type="button" data-fps-limit="120" aria-pressed="false"><p>120 FPS</p></button>
+                    <button class="Placeholder-f-btn" type="button" data-fps-limit="144" aria-pressed="false"><p>144 FPS</p></button>
+                    <button class="Placeholder-f-btn" type="button" data-fps-limit="165" aria-pressed="false"><p>165 FPS</p></button>
+                    <button class="Placeholder-f-btn" type="button" data-fps-limit="240" aria-pressed="false"><p>240 FPS</p></button>
                 </div>
                 <p>Material you</p>
                 <div class="Einstellungen-links">

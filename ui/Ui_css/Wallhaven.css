@@ -27,7 +27,9 @@
     font: inherit;
     font-size: 1rem;
     outline: none;
-    transition: all 0.18s ease;
+    transition-property: var(--ui-transition-props);
+    transition-duration: 0.18s;
+    transition-timing-function: ease;
 }
 
 .wallhaven-input:focus {
@@ -50,12 +52,16 @@
     font: inherit;
     font-size: 1rem;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition-property: var(--ui-transition-props);
+    transition-duration: 0.18s;
+    transition-timing-function: ease;
 }
 
 .wallhaven-button:hover {
     background-color: rgb(189 130 235 / 0.85);
-    transition: all 0s ease;
+    transition-property: var(--ui-transition-props);
+    transition-duration: 0s;
+    transition-timing-function: ease;
 }
 
 .wallhaven-filters {
@@ -113,13 +119,17 @@
     background-color: rgb(0 0 0 / 0.38);
     overflow: hidden;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition-property: var(--ui-transition-props);
+    transition-duration: 0.18s;
+    transition-timing-function: ease;
 }
 
 .wallhaven-card:hover {
     background-color: rgb(0 0 0 / 0.58);
     transform: translateY(-2px);
-    transition: all 0s ease;
+    transition-property: var(--ui-transition-props);
+    transition-duration: 0s;
+    transition-timing-function: ease;
 }
 
 .wallhaven-thumb {
@@ -161,7 +171,9 @@
     border-radius: 10px;
     background-color: rgb(0 0 0 / 0.45);
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition-property: var(--ui-transition-props);
+    transition-duration: 0.18s;
+    transition-timing-function: ease;
     border: 0;
     color: #ffffff;
     font: inherit;
@@ -197,7 +209,9 @@
 
 .wallhaven-page:hover {
     background-color: rgb(255 255 255 / 0.28);
-    transition: all 0s ease;
+    transition-property: var(--ui-transition-props);
+    transition-duration: 0s;
+    transition-timing-function: ease;
 }
 
 .wallhaven-page.active {

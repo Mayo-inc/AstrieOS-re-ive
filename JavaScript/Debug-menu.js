@@ -17,7 +17,7 @@ const DebugMenu = {
         'Benachrichtigen.js', 'Debug-menu.js', 'Einstellungen.js', 'Erfolgen.js', 'Gretter.js',
         'Hintergrund-tracking.js', 'Ladenoverlay.js', 'Nutzerkonto.js', 'Nutzerspeicher.js',
         'Nutzeruhr.js', 'Soundeffekt.js', 'toggle.js', 'ui.js', 'untertitlel_system.js',
-        'Update_hernterladen.js', 'Window_system.js', 'popup.js'
+        'Update_hernterladen.js', 'Window_system.js', 'popup.js', 'Render_kern.js', 'Osu.js', 'Mediaplayer.js'
     ].map((name) => `/JavaScript/${name}`),
 
     init() {
@@ -199,18 +199,18 @@ const DebugMenu = {
     _startPerformanceTracking() {
         this.frameSamples = [];
         this.delaySamples = [];
-        let previousFrame = performance.now();
-        const trackFrame = (now) => {
-            if (!this.enabled) return;
-            const interval = now - previousFrame;
+        // Läuft als Aufgabe im Render-Kern und hält ihn wach, damit die echte Bildrate messbar ist.
+        let previousFrame = 0;
+        RenderKern.run('debug-monitor', (now) => {
+            if (!this.enabled) return false;
+            const interval = previousFrame ? now - previousFrame : 0;
             previousFrame = now;
             if (interval > 0 && interval < 1000) {
                 this.frameSamples.push(interval);
-                this.frameSamples = this.frameSamples.slice(-80);
+                if (this.frameSamples.length > 80) this.frameSamples.shift();
             }
-            requestAnimationFrame(trackFrame);
-        };
-        requestAnimationFrame(trackFrame);
+            return true;
+        }, { priority: 100 });
 
         let previousTimer = performance.now();
         this.performanceTimer = setInterval(() => {
@@ -241,6 +241,27 @@ const DebugMenu = {
         if (delayRange) delayRange.textContent = `${delayMaximum.toFixed(1)} ms max`;
         this._paintChart(root.querySelector('[data-debug-frame-chart]'), this.frameSamples, 33);
         this._paintChart(root.querySelector('[data-debug-delay-chart]'), this.delaySamples, 50);
+        this._renderKern(root);
+    },
+
+    _renderKern(root) {
+        if (typeof RenderKern === 'undefined') return;
+        const kern = RenderKern.snapshot();
+        const active = kern.tasks.filter(task => task.active).length;
+        const share = kern.averageInterval ? kern.averageWork / kern.averageInterval * 100 : 0;
+        const rows = [
+            ['Status', kern.running ? `Aktiv · ${active} ${active === 1 ? 'Aufgabe' : 'Aufgaben'}` : 'Schläft'],
+            ['Qualität', window.RenderQualitaet
+                ? `${RenderQualitaet.describe()}${RenderQualitaet.downgrades ? ` · ${RenderQualitaet.downgrades}× gesenkt` : ''}`
+                : '—'],
+            ['Frame-Arbeit', `${kern.averageWork.toFixed(2)} ms Ø · ${share.toFixed(0)} % vom Frame`],
+            [`Lange Frames (> ${RenderKern.LONG_FRAME_MS} ms)`, String(kern.longFrames)],
+            ...kern.tasks.slice(0, 8).map(task => [
+                task.name,
+                `${task.cost.toFixed(2)} ms · ${task.active ? 'läuft' : 'ruht'}${task.background ? ' · Hintergrund' : ''}`
+            ])
+        ];
+        this._detailRows(root, 'kern', rows);
     },
 
     _paintChart(container, values, ceiling) {

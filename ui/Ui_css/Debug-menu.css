@@ -14,7 +14,7 @@
     padding: clamp(14px, 3vw, 36px);
     color: var(--debug-text);
     background: radial-gradient(ellipse at 10% 0%, rgb(130 104 255 / 20%), transparent 36%), rgb(10 12 20 / 88%);
-    backdrop-filter: blur(16px);
+    backdrop-filter: var(--ui-backdrop-override, blur(calc(16px * var(--ui-blur-scale, 1))));
     font: 14px/1.5 "Google-sans", system-ui, sans-serif;
     animation: Debug-overlay-in 180ms ease-out both;
 }
@@ -133,9 +133,12 @@
 .Debug-stat { min-height: 0; padding: 3px 6px; border: 0; border-radius: 2px; color: #fff; background: rgb(0 0 0 / 30%); }
 .Debug-stat-icon, .Debug-stat-label, .Debug-stat small { display: none; }
 .Debug-stat strong { margin: 0; font: 14px var(--debug-mono); }
-.Debug-overview-grid { position: absolute; inset: 74px 12px 200px; display: block; margin: 0; }
-.Debug-card { position: absolute; top: 0; left: 0; width: min(48vw, 620px); padding: 0; border: 0; border-radius: 0; background: transparent; }
-.Debug-card:nth-child(2) { right: 0; left: auto; width: min(43vw, 560px); }
+/* Links: Hardware, darunter Render-Kern · Rechts: Browser */
+.Debug-overview-grid { position: absolute; inset: 74px 12px 200px; display: grid; grid-template-columns: min(48vw, 620px) min(43vw, 560px); grid-template-rows: auto 1fr; justify-content: space-between; align-content: start; gap: 12px 20px; margin: 0; }
+.Debug-card { position: static; align-self: start; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.Debug-overview-grid > .Debug-card:nth-child(1) { grid-column: 1; grid-row: 1; }
+.Debug-overview-grid > .Debug-card:nth-child(2) { grid-column: 2; grid-row: 1 / span 2; }
+.Debug-overview-grid > .Debug-card:nth-child(3) { grid-column: 1; grid-row: 2; }
 .Debug-card-heading { margin-bottom: 4px; }
 .Debug-card-heading h3 { color: #fff; font: 10px var(--debug-mono); }
 .Debug-card-heading .Debug-eyebrow, .Debug-card-symbol { display: none; }
@@ -152,7 +155,7 @@
 .Debug-chart-bars span { min-width: 2px; flex: 1 1 2px; height: var(--bar-height, 20%); background: #70f329; box-shadow: 0 0 3px rgb(112 243 41 / 65%); }
 .Debug-chart-bars-alt span { background: #6bd9ff; box-shadow: 0 0 3px rgb(107 217 255 / 65%); }
 .Debug-chart-range { color: rgb(255 255 255 / 78%); font-size: 9px; }
-.Debug-panel[data-debug-panel="runtime"], .Debug-panel[data-debug-panel="mods"], .Debug-panel[data-debug-panel="scripts"] { inset: 14% 12% 14%; overflow: auto; padding: 20px; border: 1px solid rgb(255 255 255 / 26%); border-radius: 12px; color: var(--debug-text); background: rgb(12 15 24 / 76%); backdrop-filter: blur(8px); pointer-events: auto; }
+.Debug-panel[data-debug-panel="runtime"], .Debug-panel[data-debug-panel="mods"], .Debug-panel[data-debug-panel="scripts"] { inset: 14% 12% 14%; overflow: auto; padding: 20px; border: 1px solid rgb(255 255 255 / 26%); border-radius: 12px; color: var(--debug-text); background: rgb(12 15 24 / 76%); backdrop-filter: var(--ui-backdrop-override, blur(calc(8px * var(--ui-blur-scale, 1)))); pointer-events: auto; }
 .Debug-panel[data-debug-panel="runtime"] .Debug-runtime-item, .Debug-panel[data-debug-panel="mods"] .Debug-module { background: rgb(34 38 54 / 84%); }
 .Debug-panel[data-debug-panel="runtime"] .Debug-errors-card { background: rgb(28 32 48 / 92%); }
 .Debug-panel[data-debug-panel="scripts"] .Debug-code-layout { background: rgb(22 25 36 / 92%); }
@@ -160,9 +163,7 @@
 @media (max-width: 700px) {
     .Debug-hero { max-width: 40vw; }
     .Debug-hero h1 { font-size: 11px; }
-    .Debug-overview-grid { inset: 74px 7px 180px; }
-    .Debug-card { width: 54vw; }
-    .Debug-card:nth-child(2) { width: 42vw; }
+    .Debug-overview-grid { inset: 74px 7px 180px; grid-template-columns: 54vw 42vw; gap: 8px; }
     .Debug-detail-row { grid-template-columns: minmax(75px, auto) minmax(0, 1fr); gap: 5px; font-size: 8px; }
     .Debug-performance { right: 7px; left: 7px; grid-template-columns: 1fr 1fr; gap: 8px; }
     .Debug-panel[data-debug-panel="runtime"], .Debug-panel[data-debug-panel="mods"], .Debug-panel[data-debug-panel="scripts"] { inset: 12% 4% 12%; padding: 12px; }

@@ -19,16 +19,16 @@ const Mediaplayer = {
     audioContext: null,
     analyser: null,
     gainNode: null,
-    crossfadeFrame: 0,
     crossfadeGeneration: 0,
     crossfadeActive: false,
     crossfadeStartVolume: 0,
     crossfadeOutgoingStart: 0,
     backgroundVolumeFactor: 0,
-    backgroundFadeFrame: 0,
     backgroundFadeGeneration: 0,
     autoCrossfadeTriggered: false,
-    visualizerFrame: 0,
+    visualizerSizes: new WeakMap(),
+    visualizerResizeObserver: null,
+    fadeTaskIds: 0,
     visualizerConfig: null,
     visualizerState: { sens: 1, heights: new Map(), bins: new Map(), colors: null, colorFrame: 0, lastTime: 0 },
     VISUALIZER_DESKTOP_SIDES: {
@@ -1493,8 +1493,7 @@ const Mediaplayer = {
     setBackgroundDuck(hidden) {
         const destination = hidden ? 1 : 0;
         if (hidden) {
-            if (this.backgroundFadeFrame) cancelAnimationFrame(this.backgroundFadeFrame);
-            this.backgroundFadeFrame = 0;
+            RenderKern.stop('media-background-fade');
             this.backgroundFadeGeneration++;
             const previousTarget = this.effectiveTargetVolume();
             this.backgroundVolumeFactor = destination;
@@ -1517,9 +1516,8 @@ const Mediaplayer = {
         const generation = ++this.backgroundFadeGeneration;
         const started = performance.now();
         let previousTarget = this.effectiveTargetVolume();
-        if (this.backgroundFadeFrame) cancelAnimationFrame(this.backgroundFadeFrame);
         const render = now => {
-            if (generation !== this.backgroundFadeGeneration) return;
+            if (generation !== this.backgroundFadeGeneration) return false;
             const progress = Math.min(1, (now - started) / 350);
             const smooth = progress * progress * (3 - 2 * progress);
             this.backgroundVolumeFactor = start + (destination - start) * smooth;
@@ -1530,10 +1528,9 @@ const Mediaplayer = {
                 this.fadingPlayers.forEach(player => this.setAudioVolume(player, this.readAudioVolume(player) * factor));
             }
             previousTarget = nextTarget;
-            if (progress < 1) this.backgroundFadeFrame = requestAnimationFrame(render);
-            else this.backgroundFadeFrame = 0;
+            return progress < 1;
         };
-        this.backgroundFadeFrame = requestAnimationFrame(render);
+        RenderKern.run('media-background-fade', render, { priority: 20, background: true });
     },
 
     fadeAudio(audio, target, seconds) {
@@ -1544,24 +1541,26 @@ const Mediaplayer = {
         audio.volumeFadeToken = token;
         audio.volumeFadeActive = true;
         const tick = now => {
-            if (audio.volumeFadeToken !== token) return;
+            if (audio.volumeFadeToken !== token) return false;
             if (audio.paused) {
                 audio.volumeFadeActive = false;
-                return;
+                return false;
             }
             const progress = Math.min(1, (now - started) / (seconds * 1000));
             const smooth = progress * progress * (3 - 2 * progress);
             const destination = Math.max(0, Math.min(1, resolveTarget()));
             this.setAudioVolume(audio, start + (destination - start) * smooth);
-            if (progress < 1) requestAnimationFrame(tick);
-            else audio.volumeFadeActive = false;
+            if (progress < 1) return true;
+            audio.volumeFadeActive = false;
+            return false;
         };
         if (seconds <= 0) {
             this.setAudioVolume(audio, resolveTarget());
             audio.volumeFadeActive = false;
             return;
         }
-        requestAnimationFrame(tick);
+        if (!audio.renderFadeId) audio.renderFadeId = ++this.fadeTaskIds;
+        RenderKern.run(`fade:${audio.renderFadeId}`, tick, { priority: 20, background: true });
     },
 
     fadePreviousAudio() {
@@ -1633,14 +1632,13 @@ const Mediaplayer = {
         const render = now => {
             if (generation !== this.crossfadeGeneration || this.audio.paused) {
                 this.crossfadeActive = false;
-                return;
+                return false;
             }
             if (previous.paused) {
-                this.crossfadeFrame = 0;
                 this.crossfadeActive = false;
                 this.setAudioVolume(this.audio, this.effectiveTargetVolume());
                 this.stopFadeOutPlayer(previous);
-                return;
+                return false;
             }
             const progress = Math.min(1, (now - started) / (seconds * 1000));
             // Equal-Power-Kurve mit weichem Ein- und Auslauf.
@@ -1648,21 +1646,19 @@ const Mediaplayer = {
             const angle = eased * Math.PI / 2;
             this.setAudioVolume(previous, this.crossfadeOutgoingStart * (this.effectiveTargetVolume() / this.crossfadeStartVolume) * Math.cos(angle));
             this.setAudioVolume(this.audio, this.effectiveTargetVolume() * Math.sin(angle));
-            if (progress < 1) this.crossfadeFrame = requestAnimationFrame(render);
-            else {
-                this.crossfadeFrame = 0;
-                this.crossfadeActive = false;
-                this.setAudioVolume(this.audio, this.effectiveTargetVolume());
-                this.stopFadeOutPlayer(previous);
-            }
+            if (progress < 1) return true;
+            this.crossfadeActive = false;
+            this.setAudioVolume(this.audio, this.effectiveTargetVolume());
+            this.stopFadeOutPlayer(previous);
+            return false;
         };
-        this.crossfadeFrame = requestAnimationFrame(render);
+        // Im Hintergrund weiterlaufen lassen, sonst bleibt ein Crossfade im versteckten Tab hängen.
+        RenderKern.run('media-crossfade', render, { priority: 20, background: true });
     },
 
     cancelCrossfade() {
         this.crossfadeGeneration++;
-        if (this.crossfadeFrame) cancelAnimationFrame(this.crossfadeFrame);
-        this.crossfadeFrame = 0;
+        RenderKern.stop('media-crossfade');
         this.crossfadeActive = false;
     },
 
@@ -1938,9 +1934,8 @@ const Mediaplayer = {
         if (select) select.value = placement;
         if (enabled) {
             this.ensureAudioGraph().then(() => this.drawVisualizer()).catch(error => console.warn('[Mediaplayer] Visualizer wartet auf Wiedergabe:', error));
-        } else if (this.visualizerFrame) {
-            cancelAnimationFrame(this.visualizerFrame);
-            this.visualizerFrame = 0;
+        } else {
+            RenderKern.stop('visualizer');
             this.visualizerState.heights = new Map();
             document.querySelectorAll('[data-visualizer-player] canvas, [data-visualizer-desktop] canvas').forEach(canvas => {
                 canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
@@ -2024,23 +2019,26 @@ const Mediaplayer = {
     drawVisualizer() {
         if (!this.visualizerConfig) this.loadVisualizerConfig();
         if (!this.visualizerConfig.enabled || !this.analyser) return;
-        if (this.visualizerFrame) return;
+        if (RenderKern.isActive('visualizer')) return;
         const state = this.visualizerState;
         let spectrum = null;
         const render = time => {
-            this.visualizerFrame = 0;
             const config = this.visualizerConfig;
-            if (!config.enabled) return;
+            if (!config.enabled) return false;
             const canvases = [...document.querySelectorAll('[data-visualizer-player]:not([hidden]) canvas, [data-visualizer-desktop]:not([hidden]) canvas:not([hidden])')]
-                .filter(canvas => canvas.clientWidth && canvas.clientHeight);
-            if (!canvases.length) return;
+                .filter(canvas => {
+                    const size = this.visualizerCanvasSize(canvas);
+                    return size.width && size.height;
+                });
+            if (!canvases.length) return false;
 
             const dpr = window.devicePixelRatio || 1;
             const gap = Math.max(1, Math.round(2 * dpr));
             const layouts = canvases.map(canvas => {
                 // Canvas an die echte Anzeigegröße anpassen, damit die Bars scharf sind und die Fläche füllen.
-                const width = Math.round(canvas.clientWidth * dpr);
-                const height = Math.round(canvas.clientHeight * dpr);
+                const size = this.visualizerCanvasSize(canvas);
+                const width = Math.round(size.width * dpr);
+                const height = Math.round(size.height * dpr);
                 if (canvas.width !== width || canvas.height !== height) {
                     canvas.width = width;
                     canvas.height = height;
@@ -2049,9 +2047,10 @@ const Mediaplayer = {
                 const vertical = side === 'left' || side === 'right';
                 const length = vertical ? height : width;
                 const thickness = vertical ? width : height;
+                const maxBars = window.RenderQualitaet ? RenderQualitaet.profile().visualizerMaxBars : 256;
                 const count = config.autoFill
-                    ? Math.max(12, Math.min(256, Math.floor((length + gap) / (Math.round(7 * dpr) + gap))))
-                    : 48;
+                    ? Math.max(12, Math.min(maxBars, Math.floor((length + gap) / (Math.round(7 * dpr) + gap))))
+                    : Math.min(48, maxBars);
                 return { canvas, side, width, height, length, thickness, count, barWidth: Math.max(1, (length - gap * (count - 1)) / count) };
             });
 
@@ -2151,11 +2150,31 @@ const Mediaplayer = {
 
             if (stopping) {
                 state.lastTime = 0;
-                return;
+                return false;
             }
-            this.visualizerFrame = requestAnimationFrame(render);
+            return true;
         };
-        this.visualizerFrame = requestAnimationFrame(render);
+        RenderKern.run('visualizer', render, { priority: 60 });
+    },
+
+    // Canvas-Größe über ResizeObserver statt clientWidth pro Frame (vermeidet erzwungenes Layout).
+    visualizerCanvasSize(canvas) {
+        let size = this.visualizerSizes.get(canvas);
+        if (size && this.visualizerResizeObserver) return size;
+        size = { width: canvas.clientWidth, height: canvas.clientHeight };
+        this.visualizerSizes.set(canvas, size);
+        if (typeof ResizeObserver !== 'undefined') {
+            if (!this.visualizerResizeObserver) {
+                this.visualizerResizeObserver = new ResizeObserver(entries => entries.forEach(entry => {
+                    const box = entry.contentBoxSize?.[0];
+                    this.visualizerSizes.set(entry.target, box
+                        ? { width: box.inlineSize, height: box.blockSize }
+                        : { width: entry.contentRect.width, height: entry.contentRect.height });
+                }));
+            }
+            this.visualizerResizeObserver.observe(canvas);
+        }
+        return size;
     },
 
     setVisualizerBand(band, value) {

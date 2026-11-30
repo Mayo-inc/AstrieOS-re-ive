@@ -231,16 +231,22 @@ const WindowManager = {
         this._interaction = {
             id: win.id, type, pointerId: event.pointerId,
             startX: event.clientX, startY: event.clientY,
-            pos: { ...win.pos }, size: { ...win.size }
+            lastX: event.clientX, lastY: event.clientY,
+            pos: { ...win.pos }, size: { ...win.size },
+            translated: false
         };
         document.body.classList.add('Window-interacting');
+        win.outline.classList.add('is-dragging');
+        win.content.classList.add('is-dragging');
+        // Hintergrund-Parallax anhalten: sonst muss jede Blur-Fläche pro Frame neu berechnet werden.
+        window.BackgroundTracking?.setFrozen(true);
         event.preventDefault();
     },
 
     _installGlobalListeners() {
         if (this._listenersInstalled) return;
         this._listenersInstalled = true;
-        document.addEventListener('pointermove', event => this._updateInteraction(event));
+        document.addEventListener('pointermove', event => this._updateInteraction(event), { passive: true });
         document.addEventListener('pointerup', event => this._finishInteraction(event));
         document.addEventListener('pointercancel', event => this._finishInteraction(event));
         window.addEventListener('resize', () => this._fitAllWindows());
@@ -254,19 +260,34 @@ const WindowManager = {
         });
     },
 
+    // Pointer-Events kommen oft schneller als die Bildwiederholrate: nur merken, einmal pro Frame anwenden.
     _updateInteraction(event) {
         const action = this._interaction;
         if (!action || action.pointerId !== event.pointerId) return;
+        action.lastX = event.clientX;
+        action.lastY = event.clientY;
+        RenderKern.once('window-interaction', () => this._applyInteraction());
+    },
+
+    _applyInteraction() {
+        const action = this._interaction;
+        if (!action) return;
         const win = this.windows[action.id];
         if (!win) return this._stopInteraction();
-        const dx = event.clientX - action.startX;
-        const dy = event.clientY - action.startY;
+        const dx = action.lastX - action.startX;
+        const dy = action.lastY - action.startY;
         const bounds = this._availableBounds();
         if (action.type === 'move') {
-            this._setGeometry(win, {
+            // Verschieben über die CSS-Eigenschaft „translate“: kein Layout, nur Compositing.
+            // (transform bleibt frei für die Öffnen-/Minimieren-Animation.)
+            win.pos = {
                 x: this._clamp(action.pos.x + dx, this.edgePadding - win.size.w + 96, bounds.width - 96),
                 y: this._clamp(action.pos.y + dy, 0, bounds.height - win.headerHeight)
-            }, win.size);
+            };
+            const offset = `${win.pos.x - action.pos.x}px ${win.pos.y - action.pos.y}px`;
+            win.outline.style.translate = offset;
+            win.content.style.translate = offset;
+            action.translated = true;
             return;
         }
         const minWidth = Math.min(this.minWidth, bounds.width);
@@ -284,11 +305,25 @@ const WindowManager = {
     },
 
     _stopInteraction() {
+        const action = this._interaction;
+        // Letzte Bewegung noch anwenden, bevor die Position fest übernommen wird.
+        if (action) RenderKern.flush('window-interaction');
         this._interaction = null;
         document.body.classList.remove('Window-interacting');
+        const win = action && this.windows[action.id];
+        if (win) {
+            // Endposition fest übernehmen und die Verschiebung im selben Schritt entfernen (kein Flackern).
+            if (action.translated) this._setGeometry(win, win.pos, win.size);
+            win.outline.style.translate = '';
+            win.content.style.translate = '';
+            win.outline.classList.remove('is-dragging');
+            win.content.classList.remove('is-dragging');
+        }
+        if (action) window.BackgroundTracking?.setFrozen(false);
     },
 
     _fitAllWindows() {
+        if (this._interaction) this._stopInteraction();
         Object.values(this.windows).forEach(win => {
             if (win.state === 'maximized') return this._setMaximizedGeometry(win);
             const bounds = this._availableBounds();

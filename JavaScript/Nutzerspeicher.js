@@ -200,9 +200,29 @@ const Nutzerspeicher = {
         }
     },
 
+    // Schneller Lesezugriff für Stellen, die oft laufen (z. B. pro Frame):
+    // nur neu parsen, wenn sich der gespeicherte Text geändert hat.
+    _settingsCache: { raw: undefined, data: {} },
+
+    _cachedSettings() {
+        let raw = null;
+        try { raw = localStorage.getItem(this.STORAGE_KEY); } catch {}
+        if (raw !== this._settingsCache.raw) {
+            let data = {};
+            try { data = raw ? JSON.parse(raw) : {}; } catch (error) {
+                console.error('[Nutzerspeicher] Fehler beim Laden:', error);
+            }
+            this._settingsCache = { raw, data };
+        }
+        return this._settingsCache.data;
+    },
+
     getSetting(key, fallback = null) {
-        const settings = this.laden();
-        return Object.prototype.hasOwnProperty.call(settings, key) ? settings[key] : fallback;
+        const settings = this._cachedSettings();
+        if (!Object.prototype.hasOwnProperty.call(settings, key)) return fallback;
+        const value = settings[key];
+        // Objekte kopieren, damit Aufrufer den Cache nicht versehentlich verändern.
+        return value && typeof value === 'object' ? structuredClone(value) : value;
     },
 
     setSetting(key, value) {
