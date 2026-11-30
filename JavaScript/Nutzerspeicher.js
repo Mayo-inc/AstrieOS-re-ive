@@ -22,6 +22,10 @@ const Nutzerspeicher = {
         this._attachMaterialYouPaletteControls();
         this._attachMaterialYouLiveControls();
         this._attachDeleteAllDataControl();
+        // Bei „Cover-Art“ als Farbquelle neu synchronisieren, sobald der Mediaplayer das Cover wechselt.
+        window.addEventListener('astrie-cover-art', () => {
+            if (this.laden().materialYouSource === 'cover') this.syncMaterialYou();
+        });
         document.addEventListener('settings-template-ready', () => {
             this._attachMaterialYouPaletteControls();
             this._attachMaterialYouLiveControls();
@@ -240,6 +244,14 @@ const Nutzerspeicher = {
         return settings.materialYouEnabled;
     },
 
+    setMaterialYouSource(source) {
+        const settings = this.laden();
+        settings.materialYouSource = source === 'cover' ? 'cover' : 'wallpaper';
+        this.speichern(settings);
+        this.syncMaterialYou();
+        return settings.materialYouSource;
+    },
+
     setMaterialYouPalette(name) {
         const settings = this.laden();
         settings.materialYouPaletteName = name;
@@ -396,9 +408,21 @@ const Nutzerspeicher = {
         applyPalette(generatedPalette);
         this._renderMaterialYouPaletteControls();
 
+        // Farbquelle: Hintergrund (Standard) oder Cover-Art des aktuellen Songs.
+        // Ohne Cover (z. B. kein Song geladen) wird auf den Hintergrund zurückgefallen.
+        const coverUrl = settings.materialYouSource === 'cover' && typeof Mediaplayer !== 'undefined'
+            ? Mediaplayer.coverArtUrl || ''
+            : '';
+        const useCover = Boolean(coverUrl);
         const background = this.hintergrundLaden();
-        const isVideo = background.type === 'video';
-        const media = document.querySelector(isVideo ? '.Desktop-video-wallpaper' : '.Desktop-wallpaper');
+        const isVideo = !useCover && background.type === 'video';
+        let media;
+        if (useCover) {
+            media = new Image();
+            media.src = coverUrl;
+        } else {
+            media = document.querySelector(isVideo ? '.Desktop-video-wallpaper' : '.Desktop-wallpaper');
+        }
         if (!media) return;
 
         let frameReadFailed = false;
@@ -447,7 +471,7 @@ const Nutzerspeicher = {
             media.addEventListener('load', sampleFrame, { once: true });
         }
 
-        const isLiveWallpaper = isVideo || background.type === 'live';
+        const isLiveWallpaper = !useCover && (isVideo || background.type === 'live');
         if (isLiveWallpaper && settings.materialYouLiveEnabled) {
             const configuredInterval = Number(settings.materialYouLiveInterval);
             const interval = Number.isFinite(configuredInterval)

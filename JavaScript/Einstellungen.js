@@ -309,6 +309,24 @@ const EinstellungenHintergrund = {
     },
 
     _attachMaterialYouControls() {
+        const sourceButton = document.getElementById('Materialyou-source-toggle');
+        if (sourceButton && !sourceButton.dataset.bound) {
+            sourceButton.dataset.bound = 'true';
+            const renderSource = () => {
+                if (typeof Nutzerspeicher === 'undefined') return;
+                const cover = Nutzerspeicher.laden().materialYouSource === 'cover';
+                const label = document.getElementById('Materialyou-color');
+                if (label) label.textContent = cover ? 'Cover-Art' : 'Hintergrund';
+                sourceButton.setAttribute('aria-pressed', String(cover));
+            };
+            sourceButton.addEventListener('click', () => {
+                if (typeof Nutzerspeicher === 'undefined') return;
+                const cover = Nutzerspeicher.laden().materialYouSource === 'cover';
+                Nutzerspeicher.setMaterialYouSource(cover ? 'wallpaper' : 'cover');
+                renderSource();
+            });
+            renderSource();
+        }
         const button = document.getElementById('Materialyou-toggle');
         if (!button || button.dataset.bound) return;
         button.dataset.bound = 'true';

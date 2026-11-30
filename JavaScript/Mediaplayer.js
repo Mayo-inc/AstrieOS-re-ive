@@ -38,7 +38,7 @@ const Mediaplayer = {
         'left-right': ['left', 'right']
     },
     titleResizeObserver: null,
-    gameplayFrame: 0,
+    coverArtUrl: '',
     gameplayHandled: new Set(),
     gameplayElements: new Map(),
     gameplaySliderPaths: new Map(),
@@ -632,6 +632,9 @@ const Mediaplayer = {
             document.querySelector('.cover-overlay')?.prepend(video);
             this.syncCoverPlayback(!this.audio.paused);
         } else if (track.type === 'osu') this.applyBeatmap(track);
+        // Für Material You („Farbe synchronisieren: Cover-Art“).
+        this.coverArtUrl = cover ? this.assetUrl(track, cover) : '';
+        window.dispatchEvent(new CustomEvent('astrie-cover-art', { detail: { url: this.coverArtUrl } }));
     },
 
     // Friert das aktuelle Cover (Bild + evtl. Video) als Ebene ein, damit es über dem neuen ausblenden kann.
