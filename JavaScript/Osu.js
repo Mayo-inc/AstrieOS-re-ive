@@ -24,7 +24,16 @@ const Osu = {
         flashDefault: 40,       // Blitzlicht-Stärke in %, bei der flashStrong/flashWeak gelten
         flashWarnAbove: 75,     // darüber fragt ein Sicherheits-Popup nach
         // Fontänen-Stile; pro Kiai wird zufällig einer gewählt (nie zweimal hintereinander derselbe).
-        styles: ['wellen', 'gerade', 'gerade-wellen']
+        //   wellen        Strahl schwenkt hin und her
+        //   gerade        enge, gerade Säule nach oben
+        //   gerade-wellen gerade nach oben, jeder Stern schlängelt sich seitlich
+        //   feuerwerk     Raketen steigen auf und zerplatzen oben zu Sternenringen
+        //   gerade-drehen gerade Säule, die langsam nach links oder rechts dreht
+        //   wand          die Bildschirmränder platzen auf, Trümmer-Sterne fliegen nach innen
+        //   takt          Fächer-Salven genau auf den Beat
+        styles: ['wellen', 'gerade', 'gerade-wellen', 'feuerwerk', 'gerade-drehen', 'wand', 'takt'],
+        salvos: 4,              // „takt“: eine Fontäne verteilt sich auf so viele Beat-Salven
+        salvoFallback: 0.6      // „takt“: Salve spätestens nach so vielen Sekunden, falls kein Beat kommt
     },
     _kiaiStarRange: null,
     _kiaiFlash: null,
@@ -36,7 +45,7 @@ const Osu = {
     _timelines: new WeakMap(),
     _loop: null,
     state: { trackId: null, nextEvent: 0, lastTime: 0, kiai: false, lastBeat: null },
-    fx: { canvas: null, context: null, particles: [], spawners: [], flash: 0, flashColor: '255, 255, 255', star: null },
+    fx: { canvas: null, context: null, particles: [], spawners: [], flash: 0, edges: { left: 0, right: 0 }, turn: 1, flashColor: '255, 255, 255', star: null },
 
     // ------------------------------------------------------------------ Optionen
 
@@ -867,6 +876,7 @@ const Osu = {
         const first = this.state.lastBeat === null;
         this.state.lastBeat = beat;
         if (first) return;
+        this._beatSalvo();
         const meter = point.meter || 4;
         const inBar = ((beat % meter) + meter) % meter;
         this._flash(inBar === 0 ? this.KIAI.flashStrong : this.KIAI.flashWeak);
@@ -886,6 +896,8 @@ const Osu = {
     _kiaiStart() {
         const styles = this.KIAI.styles.filter(style => style !== this.fx.style);
         this.fx.style = styles[Math.floor(Math.random() * styles.length)];
+        // „gerade-drehen“: pro Kiai zufällig links- oder rechtsherum.
+        this.fx.turn = Math.random() < 0.5 ? -1 : 1;
         this.state.kiaiNatural = true;
         this._announce('start', { fountains: this.effect('starFountains') });
         this.fx.flashColor = this._flashColor();
@@ -949,14 +961,48 @@ const Osu = {
         const configured = Math.round((min + Math.random() * (max - min)) * strength);
         const count = Math.round(configured * quality * (reduced ? 0.25 : 1));
         if (count <= 0) return;
-        this.fx.spawners.push({
-            side, strength, carry: 0, elapsed: 0,
-            style: this.fx.style || 'wellen',
+        const style = this.fx.style || 'wellen';
+        const spawner = {
+            side, strength, seconds, style, carry: 0, elapsed: 0,
+            turn: this.fx.turn || 1,
             remaining: count,
-            rate: count / seconds
-        });
-        this._announce('fountain', { count, configured, style: this.fx.style || 'wellen' });
+            // „wand“ platzt fast auf einmal auf, alles andere strömt über die Dauer.
+            rate: count / (style === 'wand' ? 0.28 : seconds)
+        };
+        if (style === 'takt') {
+            spawner.rate = 0;
+            spawner.salvoSize = Math.max(1, Math.ceil(count / this.KIAI.salvos));
+            spawner.pending = spawner.salvoSize; // erste Salve sofort
+            spawner.sinceSalvo = 0;
+        }
+        if (style === 'wand' && this.effect('kiaiFlash') && !reduced) {
+            // Kurzes Aufglühen am aufplatzenden Rand (folgt dem Blitzlicht-Regler).
+            const glow = 0.5 * strength * this.kiaiFlash() / this.KIAI.flashDefault;
+            this.fx.edges[side] = Math.min(0.8, Math.max(this.fx.edges[side], glow));
+        }
+        this.fx.spawners.push(spawner);
+        this._announce('fountain', { count, configured, style });
         this._startFx();
+    },
+
+    // „takt“: auf jedem Beat feuert jede laufende Fontäne die nächste Salve.
+    _beatSalvo() {
+        this.fx.spawners.forEach(spawner => {
+            if (spawner.style !== 'takt') return;
+            spawner.pending += spawner.salvoSize;
+            spawner.sinceSalvo = 0;
+        });
+    },
+
+    // Erzeugt die nächsten Sterne eines Spawners und gibt zurück, wie viele Sterne verbraucht wurden.
+    _emit(spawner, out, width, height, dpr) {
+        if (spawner.style === 'feuerwerk') {
+            const payload = Math.max(1, Math.min(spawner.remaining, Math.round(8 + Math.random() * 10)));
+            out.push(this._spawnRocket(spawner, payload, width, height, dpr));
+            return payload;
+        }
+        out.push(this._spawnStar(spawner, width, height, dpr));
+        return 1;
     },
 
     _spawnStar(spawner, width, height, dpr) {
@@ -967,7 +1013,39 @@ const Osu = {
         let speed;
         let x = left ? width * 0.03 : width * 0.97;
         let wobble = null;
-        if (spawner.style === 'gerade' || spawner.style === 'gerade-wellen') {
+        let extra = null;
+        if (spawner.style === 'wand') {
+            // Trümmer platzen über die ganze Randhöhe nach innen und fallen dann herunter.
+            const y = height * (0.12 + Math.random() * 0.82);
+            return {
+                x: left ? -6 * dpr : width + 6 * dpr,
+                y,
+                vx: inward * width * (0.22 + Math.random() * 0.38) * power,
+                vy: -height * (0.15 + Math.random() * 0.55) * power,
+                rotation: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 22,
+                size: (10 + Math.random() * 30) * dpr,
+                life: 1.4 + Math.random() * 0.8,
+                age: 0,
+                drag: 0.9,
+                wobble: null
+            };
+        }
+        if (spawner.style === 'takt') {
+            // Fächer: die Sterne einer Salve verteilen sich gleichmäßig von senkrecht bis schräg zur Mitte.
+            const n = spawner.salvoCount || 1;
+            const t = n > 1 ? (spawner.salvoIndex || 0) / (n - 1) : 0.5;
+            angle = -Math.PI / 2 + inward * (0.04 + t * 0.78) + (Math.random() - 0.5) * 0.03;
+            speed = height * (1.15 + Math.random() * 0.2) * power;
+            extra = { size: (16 + Math.random() * 12) * dpr };
+        } else if (spawner.style === 'gerade-drehen') {
+            // Gerade Säule, die über die Fontänen-Dauer von einer Seite zur anderen dreht.
+            x = left ? width * 0.06 : width * 0.94;
+            const progress = Math.min(1, spawner.elapsed / spawner.seconds);
+            angle = -Math.PI / 2 + spawner.turn * (progress * 2 - 1) * 0.42 + (Math.random() - 0.5) * 0.03;
+            speed = height * (1.1 + Math.random() * 0.3) * power;
+            extra = { spin: spawner.turn * (7 + Math.random() * 5) };
+        } else if (spawner.style === 'gerade' || spawner.style === 'gerade-wellen') {
             x = left ? width * 0.06 : width * 0.94;
             angle = -Math.PI / 2 + inward * 0.03 + (Math.random() - 0.5) * 0.04;
             speed = height * (1.1 + Math.random() * 0.3) * power;
@@ -995,8 +1073,55 @@ const Osu = {
             size: (14 + Math.random() * 18) * dpr,
             life: 1.3 + Math.random() * 0.6,
             age: 0,
-            wobble
+            wobble,
+            ...extra
         };
+    },
+
+    // „feuerwerk“: eine Rakete steigt auf und zerplatzt am höchsten Punkt in `payload` Sterne.
+    _spawnRocket(spawner, payload, width, height, dpr) {
+        const left = spawner.side === 'left';
+        const inward = left ? 1 : -1;
+        const rise = height * (0.4 + Math.random() * 0.32) * (0.8 + 0.2 * spawner.strength);
+        const speed = Math.sqrt(2 * height * 1.25 * rise); // gleiche Schwerkraft wie in _renderFx
+        const angle = -Math.PI / 2 + inward * (0.04 + Math.random() * 0.16);
+        return {
+            x: left ? width * (0.04 + Math.random() * 0.22) : width * (0.96 - Math.random() * 0.22),
+            y: height + 12 * dpr,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            rotation: 0,
+            spin: 0,
+            size: 12 * dpr,
+            life: 4,
+            age: 0,
+            wobble: null,
+            rocket: payload
+        };
+    },
+
+    _explode(rocket, out, height, dpr) {
+        const n = rocket.rocket;
+        const ring = height * (0.3 + Math.random() * 0.14);
+        const offset = Math.random() * Math.PI * 2;
+        for (let i = 0; i < n; i++) {
+            const a = offset + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+            const speed = ring * (0.85 + Math.random() * 0.3);
+            out.push({
+                x: rocket.x,
+                y: rocket.y,
+                vx: Math.cos(a) * speed + rocket.vx * 0.15,
+                vy: Math.sin(a) * speed + rocket.vy * 0.15,
+                rotation: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 10,
+                size: (10 + Math.random() * 12) * dpr,
+                life: 0.9 + Math.random() * 0.5,
+                age: 0,
+                gravity: 0.3,
+                drag: 1.8,
+                wobble: null
+            });
+        }
     },
 
     _ensureLayer() {
@@ -1034,17 +1159,30 @@ const Osu = {
         }
         const gravity = height * 1.25;
 
-        // Neue Sterne aus den unteren Ecken schießen – je nach Kiai-Stil:
-        //   wellen:        der Strahl schwenkt hin und her (Wellenform)
-        //   gerade:        enge, gerade Säule nach oben
-        //   gerade-wellen: gerade nach oben, jeder Stern schlängelt sich seitlich
+        // Neue Sterne je nach Kiai-Stil erzeugen (siehe KIAI.styles).
         fx.spawners = fx.spawners.filter(spawner => {
             spawner.elapsed += delta;
+            if (spawner.style === 'takt') {
+                spawner.sinceSalvo += delta;
+                if (spawner.sinceSalvo > this.KIAI.salvoFallback) {
+                    spawner.pending += spawner.salvoSize;
+                    spawner.sinceSalvo = 0;
+                }
+                const n = Math.min(spawner.pending, spawner.remaining);
+                spawner.salvoCount = n;
+                for (let i = 0; i < n; i++) {
+                    spawner.salvoIndex = i;
+                    fx.particles.push(this._spawnStar(spawner, width, height, dpr));
+                }
+                spawner.remaining -= n;
+                spawner.pending = 0;
+                return spawner.remaining > 0;
+            }
             spawner.carry += spawner.rate * delta;
             while (spawner.carry >= 1 && spawner.remaining > 0) {
-                spawner.carry -= 1;
-                spawner.remaining -= 1;
-                fx.particles.push(this._spawnStar(spawner, width, height, dpr));
+                const used = this._emit(spawner, fx.particles, width, height, dpr);
+                spawner.carry -= used;
+                spawner.remaining -= used;
             }
             return spawner.remaining > 0;
         });
@@ -1058,13 +1196,40 @@ const Osu = {
             context.fillRect(0, 0, width, height);
             fx.flash *= Math.exp(-delta * 9);
         } else fx.flash = 0;
+        // „wand“: Rand glüht kurz auf, wo er aufplatzt.
+        for (const side of ['left', 'right']) {
+            const value = fx.edges[side];
+            if (value <= 0.002) {
+                fx.edges[side] = 0;
+                continue;
+            }
+            const reach = width * 0.18;
+            const from = side === 'left' ? 0 : width;
+            const edge = context.createLinearGradient(from, 0, side === 'left' ? reach : width - reach, 0);
+            edge.addColorStop(0, `rgba(${fx.flashColor}, ${value})`);
+            edge.addColorStop(1, `rgba(${fx.flashColor}, 0)`);
+            context.fillStyle = edge;
+            context.fillRect(side === 'left' ? 0 : width - reach, 0, reach, height);
+            fx.edges[side] *= Math.exp(-delta * 6);
+        }
 
         context.globalCompositeOperation = 'lighter';
         const star = fx.star?.complete && fx.star.naturalWidth ? fx.star : null;
+        const born = [];
         fx.particles = fx.particles.filter(particle => {
             particle.age += delta;
             if (particle.age >= particle.life) return false;
-            particle.vy += gravity * delta;
+            particle.vy += gravity * (particle.gravity ?? 1) * delta;
+            if (particle.drag) {
+                const keep = Math.exp(-particle.drag * delta);
+                particle.vx *= keep;
+                particle.vy *= keep;
+            }
+            if (particle.rocket && particle.vy > -height * 0.06) {
+                // Höchster Punkt erreicht: zerplatzen.
+                this._explode(particle, born, height, dpr);
+                return false;
+            }
             particle.x += particle.vx * delta;
             particle.y += particle.vy * delta;
             particle.rotation += particle.spin * delta;
@@ -1073,6 +1238,17 @@ const Osu = {
                 ? Math.sin(particle.age * particle.wobble.frequency + particle.wobble.phase) * particle.wobble.amplitude * Math.min(1, particle.age * 3)
                 : 0;
             const fade = Math.min(1, particle.age / 0.12) * Math.min(1, (particle.life - particle.age) / 0.45);
+            if (particle.rocket) {
+                // Leuchtschweif hinter der Rakete.
+                context.globalAlpha = 0.55 * fade;
+                context.strokeStyle = `rgb(${fx.flashColor})`;
+                context.lineWidth = 2.5 * dpr;
+                context.lineCap = 'round';
+                context.beginPath();
+                context.moveTo(particle.x - particle.vx * 0.07, particle.y - particle.vy * 0.07);
+                context.lineTo(particle.x, particle.y);
+                context.stroke();
+            }
             context.globalAlpha = fade;
             context.save();
             context.translate(particle.x + wobble, particle.y);
@@ -1085,10 +1261,11 @@ const Osu = {
             context.restore();
             return particle.y < height + 60 * dpr;
         });
+        if (born.length) fx.particles.push(...born);
         context.globalAlpha = 1;
         context.globalCompositeOperation = 'source-over';
 
-        if (fx.particles.length || fx.spawners.length || fx.flash > 0) return true;
+        if (fx.particles.length || fx.spawners.length || fx.flash > 0 || fx.edges.left > 0 || fx.edges.right > 0) return true;
         context.clearRect(0, 0, width, height);
         return false;
     }

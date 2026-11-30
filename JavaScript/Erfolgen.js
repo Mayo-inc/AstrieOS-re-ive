@@ -66,9 +66,9 @@ const achievementDefinitions = [
         progress: data => ({ current: data.kiaiCompleted, target: 1 })
     },
     {
-        id: 'kiai_styles', title: 'Fontänen-Sammler', description: 'Sieh alle drei Fontänen-Stile: Wellen, Geradeaus und Geradeaus mit Wellen.',
-        category: 'osu!', isUnlocked: data => data.kiaiStyles.length >= 3,
-        progress: data => ({ current: data.kiaiStyles.length, target: 3 })
+        id: 'kiai_styles', title: 'Fontänen-Sammler', description: 'Sieh alle sieben Kiai-Stile: Wellen, Geradeaus, Geradeaus mit Wellen, Feuerwerk, Drehende Säule, Wand-Explosion und Taktsalven.',
+        category: 'osu!', isUnlocked: data => data.kiaiStyles.length >= 7,
+        progress: data => ({ current: Math.min(7, data.kiaiStyles.length), target: 7 })
     },
     {
         id: 'kiai_stars', title: 'Sternenhimmel', description: 'Lass insgesamt 10.000 Sterne aus Kiai-Fontänen steigen.',
