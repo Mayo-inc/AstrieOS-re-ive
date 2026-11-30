@@ -1,5 +1,12 @@
 const Nutzerspeicher = {
     STORAGE_KEY: 'astrieos_user_settings',
+    // Einzige Quelle für Lautstärke-Standardwerte (Einstellungen, Mediaplayer, Fenster-Player, Soundeffekte).
+    AUDIO_DEFAULTS: {
+        musicVolume: 60,    // Gesamtlautstärke
+        inactiveVolume: 42, // Gesamtlautstärke (Fenster inaktiv)
+        effectVolume: 28,   // Sound effekt
+        playerVolume: 12    // Musik (Mediaplayer)
+    },
     ACCOUNTS_KEY: 'astrieos_user_accounts',
     ACTIVE_ACCOUNT_KEY: 'astrieos_active_account',
     WALLPAPERS_KEY: 'astrieos_wallpapers',
@@ -220,6 +227,13 @@ const Nutzerspeicher = {
             this._settingsCache = { raw, data };
         }
         return this._settingsCache.data;
+    },
+
+    // Lautstärke-Einstellung in Prozent (0–100), mit dem gemeinsamen Standardwert.
+    audioSetting(key) {
+        const fallback = this.AUDIO_DEFAULTS[key] ?? 0;
+        const value = Number(this.getSetting(key, fallback));
+        return Math.max(0, Math.min(100, Number.isFinite(value) ? value : fallback));
     },
 
     getSetting(key, fallback = null) {

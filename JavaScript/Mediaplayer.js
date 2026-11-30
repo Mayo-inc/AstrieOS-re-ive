@@ -227,9 +227,10 @@ const Mediaplayer = {
             this.renderPlayButton(true);
             this.syncCoverPlayback(true);
             this.startGameplayLoop();
-            if (Nutzerspeicher.getSetting('visualizerEnabled', false)) {
-                this.ensureAudioGraph().then(() => this.drawVisualizer()).catch(error => console.warn('[Mediaplayer] Visualizer nicht verfügbar:', error));
-            }
+            // Immer über Web Audio laufen (auch ohne Visualizer), damit z. B. der Popup-Dämpfer greift.
+            this.ensureAudioGraph()
+                .then(() => { if (Nutzerspeicher.getSetting('visualizerEnabled', false)) this.drawVisualizer(); })
+                .catch(error => console.warn('[Mediaplayer] Web Audio nicht verfügbar:', error));
         });
         this.audio.addEventListener('pause', () => {
             this.renderPlayButton(false);
@@ -1247,14 +1248,14 @@ const Mediaplayer = {
     },
 
     targetVolume() {
-        const master = Math.max(0, Math.min(100, Number(Nutzerspeicher.getSetting('musicVolume', 24))));
-        const player = Math.max(0, Math.min(100, Number(Nutzerspeicher.getSetting('playerVolume', 12))));
+        const master = Nutzerspeicher.audioSetting('musicVolume');
+        const player = Nutzerspeicher.audioSetting('playerVolume');
         return master * player / 10000;
     },
 
     effectiveTargetVolume() {
-        const player = Math.max(0, Math.min(100, Number(Nutzerspeicher.getSetting('playerVolume', 12))));
-        const inactiveMaster = Math.max(0, Math.min(100, Number(Nutzerspeicher.getSetting('inactiveVolume', 42))));
+        const player = Nutzerspeicher.audioSetting('playerVolume');
+        const inactiveMaster = Nutzerspeicher.audioSetting('inactiveVolume');
         const activeVolume = this.targetVolume();
         const inactiveVolume = inactiveMaster * player / 10000;
         return activeVolume + (inactiveVolume - activeVolume) * this.backgroundVolumeFactor;
@@ -1271,6 +1272,11 @@ const Mediaplayer = {
         if (audio === this.audio && this.gainNode) this.gainNode.gain.value = volume;
         else if (audio.visualizerNodes) audio.visualizerNodes.gain.gain.value = volume;
         else audio.volume = volume;
+    },
+
+    // „Musik effekt in-aktiv“: 'keine' oder 'gedaempft' (gleicher Tiefpass wie bei offenen Popups).
+    inactiveEffect() {
+        return Nutzerspeicher.getSetting('inactiveEffect', 'keine') === 'gedaempft' ? 'gedaempft' : 'keine';
     },
 
     setBackgroundDuck(hidden) {
@@ -1398,7 +1404,7 @@ const Mediaplayer = {
             player.volume = 1;
             source.connect(analyser);
             analyser.connect(gain);
-            gain.connect(this.audioContext.destination);
+            gain.connect(this.audioOutput());
             player.visualizerNodes = { source, analyser, gain, spectrum: null };
         } catch (error) {
             console.warn('[Mediaplayer] Crossfade-Player läuft ohne Visualizer-Anbindung:', error);
@@ -1536,11 +1542,20 @@ const Mediaplayer = {
         if (title.parentElement) this.titleResizeObserver.observe(title.parentElement);
     },
 
+    // Ausgang über den Popup-Dämpfer (Soundeffekt.js), falls vorhanden.
+    audioOutput() {
+        return window.AudioMuffle?.attach(this.audioContext) || this.audioContext.destination;
+    },
+
     async ensureAudioGraph() {
         if (!this.audioContext) {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
             if (!AudioContextClass) throw new Error('Web Audio wird von diesem Browser nicht unterstützt.');
             this.audioContext = new AudioContextClass();
+        }
+        // Erst verbinden, wenn der Kontext läuft: Ein Element an einem blockierten (suspended) Kontext wäre stumm.
+        if (this.audioContext.state === 'suspended') await this.audioContext.resume();
+        if (!this.analyser) {
             const source = this.audioContext.createMediaElementSource(this.audio);
             this.analyser = this.audioContext.createAnalyser();
             this.analyser.fftSize = 8192;
@@ -1548,13 +1563,14 @@ const Mediaplayer = {
             this.analyser.minDecibels = -95;
             this.analyser.maxDecibels = -25;
             this.gainNode = this.audioContext.createGain();
+            // Aktuelle Lautstärke übernehmen, damit es beim Umschalten (z. B. mitten im Fade) nicht kurz laut wird.
+            this.gainNode.gain.value = this.audio.volume;
             source.connect(this.analyser);
             this.analyser.connect(this.gainNode);
-            this.gainNode.connect(this.audioContext.destination);
+            this.gainNode.connect(this.audioOutput());
             this.audio.volume = 1;
             this.updateVolume();
         }
-        if (this.audioContext.state === 'suspended') await this.audioContext.resume();
     },
 
     VISUALIZER_OPTIONS: {
@@ -1925,6 +1941,23 @@ const Mediaplayer = {
         renderOptions();
         this.attachOsuSkinControls();
 
+        const inactiveToggle = document.querySelector('[data-inactive-effect-toggle]');
+        if (inactiveToggle && !inactiveToggle.dataset.bound) {
+            inactiveToggle.dataset.bound = 'true';
+            const renderInactive = () => {
+                const muffled = this.inactiveEffect() === 'gedaempft';
+                inactiveToggle.setAttribute('aria-pressed', String(muffled));
+                const status = inactiveToggle.querySelector('span');
+                if (status) status.textContent = muffled ? 'Gedämpft' : 'Keine';
+            };
+            inactiveToggle.addEventListener('click', () => {
+                Nutzerspeicher.setSetting('inactiveEffect', this.inactiveEffect() === 'gedaempft' ? 'keine' : 'gedaempft');
+                window.AudioMuffle?.syncInactive();
+                renderInactive();
+            });
+            renderInactive();
+        }
+
         const crossfadeToggle = document.querySelector('[data-crossfade-toggle]');
         const crossfadeSlider = document.getElementById('crossfaded-id');
         const crossfadeOutput = document.getElementById('crossfaded-nummer');
@@ -1993,7 +2026,7 @@ const Mediaplayer = {
         this.applyVisualizerSettings();
 
         const sliders = [
-            ['Audio-slider-id', 'playerVolume', 'Audio-nummer', 12, () => this.updateVolume()],
+            ['Audio-slider-id', 'playerVolume', 'Audio-nummer', Nutzerspeicher.AUDIO_DEFAULTS.playerVolume, () => this.updateVolume()],
             ['crossfaded-id', 'crossfadeSeconds', 'crossfaded-nummer', 8, value => {}],
             ['osu-betamap-hitsound-id', 'osuHitsoundVolume', 'osu-beatmap-hitsounds-nummer', 24, value => Osu.setHitsoundVolume(value)],
             ['Visualizer-bass-id', 'visualizerBass', 'Visualizer-bass-nummer', 100, value => this.setVisualizerBand('bass', value)],

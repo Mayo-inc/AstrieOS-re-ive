@@ -104,6 +104,8 @@ const Popup = {
         this.activeOptions = options;
         const type = ['info', 'success', 'warning', 'error'].includes(options.type) ? options.type : 'info';
         if (options.sound !== false) this._sound('dialog-pop-in');
+        // Musik und Effekte dahinter weich dämpfen (abschaltbar mit muffle: false).
+        if (options.muffle !== false) window.AudioMuffle?.set('popup', true);
         const labels = { info: 'Hinweis', success: 'Erledigt', warning: 'Achtung', error: 'Fehler' };
         const marks = { info: 'i', success: '✓', warning: '!', error: '×' };
         this.dialog.dataset.type = type;
@@ -265,7 +267,7 @@ const Popup = {
 
         button.addEventListener('pointerdown', event => {
             if (event.button !== 0) return;
-            button.setPointerCapture?.(event.pointerId);
+            try { button.setPointerCapture?.(event.pointerId); } catch {}
             begin();
         });
         ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => button.addEventListener(type, release));
@@ -293,6 +295,7 @@ const Popup = {
         if (!this.isOpen) return;
         this.isOpen = false;
         window.RenderKern?.stop('popup-hold');
+        window.AudioMuffle?.set('popup', false);
         if (this.activeOptions.sound !== false) {
             this._sound({ confirm: 'dialog-ok-select', hold: 'dialog-dangerous-select', cancel: 'dialog-cancel-select' }[reason]);
             this._sound('dialog-pop-out');

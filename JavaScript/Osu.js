@@ -731,7 +731,7 @@ const Osu = {
             source.buffer = buffer;
             source.loop = loop;
             gain.gain.value = Math.max(0, Math.min(1, volume));
-            source.connect(gain).connect(context.destination);
+            source.connect(gain).connect(window.AudioMuffle?.attach(context) || context.destination);
             source.start(context.currentTime + delay);
             return { source, gain };
         };

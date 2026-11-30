@@ -52,9 +52,8 @@ const SettingsSliders = {
     defaults: {
         backgroundTracking: 18,
         backgroundBlur: 18,
-        musicVolume: 60,
-        inactiveVolume: 42,
-        effectVolume: 28
+        // Lautstärken kommen aus Nutzerspeicher.AUDIO_DEFAULTS (gleiche Werte wie Mediaplayer & Fenster-Player).
+        ...window.Nutzerspeicher?.AUDIO_DEFAULTS
     },
 
     init() {
@@ -71,9 +70,11 @@ const SettingsSliders = {
                 ['Musik-volume-id', 'musicVolume', value => `${value}%`, value => {
                     document.querySelectorAll('audio[data-music-player]').forEach(audio => audio.volume = value / 100);
                     if (typeof Mediaplayer !== 'undefined') Mediaplayer.updateVolume();
+                    window.dispatchEvent(new CustomEvent('astrie-volume-change', { detail: { key: 'musicVolume', value } }));
                 }],
-                ['Musik-involume-id', 'inactiveVolume', value => `${value}%`, () => {
+                ['Musik-involume-id', 'inactiveVolume', value => `${value}%`, value => {
                     if (typeof Mediaplayer !== 'undefined') Mediaplayer.updateVolume();
+                    window.dispatchEvent(new CustomEvent('astrie-volume-change', { detail: { key: 'inactiveVolume', value } }));
                 }],
                 ['Musik-effekt-id', 'effectVolume', value => `${value}%`, value => {
                     if (typeof Sound !== 'undefined') Sound.setVolume(value / 100);
