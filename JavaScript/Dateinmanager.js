@@ -24,6 +24,7 @@ const Dateinmanager = {
         video: '/Res/Bild/Icon/Window/file_video.svg',
         image: '/Res/Bild/Icon/Window/file_image.svg',
         pdf: '/Res/Bild/Icon/Window/file_pdf.svg',
+        osu: '/Res/Bild/Icon/Window/file_osu.svg',
         generic: '/Res/Bild/Icon/Window/file_generic.svg',
         player: '/Res/Bild/Icon/Topbar/music_note_2_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg'
     },
@@ -250,6 +251,7 @@ const Dateinmanager = {
     fileType(entry) {
         const extension = entry.name.split('.').pop()?.toLocaleLowerCase('en') || '';
         const mime = entry.mime || '';
+        if (extension === 'osz' || extension === 'osu') return 'osu';
         if (mime.startsWith('audio/') || /^(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba)$/.test(extension)) return 'audio';
         if (mime.startsWith('video/') || /^(mp4|webm|mov|m4v|ogv|avi|mkv)$/.test(extension)) return 'video';
         if (mime.startsWith('image/') || /^(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/.test(extension)) return 'image';
@@ -261,12 +263,13 @@ const Dateinmanager = {
 
     async openFile(entry) {
         const type = this.fileType(entry);
-        if (type === 'audio' || type === 'video') {
+        if (type === 'audio' || type === 'video' || type === 'osu') {
+            const label = { audio: 'Audiofenster', video: 'Videofenster', osu: 'osu!-Fenster' }[type];
             const app = await window.Popup?.choose?.(
-                `„${entry.name}“ kann im Mediaplayer oder in einem eigenen ${type === 'audio' ? 'Audio' : 'Video'}fenster geöffnet werden.`,
+                `„${entry.name}“ kann im Mediaplayer oder in einem eigenen ${label} geöffnet werden.`,
                 [
                     { value: 'player', label: 'Im Mediaplayer öffnen', description: 'Zur Mediathek hinzufügen und direkt abspielen', icon: this.fileIcons.player },
-                    { value: 'preview', label: `Im eigenen ${type === 'audio' ? 'Audio' : 'Video'}fenster öffnen`, description: 'Direkt mit der eingebauten Wiedergabesteuerung öffnen', icon: this.fileIcons[type] }
+                    { value: 'preview', label: `Im eigenen ${label} öffnen`, description: type === 'osu' ? 'Mit Hintergrundbild, Hitsounds und Kiai-Time abspielen' : 'Direkt mit der eingebauten Wiedergabesteuerung öffnen', icon: this.fileIcons[type] }
                 ],
                 { title: 'Datei öffnen', cancelLabel: 'Abbrechen' }
             );
@@ -290,11 +293,18 @@ const Dateinmanager = {
             }
             await player.libraryReady;
             const file = new File([entry.blob], entry.name, { type: entry.mime || entry.blob.type || 'application/octet-stream' });
-            let index = player.tracks.findIndex(track => track.blob?.name === file.name && track.blob.size === file.size && track.blob.lastModified === file.lastModified);
+            const isBeatmap = this.fileType(entry) === 'osu';
+            let index = isBeatmap ? -1 : player.tracks.findIndex(track => track.blob?.name === file.name && track.blob.size === file.size && track.blob.lastModified === file.lastModified);
             if (index < 0) {
                 const previousCount = player.tracks.length;
-                await player.importFiles([file]);
-                index = player.tracks.findIndex((track, trackIndex) => trackIndex >= previousCount && track.blob?.name === file.name);
+                // Eine einzelne .osu braucht Audio, Hintergrund und Hitsounds aus demselben Ordner.
+                const extra = isBeatmap && /\.osu$/i.test(entry.name)
+                    ? this.siblingFiles(entry).map(item => new File([item.blob], item.name, { type: item.blob.type || '' }))
+                    : [];
+                await player.importFiles([file, ...extra]);
+                index = isBeatmap
+                    ? (player.tracks.length > previousCount ? previousCount : -1)
+                    : player.tracks.findIndex((track, trackIndex) => trackIndex >= previousCount && track.blob?.name === file.name);
             }
             if (index < 0) {
                 return window.Popup?.alert?.(`„${entry.name}“ konnte nicht in den Mediaplayer übernommen werden.`, { title: 'Format nicht unterstützt', type: 'warning' });
@@ -321,13 +331,14 @@ const Dateinmanager = {
         viewer.className = 'File-preview-viewer';
         viewer.textContent = 'Datei wird geöffnet …';
         content.append(viewer);
+        const audioLike = type === 'audio' || type === 'osu';
         const win = window.WindowManager.createWindow({
             id: windowId,
             title: entry.name,
             icon: this.fileIcons[type] || this.fileIcons.generic,
             content,
-            width: type === 'audio' ? 560 : 900,
-            height: type === 'audio' ? 300 : 620
+            width: audioLike ? 580 : 900,
+            height: audioLike ? (type === 'osu' ? 330 : 300) : 620
         });
         if (!win) return;
         const download = document.createElement('button');
@@ -349,8 +360,23 @@ const Dateinmanager = {
             return;
         }
 
-        if (type === 'audio' || type === 'video') {
-            this.createMediaPlayer(entry, type, viewer, windowId);
+        if (type === 'audio' || type === 'video' || type === 'osu') {
+            content.classList.toggle('File-preview-audio', type === 'osu');
+            try {
+                if (!window.FensterPlayer) await window.AstrieRuntime.loadScript('/JavaScript/Fenster_player.js');
+                const osu = type === 'osu' ? await window.FensterPlayer.loadOsu(entry, this.siblingFiles(entry)) : null;
+                if (!window.WindowManager?.windows?.[windowId]) return; // währenddessen geschlossen
+                window.FensterPlayer.create({
+                    entry, type, viewer, windowId, osu,
+                    onClose: callback => this.onWindowClosed(windowId, callback),
+                    onDownload: () => this.download(entry)
+                });
+            } catch (error) {
+                console.error('[Dateinmanager] Fenster-Player konnte nicht geladen werden:', error);
+                viewer.textContent = type === 'osu'
+                    ? `Die Beatmap konnte nicht geöffnet werden. ${error.message || ''}`
+                    : 'Der Player konnte nicht geladen werden. Du kannst die Datei herunterladen.';
+            }
             return;
         }
 
@@ -377,146 +403,11 @@ const Dateinmanager = {
         viewer.textContent = `Für „${entry.name}“ ist keine Vorschau verfügbar. Du kannst die Datei herunterladen.`;
     },
 
-    createMediaPlayer(entry, type, viewer, windowId) {
-        const isVideo = type === 'video';
-        const iconRoot = `/Res/Bild/Icon/Window/Window-${isVideo ? 'videoplayer' : 'audioplayer'}`;
-        const media = document.createElement(type);
-        media.className = isVideo ? 'File-video-element' : 'File-audio-element';
-        media.preload = 'metadata';
-        media.playsInline = true;
-        media.src = URL.createObjectURL(entry.blob);
-        this.revokePreviewUrlOnClose(windowId, media.src);
-
-        const player = document.createElement('div');
-        player.className = `File-custom-player ${isVideo ? 'is-video' : 'is-audio'}`;
-        const status = document.createElement('span');
-        status.className = 'File-player-status';
-        status.textContent = 'Bereit';
-
-        const seek = document.createElement('input');
-        seek.type = 'range'; seek.min = '0'; seek.max = '1000'; seek.value = '0';
-        seek.className = 'File-player-seek';
-        seek.setAttribute('aria-label', 'Wiedergabeposition');
-
-        const currentTime = document.createElement('span'); currentTime.textContent = '0:00';
-        const duration = document.createElement('span'); duration.textContent = '0:00';
-        const time = document.createElement('div'); time.className = 'File-player-time'; time.append(currentTime, document.createTextNode(' / '), duration);
-
-        const playButton = this.mediaButton('Abspielen', `${iconRoot}/play_arrow_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg`, 'File-player-play');
-        const togglePlayback = () => {
-            if (media.paused) media.play().catch(() => { status.textContent = 'Wiedergabe konnte nicht automatisch starten. Drücke auf Abspielen.'; });
-            else media.pause();
-        };
-        playButton.addEventListener('click', togglePlayback);
-
-        const backButton = this.mediaButton('10 Sekunden zurück', `${iconRoot}/skip_previous_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg`);
-        backButton.addEventListener('click', () => { if (Number.isFinite(media.duration)) media.currentTime = Math.max(0, media.currentTime - 10); });
-        const forwardButton = this.mediaButton('10 Sekunden vor', `${iconRoot}/skip_next_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg`);
-        forwardButton.addEventListener('click', () => { if (Number.isFinite(media.duration)) media.currentTime = Math.min(media.duration, media.currentTime + 10); });
-
-        const muteButton = document.createElement('button');
-        muteButton.className = 'File-player-mute'; muteButton.type = 'button'; muteButton.textContent = 'Ton an';
-        muteButton.setAttribute('aria-label', 'Ton stummschalten');
-        muteButton.addEventListener('click', () => {
-            media.muted = !media.muted;
-            muteButton.textContent = media.muted ? 'Stumm' : 'Ton an';
-            muteButton.setAttribute('aria-label', media.muted ? 'Ton einschalten' : 'Ton stummschalten');
-        });
-
-        const volume = document.createElement('input');
-        volume.className = 'File-player-volume'; volume.type = 'range'; volume.min = '0'; volume.max = '1'; volume.step = '0.01'; volume.value = '0.85';
-        volume.setAttribute('aria-label', 'Lautstärke');
-        media.volume = 0.85;
-        volume.addEventListener('input', () => { media.volume = Number(volume.value); if (media.volume) media.muted = false; });
-
-        const controls = document.createElement('div'); controls.className = 'File-player-controls';
-        controls.append(backButton, playButton, forwardButton, time, muteButton, volume);
-        if (isVideo) {
-            const fullscreenButton = this.mediaButton('Vollbild', '/Res/Bild/Icon/Window/Window-videoplayer/fullscreen_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', 'File-player-fullscreen');
-            fullscreenButton.addEventListener('click', async () => {
-                try {
-                    if (document.fullscreenElement) await document.exitFullscreen();
-                    else await viewer.requestFullscreen();
-                } catch (error) { status.textContent = `Vollbild konnte nicht geöffnet werden. ${error.message || ''}`; }
-            });
-            const syncFullscreenIcon = () => {
-                const fullscreen = document.fullscreenElement === viewer;
-                fullscreenButton.querySelector('img').src = `/Res/Bild/Icon/Window/Window-videoplayer/fullscreen${fullscreen ? '_exit' : ''}_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg`;
-                fullscreenButton.setAttribute('aria-label', fullscreen ? 'Vollbild beenden' : 'Vollbild');
-                fullscreenButton.title = fullscreen ? 'Vollbild beenden' : 'Vollbild';
-            };
-            document.addEventListener('fullscreenchange', syncFullscreenIcon);
-            this.onWindowClosed(windowId, () => document.removeEventListener('fullscreenchange', syncFullscreenIcon));
-            controls.append(fullscreenButton);
-            const screen = document.createElement('div'); screen.className = 'File-video-screen';
-            const overlayPlay = this.mediaButton('Abspielen', `${iconRoot}/play_arrow_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg`, 'File-video-overlay-play');
-            overlayPlay.addEventListener('click', togglePlayback);
-            screen.append(media, overlayPlay);
-            player.append(screen);
-        } else {
-            const artwork = document.createElement('div'); artwork.className = 'File-audio-art';
-            const cover = document.createElement('img');
-            cover.src = '/Res/Bild/Icon/Window/Window-topbar/audio_file_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg';
-            cover.alt = '';
-            artwork.append(cover);
-            const waveform = document.createElement('div'); waveform.className = 'File-audio-waveform';
-            [22, 38, 54, 32, 68, 46, 28, 58, 36, 64, 27, 49, 34, 61, 40, 25].forEach(height => {
-                const bar = document.createElement('i'); bar.style.setProperty('--wave-height', `${height}%`); waveform.append(bar);
-            });
-            artwork.append(waveform);
-            const info = document.createElement('div'); info.className = 'File-audio-info';
-            const title = document.createElement('strong'); title.textContent = entry.name;
-            info.append(title, status);
-            player.append(artwork, info);
-        }
-
-        const timeline = document.createElement('div'); timeline.className = 'File-player-timeline'; timeline.append(seek);
-        player.append(timeline, controls);
-        if (isVideo) player.append(status);
-        viewer.replaceChildren(player);
-
-        const formatTime = value => {
-            if (!Number.isFinite(value)) return '0:00';
-            const seconds = Math.max(0, Math.floor(value));
-            return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-        };
-        const update = () => {
-            if (Number.isFinite(media.duration)) {
-                seek.value = String(Math.round(media.currentTime / media.duration * 1000));
-                currentTime.textContent = formatTime(media.currentTime);
-                duration.textContent = formatTime(media.duration);
-            }
-            const playing = !media.paused && !media.ended;
-            player.classList.toggle('is-playing', playing);
-            playButton.querySelector('img').src = `${iconRoot}/${playing ? 'pause' : 'play_arrow'}_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg`;
-            playButton.setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
-            if (isVideo) {
-                const overlay = player.querySelector('.File-video-overlay-play');
-                overlay.hidden = playing;
-                overlay.querySelector('img').src = `${iconRoot}/${playing ? 'pause' : 'play_arrow'}_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg`;
-                overlay.setAttribute('aria-label', playing ? 'Pause' : 'Abspielen');
-            }
-            if (media.ended) status.textContent = 'Wiedergabe beendet';
-            else if (playing) status.textContent = 'Wird wiedergegeben';
-            else if (media.currentTime > 0) status.textContent = 'Pausiert';
-        };
-        ['loadedmetadata', 'durationchange', 'timeupdate', 'play', 'pause', 'ended'].forEach(eventName => media.addEventListener(eventName, update));
-        seek.addEventListener('input', () => {
-            if (Number.isFinite(media.duration)) media.currentTime = media.duration * Number(seek.value) / 1000;
-        });
-        media.addEventListener('error', () => { status.textContent = 'Der Browser kann dieses Medienformat nicht wiedergeben.'; }, { once: true });
-        media.play().catch(() => { status.textContent = 'Drücke auf Abspielen, um die Wiedergabe zu starten.'; });
-    },
-
-    mediaButton(label, iconUrl, className = '') {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = `File-player-button ${className}`.trim();
-        button.setAttribute('aria-label', label);
-        button.title = label;
-        const icon = document.createElement('img'); icon.src = iconUrl; icon.alt = '';
-        button.append(icon);
-        return button;
+    // Andere Dateien im selben Ordner (für einzelne .osu: Audio, Hintergrund, Hitsounds).
+    siblingFiles(entry) {
+        return this.entries
+            .filter(item => item.kind === 'file' && item.parentId === entry.parentId && !item.trashedAt && item.id !== entry.id && item.blob)
+            .map(item => ({ name: item.name, blob: item.blob }));
     },
 
     loadPreviewStyles() {

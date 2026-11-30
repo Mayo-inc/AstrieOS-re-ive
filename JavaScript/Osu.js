@@ -316,6 +316,7 @@ const Osu = {
             title: metadata.titleunicode || metadata.title || '',
             artist: metadata.artistunicode || metadata.artist || '',
             difficultyName: metadata.version || '',
+            creator: metadata.creator || '',
             videoFilename: video?.filename || '',
             videoOffset: video?.offset || 0,
             backgroundFilename,
