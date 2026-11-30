@@ -58,7 +58,7 @@ const WindowManager = {
         const pos = this._nextPosition();
         const size = this._fitSize(width, height, pos, headerHeight);
         const win = {
-            id, title, outline, content: windowContent, header, headerHeight,
+            id, title, icon, outline, content: windowContent, header, headerHeight,
             state: 'normal', minimized: false, pos, size, previous: null
         };
         this.windows[id] = win;

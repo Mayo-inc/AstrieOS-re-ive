@@ -2579,3 +2579,128 @@ button.Placeholder-d-btn {
     transition-timing-function: ease;
     background-color: #ff9999b1;
 }
+
+/* ---------- Fensterleiste (oben Mitte): offene Fenster + Live-Vorschau beim Drüberfahren ---------- */
+.Fensterleiste {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    z-index: 4000000; /* über Fenstern (ab 500000), unter Panels, Startbildschirm und Popups */
+    display: flex;
+    padding: 6px;
+    border: 1px solid rgb(255 255 255 / .08);
+    border-radius: 18px;
+    background-color: rgb(0 0 0 / .22);
+    backdrop-filter: var(--ui-backdrop-override, blur(calc(14px * var(--ui-blur-scale, 1))));
+    transform: translateX(-50%);
+    transition: opacity .2s ease, transform .2s ease, background-color .18s ease, left .2s ease, top .2s ease;
+}
+.Fensterleiste:hover { background-color: rgb(0 0 0 / .4); }
+.Fensterleiste.is-empty { opacity: 0; pointer-events: none; transform: translate(-50%, -12px); }
+.Fensterleiste-list { display: flex; gap: 4px; }
+.Fensterleiste-item {
+    position: relative;
+    display: grid;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color .14s ease, transform .14s ease;
+    animation: Fensterleiste-in .22s ease-out;
+}
+.Fensterleiste-item img { width: 24px; height: 24px; object-fit: contain; pointer-events: none; transition: opacity .18s ease; }
+.Fensterleiste-item:hover { background: rgb(255 255 255 / .14); }
+.Fensterleiste-item:active { transform: scale(.9); }
+.Fensterleiste-item:focus-visible { outline: 2px solid var(--material-you-primary, #bd82eb); outline-offset: 1px; }
+.Fensterleiste-item::after {
+    position: absolute;
+    bottom: 3px;
+    left: 50%;
+    width: 6px;
+    height: 3px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / .55);
+    content: '';
+    transform: translateX(-50%);
+    transition: width .18s ease, background-color .18s ease;
+}
+.Fensterleiste-item.is-active { background: rgb(255 255 255 / .12); }
+.Fensterleiste-item.is-active::after { width: 18px; background: var(--material-you-primary, #bd82eb); }
+.Fensterleiste-item.is-minimized img { opacity: .45; }
+.Fensterleiste-item.is-minimized::after { background: rgb(255 255 255 / .28); }
+.Fensterleiste-item.is-leaving { pointer-events: none; animation: Fensterleiste-out .18s ease-in forwards; }
+@keyframes Fensterleiste-in { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes Fensterleiste-out { to { width: 0; margin-inline: -2px; opacity: 0; transform: scale(.6); } }
+
+.Fensterleiste-preview {
+    position: fixed;
+    top: 72px;
+    left: 0;
+    z-index: 4000001;
+    display: grid;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid rgb(255 255 255 / .12);
+    border-radius: 16px;
+    background: rgb(22 20 30 / .88);
+    box-shadow: 0 18px 40px rgb(0 0 0 / .45);
+    color: #fff;
+    font-family: Google-sans, Arial, sans-serif;
+    opacity: 0;
+    pointer-events: none;
+    backdrop-filter: var(--ui-backdrop-override, blur(calc(18px * var(--ui-blur-scale, 1))));
+    transform: translateY(-6px) scale(.97);
+    transform-origin: top center;
+    transition: opacity .16s ease, transform .16s ease, left .16s ease;
+}
+.Fensterleiste-preview.is-open { opacity: 1; pointer-events: auto; transform: none; }
+.Fensterleiste-preview-head { display: flex; max-width: 248px; min-width: 0; align-items: center; gap: 8px; padding: 0 2px; }
+.Fensterleiste-preview-head img { width: 18px; height: 18px; flex: 0 0 auto; object-fit: contain; }
+.Fensterleiste-preview-title { min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: .82rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.Fensterleiste-preview-close {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    flex: 0 0 auto;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    transition: background-color .12s ease;
+}
+.Fensterleiste-preview-close svg { width: 16px; height: 16px; }
+.Fensterleiste-preview-close:hover { background: #c83b50; }
+.Fensterleiste-preview-stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+    outline: 1px solid rgb(255 255 255 / .08);
+    background: rgb(22 23 34 / .95);
+    cursor: pointer;
+    transition: outline-color .12s ease;
+}
+.Fensterleiste-preview-stage:hover, .Fensterleiste-preview-stage:focus-visible { outline: 2px solid var(--material-you-primary, #bd82eb); }
+.Fensterleiste-preview-host { position: absolute; inset: 0; }
+.Fensterleiste-preview-frame { position: absolute; top: 0; left: 0; overflow: hidden; pointer-events: none; transform-origin: 0 0; }
+.Fensterleiste-preview-frame > .Window-body { overflow: hidden !important; }
+.Fensterleiste-preview-placeholder { display: grid; width: 100%; height: 100%; place-items: center; background: #1c1b24; color: #aaa8bb; font-size: 14px; }
+.Fensterleiste-preview-state {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgb(0 0 0 / .65);
+    font-size: .7rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .Fensterleiste, .Fensterleiste-item, .Fensterleiste-preview { transition-duration: .01ms; animation: none; }
+}

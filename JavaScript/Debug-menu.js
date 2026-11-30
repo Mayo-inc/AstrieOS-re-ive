@@ -17,7 +17,7 @@ const DebugMenu = {
         'Benachrichtigen.js', 'Debug-menu.js', 'Einstellungen.js', 'Erfolgen.js', 'Gretter.js',
         'Hintergrund-tracking.js', 'Ladenoverlay.js', 'Nutzerkonto.js', 'Nutzerspeicher.js',
         'Nutzeruhr.js', 'Soundeffekt.js', 'toggle.js', 'ui.js', 'untertitlel_system.js',
-        'Update_hernterladen.js', 'Window_system.js', 'popup.js', 'Render_kern.js', 'Osu.js', 'Mediaplayer.js'
+        'Update_hernterladen.js', 'Window_system.js', 'popup.js', 'Render_kern.js', 'Osu.js', 'Mediaplayer.js', 'Fensterleiste.js', 'Fenster_player.js'
     ].map((name) => `/JavaScript/${name}`),
 
     init() {
