@@ -81,6 +81,14 @@
                 </div>
                 <p>Desktop</p>
                 <div class="Einstellungen-links">
+                    <div onclick="User_uiplatform()" class="Placeholder-btn"><img class="Placeholder-icon" src="/Res/Bild/Icon/EInstellungen/keyboard_arrow_down_24dp_FFFFFF_FILL1_wght500_GRAD0_opsz24.svg"><p>ui platform: <span id="ui-platform-id">auto</span></p></div>
+                </div>
+                <div class="Einstellungen-ui-platform-display">
+                    <div class="Placeholder-f-btn"><p>auto</p></div>
+                    <div class="Placeholder-f-btn"><p>desktop</p></div>
+                    <div class="Placeholder-f-btn"><p>big screen (console)</p></div>
+                </div>
+                <div class="Einstellungen-links">
                     <div onclick="User_Wallpapier()" class="Placeholder-btn"><img class="Placeholder-icon" src="/Res/Bild/Icon/EInstellungen/keyboard_arrow_down_24dp_FFFFFF_FILL1_wght500_GRAD0_opsz24.svg"><p>Deine hintergrund!</p></div>
                 </div>
                 <div class="Einstellungen-hintergrund-display">
@@ -191,6 +199,35 @@
                             <option value="desktop">Desktop</option>
                         </select>
                     </label>
+                    <label class="Placeholder-btn Visualizer-placement-control" for="Visualizer-desktop-side" data-visualizer-desktop-side-control hidden>Desktop-Seite:
+                        <select id="Visualizer-desktop-side" data-visualizer-desktop-side>
+                            <option value="bottom">Unten</option>
+                            <option value="top">Oben</option>
+                            <option value="left">Links</option>
+                            <option value="right">Rechts</option>
+                            <option value="top-bottom">Oben + Unten</option>
+                            <option value="left-right">Links + Rechts</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="Einstellungen-links">
+                    <button class="Placeholder-btn" type="button" data-visualizer-option="autoFill" aria-pressed="true"><p>Bars auto ausfüllen: <span>An</span></p></button>
+                    <button class="Placeholder-btn" type="button" data-visualizer-option="autoSens" aria-pressed="true"><p>Autosens: <span>An</span></p></button>
+                    <button class="Placeholder-btn" type="button" data-visualizer-option="materialYou" aria-pressed="true"><p>Material You Farben: <span>An</span></p></button>
+                </div>
+                <div class="Einstellungen-links">
+                    <div class="Placeholder-btn">
+                        <p>Bass: <span id="Visualizer-bass-nummer">100%</span></p>
+                        <input id="Visualizer-bass-id" class="Visualizer-eq-slider" type="range" value="100" min="0" max="200" aria-label="Visualizer Bass">
+                    </div>
+                    <div class="Placeholder-btn">
+                        <p>Mitten: <span id="Visualizer-mid-nummer">100%</span></p>
+                        <input id="Visualizer-mid-id" class="Visualizer-eq-slider" type="range" value="100" min="0" max="200" aria-label="Visualizer Mitten">
+                    </div>
+                    <div class="Placeholder-btn">
+                        <p>Höhen: <span id="Visualizer-treble-nummer">100%</span></p>
+                        <input id="Visualizer-treble-id" class="Visualizer-eq-slider" type="range" value="100" min="0" max="200" aria-label="Visualizer Höhen">
+                    </div>
                 </div>
                 <div class="Einstellungen-links">
                     <div class="Placeholder-btn">

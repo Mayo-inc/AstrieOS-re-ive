@@ -186,6 +186,10 @@ body {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--material-you-outline) 50%, transparent), 0 0 16px var(--material-you-glow);
 }
 .material-you-enabled .Mediaplayer-seek { accent-color: var(--material-you-primary); }
+.material-you-enabled .Visualizer-eq-slider::-webkit-slider-thumb { background-color: var(--material-you-primary); }
+.material-you-enabled .Visualizer-eq-slider::-moz-range-thumb { background-color: var(--material-you-primary); }
+.Visualizer-eq-slider:disabled { opacity: 0.4; }
+.Visualizer-eq-slider:disabled::-webkit-slider-thumb { cursor: not-allowed; }
 
 .material-you-enabled .wallhaven-input,
 .material-you-enabled .wallhaven-select,
@@ -797,7 +801,7 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 8px 18px;
+    padding: 12px 18px;
     border-radius: 14px;
     background-color: rgb(0 0 0 / 0.48);
     transition: all 0.18s ease;
@@ -1185,11 +1189,11 @@ button.Placeholder-d-btn {
     opacity: 0.8;
 }
 
-.Einstellungen-hintergrund-display.Open, .Einstellungen-farbe-display.Open {
+.Einstellungen-hintergrund-display.Open, .Einstellungen-farbe-display.Open, .Einstellungen-ui-platform-display.Open {
     display: block;
 }
 
-.Einstellungen-hintergrund-display, .Einstellungen-farbe-display {
+.Einstellungen-hintergrund-display, .Einstellungen-farbe-display, .Einstellungen-ui-platform-display {
     display: none;
     padding: 18px 18px;
     border-radius: 14px;
@@ -1508,7 +1512,7 @@ button.Placeholder-d-btn {
     background-color: rgb(255 255 255 / 0.45);
 }
 
-.hintergrund-tracking-silder, .hintergrund-blur-silder, .Musik-involume, .Musik-volume, .Musik-effekt, .Live-wallpaper, .Audio-slider, .crossfaded-slider, .osu-beatmap-hitsounds {
+.hintergrund-tracking-silder, .hintergrund-blur-silder, .Musik-involume, .Musik-volume, .Musik-effekt, .Live-wallpaper, .Audio-slider, .crossfaded-slider, .osu-beatmap-hitsounds, .Visualizer-eq-slider {
     appearance: none;
     width: 100%;
     height: 48px;
@@ -1519,7 +1523,7 @@ button.Placeholder-d-btn {
     background-color: rgb(0 0 0 / 0.48);
 }
 
-.hintergrund-tracking-silder::-webkit-slider-thumb, .hintergrund-blur-silder::-webkit-slider-thumb, .Musik-involume::-webkit-slider-thumb, .Musik-volume::-webkit-slider-thumb, .Musik-effekt::-webkit-slider-thumb, .Live-wallpaper::-webkit-slider-thumb, .Audio-slider::-webkit-slider-thumb, .crossfaded-slider::-webkit-slider-thumb, .osu-beatmap-hitsounds::-webkit-slider-thumb {
+.hintergrund-tracking-silder::-webkit-slider-thumb, .hintergrund-blur-silder::-webkit-slider-thumb, .Musik-involume::-webkit-slider-thumb, .Musik-volume::-webkit-slider-thumb, .Musik-effekt::-webkit-slider-thumb, .Live-wallpaper::-webkit-slider-thumb, .Audio-slider::-webkit-slider-thumb, .crossfaded-slider::-webkit-slider-thumb, .osu-beatmap-hitsounds::-webkit-slider-thumb, .Visualizer-eq-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     height: 48px;
@@ -1530,12 +1534,12 @@ button.Placeholder-d-btn {
     cursor: col-resize;
 }
 
-.hintergrund-tracking-silder::-webkit-slider-thumb:hover, .hintergrund-blur-silder::-webkit-slider-thumb:hover, .Musik-involume::-webkit-slider-thumb:hover, .Musik-volume::-webkit-slider-thumb:hover, .Musik-effekt::-webkit-slider-thumb:hover, .Live-wallpaper::-webkit-slider-thumb:hover, .Audio-slider::-webkit-slider-thumb:hover, .crossfaded-slider::-webkit-slider-thumb:hover, .osu-beatmap-hitsounds::-webkit-slider-thumb:hover {
+.hintergrund-tracking-silder::-webkit-slider-thumb:hover, .hintergrund-blur-silder::-webkit-slider-thumb:hover, .Musik-involume::-webkit-slider-thumb:hover, .Musik-volume::-webkit-slider-thumb:hover, .Musik-effekt::-webkit-slider-thumb:hover, .Live-wallpaper::-webkit-slider-thumb:hover, .Audio-slider::-webkit-slider-thumb:hover, .crossfaded-slider::-webkit-slider-thumb:hover, .osu-beatmap-hitsounds::-webkit-slider-thumb:hover, .Visualizer-eq-slider::-webkit-slider-thumb:hover {
     transition: all 0s ease;
     background-color: #ffffff;
 }
 
-.hintergrund-tracking-silder::-moz-range-thumb, .hintergrund-blur-silder::-moz-range-thumb, .Musik-involume::-moz-range-thumb, .Musik-volume::-moz-range-thumb, .Musik-effekt::-moz-range-thumb, .Live-wallpaper::-moz-range-thumb, .Audio-slider::-moz-range-thumb, .crossfaded-slider::-moz-range-thumb, .osu-beatmap-hitsounds::-moz-range-thumb {
+.hintergrund-tracking-silder::-moz-range-thumb, .hintergrund-blur-silder::-moz-range-thumb, .Musik-involume::-moz-range-thumb, .Musik-volume::-moz-range-thumb, .Musik-effekt::-moz-range-thumb, .Live-wallpaper::-moz-range-thumb, .Audio-slider::-moz-range-thumb, .crossfaded-slider::-moz-range-thumb, .osu-beatmap-hitsounds::-moz-range-thumb, .Visualizer-eq-slider::-moz-range-thumb {
     width: 8px;
     height: 32px;
     border: 0;
@@ -1544,11 +1548,11 @@ button.Placeholder-d-btn {
     cursor: col-resize;
 }
 
-.hintergrund-tracking-silder::-moz-range-thumb:hover, .hintergrund-blur-silder::-moz-range-thumb:hover, .Musik-involume::-moz-range-thumb:hover, .Musik-volume::-moz-range-thumb:hover, .Musik-effekt::-moz-range-thumb:hover, .Live-wallpaper::-moz-range-thumb:hover, .Audio-slider::-moz-range-thumb:hover, .crossfaded-slider::-moz-range-thumb:hover, .osu-beatmap-hitsounds::-moz-range-thumb:hover {
+.hintergrund-tracking-silder::-moz-range-thumb:hover, .hintergrund-blur-silder::-moz-range-thumb:hover, .Musik-involume::-moz-range-thumb:hover, .Musik-volume::-moz-range-thumb:hover, .Musik-effekt::-moz-range-thumb:hover, .Live-wallpaper::-moz-range-thumb:hover, .Audio-slider::-moz-range-thumb:hover, .crossfaded-slider::-moz-range-thumb:hover, .osu-beatmap-hitsounds::-moz-range-thumb:hover, .Visualizer-eq-slider::-moz-range-thumb:hover {
     background-color: #ffffff;
 }
 
-.hintergrund-tracking-silder::-moz-range-track, .hintergrund-blur-silder::-moz-range-track, .Musik-involume::-moz-range-track, .Musik-volume::-moz-range-track, .Musik-effekt::-moz-range-track, .Live-wallpaper::-moz-range-track, .Audio-slider::-moz-range-track, .crossfaded-slider::-moz-range-track, .osu-beatmap-hitsounds::-moz-range-track {
+.hintergrund-tracking-silder::-moz-range-track, .hintergrund-blur-silder::-moz-range-track, .Musik-involume::-moz-range-track, .Musik-volume::-moz-range-track, .Musik-effekt::-moz-range-track, .Live-wallpaper::-moz-range-track, .Audio-slider::-moz-range-track, .crossfaded-slider::-moz-range-track, .osu-beatmap-hitsounds::-moz-range-track, .Visualizer-eq-slider::-moz-range-track {
     height: 100%;
     border: 0;
     border-radius: 4px;
@@ -1697,7 +1701,7 @@ button.Placeholder-d-btn {
     transition: all 0.18s ease;
     position: fixed;
     left: 18px;
-    top: 98px;
+    top: 110px;
     width: 34rem;
     padding: 12px 12px;
     border-radius: 14px;
@@ -2123,15 +2127,42 @@ button.Placeholder-d-btn {
 .Desktop-visualizer {
     position: fixed;
     z-index: 20;
-    right: 5vw;
-    bottom: 100px;
-    width: min(45vw, 720px);
-    height: 105px;
+    inset: 0;
+    --desktop-visualizer-thickness: clamp(72px, 14vh, 160px);
+    --desktop-visualizer-side-thickness: clamp(56px, 9vw, 140px);
 }
 
 .Desktop-visualizer canvas {
+    position: absolute;
+    display: block;
+}
+
+.Desktop-visualizer canvas[hidden] {
+    display: none;
+}
+
+.Desktop-visualizer-bottom,
+.Desktop-visualizer-top {
+    left: 0;
     width: 100%;
+    height: var(--desktop-visualizer-thickness);
+}
+
+.Desktop-visualizer-bottom { bottom: 0; }
+.Desktop-visualizer-top { top: 0; }
+
+.Desktop-visualizer-left,
+.Desktop-visualizer-right {
+    top: 0;
+    width: var(--desktop-visualizer-side-thickness);
     height: 100%;
+}
+
+.Desktop-visualizer-left { left: 0; }
+.Desktop-visualizer-right { right: 0; }
+
+.Visualizer-placement-control[hidden] {
+    display: none;
 }
 
 .Desktop-visualizer[hidden],
@@ -2208,6 +2239,45 @@ button.Placeholder-d-btn {
 
 .cover-overlay {
     overflow: hidden;
+}
+
+.cover-fade-layer {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    pointer-events: none;
+    opacity: 1;
+    transform: scale(1);
+    transition:
+        opacity var(--cover-fade-duration, 1s) ease-in-out,
+        transform var(--cover-fade-duration, 1s) ease-out,
+        filter var(--cover-fade-duration, 1s) ease-in;
+}
+
+.cover-fade-layer.is-leaving {
+    opacity: 0;
+    transform: scale(1.04);
+    filter: blur(6px);
+}
+
+.cover-fade-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cover-fade-video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.72;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cover-fade-layer.is-leaving { transform: none; filter: none; }
 }
 
 .Mediaplayer-beatmap-video {

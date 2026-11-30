@@ -72,6 +72,14 @@ function User_farbePalette(button) {
     }
 }
 
+function User_uiplatform() {
+    const el = document.querySelector('.Einstellungen-ui-platform-display')
+    if (el) {
+        el.classList.contains('Open') ? Sound.play('menu-close') : Sound.play('menu-open');
+        const isOpen = el.classList.toggle('Open');
+    }
+}
+
 function openNutzer_custom() {
     const el = document.querySelector('.Placeholder-usercustom')
     if (el) {

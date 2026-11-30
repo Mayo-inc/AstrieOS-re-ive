@@ -29,6 +29,16 @@ const Mediaplayer = {
     backgroundFadeGeneration: 0,
     autoCrossfadeTriggered: false,
     visualizerFrame: 0,
+    visualizerConfig: null,
+    visualizerState: { sens: 1, heights: new Map(), bins: new Map(), colors: null, colorFrame: 0, lastTime: 0 },
+    VISUALIZER_DESKTOP_SIDES: {
+        bottom: ['bottom'],
+        top: ['top'],
+        left: ['left'],
+        right: ['right'],
+        'top-bottom': ['top', 'bottom'],
+        'left-right': ['left', 'right']
+    },
     titleResizeObserver: null,
     gameplayFrame: 0,
     gameplayHandled: new Set(),
@@ -753,7 +763,9 @@ const Mediaplayer = {
         document.getElementById('Mediaplayer-arthur-id').textContent = track.artist || 'Unbekannt';
         Nutzerspeicher.setSetting('mediaplayerCurrentTrack', track.id);
         this.renderPlaylist();
+        const coverSnapshot = play && wasPlaying && crossfadeSeconds > 0 ? this.snapshotCover() : null;
         this.renderCover(track);
+        if (coverSnapshot) this.fadeOutCoverSnapshot(coverSnapshot, Math.min(4, Math.max(0.6, crossfadeSeconds / 2)));
         this.gameplayHandled.clear();
         this.gameplayElements.clear();
         this.gameplaySliderPaths.clear();
@@ -858,6 +870,60 @@ const Mediaplayer = {
             document.querySelector('.cover-overlay')?.prepend(video);
             this.syncCoverPlayback(!this.audio.paused);
         } else if (track.type === 'osu') this.applyBeatmap(track);
+    },
+
+    // Friert das aktuelle Cover (Bild + evtl. Video) als Ebene ein, damit es über dem neuen ausblenden kann.
+    snapshotCover() {
+        const overlay = document.querySelector('.cover-overlay');
+        if (!overlay) return null;
+        const layer = document.createElement('div');
+        layer.className = 'cover-fade-layer';
+        layer.setAttribute('aria-hidden', 'true');
+        const image = overlay.querySelector('.cover-center');
+        const source = image?.currentSrc || image?.src;
+        if (source) {
+            const copy = new Image();
+            copy.className = 'cover-fade-image';
+            copy.decoding = 'sync';
+            copy.src = source;
+            if (image.style.objectFit) copy.style.objectFit = image.style.objectFit;
+            layer.append(copy);
+        }
+        const video = overlay.querySelector('.Mediaplayer-beatmap-video');
+        if (video) {
+            video.className = 'cover-fade-video';
+            layer.append(video);
+        }
+        if (!layer.childElementCount) return null;
+        overlay.append(layer);
+        return layer;
+    },
+
+    fadeOutCoverSnapshot(layer, seconds) {
+        const image = document.querySelector('.cover-center');
+        let started = false;
+        const cleanup = () => {
+            layer.querySelectorAll('video').forEach(video => {
+                video.pause();
+                video.removeAttribute('src');
+                video.load();
+            });
+            layer.remove();
+        };
+        const begin = () => {
+            if (started) return;
+            started = true;
+            layer.style.setProperty('--cover-fade-duration', `${seconds}s`);
+            layer.getBoundingClientRect();
+            layer.classList.add('is-leaving');
+            window.setTimeout(cleanup, seconds * 1000 + 150);
+        };
+        // Erst ausblenden, wenn das neue Cover geladen ist – sonst blitzt kurz das alte/leere Bild durch.
+        if (image && !image.complete) {
+            image.addEventListener('load', begin, { once: true });
+            image.addEventListener('error', begin, { once: true });
+            window.setTimeout(begin, 800);
+        } else begin();
     },
 
     syncCoverPlayback(playing) {
@@ -1412,12 +1478,15 @@ const Mediaplayer = {
     },
 
     readAudioVolume(audio) {
-        return audio === this.audio && this.gainNode ? this.gainNode.gain.value : audio.volume;
+        if (audio === this.audio && this.gainNode) return this.gainNode.gain.value;
+        if (audio.visualizerNodes) return audio.visualizerNodes.gain.gain.value;
+        return audio.volume;
     },
 
     setAudioVolume(audio, value) {
         const volume = Math.max(0, Math.min(1, Number(value) || 0));
         if (audio === this.audio && this.gainNode) this.gainNode.gain.value = volume;
+        else if (audio.visualizerNodes) audio.visualizerNodes.gain.gain.value = volume;
         else audio.volume = volume;
     },
 
@@ -1500,6 +1569,7 @@ const Mediaplayer = {
         const previousTime = this.audio.currentTime;
         previous.hidden = true;
         previous.volume = this.readAudioVolume(this.audio);
+        this.attachFadeNodes(previous);
         document.body.appendChild(previous);
         this.fadingPlayers.add(previous);
         return new Promise(resolve => {
@@ -1531,6 +1601,28 @@ const Mediaplayer = {
         });
     },
 
+    // Der ausblendende Player bekommt einen eigenen Analyser, damit der Visualizer beide Songs mischen kann.
+    attachFadeNodes(player) {
+        if (!this.audioContext || !this.analyser) return;
+        try {
+            const source = this.audioContext.createMediaElementSource(player);
+            const analyser = this.audioContext.createAnalyser();
+            analyser.fftSize = this.analyser.fftSize;
+            analyser.smoothingTimeConstant = this.analyser.smoothingTimeConstant;
+            analyser.minDecibels = this.analyser.minDecibels;
+            analyser.maxDecibels = this.analyser.maxDecibels;
+            const gain = this.audioContext.createGain();
+            gain.gain.value = player.volume;
+            player.volume = 1;
+            source.connect(analyser);
+            analyser.connect(gain);
+            gain.connect(this.audioContext.destination);
+            player.visualizerNodes = { source, analyser, gain, spectrum: null };
+        } catch (error) {
+            console.warn('[Mediaplayer] Crossfade-Player läuft ohne Visualizer-Anbindung:', error);
+        }
+    },
+
     crossfadePlayers(previous, seconds) {
         this.cancelCrossfade();
         this.crossfadeActive = true;
@@ -1551,7 +1643,9 @@ const Mediaplayer = {
                 return;
             }
             const progress = Math.min(1, (now - started) / (seconds * 1000));
-            const angle = progress * Math.PI / 2;
+            // Equal-Power-Kurve mit weichem Ein- und Auslauf.
+            const eased = progress * progress * (3 - 2 * progress);
+            const angle = eased * Math.PI / 2;
             this.setAudioVolume(previous, this.crossfadeOutgoingStart * (this.effectiveTargetVolume() / this.crossfadeStartVolume) * Math.cos(angle));
             this.setAudioVolume(this.audio, this.effectiveTargetVolume() * Math.sin(angle));
             if (progress < 1) this.crossfadeFrame = requestAnimationFrame(render);
@@ -1574,6 +1668,13 @@ const Mediaplayer = {
 
     stopFadeOutPlayer(player) {
         player.pause();
+        if (player.visualizerNodes) {
+            try {
+                player.visualizerNodes.source.disconnect();
+                player.visualizerNodes.gain.disconnect();
+            } catch {}
+            player.visualizerNodes = null;
+        }
         player.removeAttribute('src');
         player.load();
         player.remove();
@@ -1755,7 +1856,10 @@ const Mediaplayer = {
             this.audioContext = new AudioContextClass();
             const source = this.audioContext.createMediaElementSource(this.audio);
             this.analyser = this.audioContext.createAnalyser();
-            this.analyser.fftSize = 256;
+            this.analyser.fftSize = 8192;
+            this.analyser.smoothingTimeConstant = 0.6;
+            this.analyser.minDecibels = -95;
+            this.analyser.maxDecibels = -25;
             this.gainNode = this.audioContext.createGain();
             source.connect(this.analyser);
             this.analyser.connect(this.gainNode);
@@ -1766,19 +1870,70 @@ const Mediaplayer = {
         if (this.audioContext.state === 'suspended') await this.audioContext.resume();
     },
 
+    VISUALIZER_OPTIONS: {
+        autoFill: 'visualizerAutoFill',
+        autoSens: 'visualizerAutoSens',
+        materialYou: 'visualizerMaterialYou'
+    },
+
+    loadVisualizerConfig() {
+        const percent = key => Math.max(0, Math.min(200, Number(Nutzerspeicher.getSetting(key, 100)) || 0)) / 100;
+        const option = key => Nutzerspeicher.getSetting(this.VISUALIZER_OPTIONS[key], true) !== false;
+        this.visualizerConfig = {
+            enabled: Boolean(Nutzerspeicher.getSetting('visualizerEnabled', false)),
+            autoFill: option('autoFill'),
+            autoSens: option('autoSens'),
+            materialYou: option('materialYou'),
+            bass: percent('visualizerBass'),
+            mid: percent('visualizerMid'),
+            treble: percent('visualizerTreble')
+        };
+        if (!this.visualizerConfig.autoSens) this.visualizerState.sens = 1;
+        this.visualizerState.colors = null;
+        this.visualizerState.bins = new Map();
+        return this.visualizerConfig;
+    },
+
     applyVisualizerSettings() {
-        const enabled = Boolean(Nutzerspeicher.getSetting('visualizerEnabled', false));
+        const config = this.loadVisualizerConfig();
+        const enabled = config.enabled;
         const placement = Nutzerspeicher.getSetting('visualizerPlacement', 'player');
         const player = document.querySelector('[data-visualizer-player]');
         const desktop = document.querySelector('[data-visualizer-desktop]');
+        const desktopSide = this.VISUALIZER_DESKTOP_SIDES[Nutzerspeicher.getSetting('visualizerDesktopSide', 'bottom')]
+            ? Nutzerspeicher.getSetting('visualizerDesktopSide', 'bottom')
+            : 'bottom';
+        const activeSides = this.VISUALIZER_DESKTOP_SIDES[desktopSide];
         if (player) player.hidden = !enabled || placement !== 'player';
-        if (desktop) desktop.hidden = !enabled || placement !== 'desktop';
+        if (desktop) {
+            desktop.hidden = !enabled || placement !== 'desktop';
+            desktop.querySelectorAll('canvas[data-visualizer-side]').forEach(canvas => {
+                const active = activeSides.includes(canvas.dataset.visualizerSide);
+                canvas.hidden = !active;
+                if (!active) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+            });
+        }
+        const sideControl = document.querySelector('[data-visualizer-desktop-side-control]');
+        if (sideControl) sideControl.hidden = placement !== 'desktop';
+        const sideSelect = document.querySelector('[data-visualizer-desktop-side]');
+        if (sideSelect) {
+            sideSelect.value = desktopSide;
+            sideSelect.disabled = !enabled;
+        }
         const button = document.querySelector('[data-visualizer-toggle]');
         if (button) {
             button.setAttribute('aria-pressed', String(enabled));
             const label = button.querySelector('span');
             if (label) label.textContent = enabled ? 'An' : 'Aus';
         }
+        document.querySelectorAll('[data-visualizer-option]').forEach(optionButton => {
+            const active = Boolean(config[optionButton.dataset.visualizerOption]);
+            optionButton.setAttribute('aria-pressed', String(active));
+            optionButton.disabled = !enabled;
+            const label = optionButton.querySelector('span');
+            if (label) label.textContent = active ? 'An' : 'Aus';
+        });
+        document.querySelectorAll('.Visualizer-eq-slider').forEach(slider => { slider.disabled = !enabled; });
         const select = document.querySelector('[data-visualizer-placement]');
         if (select) select.value = placement;
         if (enabled) {
@@ -1786,34 +1941,227 @@ const Mediaplayer = {
         } else if (this.visualizerFrame) {
             cancelAnimationFrame(this.visualizerFrame);
             this.visualizerFrame = 0;
+            this.visualizerState.heights = new Map();
             document.querySelectorAll('[data-visualizer-player] canvas, [data-visualizer-desktop] canvas').forEach(canvas => {
                 canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
             });
         }
     },
 
+    // Gewichtung von Bass (< ~250 Hz), Mitten und Höhen (> ~4 kHz) mit weichen Übergängen.
+    visualizerBandGain(frequency) {
+        const config = this.visualizerConfig;
+        const smoothstep = (edge0, edge1, x) => {
+            const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+            return t * t * (3 - 2 * t);
+        };
+        const octave = Math.log2(Math.max(1, frequency));
+        const toMid = smoothstep(Math.log2(250) - 0.6, Math.log2(250) + 0.6, octave);
+        const toTreble = smoothstep(Math.log2(4000) - 0.6, Math.log2(4000) + 0.6, octave);
+        return config.bass * (1 - toMid) + config.mid * (toMid - toTreble) + config.treble * toTreble;
+    },
+
+    // Logarithmische Aufteilung der FFT-Bins auf die Bars (wird nur bei Größen-/Einstellungsänderung neu berechnet).
+    visualizerBins(count) {
+        const state = this.visualizerState;
+        const sampleRate = this.audioContext.sampleRate;
+        const cached = state.bins.get(count);
+        if (cached && cached.sampleRate === sampleRate) return cached;
+        const binHz = sampleRate / this.analyser.fftSize;
+        const binCount = this.analyser.frequencyBinCount;
+        const minFrequency = 30;
+        const maxFrequency = Math.min(16000, sampleRate / 2);
+        const ratio = maxFrequency / minFrequency;
+        const bars = [];
+        for (let index = 0; index < count; index++) {
+            const low = minFrequency * ratio ** (index / count);
+            const high = minFrequency * ratio ** ((index + 1) / count);
+            const center = Math.sqrt(low * high);
+            const from = Math.min(binCount - 1, Math.floor(low / binHz));
+            const to = Math.min(binCount - 1, Math.max(from, Math.ceil(high / binHz) - 1));
+            bars.push({ from, to, exact: center / binHz, narrow: high - low < binHz, gain: this.visualizerBandGain(center) });
+        }
+        const entry = { count, sampleRate, bars };
+        state.bins.set(count, entry);
+        return entry;
+    },
+
+    visualizerFill(context, length) {
+        const state = this.visualizerState;
+        const useMaterial = this.visualizerConfig.materialYou && document.documentElement.classList.contains('material-you-enabled');
+        // Material-You-Farben regelmäßig neu lesen, damit Live-Hintergründe die Palette mitnehmen.
+        if (!state.colors || state.colors.material !== useMaterial || state.colorFrame++ > 60) {
+            state.colorFrame = 0;
+            let stops = null;
+            if (useMaterial) {
+                const style = getComputedStyle(document.documentElement);
+                const read = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
+                stops = [
+                    read('--material-you-tertiary', '#9dc9ee'),
+                    read('--material-you-primary', '#bd82eb'),
+                    read('--material-you-secondary', '#e5a9cf')
+                ];
+            }
+            state.colors = { material: useMaterial, stops };
+        }
+        if (!state.colors.stops) return null;
+        const gradient = context.createLinearGradient(0, 0, length, 0);
+        state.colors.stops.forEach((color, index, list) => gradient.addColorStop(index / (list.length - 1), color));
+        return gradient;
+    },
+
+    // Zeichnet in ein "logisches" Koordinatensystem: Länge = Frequenzachse, Dicke = Bar-Höhe, Basis unten.
+    // Die Transformation dreht/spiegelt das passend für unten, oben, links und rechts.
+    visualizerTransform(side, width, height) {
+        switch (side) {
+            case 'top': return [1, 0, 0, -1, 0, height];
+            case 'left': return [0, -1, -1, 0, width, height];
+            case 'right': return [0, -1, 1, 0, 0, height];
+            default: return [1, 0, 0, 1, 0, 0];
+        }
+    },
+
     drawVisualizer() {
-        if (!Nutzerspeicher.getSetting('visualizerEnabled', false) || !this.analyser) return;
+        if (!this.visualizerConfig) this.loadVisualizerConfig();
+        if (!this.visualizerConfig.enabled || !this.analyser) return;
         if (this.visualizerFrame) return;
-        const render = () => {
+        const state = this.visualizerState;
+        let spectrum = null;
+        const render = time => {
             this.visualizerFrame = 0;
-            if (!Nutzerspeicher.getSetting('visualizerEnabled', false)) return;
-            const canvas = document.querySelector('[data-visualizer-player]:not([hidden]) canvas, [data-visualizer-desktop]:not([hidden]) canvas');
-            if (!canvas) return;
-            const context = canvas.getContext('2d');
-            context.clearRect(0, 0, canvas.width, canvas.height);
-            if (this.audio.paused) return;
-            const values = new Uint8Array(this.analyser.frequencyBinCount);
-            this.analyser.getByteFrequencyData(values);
-            const barWidth = canvas.width / values.length;
-            values.forEach((value, index) => {
-                const height = value / 255 * canvas.height;
-                context.fillStyle = `hsl(${260 + index / values.length * 80} 85% 78%)`;
-                context.fillRect(index * barWidth, canvas.height - height, Math.max(1, barWidth - 2), height);
+            const config = this.visualizerConfig;
+            if (!config.enabled) return;
+            const canvases = [...document.querySelectorAll('[data-visualizer-player]:not([hidden]) canvas, [data-visualizer-desktop]:not([hidden]) canvas:not([hidden])')]
+                .filter(canvas => canvas.clientWidth && canvas.clientHeight);
+            if (!canvases.length) return;
+
+            const dpr = window.devicePixelRatio || 1;
+            const gap = Math.max(1, Math.round(2 * dpr));
+            const layouts = canvases.map(canvas => {
+                // Canvas an die echte Anzeigegröße anpassen, damit die Bars scharf sind und die Fläche füllen.
+                const width = Math.round(canvas.clientWidth * dpr);
+                const height = Math.round(canvas.clientHeight * dpr);
+                if (canvas.width !== width || canvas.height !== height) {
+                    canvas.width = width;
+                    canvas.height = height;
+                }
+                const side = canvas.dataset.visualizerSide || 'bottom';
+                const vertical = side === 'left' || side === 'right';
+                const length = vertical ? height : width;
+                const thickness = vertical ? width : height;
+                const count = config.autoFill
+                    ? Math.max(12, Math.min(256, Math.floor((length + gap) / (Math.round(7 * dpr) + gap))))
+                    : 48;
+                return { canvas, side, width, height, length, thickness, count, barWidth: Math.max(1, (length - gap * (count - 1)) / count) };
             });
+
+            if (!spectrum || spectrum.length !== this.analyser.frequencyBinCount) spectrum = new Float32Array(this.analyser.frequencyBinCount);
+            const paused = this.audio.paused;
+            const delta = state.lastTime ? Math.min(0.1, (time - state.lastTime) / 1000) : 1 / 60;
+            state.lastTime = time;
+            const fall = 1.6 * delta;
+            const range = this.analyser.maxDecibels - this.analyser.minDecibels;
+            const normalize = decibels => Number.isFinite(decibels) ? Math.max(0, (decibels - this.analyser.minDecibels) / range) : 0;
+            const sample = (data, bar) => {
+                if (bar.narrow) {
+                    const lower = Math.min(data.length - 2, Math.floor(bar.exact));
+                    const mix = bar.exact - lower;
+                    return normalize(data[lower]) * (1 - mix) + normalize(data[lower + 1]) * mix;
+                }
+                let peak = 0;
+                for (let bin = bar.from; bin <= bar.to; bin++) peak = Math.max(peak, normalize(data[bin]));
+                return peak;
+            };
+
+            // Während eines Crossfades beide Songs nach ihrer aktuellen Lautstärke (Leistung) mischen.
+            const sources = [];
+            if (!paused) {
+                this.analyser.getFloatFrequencyData(spectrum);
+                const mixing = this.crossfadeActive || this.audio.volumeFadeActive || this.fadingPlayers.size > 0;
+                const target = mixing ? this.effectiveTargetVolume() : 0;
+                const weightOf = player => target > 0.0001
+                    ? Math.min(1, (this.readAudioVolume(player) / target) ** 2)
+                    : (player === this.audio ? 1 : 0);
+                sources.push({ data: spectrum, weight: mixing ? weightOf(this.audio) : 1 });
+                if (mixing) {
+                    this.fadingPlayers.forEach(player => {
+                        const nodes = player.visualizerNodes;
+                        if (!nodes || player.paused) return;
+                        if (!nodes.spectrum) nodes.spectrum = new Float32Array(nodes.analyser.frequencyBinCount);
+                        nodes.analyser.getFloatFrequencyData(nodes.spectrum);
+                        sources.push({ data: nodes.spectrum, weight: weightOf(player) });
+                    });
+                }
+            }
+
+            // Bar-Werte einmal pro benötigter Bar-Anzahl berechnen (oben + unten teilen sich dieselben Werte).
+            let overshoot = false;
+            let loudest = 0;
+            let tallest = 0;
+            const usedCounts = new Set(layouts.map(layout => layout.count));
+            [...state.heights.keys()].forEach(count => { if (!usedCounts.has(count)) state.heights.delete(count); });
+            usedCounts.forEach(count => {
+                const { bars } = this.visualizerBins(count);
+                let heights = state.heights.get(count);
+                if (!heights) state.heights.set(count, heights = new Float32Array(count));
+                for (let index = 0; index < count; index++) {
+                    let value = 0;
+                    const bar = bars[index];
+                    for (const source of sources) {
+                        if (source.weight > 0.001) value += sample(source.data, bar) * source.weight;
+                    }
+                    value *= bar.gain * state.sens;
+                    if (value > 1) overshoot = true;
+                    loudest = Math.max(loudest, value);
+                    value = Math.min(1, value);
+                    // Schwerkraft: Bars springen hoch, fallen aber weich wieder runter.
+                    const previous = heights[index];
+                    heights[index] = value >= previous ? value : Math.max(value, previous - fall);
+                    tallest = Math.max(tallest, heights[index]);
+                }
+            });
+
+            // Autosens (wie bei cava): Empfindlichkeit sinkt, sobald Bars oben anschlagen, und steigt langsam wieder.
+            if (config.autoSens && !paused) {
+                if (overshoot) state.sens *= 0.97;
+                else if (loudest > 0.05) state.sens *= 1 + 0.12 * delta;
+                state.sens = Math.max(0.15, Math.min(2.5, state.sens));
+            } else if (!config.autoSens) {
+                state.sens = 1;
+            }
+
+            const stopping = paused && tallest < 0.002;
+            layouts.forEach(layout => {
+                const context = layout.canvas.getContext('2d');
+                context.setTransform(1, 0, 0, 1, 0, 0);
+                context.clearRect(0, 0, layout.width, layout.height);
+                if (stopping) return;
+                context.setTransform(...this.visualizerTransform(layout.side, layout.width, layout.height));
+                const heights = state.heights.get(layout.count);
+                const gradient = this.visualizerFill(context, layout.length);
+                if (gradient) context.fillStyle = gradient;
+                for (let index = 0; index < layout.count; index++) {
+                    const height = heights[index] * layout.thickness;
+                    if (height < 0.5) continue;
+                    if (!gradient) context.fillStyle = `hsl(${260 + index / layout.count * 80} 85% 78%)`;
+                    context.fillRect(index * (layout.barWidth + gap), layout.thickness - height, layout.barWidth, height);
+                }
+                context.setTransform(1, 0, 0, 1, 0, 0);
+            });
+
+            if (stopping) {
+                state.lastTime = 0;
+                return;
+            }
             this.visualizerFrame = requestAnimationFrame(render);
         };
         this.visualizerFrame = requestAnimationFrame(render);
+    },
+
+    setVisualizerBand(band, value) {
+        if (!this.visualizerConfig) this.loadVisualizerConfig();
+        this.visualizerConfig[band] = Math.max(0, Math.min(200, Number(value) || 0)) / 100;
+        this.visualizerState.bins = new Map();
     },
 
     attachSettingsControls() {
@@ -1903,6 +2251,24 @@ const Mediaplayer = {
                 }
             });
         }
+        document.querySelectorAll('[data-visualizer-option]').forEach(optionButton => {
+            if (optionButton.dataset.bound) return;
+            optionButton.dataset.bound = 'true';
+            optionButton.addEventListener('click', () => {
+                const key = this.VISUALIZER_OPTIONS[optionButton.dataset.visualizerOption];
+                if (!key) return;
+                Nutzerspeicher.setSetting(key, Nutzerspeicher.getSetting(key, true) === false);
+                this.applyVisualizerSettings();
+            });
+        });
+        const visualizerSide = document.querySelector('[data-visualizer-desktop-side]');
+        if (visualizerSide && !visualizerSide.dataset.bound) {
+            visualizerSide.dataset.bound = 'true';
+            visualizerSide.addEventListener('change', () => {
+                Nutzerspeicher.setSetting('visualizerDesktopSide', visualizerSide.value);
+                this.applyVisualizerSettings();
+            });
+        }
         if (visualizerPlacement && !visualizerPlacement.dataset.bound) {
             visualizerPlacement.dataset.bound = 'true';
             visualizerPlacement.addEventListener('change', () => {
@@ -1916,7 +2282,10 @@ const Mediaplayer = {
         const sliders = [
             ['Audio-slider-id', 'playerVolume', 'Audio-nummer', 12, () => this.updateVolume()],
             ['crossfaded-id', 'crossfadeSeconds', 'crossfaded-nummer', 8, value => {}],
-            ['osu-betamap-hitsound-id', 'osuHitsoundVolume', 'osu-beatmap-hitsounds-nummer', 24, value => {}]
+            ['osu-betamap-hitsound-id', 'osuHitsoundVolume', 'osu-beatmap-hitsounds-nummer', 24, value => {}],
+            ['Visualizer-bass-id', 'visualizerBass', 'Visualizer-bass-nummer', 100, value => this.setVisualizerBand('bass', value)],
+            ['Visualizer-mid-id', 'visualizerMid', 'Visualizer-mid-nummer', 100, value => this.setVisualizerBand('mid', value)],
+            ['Visualizer-treble-id', 'visualizerTreble', 'Visualizer-treble-nummer', 100, value => this.setVisualizerBand('treble', value)]
         ];
         sliders.forEach(([id, key, outputId, fallback, apply]) => {
             const slider = document.getElementById(id);
