@@ -53,6 +53,8 @@ const Mediaplayer = {
     skinLoadPromise: null,
     activeSkin: null,
     skinObjectUrls: new Map(),
+    skinNumberFonts: new Map(),
+    _comboNumbers: new WeakMap(),
 
     init() {
         const attach = () => {
@@ -113,6 +115,7 @@ const Mediaplayer = {
         this.objectUrls.clear();
         for (const url of this.skinObjectUrls.values()) URL.revokeObjectURL(url);
         this.skinObjectUrls.clear();
+        this.skinNumberFonts.clear();
     },
 
     async storeTrack(track) {
@@ -785,6 +788,15 @@ const Mediaplayer = {
         const autoplay = Boolean(options.gameplay_autoplay_standard);
         const circleDiameter = Math.max(40, 108.8 - 8.96 * (track.beatmap.circleSize || 5));
         const visibleIndices = new Set();
+        this._skinNumbers();
+        // Größen im CSS hängen an der Kreisgröße (Rand, Zahl), Einblenden an der Anflugzeit.
+        const circleVar = String(circleDiameter / 512);
+        if (overlay.dataset.circle !== circleVar || overlay.dataset.fade !== String(approachTime)) {
+            overlay.dataset.circle = circleVar;
+            overlay.dataset.fade = String(approachTime);
+            overlay.style.setProperty('--osu-circle', circleVar);
+            overlay.style.setProperty('--osu-fade', `${Math.round(approachTime * 0.35)}ms`);
+        }
 
         // Fenster ueber die zeitsortierten Objekte statt forEach ueber alle.
         let start = Math.min(this.gameplayWindowIndex || 0, objects.length);
@@ -831,7 +843,7 @@ const Mediaplayer = {
                     this.gameplayHandled.add(index);
                     this.activeGameplaySliders.delete(index);
                     circle.classList.add('is-hit');
-                    window.setTimeout(() => circle.remove(), 110);
+                    window.setTimeout(() => circle.remove(), 200);
                     this.gameplayElements.delete(index);
                     this.gameplaySliderPaths.get(index)?.remove();
                     this.gameplaySliderPaths.delete(index);
@@ -846,7 +858,7 @@ const Mediaplayer = {
                 this.gameplayHandled.add(index);
                 this._moveGameplayCursor(object.x, object.y);
                 circle.classList.add('is-hit');
-                window.setTimeout(() => circle.remove(), 110);
+                window.setTimeout(() => circle.remove(), 200);
                 this.gameplayElements.delete(index);
             }
         }
@@ -890,8 +902,9 @@ const Mediaplayer = {
                 if (!current) return;
                 const bounds = overlay.getBoundingClientRect();
                 if (!bounds.width || !bounds.height) return;
-                const x = Math.max(0, Math.min(100, (event.clientX - bounds.left) / bounds.width * 100));
-                const y = Math.max(0, Math.min(100, (event.clientY - bounds.top) / bounds.height * 100));
+                // Das Spielfeld (4:3) ist schmaler als das Cover: der Cursor darf darüber hinaus.
+                const x = (event.clientX - bounds.left) / bounds.width * 100;
+                const y = (event.clientY - bounds.top) / bounds.height * 100;
                 current.style.left = `${x}%`;
                 current.style.top = `${y}%`;
                 current.classList.add('is-visible');
@@ -924,22 +937,26 @@ const Mediaplayer = {
         const pathData = object.pathPoints.map((point, pointIndex) => `${pointIndex ? 'L' : 'M'}${point.x} ${point.y}`).join(' ');
         const outline = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         outline.setAttribute('d', pathData);
-        outline.setAttribute('stroke-width', String(diameter * 1.16));
+        const skinned = Boolean(this.activeSkin);
+        outline.setAttribute('stroke-width', String(diameter * (skinned ? 1.16 : 1)));
         outline.classList.add('Mediaplayer-slider-outline');
         const body = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         body.setAttribute('d', pathData);
-        body.setAttribute('stroke-width', String(diameter * 0.88));
+        body.setAttribute('stroke-width', String(diameter * (skinned ? 0.88 : 0.85)));
         body.classList.add('Mediaplayer-slider-body');
         group.append(outline, body);
         layer.append(group);
         this.gameplaySliderPaths.set(index, group);
     },
 
+    // Ohne Beatmap- und Skin-Farben wechseln sich die Standard-Farben pro Combo ab.
+    DEFAULT_COMBO_COLORS: ['#dd69b9', '#6b9eff', '#9b77ed', '#ffb45c'],
+
     _comboColor(beatmap, object) {
         const beatmapColors = beatmap?.comboColors || [];
         const skinColors = this.activeSkin?.config?.comboColors || [];
-        const palette = beatmapColors.length ? beatmapColors : skinColors;
-        return palette.length ? palette[(object?.comboColorIndex || 0) % palette.length] : '';
+        const palette = beatmapColors.length ? beatmapColors : skinColors.length ? skinColors : this.DEFAULT_COMBO_COLORS;
+        return palette[(object?.comboColorIndex || 0) % palette.length];
     },
 
     _updateSliderBall(overlay, object, index, now, diameter) {
@@ -1029,7 +1046,8 @@ const Mediaplayer = {
         }
         const number = document.createElement('span');
         number.className = 'Mediaplayer-hit-number';
-        number.textContent = String(index + 1);
+        const beatmap = this.tracks[this.currentIndex]?.beatmap;
+        this._fillHitNumber(number, this._comboNumber(beatmap, index));
         hitCircle.append(number);
         circle.append(approach, hitCircle);
 
@@ -1047,7 +1065,7 @@ const Mediaplayer = {
             this.gameplayHandled.add(index);
             this.gameplayElements.delete(index);
             circle.classList.add('is-hit');
-            window.setTimeout(() => circle.remove(), 100);
+            window.setTimeout(() => circle.remove(), 200);
         });
         return circle;
     },
@@ -2113,6 +2131,20 @@ const Mediaplayer = {
         const configText = config ? await config.blob.text() : '';
         const configuredName = configText.match(/^Name\s*:\s*(.+)$/mi)?.[1]?.trim();
         const skinConfig = Osu.parseSkinConfig(configText);
+        // Combo-Zahlen (default-0 … default-9 bzw. der Prefix aus der skin.ini), @2x bevorzugt.
+        const numberPrefix = skinConfig.hitCirclePrefix.toLowerCase().replace(/\\/g, '/').replace(/^\.?\//, '');
+        const findNumber = digit => {
+            const match = suffix => entries.find(entry => {
+                const path = entry.name.toLowerCase().replace(/\\/g, '/');
+                const target = `${numberPrefix}-${digit}${suffix}.png`;
+                return path === target || path.endsWith(`/${target}`);
+            });
+            const hd = match('@2x');
+            if (hd) return { blob: hd.blob, scale: 2 };
+            const sd = match('');
+            return sd ? { blob: sd.blob, scale: 1 } : null;
+        };
+        const numbers = Array.from({ length: 10 }, (_, digit) => findNumber(digit));
         const hitSounds = {};
         entries.forEach(entry => {
             const basename = entry.name.toLowerCase().split('/').pop();
@@ -2130,6 +2162,8 @@ const Mediaplayer = {
                 hitcircleoverlay: findImage('hitcircleoverlay'),
                 sliderfollowcircle: findImage('sliderfollowcircle'),
                 cursor: findImage('cursor'),
+                numbers: numbers.map(item => item?.blob || null),
+                numberScales: numbers.map(item => item?.scale || 1),
                 hitSounds
             },
             addedAt: Date.now()
@@ -2176,6 +2210,7 @@ const Mediaplayer = {
                     this.skinObjectUrls.delete(key);
                 }
             }
+            this.skinNumberFonts.delete(id);
             if (this.activeSkin?.id === id) await this.selectOsuSkin('');
             else this.renderOsuSkins();
         } catch (error) {
@@ -2189,6 +2224,71 @@ const Mediaplayer = {
         const key = `${this.activeSkin.id}:${name}`;
         if (!this.skinObjectUrls.has(key)) this.skinObjectUrls.set(key, URL.createObjectURL(blob));
         return this.skinObjectUrls.get(key);
+    },
+
+    // Zahlen-Bilder des aktiven Skins: einmal laden und ausmessen, danach sofort da (bis dahin null → Text).
+    // Größe wie in osu!: Bildpixel (ohne @2x) relativ zu 128 px Kreisdurchmesser, mal 0,8.
+    _skinNumbers() {
+        const skin = this.activeSkin;
+        const blobs = skin?.assets?.numbers;
+        if (!Array.isArray(blobs) || !blobs.some(Boolean)) return null;
+        let font = this.skinNumberFonts.get(skin.id);
+        if (!font) {
+            font = { ready: false, digits: [], overlap: Number(skin.config?.hitCircleOverlap ?? -2) || 0 };
+            this.skinNumberFonts.set(skin.id, font);
+            Promise.all(blobs.map((blob, digit) => {
+                if (!blob) return null;
+                const key = `${skin.id}:number-${digit}`;
+                if (!this.skinObjectUrls.has(key)) this.skinObjectUrls.set(key, URL.createObjectURL(blob));
+                const image = new Image();
+                image.src = this.skinObjectUrls.get(key);
+                const scale = skin.assets.numberScales?.[digit] || 1;
+                return image.decode().then(
+                    () => ({ image, url: image.src, width: image.naturalWidth / scale, height: image.naturalHeight / scale }),
+                    () => null
+                );
+            })).then(digits => {
+                font.digits = digits;
+                font.ready = true;
+            });
+        }
+        return font.ready ? font : null;
+    },
+
+    // Combo-Zahl (1, 2, 3 … ab jeder neuen Combo), einmal pro Beatmap ausgerechnet.
+    _comboNumber(beatmap, index) {
+        let numbers = this._comboNumbers.get(beatmap);
+        if (!numbers) {
+            const objects = beatmap?.hitObjects || [];
+            numbers = new Uint32Array(objects.length);
+            objects.forEach((object, i) => {
+                numbers[i] = i && object.comboColorIndex === objects[i - 1].comboColorIndex ? numbers[i - 1] + 1 : 1;
+            });
+            if (beatmap) this._comboNumbers.set(beatmap, numbers);
+        }
+        return numbers[index] || index + 1;
+    },
+
+    // Zahl in den Kreis: mit den Skin-Bildern, sonst als Text. Zentriert wird per CSS.
+    _fillHitNumber(element, value) {
+        const font = this._skinNumbers();
+        const digits = String(value).split('').map(Number);
+        if (!font || digits.some(digit => !font.digits[digit])) {
+            element.textContent = String(value);
+            return;
+        }
+        element.classList.add('is-skinned');
+        const unit = 0.8 / 128 * 100;
+        digits.forEach((digit, i) => {
+            const glyph = font.digits[digit];
+            const image = document.createElement('img');
+            image.alt = '';
+            image.draggable = false;
+            image.src = glyph.url;
+            image.style.height = `calc(var(--osu-circle, .1) * ${(glyph.height * unit).toFixed(3)}cqw)`;
+            if (i) image.style.marginLeft = `calc(var(--osu-circle, .1) * ${(-font.overlap * unit).toFixed(3)}cqw)`;
+            element.append(image);
+        });
     },
 
     renderOsuSkins() {
@@ -2242,5 +2342,328 @@ const Mediaplayer = {
     }
 };
 
+// osu!-Vorschau beim Drüberfahren über einen osu!-Song in der Playlist:
+// Beatmap-Cover mit Farbverlauf, darauf laufen die Hitcircles ab der Preview-Stelle der Map.
+// Immer lautlos (keine Treffersounds, die osu!-Engine wird nicht angefasst).
+// Ist osu! oder „Hitcircles“ in den Einstellungen aus, zeigt die Karte nur das Cover.
+const OsuPlaylistVorschau = {
+    WIDTH: 288,
+    HEIGHT: 162,
+    SHOW_DELAY: 260,
+    LOOP_MS: 9000,
+
+    card: null,
+    canvas: null,
+    context: null,
+    row: null,
+    track: null,
+    showTimer: 0,
+    clock: 0,
+    startTime: 0,
+    images: new Map(),
+
+    init() {
+        document.addEventListener('pointerover', event => {
+            if (event.pointerType === 'touch') return;
+            const row = event.target.closest?.('.Mediaplayer-box-scroll .Mediaplayer-btn[data-track-id]');
+            if (!row || row === this.row) return;
+            const track = Mediaplayer.tracks.find(item => item.id === row.dataset.trackId);
+            if (track?.type !== 'osu' || !track.beatmap) return this.hide();
+            this.row = row;
+            window.clearTimeout(this.showTimer);
+            // Ist schon eine Karte offen, direkt wechseln.
+            if (this.track) this.show(row, track);
+            else this.showTimer = window.setTimeout(() => this.show(row, track), this.SHOW_DELAY);
+        });
+        document.addEventListener('pointerout', event => {
+            if (!this.row) return;
+            const to = event.relatedTarget;
+            if (to && this.row.contains(to)) return;
+            // Direkt auf die nächste Zeile: das übernimmt pointerover (ohne Verzögerung).
+            if (to?.closest?.('.Mediaplayer-box-scroll .Mediaplayer-btn[data-track-id]')) return;
+            this.hide();
+        });
+        document.addEventListener('scroll', event => {
+            if (this.row && (event.target === document || event.target.contains?.(this.row))) this.hide();
+        }, { capture: true, passive: true });
+        document.addEventListener('pointerdown', () => this.hide(), { capture: true });
+    },
+
+    ensureCard() {
+        if (this.card) return;
+        this.card = document.createElement('div');
+        this.card.className = 'Osu-hover-preview';
+        this.card.setAttribute('aria-hidden', 'true');
+        this.card.innerHTML = `
+            <img class="Osu-hover-cover" alt="" decoding="async">
+            <span class="Osu-hover-gradient"></span>
+            <canvas class="Osu-hover-canvas"></canvas>
+            <span class="Osu-hover-info">
+                <span class="Osu-hover-title"></span>
+                <span class="Osu-hover-sub"></span>
+            </span>`;
+        this.canvas = this.card.querySelector('canvas');
+        document.body.append(this.card);
+    },
+
+    coverUrl(track) {
+        const files = track.files || [];
+        const wanted = (track.beatmap?.backgroundFilename || '').split('/').pop().toLowerCase();
+        const cover = (wanted && files.find(asset => asset.name.toLowerCase().split('/').pop() === wanted))
+            || files.find(asset => /\.(png|jpe?g|webp|gif)$/i.test(asset.name));
+        return cover ? Mediaplayer.assetUrl(track, cover) : '/Res/Bild/Hintergrund/Default-Banner.png';
+    },
+
+    // Wo die Vorschau beginnt: PreviewTime der Map, sonst erster Kiai-Abschnitt, sonst ein Drittel der Map.
+    previewStart(beatmap) {
+        const objects = beatmap.hitObjects || [];
+        if (beatmap.previewTime > 0) return beatmap.previewTime;
+        const kiai = (beatmap.timingPoints || []).find(point => point.kiai);
+        if (kiai) return kiai.time;
+        return objects[Math.floor(objects.length / 3)]?.time || 0;
+    },
+
+    show(row, track) {
+        if (!row.isConnected || row.checkVisibility?.() === false) return this.hide();
+        this.ensureCard();
+        this.track = track;
+        const beatmap = track.beatmap;
+        const card = this.card;
+        const cover = card.querySelector('.Osu-hover-cover');
+        const url = this.coverUrl(track);
+        if (cover.getAttribute('src') !== url) cover.src = url;
+        card.querySelector('.Osu-hover-title').textContent = track.title || beatmap.title || 'osu!-Beatmap';
+        card.querySelector('.Osu-hover-sub').textContent = [
+            beatmap.difficultyName && `[${beatmap.difficultyName}]`,
+            beatmap.creator && `von ${beatmap.creator}`
+        ].filter(Boolean).join(' ');
+        const accent = Mediaplayer._comboColor(beatmap, { comboColorIndex: 0 });
+        if (accent) card.style.setProperty('--osu-hover-accent', accent);
+        else card.style.removeProperty('--osu-hover-accent');
+
+        // Neben die Zeile setzen (rechts, sonst links), vertikal mittig und im Bild gehalten.
+        const box = row.getBoundingClientRect();
+        const gap = 12;
+        let left = box.right + gap;
+        let top = box.top + box.height / 2 - this.HEIGHT / 2;
+        if (left + this.WIDTH > window.innerWidth - 8) left = box.left - this.WIDTH - gap;
+        if (left < 8) {
+            // Weder rechts noch links Platz (schmales Fenster): unter die Zeile.
+            left = Math.min(window.innerWidth - this.WIDTH - 8, Math.max(8, box.left));
+            top = box.bottom + gap;
+        }
+        top = Math.max(8, Math.min(window.innerHeight - this.HEIGHT - 8, top));
+        card.style.left = `${Math.round(left)}px`;
+        card.style.top = `${Math.round(top)}px`;
+        card.classList.add('is-open');
+
+        const options = Osu.options();
+        const circles = Boolean(options.enabled && options.gameplay_standard && beatmap.mode === 0 && beatmap.hitObjects?.length);
+        card.classList.toggle('has-circles', circles);
+        RenderKern.stop('osu-hover-vorschau');
+        if (!circles) return this.context?.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.startCircles(beatmap);
+    },
+
+    hide() {
+        window.clearTimeout(this.showTimer);
+        this.row = null;
+        if (!this.track) return;
+        this.track = null;
+        RenderKern.stop('osu-hover-vorschau');
+        this.card?.classList.remove('is-open');
+    },
+
+    startCircles(beatmap) {
+        const density = Math.min(2, window.devicePixelRatio || 1);
+        this.canvas.width = Math.round(this.WIDTH * density);
+        this.canvas.height = Math.round(this.HEIGHT * density);
+        this.context = this.canvas.getContext('2d');
+        this.startTime = this.previewStart(beatmap) - Mediaplayer._beatmapApproachTime(beatmap);
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (reduced) return this.draw(beatmap, this.startTime + Mediaplayer._beatmapApproachTime(beatmap) * 0.6);
+        let begin = 0;
+        RenderKern.run('osu-hover-vorschau', time => {
+            if (this.track?.beatmap !== beatmap) return false;
+            if (!this.row?.isConnected) return this.hide(), false;
+            if (!begin) begin = time;
+            this.draw(beatmap, this.startTime + (time - begin) % this.LOOP_MS);
+            return true;
+        }, { priority: 60 });
+    },
+
+    // Bild aus dem aktiven Custom-Skin (oder null): wird einmal geladen und dann wiederverwendet.
+    skinImage(name) {
+        const url = Mediaplayer.activeSkin ? Mediaplayer._skinAssetUrl(name) : '';
+        if (!url) return null;
+        let image = this.images.get(url);
+        if (!image) {
+            image = new Image();
+            image.decoding = 'async';
+            image.src = url;
+            this.images.set(url, image);
+        }
+        return image.complete && image.naturalWidth ? image : null;
+    },
+
+    // Spielfeld 512×384 wie in osu! mittig in die 16:9-Karte setzen.
+    draw(beatmap, now) {
+        const ctx = this.context;
+        const { width, height } = this.canvas;
+        ctx.clearRect(0, 0, width, height);
+        const scale = Math.min(width / 640, height / 480);
+        const offsetX = (width - 512 * scale) / 2;
+        const offsetY = (height - 384 * scale) / 2 + 8 * scale;
+        const x = value => offsetX + value * scale;
+        const y = value => offsetY + value * scale;
+        const approach = Mediaplayer._beatmapApproachTime(beatmap);
+        const radius = Math.max(40, 108.8 - 8.96 * (beatmap.circleSize || 5)) / 2 * scale;
+        const objects = beatmap.hitObjects;
+        // Custom-Skin: dieselben Bilder und Farben wie im Mediaplayer.
+        const skin = Mediaplayer.activeSkin;
+        const config = skin?.config || {};
+        const hitImage = this.skinImage('hitcircle');
+        const overlayImage = this.skinImage('hitcircleoverlay');
+        const approachImage = this.skinImage('approachcircle');
+        const followImage = this.skinImage('sliderfollowcircle');
+        const image = (source, cx, cy, size) => ctx.drawImage(source, cx - size / 2, cy - size / 2, size, size);
+
+        // Sichtbare Objekte per Binärsuche finden, dann rückwärts zeichnen (frühere liegen oben).
+        let low = 0;
+        let high = objects.length;
+        while (low < high) {
+            const mid = (low + high) >> 1;
+            if (objects[mid].endTime + 200 < now) low = mid + 1;
+            else high = mid;
+        }
+        const visible = [];
+        for (let index = low; index < objects.length && objects[index].time - now <= approach; index += 1) visible.push(index);
+
+        if (!visible.length) return;
+        const font = Mediaplayer._skinNumbers();
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let v = visible.length - 1; v >= 0; v -= 1) {
+            const index = visible[v];
+            const object = objects[index];
+            const color = Mediaplayer._comboColor(beatmap, object);
+            const untilHit = object.time - now;
+            const fadeIn = Math.min(1, (approach - untilHit) / (approach * 0.35));
+            const afterEnd = now - object.endTime;
+            const alpha = Math.max(0, afterEnd > 0 ? 1 - afterEnd / 200 : fadeIn);
+            if (alpha <= 0) continue;
+            ctx.globalAlpha = alpha;
+
+            if (object.kind === 'spinner') {
+                const spin = Math.max(0, now - object.time) / 300;
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 3 * scale;
+                ctx.beginPath();
+                ctx.arc(x(256), y(192), 150 * scale, spin, spin + Math.PI * 1.6);
+                ctx.stroke();
+                continue;
+            }
+
+            if (object.kind === 'slider' && object.pathPoints?.length > 1) {
+                const path = new Path2D();
+                object.pathPoints.forEach((point, i) => (i ? path.lineTo(x(point.x), y(point.y)) : path.moveTo(x(point.x), y(point.y))));
+                ctx.strokeStyle = config.sliderBorderColor || '#fff';
+                ctx.lineWidth = radius * (skin ? 2.32 : 2);
+                ctx.stroke(path);
+                ctx.lineWidth = radius * (skin ? 1.76 : 1.7);
+                if (config.sliderTrackColor) {
+                    ctx.globalAlpha = alpha * .9;
+                    ctx.strokeStyle = config.sliderTrackColor;
+                    ctx.stroke(path);
+                } else {
+                    ctx.strokeStyle = 'rgb(20 20 30 / .85)';
+                    ctx.stroke(path);
+                    ctx.globalAlpha = alpha * .35;
+                    ctx.strokeStyle = color;
+                    ctx.stroke(path);
+                }
+                ctx.globalAlpha = alpha;
+            }
+
+            // Kopf (bzw. Sliderball, solange der Slider läuft)
+            let headX = object.x;
+            let headY = object.y;
+            if (object.kind === 'slider' && untilHit < 0 && afterEnd < 0) {
+                const elapsed = -untilHit;
+                const spanDuration = Math.max(1, object.spanDuration);
+                const span = Math.min(object.spanCount - 1, Math.floor(elapsed / spanDuration));
+                let progress = Math.min(1, (elapsed - span * spanDuration) / spanDuration);
+                if (span % 2) progress = 1 - progress;
+                const point = Osu.pointOnPath(object.pathPoints, object.pathLength * progress, object.pathLength);
+                headX = point.x;
+                headY = point.y;
+            }
+            const hitPop = untilHit < 0 && object.kind === 'circle' ? 1 + Math.min(1, -untilHit / 200) * .35 : 1;
+            const sliding = headX !== object.x || headY !== object.y;
+            if (hitImage) {
+                // Wie im Mediaplayer: Kopf bleibt am Start, der Sliderball (Follow-Circle) fährt die Bahn ab.
+                image(hitImage, x(object.x), y(object.y), radius * 2 * hitPop);
+                if (overlayImage && !config.hitCircleOverlayAboveNumber) image(overlayImage, x(object.x), y(object.y), radius * 2 * hitPop);
+                if (sliding) {
+                    if (followImage) image(followImage, x(headX), y(headY), radius * 2);
+                    else this.defaultCircle(ctx, x(headX), y(headY), radius, color);
+                }
+            } else {
+                this.defaultCircle(ctx, x(headX), y(headY), radius * hitPop, color);
+            }
+
+            if (untilHit > 0) {
+                this.drawNumber(ctx, Mediaplayer._comboNumber(beatmap, index), x(object.x), y(object.y), radius, font);
+                if (hitImage && overlayImage && config.hitCircleOverlayAboveNumber) image(overlayImage, x(object.x), y(object.y), radius * 2);
+                const ring = 1 + untilHit / approach * 2.4;
+                if (approachImage) {
+                    image(approachImage, x(object.x), y(object.y), radius * 2 * ring);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(x(object.x), y(object.y), radius * ring, 0, Math.PI * 2);
+                    ctx.strokeStyle = color;
+                    ctx.lineWidth = Math.max(1, radius * .1);
+                    ctx.stroke();
+                }
+            }
+        }
+        ctx.globalAlpha = 1;
+    },
+
+    // Combo-Zahl mittig im Kreis: Skin-Bilder (wie im Mediaplayer, 0,8 × relativ zu 128 px), sonst Text.
+    drawNumber(ctx, value, cx, cy, radius, font) {
+        const digits = String(value).split('').map(Number);
+        if (font && digits.every(digit => font.digits[digit])) {
+            const k = radius * 2 / 128 * 0.8;
+            const glyphs = digits.map(digit => font.digits[digit]);
+            const total = glyphs.reduce((sum, glyph) => sum + glyph.width * k, 0) - font.overlap * k * (glyphs.length - 1);
+            let left = cx - total / 2;
+            glyphs.forEach(glyph => {
+                ctx.drawImage(glyph.image, left, cy - glyph.height * k / 2, glyph.width * k, glyph.height * k);
+                left += (glyph.width - font.overlap) * k;
+            });
+            return;
+        }
+        ctx.fillStyle = '#fff';
+        ctx.font = `700 ${Math.round(radius * .95)}px Google-sans, Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(value), cx, cy + radius * .05);
+    },
+
+    // Standard-Skin: Combo-Farbe mit weißem Rand.
+    defaultCircle(ctx, cx, cy, radius, color) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = Math.max(1.5, radius * .14);
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
+    }
+};
+
 window.Mediaplayer = Mediaplayer;
 Mediaplayer.init();
+OsuPlaylistVorschau.init();

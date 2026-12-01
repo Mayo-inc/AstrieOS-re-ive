@@ -358,14 +358,12 @@ body {
 }
 
 .Early-access {
-    opacity: 0.18;
+    opacity: 0.24;
     position: fixed;
     bottom: 18px;
     left: 18px;
     line-height: 0;
-    padding: 12px 12px;
-    border-radius: 14px;
-    background-color: #00000076;
+    padding: 8px 8px;
     z-index: 8000000;
     pointer-events: none;
 }
@@ -1276,11 +1274,11 @@ button.Placeholder-d-btn {
     opacity: 0.8;
 }
 
-.Einstellungen-hintergrund-display.Open, .Einstellungen-farbe-display.Open, .Einstellungen-ui-platform-display.Open, .Einstellungen-fps-limit-display.Open {
+.Einstellungen-hintergrund-display.Open, .Einstellungen-farbe-display.Open, .Einstellungen-ui-platform-display.Open, .Einstellungen-fps-limit-display.Open, .Einstellungen-render-display.Open {
     display: block;
 }
 
-.Einstellungen-hintergrund-display, .Einstellungen-farbe-display, .Einstellungen-ui-platform-display, .Einstellungen-fps-limit-display {
+.Einstellungen-hintergrund-display, .Einstellungen-farbe-display, .Einstellungen-ui-platform-display, .Einstellungen-fps-limit-display, .Einstellungen-render-display {
     display: none;
     padding: 18px 18px;
     border-radius: 14px;
@@ -2033,14 +2031,17 @@ button.Placeholder-d-btn {
     aspect-ratio: 16 / 9;
 }
 
+/* Spielfeld 512×384 (4:3) unverzerrt mittig im 16:9-Cover, wie in osu! (Platz für 640×480 mit 8 px Versatz nach unten). */
 .Mediaplayer-gameplay {
     position: absolute;
     z-index: 2;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    overflow: hidden;
+    top: calc(10% + 8 / 480 * 100%);
+    left: 20%;
+    width: 60%;
+    height: 80%;
+    overflow: visible;
     pointer-events: none;
+    container-type: size;
 }
 
 .Mediaplayer-slider-layer {
@@ -2053,8 +2054,11 @@ button.Placeholder-d-btn {
 }
 
 .Mediaplayer-slider-path path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.Mediaplayer-slider-outline { stroke: var(--osu-slider-border-color, var(--osu-combo-color, rgb(255 255 255 / 0.72))); }
-.Mediaplayer-slider-body { stroke: var(--osu-slider-track-color, var(--osu-combo-color, #cb78e8)); }
+.Mediaplayer-slider-outline { stroke: var(--osu-slider-border-color, #fff); }
+.Mediaplayer-slider-body {
+    stroke: var(--osu-slider-track-color, color-mix(in srgb, var(--osu-combo-color, #dd69b9) 35%, rgb(20 20 30)));
+    stroke-opacity: .9;
+}
 
 .Mediaplayer-hit-circle {
     position: absolute;
@@ -2070,9 +2074,10 @@ button.Placeholder-d-btn {
     cursor: pointer;
     pointer-events: auto;
     transform: translate(-50%, -50%);
-    filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.75));
-    border-color: var(--osu-combo-color, #fff);
+    border: 0;
+    animation: Osu-circle-in var(--osu-fade, 400ms) ease-out backwards;
 }
+@keyframes Osu-circle-in { from { opacity: 0; } }
 
 .Mediaplayer-approach-circle,
 .Mediaplayer-hit-circle-face,
@@ -2086,52 +2091,59 @@ button.Placeholder-d-btn {
 }
 
 .Mediaplayer-approach-circle {
-    border: 2px solid var(--osu-combo-color, #fff);
+    border: calc(var(--osu-circle, .1) * 3cqw) solid var(--osu-combo-color, #fff);
     transform: scale(3.4);
     pointer-events: none;
 }
 
 .Mediaplayer-hit-circle-face {
-    border: 3px solid var(--osu-combo-color, #fff);
+    border: calc(var(--osu-circle, .1) * 7cqw) solid #fff;
     background-color: var(--osu-combo-color, #dd69b9);
-    box-shadow: inset 0 0 0 5px rgb(255 255 255 / 0.3);
+    box-shadow: 0 1px 4px rgb(0 0 0 / .45);
     pointer-events: none;
 }
 
 .Mediaplayer-hit-number {
     position: absolute;
+    inset: 0;
     z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     color: #fff;
-    font-size: clamp(8px, 2.1vw, 18px);
+    font-size: calc(var(--osu-circle, .1) * 47.5cqw);
     font-weight: 700;
     line-height: 1;
-    text-shadow: 0 1px 3px #000;
+    text-shadow: 0 1px 2px rgb(0 0 0 / .5);
 }
 
 .Mediaplayer-hit-circle-overlay { pointer-events: none; }
+.Mediaplayer-hit-number.is-skinned { text-shadow: none; }
+.Mediaplayer-hit-number img { display: block; width: auto; flex: 0 0 auto; pointer-events: none; }
 .Mediaplayer-hit-circle.has-custom-skin { border-color: transparent; }
-.Mediaplayer-approach-circle.is-skinned { border-color: transparent; }
-.Mediaplayer-hit-circle-face.is-skinned { border-color: transparent; background-color: transparent; box-shadow: none; }
+.Mediaplayer-approach-circle.is-skinned { border: 0; }
+.Mediaplayer-hit-circle-face.is-skinned { border: 0; background-color: transparent; box-shadow: none; }
 .Mediaplayer-hit-circle.is-slider .Mediaplayer-hit-circle-face { background-color: var(--osu-combo-color, #6b9eff); }
 .Mediaplayer-hit-circle.is-spinner .Mediaplayer-hit-circle-face { background-color: var(--osu-combo-color, #9b77ed); }
-.Mediaplayer-hit-circle.is-hit { opacity: 0; transform: translate(-50%, -50%) scale(.7); transition: opacity .1s, transform .1s; }
+.Mediaplayer-hit-circle.is-hit { opacity: 0; transform: translate(-50%, -50%) scale(1.35); transition: opacity .2s ease-out, transform .2s ease-out; }
+.Mediaplayer-hit-circle.is-hit .Mediaplayer-approach-circle { opacity: 0; }
 .Mediaplayer-hit-circle:disabled { cursor: default; }
 
 .Mediaplayer-slider-ball {
     position: absolute;
     z-index: 2;
     aspect-ratio: 1;
-    border: 3px solid #fff;
+    border: calc(var(--osu-circle, .1) * 7cqw) solid #fff;
     border-radius: 50%;
     box-sizing: border-box;
-    background-color: var(--osu-combo-color, #f5c9ff);
+    background-color: var(--osu-combo-color, #dd69b9);
     background-position: center;
     background-size: contain;
-    box-shadow: 0 1px 6px rgb(0 0 0 / 0.7);
+    box-shadow: 0 1px 4px rgb(0 0 0 / .45);
     transform: translate(-50%, -50%);
     pointer-events: none;
 }
-.Mediaplayer-slider-ball.has-custom-skin { border-color: transparent; background-color: transparent; box-shadow: none; }
+.Mediaplayer-slider-ball.has-custom-skin { border: 0; background-color: transparent; box-shadow: none; }
 
 .Mediaplayer-osu-cursor {
     position: absolute;
@@ -2704,4 +2716,59 @@ button.Placeholder-d-btn {
 
 @media (prefers-reduced-motion: reduce) {
     .Fensterleiste, .Fensterleiste-item, .Fensterleiste-preview { transition-duration: .01ms; animation: none; }
+}
+
+/* ---------- osu!-Vorschau beim Drüberfahren über einen osu!-Song in der Playlist ---------- */
+.Osu-hover-preview {
+    --osu-hover-accent: var(--material-you-primary, #bd82eb);
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10000005;
+    width: 288px;
+    height: 162px;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / .14);
+    border-radius: 14px;
+    background: #15141c;
+    box-shadow: 0 16px 36px rgb(0 0 0 / .5);
+    color: #fff;
+    font-family: Google-sans, Arial, sans-serif;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(4px) scale(.96);
+    transition: opacity .16s ease, transform .16s ease;
+    will-change: opacity, transform;
+    contain: strict;
+}
+.Osu-hover-preview.is-open { opacity: 1; transform: none; }
+.Osu-hover-cover, .Osu-hover-canvas, .Osu-hover-gradient { position: absolute; inset: 0; width: 100%; height: 100%; }
+.Osu-hover-cover { object-fit: cover; transform: scale(1.06); transition: transform 6s ease-out, filter .2s ease; }
+.Osu-hover-preview.is-open .Osu-hover-cover { transform: scale(1); }
+.Osu-hover-preview.has-circles .Osu-hover-cover { filter: brightness(.55); }
+/* Farbverlauf: Akzentfarbe (Combo-Farbe der Map) schräg von links, unten dunkel für den Text. */
+.Osu-hover-gradient {
+    background:
+        linear-gradient(to top, rgb(10 9 16 / .92) 0%, rgb(10 9 16 / .35) 38%, transparent 60%),
+        linear-gradient(115deg, color-mix(in srgb, var(--osu-hover-accent) 55%, transparent) 0%, transparent 55%),
+        linear-gradient(295deg, color-mix(in srgb, var(--osu-hover-accent) 25%, transparent) 0%, transparent 40%);
+}
+.Osu-hover-canvas { display: none; }
+.Osu-hover-preview.has-circles .Osu-hover-canvas { display: block; }
+.Osu-hover-info {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    left: 10px;
+    display: grid;
+    gap: 1px;
+    text-shadow: 0 1px 3px rgb(0 0 0 / .8);
+}
+.Osu-hover-title { overflow: hidden; font-size: .86rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.Osu-hover-sub { overflow: hidden; font-size: .72rem; opacity: .8; text-overflow: ellipsis; white-space: nowrap; }
+.Osu-hover-sub:empty { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .Osu-hover-preview, .Osu-hover-cover { transition-duration: .01ms; }
+    .Mediaplayer-hit-circle { animation: none; }
 }

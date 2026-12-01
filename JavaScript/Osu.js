@@ -323,6 +323,7 @@ const Osu = {
             circleSize,
             overallDifficulty,
             approachRate: number(difficulty, 'approachrate', overallDifficulty),
+            previewTime: number(general, 'previewtime', -1),
             timingPoints,
             hitObjects,
             hitEvents
@@ -457,7 +458,12 @@ const Osu = {
         const colourValues = this._keyValues(colours);
         const general = this._keyValues(sections.general);
         const readColor = key => colourValues[key] ? this.parseRgbColor(colourValues[key]) : '';
+        const fonts = this._keyValues(sections.fonts);
+        const overlap = Number(fonts.hitcircleoverlap);
         return {
+            // Zahlen-Bilder: <Prefix>-0.png … <Prefix>-9.png, Überlappung zwischen den Ziffern in Pixeln.
+            hitCirclePrefix: fonts.hitcircleprefix || 'default',
+            hitCircleOverlap: fonts.hitcircleoverlap !== undefined && Number.isFinite(overlap) ? overlap : -2,
             comboColors: this.parseComboColors(colours),
             sliderBorderColor: readColor('sliderborder'),
             sliderTrackColor: readColor('slidertrackoverride'),
