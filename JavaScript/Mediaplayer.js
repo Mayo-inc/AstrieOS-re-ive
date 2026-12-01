@@ -46,6 +46,9 @@ const Mediaplayer = {
     gameplayCursor: null,
     gameplaySliderBalls: new Map(),
     gameplayWindowIndex: 0,
+    gameplayHitAt: new Map(),       // GPU-Weg: Index → Zeitpunkt des Treffers (für das Aufploppen)
+    gameplayStamps: new WeakMap(),  // GPU-Weg: Slider → Stempel-Punkte entlang der Bahn
+    gameplayAtlas: null,
     wallpaperRestoreState: null,
     wallpaperSyncId: 0,
     skins: [],
@@ -754,7 +757,7 @@ const Mediaplayer = {
 
         if (!enabled) {
             this.stopGameplayLoop();
-            document.querySelector('.Mediaplayer-gameplay')?.remove();
+            document.querySelectorAll('.Mediaplayer-gameplay, .Mediaplayer-gameplay-gpu').forEach(element => element.remove());
             this.gameplayElements.clear();
             this.gameplaySliderPaths.clear();
             this.gameplaySliderBalls.clear();
@@ -770,6 +773,9 @@ const Mediaplayer = {
             overlay.setAttribute('aria-label', 'osu! Standard-Beatmap');
             container.append(overlay);
         }
+        // Web-Render „Astrie framework“: Gameplay auf der GPU (fällt ohne WebGL2 von selbst hierher zurück).
+        if (window.AstrieRender?.useGpu() && this._renderGameplayGpu(track, container, overlay, options)) return;
+        container.querySelector('.Mediaplayer-gameplay-gpu')?.remove();
 
         let sliderLayer = overlay.querySelector('.Mediaplayer-slider-layer');
         if (!sliderLayer) {
@@ -867,6 +873,323 @@ const Mediaplayer = {
             if (!visibleIndices.has(index) && !this.gameplayHandled.has(index)) {
                 circle.remove();
                 this.gameplayElements.delete(index);
+            }
+        });
+    },
+
+    // ------------------------------------------------------------------ osu!-Gameplay auf der GPU
+
+    // Gleiche Spiellogik wie der DOM-Weg (Fenster über die Objekte, Autoplay, Slider folgen, Ablauf),
+    // gezeichnet wird aber in ein Canvas über dem ganzen Cover. false = GPU nicht verfügbar.
+    _renderGameplayGpu(track, container, overlay, options) {
+        let canvas = container.querySelector('canvas.Mediaplayer-gameplay-gpu');
+        if (!canvas) {
+            canvas = document.createElement('canvas');
+            canvas.className = 'Mediaplayer-gameplay-gpu';
+            canvas.setAttribute('aria-hidden', 'true');
+            container.insertBefore(canvas, overlay);
+        }
+        const layer = AstrieRender.gameplayLayer(canvas);
+        if (!layer) {
+            canvas.remove();
+            return false;
+        }
+        // Reste vom DOM-Weg wegräumen (z. B. nach dem Umschalten mitten im Song).
+        if (this.gameplayElements.size || this.gameplaySliderPaths.size || this.gameplaySliderBalls.size) {
+            this.gameplayElements.forEach(element => element.remove());
+            this.gameplaySliderBalls.forEach(element => element.remove());
+            this.gameplayElements.clear();
+            this.gameplaySliderPaths.clear();
+            this.gameplaySliderBalls.clear();
+        }
+        overlay.querySelector('.Mediaplayer-slider-layer')?.remove();
+        overlay.querySelectorAll('.Mediaplayer-hit-circle, .Mediaplayer-slider-ball').forEach(element => element.remove());
+        this._ensureGameplayCursor(overlay);
+        this._bindGameplayGpuInput(container);
+
+        const size = this.visualizerCanvasSize(canvas);
+        const dpr = window.devicePixelRatio || 1;
+        const width = Math.max(1, Math.round(size.width * dpr));
+        const height = Math.max(1, Math.round(size.height * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+            canvas.width = width;
+            canvas.height = height;
+        }
+
+        const beatmap = track.beatmap;
+        const objects = beatmap.hitObjects || [];
+        const now = this.audio.currentTime * 1000;
+        const approachTime = this._beatmapApproachTime(beatmap);
+        const autoplay = Boolean(options.gameplay_autoplay_standard);
+        const circleDiameter = Math.max(40, 108.8 - 8.96 * (beatmap.circleSize || 5));
+
+        // --- Spiellogik (wie renderBeatmapGameplay)
+        let start = Math.min(this.gameplayWindowIndex || 0, objects.length);
+        while (start < objects.length && objects[start].endTime + 600 < now) start += 1;
+        this.gameplayWindowIndex = start;
+        const visible = [];
+        for (let index = start; index < objects.length; index += 1) {
+            const object = objects[index];
+            const untilHit = object.time - now;
+            if (untilHit > approachTime) break;
+            if (this.gameplayHandled.has(index)) continue;
+            const isSlider = object.kind === 'slider';
+            if (now > (isSlider ? object.endTime + 180 : object.time + 220)) {
+                this.gameplayHandled.add(index);
+                this.activeGameplaySliders.delete(index);
+                continue;
+            }
+            if (isSlider && autoplay && untilHit <= 12) this.activeGameplaySliders.add(index);
+            const following = isSlider && this.activeGameplaySliders.has(index);
+            let ball = null;
+            if (following) {
+                ball = this._sliderBallPoint(object, now);
+                if (autoplay) this._moveGameplayCursor(ball.x, ball.y);
+                if (now > object.endTime + 40) {
+                    this.gameplayHandled.add(index);
+                    this.activeGameplaySliders.delete(index);
+                    this.gameplayHitAt.set(index, now);
+                    continue;
+                }
+            }
+            if (!isSlider && autoplay && untilHit <= 12) {
+                this.gameplayHandled.add(index);
+                this._moveGameplayCursor(object.x, object.y);
+                this.gameplayHitAt.set(index, now);
+                continue;
+            }
+            visible.push({ index, object, untilHit, following, ball });
+        }
+        // Treffer ploppen 200 ms lang auf (scale 1 → 1,35, ausblenden).
+        const pops = [];
+        this.gameplayHitAt.forEach((at, index) => {
+            const age = now - at;
+            if (age < 0 || age >= 200 || !this.gameplayHandled.has(index)) this.gameplayHitAt.delete(index);
+            else pops.push({ index, object: objects[index], age });
+        });
+
+        // --- Zeichnen: Spielfeld 512×384 wie im CSS (60 % breit, mittig, 8/480 nach unten versetzt).
+        const scale = width * 0.6 / 512;
+        const originX = width * 0.2;
+        const originY = height * (0.1 + 8 / 480);
+        const px = value => originX + value * scale;
+        const py = value => originY + value * scale;
+        const radius = circleDiameter / 2 * scale;
+        const atlas = this._gameplayAtlasFor(layer);
+        const skin = this.activeSkin;
+        const config = skin?.config || {};
+        const images = atlas?.skinned ? atlas.rects : null;
+        const font = this._skinNumbers();
+        const fade = untilHit => Math.max(0, Math.min(1, (approachTime - untilHit) / Math.max(1, approachTime * 0.35)));
+
+        layer.begin(width, height);
+        // Frühere Objekte liegen oben: kleinere Tiefe. Pro Objekt: Bahn-Rand, Bahn, dann Kreis/Bilder.
+        const entries = [...pops.map(pop => ({ ...pop, pop: true })), ...visible];
+        const slot = 0.8 / (entries.length + 1);
+        entries.forEach((entry, rank) => {
+            const depth = 0.1 + rank * slot;
+            const object = entry.object;
+            const color = this._unitColor(this._comboColor(beatmap, object));
+            const alpha = entry.pop ? 1 - entry.age / 200 : fade(entry.untilHit);
+            if (alpha <= 0) return;
+
+            if (!entry.pop && object.kind === 'slider' && object.pathPoints?.length > 1) {
+                const border = config.sliderBorderColor ? this._unitColor(config.sliderBorderColor) : [1, 1, 1, 1];
+                const body = config.sliderTrackColor
+                    ? this._unitColor(config.sliderTrackColor)
+                    : [color[0] * 0.35 + 20 / 255 * 0.65, color[1] * 0.35 + 20 / 255 * 0.65, color[2] * 0.35 + 30 / 255 * 0.65, 1];
+                const outerRadius = circleDiameter * (skin ? 1.16 : 1) / 2 * scale;
+                const innerRadius = circleDiameter * (skin ? 0.88 : 0.85) / 2 * scale;
+                const points = this._sliderStamps(object, circleDiameter);
+                const borderColor = [border[0], border[1], border[2], alpha];
+                const bodyColor = [body[0], body[1], body[2], 0.9 * alpha];
+                for (let i = 0; i < points.length; i += 2) layer.stamp(px(points[i]), py(points[i + 1]), outerRadius, borderColor, depth + slot * 0.5);
+                for (let i = 0; i < points.length; i += 2) layer.stamp(px(points[i]), py(points[i + 1]), innerRadius, bodyColor, depth + slot * 0.25);
+            }
+
+            const grow = entry.pop ? 1 + entry.age / 200 * 0.35 : 1;
+            const cx = px(object.x);
+            const cy = py(object.y);
+            const r = radius * grow;
+            if (images?.has('hitcircle')) layer.image(cx, cy, r * 2, r * 2, images.get('hitcircle'), alpha, depth);
+            else layer.disc(cx, cy, r, [color[0], color[1], color[2], alpha], 0.14, depth);
+            if (images?.has('hitcircleoverlay') && !config.hitCircleOverlayAboveNumber) layer.image(cx, cy, r * 2, r * 2, images.get('hitcircleoverlay'), alpha, depth);
+            this._gpuNumber(layer, atlas, font, this._comboNumber(beatmap, entry.index), cx, cy, r, alpha, depth);
+            if (images?.has('hitcircleoverlay') && config.hitCircleOverlayAboveNumber) layer.image(cx, cy, r * 2, r * 2, images.get('hitcircleoverlay'), alpha, depth);
+            if (entry.pop) return;
+
+            if (!entry.following) {
+                const ring = 1 + Math.max(0, entry.untilHit) / approachTime * 2.4;
+                if (images?.has('approachcircle')) layer.image(cx, cy, radius * 2 * ring, radius * 2 * ring, images.get('approachcircle'), alpha, depth);
+                else layer.ring(cx, cy, radius * ring, [color[0], color[1], color[2], alpha], 0.06, depth);
+            } else if (entry.ball) {
+                const bx = px(entry.ball.x);
+                const by = py(entry.ball.y);
+                if (images?.has('sliderfollowcircle')) layer.image(bx, by, radius * 2, radius * 2, images.get('sliderfollowcircle'), 1, depth);
+                else layer.disc(bx, by, radius, [color[0], color[1], color[2], 1], 0.14, depth);
+            }
+        });
+        layer.end();
+        return true;
+    },
+
+    _sliderBallPoint(object, now) {
+        const elapsed = Math.max(0, now - object.time);
+        const spanDuration = Math.max(1, object.spanDuration);
+        const span = Math.min(object.spanCount - 1, Math.floor(elapsed / spanDuration));
+        let progress = Math.min(1, (elapsed - span * spanDuration) / spanDuration);
+        if (span % 2) progress = 1 - progress;
+        return Osu.pointOnPath(object.pathPoints, object.pathLength * progress, object.pathLength);
+    },
+
+    // Punkte entlang der Slider-Bahn (osu!-Koordinaten), Abstand ~8 % des Kreisdurchmessers; einmal pro Slider.
+    _sliderStamps(object, diameter) {
+        const cached = this.gameplayStamps.get(object);
+        if (cached?.diameter === diameter) return cached.points;
+        const step = Math.max(0.5, diameter * 0.08);
+        const points = [];
+        const path = object.pathPoints;
+        points.push(path[0].x, path[0].y);
+        let carry = 0;
+        for (let i = 1; i < path.length; i += 1) {
+            const ax = path[i - 1].x;
+            const ay = path[i - 1].y;
+            const length = Math.hypot(path[i].x - ax, path[i].y - ay);
+            let at = step - carry;
+            while (at <= length) {
+                const t = at / length;
+                points.push(ax + (path[i].x - ax) * t, ay + (path[i].y - ay) * t);
+                at += step;
+            }
+            carry = length - (at - step);
+        }
+        const last = path[path.length - 1];
+        points.push(last.x, last.y);
+        const result = new Float32Array(points);
+        this.gameplayStamps.set(object, { diameter, points: result });
+        return result;
+    },
+
+    _unitColor(text) {
+        return window.AstrieRender ? AstrieRender.parseColor(text || '#dd69b9') : [1, 1, 1, 1];
+    },
+
+    // Combo-Zahl: Skin-Ziffern (0,8 × relativ zu 128 px) oder die Standard-Ziffern aus dem Atlas (47,5 % des Durchmessers).
+    _gpuNumber(layer, atlas, font, value, cx, cy, radius, alpha, depth) {
+        if (!atlas) return;
+        const digits = String(value).split('');
+        const skinDigits = atlas.skinned && font && digits.every(digit => atlas.rects.has(`skin-${digit}`));
+        let glyphs;
+        let overlap = 0;
+        if (skinDigits) {
+            const k = radius * 2 / 128 * 0.8;
+            glyphs = digits.map(digit => {
+                const glyph = font.digits[Number(digit)];
+                return { uv: atlas.rects.get(`skin-${digit}`), w: glyph.width * k, h: glyph.height * k, advance: glyph.width * k };
+            });
+            overlap = font.overlap * k;
+        } else {
+            const k = radius * 2 * 0.475 / atlas.digitSize;
+            glyphs = digits.map(digit => {
+                const glyph = atlas.digits[digit];
+                return { uv: atlas.rects.get(`text-${digit}`), w: glyph.cellWidth * k, h: glyph.cellHeight * k, advance: glyph.advance * k };
+            });
+        }
+        const total = glyphs.reduce((sum, glyph) => sum + glyph.advance, 0) - overlap * (glyphs.length - 1);
+        let left = cx - total / 2;
+        glyphs.forEach(glyph => {
+            layer.image(left + glyph.advance / 2, cy, glyph.w, glyph.h, glyph.uv, alpha, depth);
+            left += glyph.advance - overlap;
+        });
+    },
+
+    // Textur-Atlas: Standard-Ziffern (immer) + Bilder und Ziffern des aktiven Skins. Wird im Hintergrund gebaut;
+    // bis er fertig ist, zeichnet der GPU-Weg die Standard-Kreise ohne Zahlen.
+    _gameplayAtlasFor(layer) {
+        const skin = this.activeSkin;
+        const font = this._skinNumbers();
+        const key = `${skin?.id || 'standard'}:${font ? 'ziffern' : 'text'}`;
+        const atlas = this.gameplayAtlas;
+        if (atlas?.key === key && atlas.ready) {
+            layer.setAtlas(key, atlas.canvas);
+            return atlas;
+        }
+        if (atlas?.key === key) return null;
+        const pending = { key, ready: false };
+        this.gameplayAtlas = pending;
+        const load = name => {
+            const url = skin ? this._skinAssetUrl(name) : '';
+            if (!url) return Promise.resolve(null);
+            const image = new Image();
+            image.src = url;
+            return image.decode().then(() => ({ key: name, source: image, width: image.naturalWidth, height: image.naturalHeight }), () => null);
+        };
+        Promise.all(['hitcircle', 'hitcircleoverlay', 'approachcircle', 'sliderfollowcircle'].map(load)).then(skinImages => {
+            if (this.gameplayAtlas !== pending) return;
+            // Standard-Ziffern einmal groß rendern (fett, weiß, leichter Schatten wie im CSS).
+            const digitSize = 96;
+            const digits = {};
+            const items = [];
+            for (let digit = 0; digit <= 9; digit += 1) {
+                const cell = document.createElement('canvas');
+                const context = cell.getContext('2d');
+                const fontSpec = `700 ${digitSize}px Google-sans, Arial, sans-serif`;
+                context.font = fontSpec;
+                const advance = context.measureText(String(digit)).width;
+                cell.width = Math.ceil(advance + 16);
+                cell.height = Math.ceil(digitSize * 1.3);
+                context.font = fontSpec;
+                context.textAlign = 'center';
+                context.textBaseline = 'middle';
+                context.fillStyle = '#fff';
+                context.shadowColor = 'rgba(0, 0, 0, 0.5)';
+                context.shadowBlur = 4;
+                context.shadowOffsetY = 2;
+                context.fillText(String(digit), cell.width / 2, cell.height / 2 + digitSize * 0.05);
+                digits[digit] = { advance, cellWidth: cell.width, cellHeight: cell.height };
+                items.push({ key: `text-${digit}`, source: cell, width: cell.width, height: cell.height });
+            }
+            skinImages.filter(Boolean).forEach(item => items.push(item));
+            font?.digits.forEach((glyph, digit) => {
+                if (glyph) items.push({ key: `skin-${digit}`, source: glyph.image, width: glyph.image.naturalWidth, height: glyph.image.naturalHeight });
+            });
+            const packed = AstrieRender.packAtlas(items);
+            Object.assign(pending, packed, { ready: true, digits, digitSize, skinned: Boolean(skin) });
+        });
+        return null;
+    },
+
+    // Klicks treffen im GPU-Weg kein Element mehr – stattdessen: welcher sichtbare Kreis liegt unter dem Zeiger?
+    _bindGameplayGpuInput(container) {
+        if (container.dataset.gpuInput) return;
+        container.dataset.gpuInput = 'true';
+        container.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || !container.querySelector('.Mediaplayer-gameplay-gpu')) return;
+            const track = this.tracks[this.currentIndex];
+            const options = Osu.options();
+            if (!track?.beatmap || this.audio.paused || options.gameplay_autoplay_standard) return;
+            const overlay = container.querySelector('.Mediaplayer-gameplay');
+            const bounds = overlay?.getBoundingClientRect();
+            if (!bounds?.width) return;
+            const x = (event.clientX - bounds.left) / bounds.width * 512;
+            const y = (event.clientY - bounds.top) / bounds.height * 384;
+            const objects = track.beatmap.hitObjects || [];
+            const now = this.audio.currentTime * 1000;
+            const approachTime = this._beatmapApproachTime(track.beatmap);
+            const radius = Math.max(40, 108.8 - 8.96 * (track.beatmap.circleSize || 5)) / 2;
+            for (let index = this.gameplayWindowIndex || 0; index < objects.length; index += 1) {
+                const object = objects[index];
+                if (object.time - now > approachTime) break;
+                if (this.gameplayHandled.has(index) || this.activeGameplaySliders.has(index)) continue;
+                if (Math.hypot(object.x - x, object.y - y) > radius) continue;
+                // Wie beim DOM-Kreis: nur ±180 ms um den Trefferzeitpunkt zählen.
+                if (Math.abs(now - object.time) > 180) return;
+                if (object.kind === 'slider') this.activeGameplaySliders.add(index);
+                else {
+                    this.gameplayHandled.add(index);
+                    this.gameplayHitAt.set(index, now);
+                }
+                return;
             }
         });
     },
@@ -1208,7 +1531,7 @@ const Mediaplayer = {
             this.audio.removeAttribute('src');
             this.audio.load();
             Nutzerspeicher.setSetting('mediaplayerCurrentTrack', null);
-            document.querySelector('.Mediaplayer-gameplay')?.remove();
+            document.querySelectorAll('.Mediaplayer-gameplay, .Mediaplayer-gameplay-gpu').forEach(element => element.remove());
             this.gameplayElements.clear();
             this.gameplaySliderPaths.clear();
             this.gameplaySliderBalls.clear();
@@ -1257,7 +1580,7 @@ const Mediaplayer = {
         this.renderPlayButton(false);
         this.syncCoverPlayback(false);
         this.clearBeatmapVisuals();
-        document.querySelector('.Mediaplayer-gameplay')?.remove();
+        document.querySelectorAll('.Mediaplayer-gameplay, .Mediaplayer-gameplay-gpu').forEach(element => element.remove());
         document.querySelector('.Mediaplayer-title').textContent = 'Keine Musik ausgewählt';
         document.getElementById('Mediaplayer-arthur-id').textContent = '—';
         Nutzerspeicher.setSetting('mediaplayerCurrentTrack', null);
@@ -1631,7 +1954,7 @@ const Mediaplayer = {
             desktop.querySelectorAll('canvas[data-visualizer-side]').forEach(canvas => {
                 const active = activeSides.includes(canvas.dataset.visualizerSide);
                 canvas.hidden = !active;
-                if (!active) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+                if (!active) this.clearVisualizerCanvas(canvas);
             });
         }
         const sideControl = document.querySelector('[data-visualizer-desktop-side-control]');
@@ -1662,10 +1985,13 @@ const Mediaplayer = {
         } else {
             RenderKern.stop('visualizer');
             this.visualizerState.heights = new Map();
-            document.querySelectorAll('[data-visualizer-player] canvas, [data-visualizer-desktop] canvas').forEach(canvas => {
-                canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
-            });
+            document.querySelectorAll('[data-visualizer-player] canvas, [data-visualizer-desktop] canvas').forEach(canvas => this.clearVisualizerCanvas(canvas));
         }
+    },
+
+    clearVisualizerCanvas(canvas) {
+        if (window.AstrieRender) AstrieRender.clearCanvas(canvas);
+        else canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     },
 
     // Gewichtung von Bass (< ~250 Hz), Mitten und Höhen (> ~4 kHz) mit weichen Übergängen.
@@ -1707,6 +2033,15 @@ const Mediaplayer = {
     },
 
     visualizerFill(context, length) {
+        const stops = this.visualizerStops();
+        if (!stops) return null;
+        const gradient = context.createLinearGradient(0, 0, length, 0);
+        stops.forEach((color, index, list) => gradient.addColorStop(index / (list.length - 1), color));
+        return gradient;
+    },
+
+    // Farbverlauf des Visualizers (Material You) oder null für die Regenbogen-Standardfarben.
+    visualizerStops() {
         const state = this.visualizerState;
         const useMaterial = this.visualizerConfig.materialYou && document.documentElement.classList.contains('material-you-enabled');
         // Material-You-Farben regelmäßig neu lesen, damit Live-Hintergründe die Palette mitnehmen.
@@ -1724,10 +2059,7 @@ const Mediaplayer = {
             }
             state.colors = { material: useMaterial, stops };
         }
-        if (!state.colors.stops) return null;
-        const gradient = context.createLinearGradient(0, 0, length, 0);
-        state.colors.stops.forEach((color, index, list) => gradient.addColorStop(index / (list.length - 1), color));
-        return gradient;
+        return state.colors.stops;
     },
 
     // Zeichnet in ein "logisches" Koordinatensystem: Länge = Frequenzachse, Dicke = Bar-Höhe, Basis unten.
@@ -1855,8 +2187,32 @@ const Mediaplayer = {
             }
 
             const stopping = paused && tallest < 0.002;
+            const gpu = Boolean(window.AstrieRender?.useGpu());
             layouts.forEach(layout => {
-                const context = layout.canvas.getContext('2d');
+                // Web-Render „Astrie framework“: alle Balken in einem GPU-Draw-Call.
+                const surface = window.AstrieRender
+                    ? AstrieRender.barCanvas(layout.canvas, gpu)
+                    : { canvas: layout.canvas, context: layout.canvas.getContext('2d') };
+                if (surface.layer) {
+                    if (stopping) return surface.layer.clear();
+                    surface.layer.draw({
+                        width: layout.width,
+                        height: layout.height,
+                        transform: this.visualizerTransform(layout.side, layout.width, layout.height),
+                        count: layout.count,
+                        barWidth: layout.barWidth,
+                        gap,
+                        thickness: layout.thickness,
+                        length: layout.length,
+                        heights: state.heights.get(layout.count),
+                        minHeight: 0.5,
+                        colors: this.visualizerStops(),
+                        axis: 'length'
+                    });
+                    return;
+                }
+                const context = surface.context;
+                if (!context) return;
                 context.setTransform(1, 0, 0, 1, 0, 0);
                 context.clearRect(0, 0, layout.width, layout.height);
                 if (stopping) return;

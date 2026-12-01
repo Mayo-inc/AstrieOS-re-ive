@@ -454,7 +454,11 @@ const FensterPlayer = {
                 let bars = false;
                 if (!document.hidden) {
                     render();
-                    if (canvas) bars = this.drawVisualizer(player, canvas, Math.min(0.1, delta || 1 / 60));
+                    if (canvas) {
+                        bars = this.drawVisualizer(player, canvas, Math.min(0.1, delta || 1 / 60));
+                        // Beim Wechsel 2D ↔ GPU tauscht das Astrie framework das Canvas-Element aus.
+                        if (player.vizCanvas) canvas = player.vizCanvas;
+                    }
                 }
                 // Nach Pause noch weiterlaufen, bis die Balken unten angekommen sind.
                 return !media.paused || bars;
@@ -778,9 +782,16 @@ const FensterPlayer = {
             canvas.width = width;
             canvas.height = height;
         }
-        const context = canvas.getContext('2d');
-        context.clearRect(0, 0, width, height);
-        if (!player.nodes) return false;
+        // Web-Render „Astrie framework“: Balken auf der GPU, sonst 2D-Canvas wie bisher.
+        const surface = window.AstrieRender
+            ? AstrieRender.barCanvas(canvas)
+            : { canvas, context: canvas.getContext('2d') };
+        player.vizCanvas = surface.canvas;
+        const layer = surface.layer || null;
+        const context = surface.context;
+        if (layer) layer.clear();
+        else context?.clearRect(0, 0, width, height);
+        if (!player.nodes || (!layer && !context)) return false;
 
         const config = this.vizConfig(player);
         const gap = Math.max(1, Math.round(this.CAVA.gap * dpr));
@@ -872,6 +883,19 @@ const FensterPlayer = {
         // 6. Zeichnen: Verlauf von unten nach oben (Material You oder Standardfarben).
         if (tallest < 0.002) return false;
         const colors = this.vizColors(player);
+        if (layer) {
+            layer.draw({
+                width, height, count, gap,
+                barWidth: Math.max(1, (width - gap * (count - 1)) / count),
+                thickness: height,
+                length: width,
+                heights: cava.heights,
+                minHeight: 1,
+                colors,
+                axis: 'thickness'
+            });
+            return true;
+        }
         const gradient = context.createLinearGradient(0, height, 0, 0);
         colors.forEach((color, index) => gradient.addColorStop(index / (colors.length - 1), color));
         context.fillStyle = gradient;

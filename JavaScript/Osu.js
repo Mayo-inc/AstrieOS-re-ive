@@ -1131,14 +1131,20 @@ const Osu = {
         }
     },
 
+    // Zeichenebene: 2D-Canvas („Normale“) oder GPU-Ebene des Astrie frameworks („Web-Render“).
+    // Wechselt der Modus, wird die Ebene neu angelegt – ein Canvas kann nicht 2D und WebGL zugleich sein.
     _ensureLayer() {
-        if (this.fx.canvas?.isConnected) return this.fx.canvas;
+        const wantGpu = Boolean(window.AstrieRender?.useGpu());
+        if (this.fx.canvas?.isConnected && this.fx.wantGpu === wantGpu && !this.fx.gpu?.lost) return this.fx.canvas;
+        this.fx.canvas?.remove();
         const canvas = document.createElement('canvas');
         canvas.className = 'Osu-kiai-layer';
         canvas.setAttribute('aria-hidden', 'true');
         document.body.append(canvas);
         this.fx.canvas = canvas;
-        this.fx.context = canvas.getContext('2d');
+        this.fx.wantGpu = wantGpu;
+        this.fx.gpu = wantGpu ? AstrieRender.createSpriteLayer(canvas) : null;
+        this.fx.context = this.fx.gpu ? null : canvas.getContext('2d');
         if (!this.fx.star) {
             this.fx.star = new Image();
             this.fx.star.src = this.ASSETS.star;
@@ -1194,34 +1200,43 @@ const Osu = {
             return spawner.remaining > 0;
         });
 
-        context.clearRect(0, 0, width, height);
-        if (fx.flash > 0.002) {
-            const glow = context.createRadialGradient(width / 2, height, 0, width / 2, height, Math.max(width, height) * 0.9);
-            glow.addColorStop(0, `rgba(${fx.flashColor}, ${fx.flash})`);
-            glow.addColorStop(1, `rgba(${fx.flashColor}, 0)`);
-            context.fillStyle = glow;
-            context.fillRect(0, 0, width, height);
-            fx.flash *= Math.exp(-delta * 9);
-        } else fx.flash = 0;
-        // „wand“: Rand glüht kurz auf, wo er aufplatzt.
-        for (const side of ['left', 'right']) {
-            const value = fx.edges[side];
-            if (value <= 0.002) {
-                fx.edges[side] = 0;
-                continue;
-            }
-            const reach = width * 0.18;
-            const from = side === 'left' ? 0 : width;
-            const edge = context.createLinearGradient(from, 0, side === 'left' ? reach : width - reach, 0);
-            edge.addColorStop(0, `rgba(${fx.flashColor}, ${value})`);
-            edge.addColorStop(1, `rgba(${fx.flashColor}, 0)`);
-            context.fillStyle = edge;
-            context.fillRect(side === 'left' ? 0 : width - reach, 0, reach, height);
-            fx.edges[side] *= Math.exp(-delta * 6);
-        }
-
-        context.globalCompositeOperation = 'lighter';
+        const gpu = fx.gpu;
         const star = fx.star?.complete && fx.star.naturalWidth ? fx.star : null;
+        if (gpu) {
+            gpu.begin(width, height);
+            if (star) gpu.setTexture(star);
+        } else context.clearRect(0, 0, width, height);
+
+        // Blitzlicht (von unten Mitte) und „wand“-Randglühen: erst mit den aktuellen Werten zeichnen, dann abklingen lassen.
+        const flash = fx.flash > 0.002 ? fx.flash : 0;
+        const edgeLeft = fx.edges.left > 0.002 ? fx.edges.left : 0;
+        const edgeRight = fx.edges.right > 0.002 ? fx.edges.right : 0;
+        if (gpu) {
+            gpu.glow(flash, edgeLeft, edgeRight, this._rgbUnit(fx.flashColor));
+        } else {
+            if (flash) {
+                const glow = context.createRadialGradient(width / 2, height, 0, width / 2, height, Math.max(width, height) * 0.9);
+                glow.addColorStop(0, `rgba(${fx.flashColor}, ${flash})`);
+                glow.addColorStop(1, `rgba(${fx.flashColor}, 0)`);
+                context.fillStyle = glow;
+                context.fillRect(0, 0, width, height);
+            }
+            for (const [side, value] of [['left', edgeLeft], ['right', edgeRight]]) {
+                if (!value) continue;
+                const reach = width * 0.18;
+                const from = side === 'left' ? 0 : width;
+                const edge = context.createLinearGradient(from, 0, side === 'left' ? reach : width - reach, 0);
+                edge.addColorStop(0, `rgba(${fx.flashColor}, ${value})`);
+                edge.addColorStop(1, `rgba(${fx.flashColor}, 0)`);
+                context.fillStyle = edge;
+                context.fillRect(side === 'left' ? 0 : width - reach, 0, reach, height);
+            }
+            context.globalCompositeOperation = 'lighter';
+        }
+        fx.flash = flash ? flash * Math.exp(-delta * 9) : 0;
+        fx.edges.left = edgeLeft ? edgeLeft * Math.exp(-delta * 6) : 0;
+        fx.edges.right = edgeRight ? edgeRight * Math.exp(-delta * 6) : 0;
+
         const born = [];
         fx.particles = fx.particles.filter(particle => {
             particle.age += delta;
@@ -1245,6 +1260,13 @@ const Osu = {
                 ? Math.sin(particle.age * particle.wobble.frequency + particle.wobble.phase) * particle.wobble.amplitude * Math.min(1, particle.age * 3)
                 : 0;
             const fade = Math.min(1, particle.age / 0.12) * Math.min(1, (particle.life - particle.age) / 0.45);
+            if (gpu) {
+                if (particle.rocket) {
+                    gpu.trail(particle.x - particle.vx * 0.07, particle.y - particle.vy * 0.07, particle.x, particle.y, 2.5 * dpr, 0.55 * fade);
+                }
+                gpu.sprite(particle.x + wobble, particle.y, particle.size, particle.rotation, fade);
+                return particle.y < height + 60 * dpr;
+            }
             if (particle.rocket) {
                 // Leuchtschweif hinter der Rakete.
                 context.globalAlpha = 0.55 * fade;
@@ -1269,12 +1291,25 @@ const Osu = {
             return particle.y < height + 60 * dpr;
         });
         if (born.length) fx.particles.push(...born);
-        context.globalAlpha = 1;
-        context.globalCompositeOperation = 'source-over';
+        if (gpu) gpu.end(this._rgbUnit(fx.flashColor));
+        else {
+            context.globalAlpha = 1;
+            context.globalCompositeOperation = 'source-over';
+        }
 
         if (fx.particles.length || fx.spawners.length || fx.flash > 0 || fx.edges.left > 0 || fx.edges.right > 0) return true;
-        context.clearRect(0, 0, width, height);
+        if (gpu) gpu.clear();
+        else context.clearRect(0, 0, width, height);
         return false;
+    },
+
+    // „r, g, b“ (0–255) → [r, g, b] (0–1) für die GPU; das Ergebnis wird gemerkt.
+    _rgbUnit(text) {
+        if (this._rgbCache?.text !== text) {
+            const parts = text.split(',').map(value => Math.max(0, Math.min(255, Number(value) || 0)) / 255);
+            this._rgbCache = { text, value: [parts[0] ?? 1, parts[1] ?? 1, parts[2] ?? 1] };
+        }
+        return this._rgbCache.value;
     }
 };
 

@@ -14,6 +14,13 @@
   [headers.values]
     Cache-Control = "no-cache"
 
+# Bilder, Schriften, Sounds: einen Tag frisch, danach noch eine Woche aus dem Cache nutzbar,
+# während im Hintergrund nachgeprüft wird. Spart die Nachfrage bei jeder einzelnen Datei.
+[[headers]]
+  for = "/Res/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
+
 [[headers]]
   for = "/version.js"
   [headers.values]

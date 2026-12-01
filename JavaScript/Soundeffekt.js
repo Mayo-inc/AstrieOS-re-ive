@@ -1,7 +1,11 @@
 const Sound = {
     volume: 0.28, // = Nutzerspeicher.AUDIO_DEFAULTS.effectVolume (gespeicherter Wert kommt mit den Einstellungen)
     sounds: {},
+    paths: {},
+    preloading: false,
 
+    // Die Sounds werden erst nach dem Start vorgeladen (nicht während des Ladebildschirms).
+    // Wird einer vorher gebraucht, lädt play() ihn sofort selbst.
     init() {
         const names = [
             'cursor-tap', 'default-hover', 'default-select', 'menu-close', 'menu-open',
@@ -9,26 +13,35 @@ const Sound = {
             'noclick-hover', 'noclick-select', 'notch-tick'
         ];
         const basePath = '/Res/Audio/Soundeffekt/System/';
-
-        names.forEach(name => {
-            const audio = new Audio();
-            audio.preload = 'auto';
-            audio.src = basePath + name + '.wav';
-            this.sounds[name] = audio;
-        });
+        names.forEach(name => { this.paths[name] = basePath + name + '.wav'; });
+        const preload = () => {
+            this.preloading = true;
+            Object.keys(this.paths).forEach(name => this._load(name));
+        };
+        if (window.RenderKern?.nachStart) RenderKern.nachStart(preload);
+        else preload();
     },
 
-    // Zusätzliche Sounds aus anderen Ordnern registrieren (z. B. Popup-Sounds).
-    register(name, src) {
-        if (this.sounds[name]) return;
+    _load(name) {
+        if (this.sounds[name]) return this.sounds[name];
+        const src = this.paths[name];
+        if (!src) return null;
         const audio = new Audio();
         audio.preload = 'auto';
         audio.src = src;
         this.sounds[name] = audio;
+        return audio;
+    },
+
+    // Zusätzliche Sounds aus anderen Ordnern registrieren (z. B. Popup-Sounds).
+    register(name, src) {
+        if (this.paths[name]) return;
+        this.paths[name] = src;
+        if (this.preloading) this._load(name);
     },
 
     play(name, playbackRate = 1, volume = this.volume) {
-        const audio = this.sounds[name];
+        const audio = this._load(name);
         if (!audio) return;
 
         const clone = audio.cloneNode();

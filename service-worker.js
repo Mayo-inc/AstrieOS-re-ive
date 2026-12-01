@@ -1,13 +1,20 @@
 importScripts('/version.js');
 
 const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v1`;
+// Laufzeit-Cache für Res/ (Schriften, Bilder, Sounds). HTML/JS bleiben bewusst draußen, damit nach einem
+// Update nie eine alte UI-Datei zur neuen App-Shell passt.
+// Eigener Präfix, damit er ein Versions-Update überlebt – veraltete Dateien frischt stale-while-revalidate auf.
+const RUNTIME_CACHE = 'astrie-laufzeit-v1';
 const APP_SHELL = [
-    '/', '/index.html', '/index.css', '/version.json',
+    '/', '/index.html', '/index.css', '/version.json', '/Res/Font/font.css',
+    '/Res/Font/Google-sans/GoogleSans-Regular-latein.woff2', '/Res/Font/Google-sans/GoogleSans-Medium-latein.woff2',
+    '/Res/Font/Google-sans/GoogleSans-SemiBold-latein.woff2', '/Res/Font/Google-sans/GoogleSans-Bold-latein.woff2',
     '/JavaScript/Render_kern.js', '/JavaScript/Window_system.js', '/JavaScript/Erfolgen.js', '/JavaScript/ui.js', '/JavaScript/Dateinmanager.js',
     '/JavaScript/Soundeffekt.js', '/JavaScript/toggle.js', '/JavaScript/Ladenoverlay.js',
     '/JavaScript/Hintergrund-tracking.js', '/JavaScript/Nutzeruhr.js', '/JavaScript/untertitlel_system.js',
     '/JavaScript/Benachrichtigen.js', '/JavaScript/Update_hernterladen.js', '/JavaScript/Markdown_changelog.js', '/JavaScript/Einstellungen.js',
     '/JavaScript/Mediaplayer.js', '/JavaScript/Osu.js', '/JavaScript/Fensterleiste.js', '/JavaScript/Fenster_player.js',
+    '/JavaScript/Astrie framework/Main_render.js', '/JavaScript/Astrie framework/Messung.js',
     '/ui/Ui_css/Fenster-player.css',
     '/JavaScript/Debug-menu.js', '/JavaScript/Gretter.js', '/JavaScript/Nutzerkonto.js',
     '/JavaScript/Nutzerspeicher.js', '/JavaScript/popup.js',
@@ -44,7 +51,30 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(fetch(event.request));
         return;
     }
-    event.respondWith(
-        caches.match(event.request).then((cached) => cached || fetch(event.request))
-    );
+    if (url.origin !== self.location.origin) return;
+    // Teil-Anfragen (Audio/Video springen per Range) direkt ans Netz – 206-Antworten gehören nicht in den Cache.
+    if (event.request.headers.has('range')) return;
+    event.respondWith(fromCache(event, url.pathname.startsWith('/Res/')));
 });
+
+// App-Shell zuerst (versioniert, wird beim Update komplett neu geladen). Für Res/ danach der Laufzeit-Cache:
+// sofort aus dem Cache antworten und im Hintergrund die aktuelle Datei holen (stale-while-revalidate).
+async function fromCache(event, runtimeAllowed) {
+    const request = event.request;
+    const shell = await caches.match(request, { cacheName: CACHE_NAME });
+    if (shell) return shell;
+    if (!runtimeAllowed) return fetch(request);
+    const runtime = await caches.open(RUNTIME_CACHE);
+    const cached = await runtime.match(request);
+    const network = fetch(request).then((response) => {
+        if (response.ok && response.status === 200 && response.type === 'basic') {
+            runtime.put(request, response.clone()).catch(() => {});
+        }
+        return response;
+    });
+    if (cached) {
+        event.waitUntil(network.catch(() => {}));
+        return cached;
+    }
+    return network;
+}

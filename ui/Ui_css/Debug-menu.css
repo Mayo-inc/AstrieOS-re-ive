@@ -155,7 +155,7 @@
 .Debug-chart-bars span { min-width: 2px; flex: 1 1 2px; height: var(--bar-height, 20%); background: #70f329; box-shadow: 0 0 3px rgb(112 243 41 / 65%); }
 .Debug-chart-bars-alt span { background: #6bd9ff; box-shadow: 0 0 3px rgb(107 217 255 / 65%); }
 .Debug-chart-range { color: rgb(255 255 255 / 78%); font-size: 9px; }
-.Debug-panel[data-debug-panel="runtime"], .Debug-panel[data-debug-panel="mods"], .Debug-panel[data-debug-panel="scripts"] { inset: 14% 12% 14%; overflow: auto; padding: 20px; border: 1px solid rgb(255 255 255 / 26%); border-radius: 12px; color: var(--debug-text); background: rgb(12 15 24 / 76%); backdrop-filter: var(--ui-backdrop-override, blur(calc(8px * var(--ui-blur-scale, 1)))); pointer-events: auto; }
+.Debug-panel[data-debug-panel="runtime"], .Debug-panel[data-debug-panel="mods"], .Debug-panel[data-debug-panel="scripts"], .Debug-panel[data-debug-panel="leistung"] { inset: 14% 12% 14%; overflow: auto; padding: 20px; border: 1px solid rgb(255 255 255 / 26%); border-radius: 12px; color: var(--debug-text); background: rgb(12 15 24 / 76%); backdrop-filter: var(--ui-backdrop-override, blur(calc(8px * var(--ui-blur-scale, 1)))); pointer-events: auto; }
 .Debug-panel[data-debug-panel="runtime"] .Debug-runtime-item, .Debug-panel[data-debug-panel="mods"] .Debug-module { background: rgb(34 38 54 / 84%); }
 .Debug-panel[data-debug-panel="runtime"] .Debug-errors-card { background: rgb(28 32 48 / 92%); }
 .Debug-panel[data-debug-panel="scripts"] .Debug-code-layout { background: rgb(22 25 36 / 92%); }
@@ -166,5 +166,12 @@
     .Debug-overview-grid { inset: 74px 7px 180px; grid-template-columns: 54vw 42vw; gap: 8px; }
     .Debug-detail-row { grid-template-columns: minmax(75px, auto) minmax(0, 1fr); gap: 5px; font-size: 8px; }
     .Debug-performance { right: 7px; left: 7px; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .Debug-panel[data-debug-panel="runtime"], .Debug-panel[data-debug-panel="mods"], .Debug-panel[data-debug-panel="scripts"] { inset: 12% 4% 12%; padding: 12px; }
+    .Debug-panel[data-debug-panel="runtime"], .Debug-panel[data-debug-panel="mods"], .Debug-panel[data-debug-panel="scripts"], .Debug-panel[data-debug-panel="leistung"] { inset: 12% 4% 12%; padding: 12px; }
+    .Debug-leistung-grid { grid-template-columns: 1fr; }
 }
+
+/* Leistung (Astrie framework › Messung) */
+.Debug-leistung-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin-top: 14px; }
+.Debug-panel[data-debug-panel="leistung"] .Debug-card-heading h3 { font-size: 13px; }
+.Debug-panel[data-debug-panel="leistung"] .Debug-detail-row { width: 100%; grid-template-columns: minmax(150px, 45%) minmax(0, 1fr); background: rgb(34 38 54 / 84%); }
+.Debug-messung-pill { position: fixed; z-index: 2147483000; top: 12px; left: 50%; padding: 6px 12px; border-radius: 999px; color: #fff; background: rgb(0 0 0 / 70%); font: 13px ui-monospace, monospace; transform: translateX(-50%); pointer-events: none; }

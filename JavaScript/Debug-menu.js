@@ -17,7 +17,8 @@ const DebugMenu = {
         'Benachrichtigen.js', 'Debug-menu.js', 'Einstellungen.js', 'Erfolgen.js', 'Gretter.js',
         'Hintergrund-tracking.js', 'Ladenoverlay.js', 'Nutzerkonto.js', 'Nutzerspeicher.js',
         'Nutzeruhr.js', 'Soundeffekt.js', 'toggle.js', 'ui.js', 'untertitlel_system.js',
-        'Update_hernterladen.js', 'Window_system.js', 'popup.js', 'Render_kern.js', 'Osu.js', 'Mediaplayer.js', 'Fensterleiste.js', 'Fenster_player.js'
+        'Update_hernterladen.js', 'Window_system.js', 'popup.js', 'Render_kern.js', 'Osu.js', 'Mediaplayer.js', 'Fensterleiste.js', 'Fenster_player.js',
+        'Astrie framework/Main_render.js', 'Astrie framework/Messung.js'
     ].map((name) => `/JavaScript/${name}`),
 
     init() {
@@ -117,6 +118,8 @@ const DebugMenu = {
             });
         }));
         root.querySelector('[data-debug-refresh]')?.addEventListener('click', () => this.refresh(root));
+        root.querySelector('[data-debug-tab="leistung"]')?.addEventListener('click', () => this._renderLeistung(root));
+        root.querySelector('[data-debug-rendertest]')?.addEventListener('click', () => this._runRenderTest(root));
         root.querySelector('[data-debug-close]')?.addEventListener('click', () => this.close());
         root.addEventListener('click', (event) => { if (event.target === root) this.close(); });
         root.querySelector('[data-debug-search]')?.addEventListener('input', (event) => this._renderFileList(root, event.target.value));
@@ -262,6 +265,57 @@ const DebugMenu = {
             ])
         ];
         this._detailRows(root, 'kern', rows);
+    },
+
+    // ------------------------------------------------------------------ Leistung (Astrie framework › Messung)
+
+    _renderLeistung(root) {
+        if (!window.AstrieMessung) return;
+        const lade = AstrieMessung.ladezeit();
+        const ms = value => value == null ? '—' : `${Math.round(value)} ms`;
+        const size = bytes => bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+        this._detailRows(root, 'ziele', AstrieMessung.ziele().map(ziel => [
+            `${ziel.ok === null ? '○' : ziel.ok ? '✓' : '✗'} ${ziel.name}`,
+            `${ziel.wert} · Ziel ${ziel.ziel}`
+        ]));
+        this._detailRows(root, 'ladezeit', [
+            ['Besuch', lade.wiederholt ? `Wiederholt${lade.serviceWorker ? ' · Service Worker aktiv' : ''}` : 'Erster Besuch'],
+            ['Erste Antwort', ms(lade.ttfb)],
+            ['Erstes Bild', ms(lade.fcp)],
+            ['HTML fertig', ms(lade.domFertig)],
+            ['Alles geladen', ms(lade.load)],
+            ['Ladebildschirm weg', ms(lade.bereit)],
+            ['Anfragen', `${lade.anfragen} · ${lade.ausCache} aus dem Cache`],
+            ['Übertragen', `${size(lade.bytesNetz)} von ${size(lade.bytesGesamt)}`]
+        ]);
+        this._detailRows(root, 'dateien', lade.groesste.map(file => [file.name, `${size(file.bytes)} · ${ms(file.ms)}`]));
+        const test = AstrieMessung.letzterTest;
+        this._detailRows(root, 'rendertest', test
+            ? test.ergebnisse.map(lauf => [
+                `${lauf.szene === 'kiai' ? 'Kiai-Sterne' : 'Visualizer'} · ${AstrieRender.LABELS[lauf.modus]}`,
+                lauf.fehlt || `${Math.round(lauf.fps)} FPS · ${Math.round(lauf.ruckeln * 100)} % Ruckler · JS ${lauf.jsArbeit.toFixed(2)} ms/Frame`
+            ])
+            : [['Noch nicht gelaufen', 'Dauert ~18 s, die Effekte erscheinen dabei kurz']]);
+    },
+
+    // Während des Tests verschwindet das Debug-Menü (sein Blur würde die Messung verfälschen),
+    // nur eine kleine Statuszeile bleibt.
+    async _runRenderTest(root) {
+        if (!window.AstrieMessung || AstrieMessung.laeuft) return;
+        const pill = document.createElement('div');
+        pill.className = 'Debug-messung-pill';
+        pill.setAttribute('role', 'status');
+        document.body.append(pill);
+        root.style.visibility = 'hidden';
+        try {
+            await AstrieMessung.renderTest(text => { pill.textContent = `Render-Test: ${text}`; });
+        } catch (error) {
+            console.error('[DebugMenu] Render-Test fehlgeschlagen:', error);
+        } finally {
+            pill.remove();
+            root.style.visibility = '';
+            if (root.isConnected) this._renderLeistung(root);
+        }
     },
 
     _paintChart(container, values, ceiling) {

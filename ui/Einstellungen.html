@@ -53,9 +53,9 @@
                 <div class="Einstellungen-links">
                     <button onclick="open_Renderlist()" class="Placeholder-btn" type="button"><img class="Placeholder-icon" src="/Res/Bild/Icon/EInstellungen/keyboard_arrow_down_24dp_FFFFFF_FILL1_wght500_GRAD0_opsz24.svg" alt=""><p>Web-Render: <span id="data-render-main">Normale</span></p></button>
                 </div>
-                <div class="Einstellungen-render-display">
-                    <div class="Placeholder-f-btn"><p>Normale</p></div>
-                    <div class="Placeholder-f-btn"><p>Astrie framework [testen]</p></div>
+                <div class="Einstellungen-render-display" role="group" aria-label="Web-Render auswählen">
+                    <button class="Placeholder-f-btn" type="button" data-web-render="normal" aria-pressed="true"><p>Normale</p></button>
+                    <button class="Placeholder-f-btn" type="button" data-web-render="astrie" aria-pressed="false"><p>Astrie framework [testen] · GPU für Kiai-Effekte</p></button>
                 </div>
                 <div class="Einstellungen-links">
                     <button class="Placeholder-btn" type="button" data-render-quality aria-pressed="true"><p>Grafikqualität: <span data-render-quality-label>Automatisch · Schön</span></p></button>

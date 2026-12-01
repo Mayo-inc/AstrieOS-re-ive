@@ -20,8 +20,13 @@ const ReleaseNotifications = {
         this.seenReleaseId = this._readSeenRelease();
         this._bindPanel();
         this.render();
-        this.checkForRelease();
-        window.setInterval(() => this.checkForRelease(), this.pollInterval);
+        // GitHub erst nach dem Start fragen – die Antwort braucht beim Laden niemand.
+        const start = () => {
+            this.checkForRelease();
+            window.setInterval(() => this.checkForRelease(), this.pollInterval);
+        };
+        if (window.RenderKern?.nachStart) RenderKern.nachStart(start, 2000);
+        else start();
     },
 
     async checkForRelease() {

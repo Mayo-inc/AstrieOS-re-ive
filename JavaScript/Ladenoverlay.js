@@ -83,7 +83,12 @@
 
             await nextFrame();
             setProgress(100, 'Fertig');
-            window.setTimeout(() => overlay.classList.add('fertig'), 100);
+            window.setTimeout(() => {
+                overlay.classList.add('fertig');
+                // Für die Ladezeit-Messung (Debug-Menü › Leistung) und RenderKern.nachStart().
+                performance.mark?.('astrie-bereit');
+                window.dispatchEvent(new Event('astrie-bereit'));
+            }, 100);
         };
 
         if (total === 0) setProgress(100, 'Schriftarten werden geladen …');

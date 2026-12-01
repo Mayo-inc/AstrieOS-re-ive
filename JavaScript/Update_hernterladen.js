@@ -19,7 +19,9 @@ const AppUpdater = {
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             if (this.reloadRequested) window.location.reload();
         });
-        navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' })
+        // Erst nach dem Start registrieren: Beim ersten Besuch lädt der Service Worker die ganze App-Shell
+        // herunter und würde sonst mit dem Ladebildschirm um die Leitung konkurrieren.
+        const register = () => navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' })
             .then(async registration => {
                 this.registration = registration;
                 registration.addEventListener('updatefound', () => this._watchInstallingWorker(registration));
@@ -27,6 +29,8 @@ const AppUpdater = {
                 window.setInterval(() => this.checkVersion(), 10 * 60 * 1000);
             })
             .catch(error => console.warn('Update-Service ist nicht verfügbar.', error));
+        if (window.RenderKern?.nachStart) RenderKern.nachStart(register);
+        else register();
         window.addEventListener('astrie-session-started', () => {
             this.greeted = true;
             this.showPendingChangelog();

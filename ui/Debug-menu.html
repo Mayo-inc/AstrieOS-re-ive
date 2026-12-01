@@ -4,6 +4,7 @@
         <nav class="Debug-tabs" aria-label="Debug-Bereiche">
             <button type="button" class="is-active" data-debug-tab="overview">Übersicht</button>
             <button type="button" data-debug-tab="runtime">System</button>
+            <button type="button" data-debug-tab="leistung">Leistung</button>
             <button type="button" data-debug-tab="mods">Modding <span data-module-count>0</span></button>
             <button type="button" data-debug-tab="scripts">JavaScript <span data-script-count>0</span></button>
         </nav>
@@ -30,6 +31,15 @@
             <div class="Debug-section-heading"><div><p class="Debug-eyebrow">BROWSER-UMGEBUNG</p><h2>Systemstatus</h2></div><span class="Debug-updated" data-debug-updated>—</span></div>
             <div class="Debug-runtime-grid" data-debug-runtime></div>
             <div class="Debug-card Debug-errors-card"><div class="Debug-card-heading"><div><p class="Debug-eyebrow">FEHLER</p><h3>JavaScript-Fehler in dieser Sitzung</h3></div><strong class="Debug-error-count" data-debug-error-count>0</strong></div><div class="Debug-error-list" data-debug-errors><p>Noch keine erfassten Fehler.</p></div></div>
+        </section>
+        <section class="Debug-panel" data-debug-panel="leistung" hidden>
+            <div class="Debug-section-heading"><div><p class="Debug-eyebrow">ASTRIE FRAMEWORK</p><h2>Leistung messen</h2></div><button type="button" class="Debug-refresh" data-debug-rendertest>Render-Test starten</button></div>
+            <div class="Debug-leistung-grid">
+                <article class="Debug-card"><div class="Debug-card-heading"><div><p class="Debug-eyebrow">ZIELE</p><h3>Ziele</h3></div></div><dl class="Debug-details" data-debug-details="ziele"></dl></article>
+                <article class="Debug-card"><div class="Debug-card-heading"><div><p class="Debug-eyebrow">START</p><h3>Ladezeit</h3></div></div><dl class="Debug-details" data-debug-details="ladezeit"></dl></article>
+                <article class="Debug-card"><div class="Debug-card-heading"><div><p class="Debug-eyebrow">RENDER</p><h3>Normale gegen Astrie framework</h3></div></div><dl class="Debug-details" data-debug-details="rendertest"></dl></article>
+                <article class="Debug-card"><div class="Debug-card-heading"><div><p class="Debug-eyebrow">DATEIEN</p><h3>Größte Dateien beim Start</h3></div></div><dl class="Debug-details" data-debug-details="dateien"></dl></article>
+            </div>
         </section>
         <section class="Debug-panel" data-debug-panel="mods" hidden>
             <div class="Debug-section-heading"><div><p class="Debug-eyebrow">ERWEITERUNGEN</p><h2>Modding</h2></div><span class="Debug-updated">Erweiterungsschnittstelle bereit</span></div>

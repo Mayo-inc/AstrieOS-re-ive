@@ -61,6 +61,22 @@ const RenderKern = {
         this._schedule();
     },
 
+    // Arbeit, die beim Start nicht gebraucht wird (Sounds vorladen, Update-Abfragen, Service Worker):
+    // erst wenn der Ladebildschirm weg ist und der Browser Luft hat. Spätestens nach 8 s läuft sie trotzdem.
+    nachStart(fn, extraMs = 0) {
+        let started = false;
+        const run = () => {
+            if (started) return;
+            started = true;
+            const go = () => window.setTimeout(() => this._call(fn, 'nachStart'), extraMs);
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 2000 });
+            else go();
+        };
+        if (performance.getEntriesByName?.('astrie-bereit').length) return run();
+        window.addEventListener('astrie-bereit', run, { once: true });
+        window.setTimeout(run, 8000);
+    },
+
     // Wartende Schreib-Aufgabe sofort ausführen (z. B. beim Loslassen eines Fensters).
     flush(key) {
         const fn = this._writeQueue.get(key);
