@@ -6,7 +6,9 @@ const Fensterleiste = {
     STAGE_H: 152,
     SHOW_DELAY: 320,
     HIDE_DELAY: 180,
-    REFRESH_MS: 1500,
+    SWITCH_DELAY: 90,   // beim schnellen Drüberwischen nicht jedes Fenster einzeln klonen
+    LIVE_MS: 125,       // Videos/Canvas in der Vorschau ~8× pro Sekunde
+    MAX_NODES: 2500,    // größere Fenster nur als Platzhalter zeigen (Klonen wäre zu teuer)
 
     root: null,
     list: null,
@@ -21,6 +23,7 @@ const Fensterleiste = {
     showTimer: 0,
     hideTimer: 0,
     live: [],
+    suppressedId: null,
 
     init() {
         if (this.root) return;
@@ -76,10 +79,13 @@ const Fensterleiste = {
         return window.WindowManager;
     },
 
+    // Fenster-Ereignisse bauen die Vorschau NICHT neu (das Klonen mitten in der
+    // Minimier-Animation hat die FPS einbrechen lassen) – nur der Status wird angepasst.
     onWindowEvent(name, id) {
         this.render();
+        if (!this.previewId) return;
         if (name === 'closed' && id === this.previewId) this.hidePreview(true);
-        else if (this.previewId && name !== 'focused') this.refreshPreview();
+        else if (id === this.previewId) this.updatePreviewState();
     },
 
     // ------------------------------------------------------------------ Icons
@@ -126,6 +132,12 @@ const Fensterleiste = {
         image.alt = '';
         image.addEventListener('error', () => { image.src = '/Res/Bild/Icon/Window/file_generic.svg'; }, { once: true });
         button.append(image);
+        // Beim Klicken verschwindet die Vorschau sofort und kommt erst nach erneutem Drüberfahren wieder.
+        button.addEventListener('pointerdown', event => {
+            if (event.button !== 0) return;
+            this.suppressedId = id;
+            this.hidePreview();
+        });
         button.addEventListener('click', () => this.activate(id));
         button.addEventListener('auxclick', event => {
             if (event.button !== 1) return;
@@ -134,7 +146,10 @@ const Fensterleiste = {
         });
         button.addEventListener('mousedown', event => { if (event.button === 1) event.preventDefault(); });
         button.addEventListener('pointerenter', event => { if (event.pointerType !== 'touch') this.scheduleShow(id); });
-        button.addEventListener('pointerleave', () => this.scheduleHide());
+        button.addEventListener('pointerleave', () => {
+            if (this.suppressedId === id) this.suppressedId = null;
+            this.scheduleHide();
+        });
         button.addEventListener('focus', () => { if (button.matches(':focus-visible')) this.showPreview(id); });
         button.addEventListener('blur', () => this.scheduleHide());
         return button;
@@ -154,9 +169,10 @@ const Fensterleiste = {
     scheduleShow(id) {
         window.clearTimeout(this.hideTimer);
         window.clearTimeout(this.showTimer);
-        // Ist schon eine Vorschau offen, sofort zum nächsten Fenster wechseln.
-        if (this.previewId) return this.showPreview(id);
-        this.showTimer = window.setTimeout(() => this.showPreview(id), this.SHOW_DELAY);
+        if (this.suppressedId === id || this.previewId === id) return;
+        // Ist schon eine Vorschau offen, schnell (aber nicht bei jedem Icon im Vorbeiwischen) wechseln.
+        const delay = this.previewId ? this.SWITCH_DELAY : this.SHOW_DELAY;
+        this.showTimer = window.setTimeout(() => this.showPreview(id), delay);
     },
 
     scheduleHide() {
@@ -168,7 +184,7 @@ const Fensterleiste = {
     showPreview(id) {
         const win = this.wm()?.windows[id];
         const button = this.items.get(id);
-        if (!win || !button) return;
+        if (!win || !button || this.suppressedId === id) return;
         window.clearTimeout(this.hideTimer);
         window.clearTimeout(this.clearTimer);
         this.previewId = id;
@@ -211,17 +227,28 @@ const Fensterleiste = {
         const key = sheets.map(sheet => sheet.href || `style:${sheet.textContent.length}`).join('|');
         if (key !== this.styleKey) {
             this.styleKey = key;
-            this.styleSlot.replaceChildren(...sheets.map(sheet => sheet.cloneNode(true)));
+            // Animationen/Übergänge im Klon abschalten: sie würden sonst doppelt mitlaufen.
+            const calm = document.createElement('style');
+            calm.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; }';
+            this.styleSlot.replaceChildren(...sheets.map(sheet => sheet.cloneNode(true)), calm);
         }
         return this.host;
     },
 
-    refreshPreview() {
+    // Nur das „Minimiert“-Schild anpassen, der Klon bleibt stehen.
+    updatePreviewState() {
         const win = this.wm()?.windows[this.previewId];
-        const button = this.items.get(this.previewId);
-        if (!win || !button) return this.hidePreview(true);
-        this.buildCard(win);
-        this.positionCard(button);
+        const stage = this.card.querySelector('.Fensterleiste-preview-stage');
+        if (!win || !stage) return this.hidePreview(true);
+        stage.querySelector('.Fensterleiste-preview-state')?.remove();
+        if (win.minimized) stage.append(this.stateBadge());
+    },
+
+    stateBadge() {
+        const badge = document.createElement('span');
+        badge.className = 'Fensterleiste-preview-state';
+        badge.textContent = 'Minimiert';
+        return badge;
     },
 
     positionCard(button) {
@@ -273,14 +300,8 @@ const Fensterleiste = {
             open();
         });
         stage.append(...this.snapshot(win, stage));
-        if (win.minimized) {
-            const badge = document.createElement('span');
-            badge.className = 'Fensterleiste-preview-state';
-            badge.textContent = 'Minimiert';
-            stage.append(badge);
-        }
+        if (win.minimized) stage.append(this.stateBadge());
         this.card.replaceChildren(head, stage);
-        this.card.lastSnapshot = performance.now();
     },
 
     // Klont den Fensterinhalt verkleinert. Videos und Canvas werden als Standbild übernommen
@@ -294,7 +315,7 @@ const Fensterleiste = {
         stage.style.height = `${Math.round(height * scale)}px`;
         this.live = [];
         const host = this.previewRoot();
-        if (!body) {
+        if (!body || body.getElementsByTagName('*').length > this.MAX_NODES) {
             const empty = document.createElement('div');
             empty.className = 'Fensterleiste-preview-placeholder';
             empty.textContent = win.title;
@@ -329,8 +350,9 @@ const Fensterleiste = {
             const canvas = document.createElement('canvas');
             canvas.className = element.className;
             canvas.style.cssText = element.style.cssText;
-            const w = Math.max(1, Math.round((source?.clientWidth || 1) * scale * 2));
-            const h = Math.max(1, Math.round((source?.clientHeight || 1) * scale * 2));
+            const density = Math.min(2, window.devicePixelRatio || 1);
+            const w = Math.max(1, Math.round((source?.clientWidth || 1) * scale * density));
+            const h = Math.max(1, Math.round((source?.clientHeight || 1) * scale * density));
             canvas.width = w;
             canvas.height = h;
             element.replaceWith(canvas);
@@ -373,24 +395,21 @@ const Fensterleiste = {
         } catch {}
     },
 
-    // Solange die Vorschau offen ist: Videos/Canvas ~10× pro Sekunde, den Rest alle 1,5 s auffrischen.
+    // Solange die Vorschau offen ist, laufen nur Videos/Canvas (~8× pro Sekunde) weiter.
+    // Der restliche Inhalt ist ein einmaliges Standbild; ohne Video/Canvas läuft gar keine Schleife.
     startLive() {
+        RenderKern.stop('fensterleiste-vorschau');
+        if (!this.live.length) return;
         let last = 0;
         RenderKern.run('fensterleiste-vorschau', time => {
-            if (!this.previewId) return false;
-            if (time - last < 100) return true;
+            if (!this.previewId || !this.live.length) return false;
+            if (time - last < this.LIVE_MS) return true;
             last = time;
-            if (time - (this.card.lastSnapshot || 0) > this.REFRESH_MS) {
-                const win = this.wm()?.windows[this.previewId];
-                const stage = this.card.querySelector('.Fensterleiste-preview-stage');
-                if (win && stage) {
-                    const badge = stage.querySelector('.Fensterleiste-preview-state');
-                    stage.replaceChildren(...this.snapshot(win, stage), ...(badge ? [badge] : []));
-                    this.card.lastSnapshot = time;
-                }
-                return true;
-            }
-            this.live.forEach(({ source, canvas }) => this.copyFrame(source, canvas));
+            this.live.forEach(({ source, canvas }) => {
+                if (source instanceof HTMLVideoElement && source.paused && canvas.drawn) return;
+                this.copyFrame(source, canvas);
+                canvas.drawn = true;
+            });
             return true;
         }, { priority: 90 });
     }
