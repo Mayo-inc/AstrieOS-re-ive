@@ -1,0 +1,164 @@
+// Untertitel: Gesprochenes und Geräusche werden zu Text (unten in der Mitte, über der Taskbar).
+//
+// Untertitel.zeigen('Hallo!', { sprecher: 'Astrie', dauer: 3000 })   → Sprache / Text von Mods
+// Untertitel.geraeusch('Benachrichtigung')                             → „♪ Benachrichtigung“ (nur im Modus „Alles“)
+//
+// Modi (Einstellungen → Audio → Untertitel): aus | sprache („Sprache & Mods“) | alles (zusätzlich Geräusche).
+// Mods zeigen Untertitel über astrie.untertitel.zeigen (Erlaubnis „untertitel“, siehe Mod_kern.js).
+const Untertitel = {
+    MODI: ['aus', 'sprache', 'alles'],
+    LABELS: { aus: 'Aus', sprache: 'Sprache & Mods', alles: 'Alles (auch Geräusche)' },
+    STANDARD: 'sprache',
+    MAX_ZEILEN: 3,
+
+    // Systemtöne, die im Modus „Alles“ beschrieben werden. Hover-/Klick-Ticks bewusst nicht (zu viele).
+    GERAEUSCHE: {
+        'notification-default': 'Benachrichtigung',
+        'notification-done': 'Erfolgston',
+        'notification-error': 'Fehlerton',
+        'notification-cancel': 'Abbruchton',
+        'menu-open': 'Menü öffnet sich',
+        'menu-close': 'Menü schließt sich'
+    },
+
+    zeilen: [],
+    _id: 0,
+    _gebunden: false,
+
+    init() {
+        this._wrapSound();
+        window.addEventListener('astrie-kiai', event => {
+            if (event.detail?.type === 'start') this.geraeusch('Kiai-Time!', { dauer: 2200 });
+        });
+        this._bindEinstellungen();
+        document.addEventListener('settings-template-ready', () => this._bindEinstellungen());
+    },
+
+    get modus() {
+        const wert = window.Nutzerspeicher?.getSetting?.('untertitelModus', this.STANDARD);
+        return this.MODI.includes(wert) ? wert : this.STANDARD;
+    },
+
+    set modus(wert) {
+        if (!this.MODI.includes(wert)) return;
+        window.Nutzerspeicher?.setSetting?.('untertitelModus', wert);
+        if (wert === 'aus') this.leeren();
+        this._renderEinstellungen();
+    },
+
+    // Gibt die ID der Zeile zurück (oder null, wenn Untertitel aus sind).
+    zeigen(text, { sprecher = '', dauer = 3000, art = 'sprache', quelle = 'system' } = {}) {
+        const modus = this.modus;
+        if (modus === 'aus' || (art === 'geraeusch' && modus !== 'alles')) return null;
+        text = String(text ?? '').trim().slice(0, 200);
+        if (!text) return null;
+        const ebene = this._ebene();
+        if (!ebene) return null;
+
+        // Gleicher Sprecher, gleicher Text kurz hintereinander: nur verlängern statt doppelt zeigen.
+        const gleich = this.zeilen.find(z => z.text === text && z.sprecher === sprecher && z.art === art);
+        if (gleich) {
+            this._timer(gleich, dauer);
+            return gleich.id;
+        }
+
+        const zeile = { id: ++this._id, text, sprecher: String(sprecher || '').slice(0, 40), art, quelle, element: null, timer: 0 };
+        const element = document.createElement('p');
+        element.className = 'Untertitel-zeile';
+        element.dataset.art = art;
+        if (art === 'geraeusch') {
+            element.textContent = `♪ ${text}`;
+        } else {
+            if (zeile.sprecher) {
+                const name = document.createElement('strong');
+                name.className = 'Untertitel-sprecher';
+                name.textContent = `${zeile.sprecher}: `;
+                element.append(name);
+            }
+            element.append(document.createTextNode(text));
+        }
+        zeile.element = element;
+        ebene.content.append(element);
+        this.zeilen.push(zeile);
+        while (this.zeilen.length > this.MAX_ZEILEN) this.ausblenden(this.zeilen[0].id, true);
+        ebene.ui.classList.add('Open');
+        this._timer(zeile, dauer);
+        return zeile.id;
+    },
+
+    geraeusch(beschreibung, optionen = {}) {
+        return this.zeigen(beschreibung, { dauer: 1800, ...optionen, art: 'geraeusch' });
+    },
+
+    ausblenden(id, sofort = false) {
+        const index = this.zeilen.findIndex(z => z.id === id);
+        if (index < 0) return;
+        const [zeile] = this.zeilen.splice(index, 1);
+        window.clearTimeout(zeile.timer);
+        if (sofort) zeile.element.remove();
+        else {
+            zeile.element.classList.add('is-leaving');
+            window.setTimeout(() => zeile.element.remove(), 200);
+        }
+        if (!this.zeilen.length) document.querySelector('.Untertitel-ui')?.classList.remove('Open');
+    },
+
+    leeren() {
+        [...this.zeilen].forEach(z => this.ausblenden(z.id, true));
+    },
+
+    _timer(zeile, dauer) {
+        window.clearTimeout(zeile.timer);
+        const ms = Math.max(500, Math.min(15000, Number(dauer) || 3000));
+        zeile.timer = window.setTimeout(() => this.ausblenden(zeile.id), ms);
+    },
+
+    _ebene() {
+        const ui = document.querySelector('.Untertitel-ui');
+        const content = ui?.querySelector('.Untertitel-content');
+        return ui && content ? { ui, content } : null;
+    },
+
+    // Systemtöne → Geräusch-Untertitel, ohne Soundeffekt.js umzubauen.
+    _wrapSound() {
+        if (typeof Sound === 'undefined' || Sound._untertitel) return;
+        const play = Sound.play.bind(Sound);
+        Sound._untertitel = true;
+        Sound.play = (name, ...rest) => {
+            const ergebnis = play(name, ...rest);
+            const beschreibung = this.GERAEUSCHE[name];
+            if (beschreibung) this.geraeusch(beschreibung);
+            return ergebnis;
+        };
+    },
+
+    _bindEinstellungen() {
+        const knopf = document.querySelector('[data-untertitel-modus]');
+        if (knopf && !knopf.dataset.bound) {
+            knopf.dataset.bound = 'true';
+            knopf.addEventListener('click', () => {
+                const modi = this.MODI;
+                this.modus = modi[(modi.indexOf(this.modus) + 1) % modi.length];
+                if (this.modus !== 'aus') this.zeigen(`Untertitel: ${this.LABELS[this.modus]}`, { sprecher: 'AstrieOS', dauer: 1800 });
+            });
+        }
+        const test = document.querySelector('[data-untertitel-test]');
+        if (test && !test.dataset.bound) {
+            test.dataset.bound = 'true';
+            test.addEventListener('click', () => {
+                this.zeigen('So sehen Untertitel aus.', { sprecher: 'AstrieOS', dauer: 3500 });
+                window.setTimeout(() => this.geraeusch('Beispiel-Geräusch'), 500);
+            });
+        }
+        this._renderEinstellungen();
+    },
+
+    _renderEinstellungen() {
+        const span = document.getElementById('Untertitel-modus');
+        if (span) span.textContent = this.LABELS[this.modus];
+        document.querySelector('[data-untertitel-modus]')?.setAttribute('aria-pressed', String(this.modus !== 'aus'));
+    }
+};
+
+window.Untertitel = Untertitel;
+Untertitel.init();

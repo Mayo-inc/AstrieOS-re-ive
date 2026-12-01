@@ -1,0 +1,441 @@
+// Astrie framework – Mod-Worker: Hier läuft genau EINE Mod, getrennt vom Rest von AstrieOS.
+//
+// - Kein Zugriff auf Seite, Fenster, Cookies oder Speicher von AstrieOS (Worker haben kein DOM).
+// - Netzwerk, fremde Skripte und Datenbanken werden vor dem Start der Mod gesperrt.
+// - Alles, was eine Mod darf, läuft über `astrie.*` → Nachricht an Mod_kern.js → Erlaubnis-Prüfung dort.
+// - Hängt die Mod (Endlosschleife), antwortet dieser Worker nicht mehr auf „ping“ und wird vom Kern beendet.
+//
+// Sprachen: Jede Sprache ist eine „Laufzeit“ in LAUFZEITEN. JavaScript (Referenz) und Lua 5.4 (wasmoon,
+// wird nur für Lua-Mods geladen) laufen, Java und C# kommen später.
+'use strict';
+
+(() => {
+    const senden = self.postMessage.bind(self);
+    // Vor der Sperre sichern: Laufzeiten (z. B. Lua) laden ihre Engine darüber – Mods selbst nicht.
+    const skriptLaden = typeof self.importScripts === 'function' ? self.importScripts.bind(self) : null;
+
+    const offen = new Map();      // Aufruf-ID → { resolve, reject }
+    const handler = new Map();    // Ereignisname → Set<Funktion>
+    let naechsteId = 1;
+    let manifest = null;
+    let textDateien = {};
+    let gestartet = false;
+
+    // ------------------------------------------------------------------ Abschottung
+
+    const GESPERRT = [
+        'fetch', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'EventSource', 'WebTransport',
+        'importScripts', 'indexedDB', 'caches', 'BroadcastChannel', 'Worker', 'SharedWorker',
+        'RTCPeerConnection', 'RTCDataChannel', 'webkitRTCPeerConnection', 'cookieStore'
+    ];
+
+    function sperren() {
+        for (const name of GESPERRT) {
+            // Die Funktionen liegen teils auf self, teils auf WorkerGlobalScope.prototype & Co.
+            let ziel = self;
+            while (ziel) {
+                if (Object.prototype.hasOwnProperty.call(ziel, name)) {
+                    try { delete ziel[name]; } catch {}
+                }
+                ziel = Object.getPrototypeOf(ziel);
+            }
+            try {
+                Object.defineProperty(self, name, { value: undefined, writable: false, configurable: false });
+            } catch {}
+        }
+        const nav = self.navigator;
+        if (nav) {
+            for (const name of ['storage', 'locks', 'serviceWorker', 'sendBeacon']) {
+                try { Object.defineProperty(nav, name, { value: undefined, configurable: false }); } catch {}
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Verbindung zum Kern
+
+    function aufruf(methode, ...args) {
+        return new Promise((resolve, reject) => {
+            const id = naechsteId++;
+            offen.set(id, { resolve, reject });
+            try {
+                senden({ typ: 'aufruf', id, methode, args });
+            } catch (error) {
+                offen.delete(id);
+                reject(new Error(`„${methode}“: Wert kann nicht übertragen werden (${error.message}).`));
+            }
+        });
+    }
+
+    function alsText(wert) {
+        if (typeof wert === 'string') return wert;
+        if (wert instanceof Error) return `${wert.name}: ${wert.message}`;
+        try { return JSON.stringify(wert); } catch { return String(wert); }
+    }
+
+    function log(stufe, teile) {
+        senden({ typ: 'log', stufe, text: teile.map(alsText).join(' ').slice(0, 2000) });
+    }
+
+    async function ausloesen(name, daten) {
+        const liste = handler.get(name);
+        if (!liste) return;
+        for (const fn of [...liste]) {
+            try {
+                await fn(daten);
+            } catch (error) {
+                melden(error, `Fehler in astrie.on('${name}')`);
+            }
+        }
+    }
+
+    function melden(error, kontext = 'Fehler') {
+        // „Error: “ ist nur Rauschen; SyntaxError, TypeError usw. bleiben stehen.
+        const text = error instanceof Error ? (error.name === 'Error' ? error.message : `${error.name}: ${error.message}`) : alsText(error);
+        senden({ typ: 'fehler', text: `${kontext}: ${text}`.slice(0, 2000), stack: String(error?.stack || '').slice(0, 4000) });
+    }
+
+    // ------------------------------------------------------------------ API für Mods
+
+    const astrie = Object.freeze({
+        apiVersion: 1,
+        get mod() { return manifest ? Object.freeze({ id: manifest.id, name: manifest.name, version: manifest.version }) : null; },
+
+        log: (...teile) => log('info', teile),
+        warn: (...teile) => log('warn', teile),
+        fehler: (...teile) => log('fehler', teile),
+
+        // astrie.on('kiai', daten => …) – Liste der Ereignisse: siehe MODDING.md
+        on(name, fn) {
+            if (typeof name !== 'string' || typeof fn !== 'function') throw new TypeError('astrie.on(name, funktion)');
+            if (!handler.has(name)) {
+                handler.set(name, new Set());
+                if (name !== 'start' && name !== 'stopp') senden({ typ: 'abo', name, an: true });
+            }
+            handler.get(name).add(fn);
+            return () => astrie.off(name, fn);
+        },
+        off(name, fn) {
+            const liste = handler.get(name);
+            if (!liste) return;
+            liste.delete(fn);
+            if (!liste.size) {
+                handler.delete(name);
+                if (name !== 'start' && name !== 'stopp') senden({ typ: 'abo', name, an: false });
+            }
+        },
+
+        // Textdatei aus dem eigenen Mod-Paket (z. B. Daten-JSON), sofort und ohne Erlaubnis.
+        datei(pfad) {
+            const text = textDateien[String(pfad).replace(/^\.?\//, '')];
+            if (text == null) throw new Error(`Datei „${pfad}“ ist nicht im Mod-Paket.`);
+            return text;
+        },
+
+        benachrichtigen: (titel, text) => aufruf('benachrichtigen', titel, text),
+        toast: (text, typ) => aufruf('toast', text, typ),
+        speicher: Object.freeze({
+            lesen: schluessel => aufruf('speicher.lesen', schluessel),
+            schreiben: (schluessel, wert) => aufruf('speicher.schreiben', schluessel, wert),
+            loeschen: schluessel => aufruf('speicher.loeschen', schluessel),
+            schluessel: () => aufruf('speicher.schluessel')
+        }),
+        audio: Object.freeze({
+            abspielen: name => aufruf('audio.abspielen', name)
+        }),
+        hintergrund: Object.freeze({
+            setzen: pfad => aufruf('hintergrund.setzen', pfad)
+        }),
+        effekt: Object.freeze({
+            blitz: (farbe, ms) => aufruf('effekt.blitz', farbe, ms),
+            jumpscare: (bild, sound) => aufruf('effekt.jumpscare', bild, sound)
+        }),
+        untertitel: Object.freeze({
+            zeigen: (text, ms, sprecher) => aufruf('untertitel.zeigen', text, ms, sprecher)
+        }),
+        dateien: Object.freeze({
+            liste: () => aufruf('dateien.liste'),
+            lesen: id => aufruf('dateien.lesen', id)
+        }),
+        system: Object.freeze({
+            info: () => aufruf('system.info')
+        })
+    });
+
+    // ------------------------------------------------------------------ Laufzeiten (Sprachen)
+
+    // vorbereiten(): läuft VOR der Sperre (darf Engine-Dateien laden). ausfuehren(): Mod-Code, nach der Sperre.
+    const LAUFZEITEN = {
+        js: {
+            ausfuehren(code, pfad) {
+                // Eigener Funktionsrahmen: `astrie` ist der einzige Zugang nach draußen.
+                const fn = new Function('astrie', `"use strict";\n${code}\n//# sourceURL=mod://${manifest.id}/${pfad}`);
+                return fn(astrie);
+            }
+        },
+        lua: LuaLaufzeit()
+    };
+
+    // ------------------------------------------------------------------ Lua (wasmoon = Lua 5.4 als WebAssembly)
+
+    function LuaLaufzeit() {
+        const BASIS = '/Res/Laufzeit/Lua/';
+        let engine = null;
+
+        let registry = 0;
+
+        // Eigener Lua-Thread pro Aufruf, damit :await() geht. Verankert in der Registry statt auf dem Stack,
+        // sonst verschieben sich die Positionen, wenn mehrere Threads gleichzeitig warten.
+        async function inThread(laden, args = []) {
+            const global = engine.global;
+            const thread = global.newThread();
+            const ref = global.lua.luaL_ref(global.address, registry);
+            try {
+                laden(thread);
+                args.forEach(arg => thread.pushValue(arg));
+                await thread.run(args.length);
+            } finally {
+                global.lua.luaL_unref(global.address, registry, ref);
+            }
+        }
+
+        function rufeLua(name, ...args) {
+            return inThread(thread => thread.loadString(`return ${name}(...)`, `=${name}`), args);
+        }
+
+        // Alles, was Lua von JavaScript sieht. Die Vorrede (PRELUDE) packt es in lokale Variablen und
+        // löscht die globalen Namen, die Mod sieht danach nur noch `astrie`.
+        function bruecke() {
+            const weiterleiter = new Map();
+            const timer = new Map();
+            let naechsterTimer = 1;
+            return {
+                rufen: (methode, ...args) => aufruf(methode, ...args.map(ausLua)).then(zuLua),
+                log: (stufe, text) => log(stufe, [String(text)]),
+                datei: pfad => astrie.datei(pfad),
+                mod: () => zuLua(astrie.mod),
+                on(name) {
+                    if (weiterleiter.has(name)) return;
+                    const fn = daten => rufeLua('__astrie_ausloesen', name, zuLua(daten) ?? {});
+                    weiterleiter.set(name, fn);
+                    astrie.on(name, fn);
+                },
+                off(name) {
+                    const fn = weiterleiter.get(name);
+                    if (fn) astrie.off(name, fn);
+                    weiterleiter.delete(name);
+                },
+                warten: ms => new Promise(resolve => setTimeout(resolve, Math.max(0, Number(ms) || 0))),
+                timer(ms, wiederholen) {
+                    const id = naechsterTimer++;
+                    const takt = Math.max(wiederholen ? 16 : 0, Number(ms) || 0);
+                    const ausloesen = () => {
+                        if (!wiederholen) timer.delete(id);
+                        rufeLua('__astrie_timer', id).catch(error => melden(error, 'Fehler im Timer'));
+                    };
+                    timer.set(id, wiederholen ? setInterval(ausloesen, takt) : setTimeout(ausloesen, takt));
+                    return id;
+                },
+                timerStoppen(id) {
+                    const handle = timer.get(id);
+                    clearTimeout(handle);
+                    clearInterval(handle);
+                    timer.delete(id);
+                }
+            };
+        }
+
+        // wasmoon stürzt bei `null` ab (auch verschachtelt) → überall `undefined` (= nil in Lua).
+        function zuLua(wert) {
+            if (wert === null) return undefined;
+            if (Array.isArray(wert)) return wert.map(zuLua);
+            if (typeof wert !== 'object') return wert;
+            const objekt = {};
+            Object.keys(wert).forEach(k => { if (wert[k] !== null) objekt[k] = zuLua(wert[k]); });
+            return objekt;
+        }
+
+        // Lua-Tabellen kommen als Objekte an. Tabellen mit Schlüsseln 1..n werden zu Arrays.
+        function ausLua(wert) {
+            if (Array.isArray(wert)) return wert.map(ausLua);
+            if (!wert || typeof wert !== 'object') return wert;
+            const keys = Object.keys(wert);
+            if (keys.length && keys.every((k, i) => String(i + 1) === k)) return keys.map(k => ausLua(wert[k]));
+            const objekt = {};
+            keys.forEach(k => { objekt[k] = ausLua(wert[k]); });
+            return objekt;
+        }
+
+        const PRELUDE = String.raw`
+local B = __astrie_bruecke
+__astrie_bruecke = nil
+
+-- Abschottung: kein Dateisystem, kein Prozess, kein Bytecode, kein debug.
+local _load = load
+io, debug, dofile, loadfile, package = nil, nil, nil, nil, nil
+string.dump = nil
+os = { time = os.time, clock = os.clock, date = os.date, difftime = os.difftime }
+load = function(chunk, name, _, env) return _load(chunk, name, 't', env) end
+
+local function text(...)
+  local teile = table.pack(...)
+  for i = 1, teile.n do teile[i] = tostring(teile[i]) end
+  return table.concat(teile, ' ')
+end
+local function ruf(methode, ...)
+  return B.rufen(methode, ...):await()
+end
+
+-- require('modul') / require('ordner.modul') lädt modul.lua bzw. ordner/modul.lua aus dem Mod-Paket.
+local geladen = {}
+function require(name)
+  if geladen[name] ~= nil then return geladen[name] end
+  local pfad = tostring(name):gsub('%.', '/') .. '.lua'
+  local ok, code = pcall(B.datei, pfad)
+  if not ok then error("Modul '" .. tostring(name) .. "' nicht gefunden (" .. pfad .. ")", 2) end
+  local chunk, fehler = _load(code, '@' .. pfad, 't')
+  if not chunk then error(fehler, 2) end
+  local wert = chunk(name)
+  if wert == nil then wert = true end
+  geladen[name] = wert
+  return wert
+end
+
+local handler, timer = {}, {}
+astrie = {
+  apiVersion = 1,
+  mod = B.mod(),
+  log = function(...) B.log('info', text(...)) end,
+  warn = function(...) B.log('warn', text(...)) end,
+  fehler = function(...) B.log('fehler', text(...)) end,
+  datei = function(pfad) return B.datei(pfad) end,
+  on = function(name, fn)
+    assert(type(name) == 'string' and type(fn) == 'function', 'astrie.on(name, funktion)')
+    if not handler[name] then handler[name] = {}; B.on(name) end
+    table.insert(handler[name], fn)
+    return fn
+  end,
+  off = function(name, fn)
+    local liste = handler[name]
+    if not liste then return end
+    for i = #liste, 1, -1 do if liste[i] == fn then table.remove(liste, i) end end
+    if #liste == 0 then handler[name] = nil; B.off(name) end
+  end,
+  warten = function(ms) B.warten(ms):await() end,
+  nach = function(ms, fn) local id = B.timer(ms, false); timer[id] = fn; return id end,
+  alle = function(ms, fn) local id = B.timer(ms, true); timer[id] = fn; return id end,
+  stoppen = function(id) timer[id] = nil; B.timerStoppen(id) end,
+
+  benachrichtigen = function(titel, t) return ruf('benachrichtigen', titel, t) end,
+  toast = function(t, typ) return ruf('toast', t, typ) end,
+  speicher = {
+    lesen = function(k) return ruf('speicher.lesen', k) end,
+    schreiben = function(k, w) return ruf('speicher.schreiben', k, w) end,
+    loeschen = function(k) return ruf('speicher.loeschen', k) end,
+    schluessel = function() return ruf('speicher.schluessel') end,
+  },
+  audio = { abspielen = function(name) return ruf('audio.abspielen', name) end },
+  hintergrund = { setzen = function(pfad) return ruf('hintergrund.setzen', pfad) end },
+  effekt = {
+    blitz = function(farbe, ms) return ruf('effekt.blitz', farbe, ms) end,
+    jumpscare = function(bild, sound) return ruf('effekt.jumpscare', bild, sound) end,
+  },
+  untertitel = { zeigen = function(t, ms, sprecher) return ruf('untertitel.zeigen', t, ms, sprecher) end },
+  dateien = {
+    liste = function() return ruf('dateien.liste') end,
+    lesen = function(id) return ruf('dateien.lesen', id) end,
+  },
+  system = { info = function() return ruf('system.info') end },
+}
+print = astrie.log
+
+function __astrie_ausloesen(name, daten)
+  for _, fn in ipairs(handler[name] or {}) do
+    local ok, fehler = pcall(fn, daten)
+    if not ok then B.log('fehler', "Fehler in astrie.on('" .. name .. "'): " .. tostring(fehler)) end
+  end
+end
+function __astrie_timer(id)
+  local fn = timer[id]
+  if not fn then return end
+  local ok, fehler = pcall(fn)
+  if not ok then B.log('fehler', 'Fehler im Timer: ' .. tostring(fehler)) end
+end
+`;
+
+        return {
+            async vorbereiten() {
+                self.setImmediate ??= fn => setTimeout(fn, 0);
+                skriptLaden(`${BASIS}wasmoon.js`);
+                registry = self.wasmoon.LUA_REGISTRYINDEX;
+                const factory = new self.wasmoon.LuaFactory(`${BASIS}glue.wasm`);
+                // enableProxy: false → JS-Objekte werden zu Lua-Tabellen kopiert statt als Proxy durchgereicht.
+                engine = await factory.createEngine({ enableProxy: false });
+                engine.global.set('__astrie_bruecke', bruecke());
+                await engine.doString(PRELUDE);
+                delete self.wasmoon;
+            },
+            ausfuehren(code, pfad) {
+                return inThread(thread => thread.loadString(code, `@${pfad}`));
+            }
+        };
+    }
+
+    async function starten(daten) {
+        manifest = daten.manifest;
+        textDateien = daten.dateien || {};
+        const laufzeit = LAUFZEITEN[manifest.sprache];
+        if (!laufzeit) throw new Error(`Sprache „${manifest.sprache}“ wird noch nicht unterstützt.`);
+        const code = textDateien[manifest.einstieg];
+        if (code == null) throw new Error(`Einstiegsdatei „${manifest.einstieg}“ fehlt.`);
+        await laufzeit.vorbereiten?.();
+        sperren();
+        await laufzeit.ausfuehren(code, manifest.einstieg);
+        gestartet = true;
+        senden({ typ: 'bereit' });
+        await ausloesen('start', {});
+    }
+
+    // ------------------------------------------------------------------ Nachrichten vom Kern
+
+    self.onmessage = async event => {
+        const msg = event.data || {};
+        switch (msg.typ) {
+            case 'ping':
+                senden({ typ: 'pong', zeit: msg.zeit });
+                break;
+            case 'start':
+                if (gestartet || manifest) return;
+                try {
+                    await starten(msg);
+                } catch (error) {
+                    melden(error, 'Start fehlgeschlagen');
+                    senden({ typ: 'startfehler' });
+                }
+                break;
+            case 'antwort': {
+                const wartend = offen.get(msg.id);
+                if (!wartend) return;
+                offen.delete(msg.id);
+                if (msg.ok) wartend.resolve(msg.wert);
+                else wartend.reject(new Error(msg.fehler || 'Unbekannter Fehler'));
+                break;
+            }
+            case 'ereignis':
+                await ausloesen(msg.name, msg.daten);
+                break;
+            case 'stopp':
+                await ausloesen('stopp', {});
+                senden({ typ: 'gestoppt' });
+                break;
+        }
+    };
+
+    self.addEventListener('error', event => {
+        event.preventDefault();
+        melden(event.error || event.message, 'Unbehandelter Fehler');
+    });
+    self.addEventListener('unhandledrejection', event => {
+        event.preventDefault();
+        melden(event.reason, 'Unbehandelter Promise-Fehler');
+    });
+})();

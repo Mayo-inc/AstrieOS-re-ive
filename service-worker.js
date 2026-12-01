@@ -15,6 +15,8 @@ const APP_SHELL = [
     '/JavaScript/Benachrichtigen.js', '/JavaScript/Update_hernterladen.js', '/JavaScript/Markdown_changelog.js', '/JavaScript/Einstellungen.js',
     '/JavaScript/Mediaplayer.js', '/JavaScript/Osu.js', '/JavaScript/Fensterleiste.js', '/JavaScript/Fenster_player.js',
     '/JavaScript/Astrie framework/Main_render.js', '/JavaScript/Astrie framework/Messung.js',
+    '/JavaScript/Astrie framework/Mod_kern.js', '/JavaScript/Astrie framework/Mod_worker.js',
+    '/JavaScript/Astrie framework/Mod_fenster.js', '/ui/Mods.html', '/ui/Ui_css/Mods.css',
     '/ui/Ui_css/Fenster-player.css',
     '/JavaScript/Debug-menu.js', '/JavaScript/Gretter.js', '/JavaScript/Nutzerkonto.js',
     '/JavaScript/Nutzerspeicher.js', '/JavaScript/popup.js',

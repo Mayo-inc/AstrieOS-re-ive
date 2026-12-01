@@ -1,0 +1,205 @@
+/* Mod Loader + Modding Bibliothek */
+
+.Modl, .Modb {
+    --modb-akzent: var(--material-you-accent, rgb(189 130 235));
+    background-color: var(--material-you-surface);
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: #fff;
+    overflow: auto;
+}
+
+.Modb-knopf {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--modb-akzent) 70%, transparent);
+    color: #fff;
+    font: inherit;
+    font-size: 0.88rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+.Modb-knopf:hover:not(:disabled) { background: var(--modb-akzent); }
+.Modb-knopf:disabled { cursor: default; opacity: 0.55; background: rgb(255 255 255 / 0.12); }
+.Modb-knopf-leise { background: rgb(255 255 255 / 0.1); }
+.Modb-knopf-leise:hover:not(:disabled) { background: rgb(255 255 255 / 0.2); }
+/* display:flex/grid unten würde sonst das hidden-Attribut überschreiben */
+.Modl [hidden], .Modb [hidden] { display: none !important; }
+.Modl button:focus-visible, .Modb button:focus-visible, .Modb input:focus-visible { outline: 2px solid var(--modb-akzent); outline-offset: 2px; }
+
+/* ------------------------------------------------------------ Mod Loader */
+
+.Modl-kopf { display: flex; align-items: flex-start; gap: 12px; }
+.Modl-hinweis { margin: 0; font-size: 0.8rem; opacity: 0.65; }
+.Modl-zahl { margin-left: auto; font-size: 0.8rem; opacity: 0.7; white-space: nowrap; }
+
+.Modl-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.Modl-zeile {
+    display: grid;
+    grid-template-columns: auto auto 44px minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px 8px 8px;
+    border-radius: 14px;
+    background: rgb(0 0 0 / 0.45);
+    border-left: 3px solid rgb(255 255 255 / 0.2);
+    transition: opacity 0.15s ease, box-shadow 0.12s ease;
+}
+.Modl-zeile[data-zustand="laeuft"] { border-left-color: #8fe3a8; }
+.Modl-zeile[data-zustand="fehler"] { border-left-color: #ff8a8a; }
+.Modl-zeile[data-zustand="aus"] .Modl-info, .Modl-zeile[data-zustand="aus"] .Modl-cover { opacity: 0.55; }
+.Modl-zeile.ist-gezogen { opacity: 0.35; }
+.Modl-zeile.ist-ziel-vor { box-shadow: 0 -3px 0 var(--modb-akzent); }
+.Modl-zeile.ist-ziel-nach { box-shadow: 0 3px 0 var(--modb-akzent); }
+
+.Modl-griff { cursor: grab; opacity: 0.45; font-size: 1.1rem; padding: 0 2px; user-select: none; }
+.Modl-zeile:hover .Modl-griff { opacity: 0.9; }
+.Modl-nr { min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; opacity: 0.6; font-size: 0.85rem; }
+
+.Modl-cover, .Modb-cover {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: rgb(255 255 255 / 0.08);
+    font-weight: 700;
+    color: rgb(255 255 255 / 0.9);
+}
+.Modl-cover { width: 44px; height: 44px; border-radius: 10px; font-size: 1.1rem; }
+.Modl-cover img, .Modb-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ist-platzhalter {
+    background: linear-gradient(135deg, hsl(var(--farbton) 55% 45%), hsl(calc(var(--farbton) + 50) 60% 30%));
+}
+
+.Modl-info { display: grid; min-width: 0; }
+.Modl-info strong, .Modl-info small, .Modl-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Modl-info small { opacity: 0.6; font-size: 0.76rem; }
+.Modl-status { font-size: 0.76rem; opacity: 0.8; }
+.Modl-zeile[data-zustand="fehler"] .Modl-status { color: #ffb0b0; opacity: 1; }
+
+.Modl-schalter {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.2);
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.Modl-schalter > span {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s ease;
+}
+.Modl-schalter[aria-checked="true"] { background: var(--modb-akzent); }
+.Modl-schalter[aria-checked="true"] > span { transform: translateX(18px); }
+
+.Modl-pfeile { display: flex; gap: 2px; }
+.Modl-pfeil, .Modl-loeschen {
+    border: none;
+    border-radius: 9px;
+    background: rgb(255 255 255 / 0.08);
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+}
+.Modl-pfeil { width: 30px; height: 30px; font-size: 0.95rem; }
+.Modl-pfeil:disabled { opacity: 0.25; cursor: default; }
+.Modl-pfeil:hover:not(:disabled) { background: rgb(255 255 255 / 0.2); }
+.Modl-loeschen { padding: 6px 10px; font-size: 0.82rem; }
+.Modl-loeschen:hover { background: rgb(255 90 90 / 0.55); }
+
+.Modl-leer { display: grid; justify-items: start; gap: 10px; padding: 18px; border-radius: 14px; background: rgb(0 0 0 / 0.35); }
+.Modl-leer p { margin: 0; opacity: 0.75; }
+
+@media (max-width: 560px) {
+    .Modl-zeile { grid-template-columns: auto 44px minmax(0, 1fr) auto; }
+    .Modl-griff, .Modl-nr { display: none; }
+    .Modl-pfeile, .Modl-loeschen { grid-column: 3 / -1; justify-self: end; }
+}
+
+/* ------------------------------------------------------------ Modding Bibliothek */
+
+.Modb-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.Modb-suche {
+    flex: 1 1 220px;
+    padding: 10px 14px;
+    border: none;
+    border-radius: 12px;
+    background: rgb(0 0 0 / 0.45);
+    color: #fff;
+    font: inherit;
+    outline: none;
+}
+.Modb-suche::placeholder { color: rgb(255 255 255 / 0.45); }
+.Modb-suche:focus { background: rgb(255 255 255 / 0.15); }
+
+.Modb-plattformen { display: flex; padding: 3px; border-radius: 12px; background: rgb(0 0 0 / 0.45); }
+.Modb-plattformen button, .Modb-tag {
+    border: none;
+    background: transparent;
+    color: rgb(255 255 255 / 0.75);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+.Modb-plattformen button { padding: 6px 12px; border-radius: 9px; }
+.Modb-plattformen button[aria-checked="true"] { background: rgb(255 255 255 / 0.18); color: #fff; }
+
+.Modb-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.Modb-tag { padding: 4px 12px; border-radius: 999px; background: rgb(0 0 0 / 0.35); }
+.Modb-tag[aria-pressed="true"] { background: var(--modb-akzent); color: #fff; }
+
+.Modb-hilfe { padding: 14px 18px; border-radius: 14px; background: rgb(0 0 0 / 0.5); font-size: 0.88rem; line-height: 1.5; }
+.Modb-hilfe h3 { margin: 0 0 6px; font-size: 1rem; }
+.Modb-hilfe ol { margin: 0; padding-left: 1.3em; }
+.Modb-hilfe code { padding: 1px 5px; border-radius: 5px; background: rgb(255 255 255 / 0.12); font-family: "JetBrains Mono", monospace; font-size: 0.8rem; }
+.Modb-hilfe-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+.Modb-hilfe a { color: var(--modb-akzent); }
+
+.Modb-status { margin: 0; font-size: 0.82rem; opacity: 0.75; min-height: 1.2em; }
+
+.Modb-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; align-content: start; }
+.Modb-karte { display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: rgb(0 0 0 / 0.45); }
+.Modb-cover { aspect-ratio: 16 / 9; font-size: 2.6rem; }
+.Modb-plattform {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.6);
+    font-size: 0.7rem;
+    font-weight: 600;
+}
+.Modb-inhalt { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; flex: 1; }
+.Modb-inhalt h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.Modb-meta { margin: 0; font-size: 0.76rem; opacity: 0.6; }
+.Modb-beschreibung {
+    margin: 0;
+    font-size: 0.85rem;
+    opacity: 0.85;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.Modb-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.Modb-chip { padding: 1px 8px; border-radius: 999px; background: rgb(255 255 255 / 0.1); font-size: 0.72rem; }
+.Modb-erlaubnisse { margin: 0; font-size: 0.75rem; opacity: 0.65; }
+.Modb-aktionen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+.Modb-hinweis { margin: 0; font-size: 0.75rem; opacity: 0.6; }

@@ -58,7 +58,7 @@ body {
 :root.quality-leistung { --ui-blur-scale: 0; --ui-backdrop-override: none; }
 
 /* Ohne Blur wären die sehr durchsichtigen Leisten auf unruhigen Hintergründen schlecht lesbar. */
-:root.quality-leistung:not(.material-you-enabled) :is(.Topbar-content, .Taskbar-content, .Benachrichtigung-content, .Mediaplayer-placeholder, .Untertitel-content) {
+:root.quality-leistung:not(.material-you-enabled) :is(.Topbar-content, .Taskbar-content, .Benachrichtigung-content, .Mediaplayer-placeholder) {
     background-color: rgb(0 0 0 / 0.58);
 }
 
@@ -691,18 +691,24 @@ body {
     bottom: 114px;
     left: 0;
     right: 0;
-    z-index: 100000;
+    z-index: 10000004; /* über Anmeldebildschirm und Toasts – Töne gibt es auch dort */
+    pointer-events: none;
 }
+
+.Untertitel-ui.Open { display: flex; }
 
 .Untertitel-content {
     display: flex;
+    flex-direction: column;
+    align-items: center;
     justify-content: center;
     align-content: center;
-    gap: 8px;
+    gap: 2px;
+    max-width: min(80vw, 900px);
     padding: 8px 18px;
     border-radius: 14px;
     backdrop-filter: var(--ui-backdrop-override, blur(calc(18px * var(--ui-blur-scale, 1))));
-    background-color: rgb(0 0 0 / 0.38);
+    background-color: rgb(0 0 0 / 0.8); /* Untertitel müssen auch über unruhigem Inhalt lesbar sein */
 }
 
 .Taskbar-content {
@@ -2782,3 +2788,29 @@ button.Placeholder-d-btn {
     .Osu-hover-preview, .Osu-hover-cover { transition-duration: .01ms; }
     .Mediaplayer-hit-circle { animation: none; }
 }
+
+/* ---- Astrie framework: Mods (Einstellungen + Effekte von Mods) ---- */
+.Mod-liste { display: grid; gap: 8px; margin: 8px 0; }
+.Mod-leer { opacity: 0.6; font-size: 0.85rem; margin: 4px 2px; }
+.Mod-karte { display: grid; gap: 8px; padding: 12px 16px; border-radius: 14px; background: rgb(0 0 0 / 0.48); border-left: 3px solid rgb(255 255 255 / 0.25); }
+.Mod-karte[data-zustand="laeuft"] { border-left-color: #8fe3a8; }
+.Mod-karte[data-zustand="fehler"] { border-left-color: #ff8a8a; }
+.Mod-karte[data-zustand="aus"] { opacity: 0.7; }
+.Mod-kopf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.Mod-kopf small { opacity: 0.6; font-size: 0.78rem; }
+.Mod-status { margin-left: auto; font-size: 0.8rem; opacity: 0.8; text-align: right; }
+.Mod-karte[data-zustand="fehler"] .Mod-status { color: #ffb0b0; opacity: 1; }
+.Mod-erlaubnisse { margin: 0; font-size: 0.8rem; opacity: 0.7; }
+.Mod-knoepfe { display: flex; gap: 8px; }
+.Mod-knoepfe > button { justify-content: center; padding: 6px 12px; font-size: 0.85rem; }
+.Mod-log { margin: 0; max-height: 7.5em; overflow: auto; padding: 8px 10px; border-radius: 10px; background: rgb(0 0 0 / 0.35); font: 0.75rem/1.25 "JetBrains Mono", monospace; white-space: pre-wrap; }
+[data-mod-schalter] { cursor: pointer; }
+
+.Astrie-mod-blitz { position: fixed; inset: 0; z-index: 9000; pointer-events: none; opacity: 0; }
+.Astrie-mod-jumpscare { position: fixed; inset: 0; z-index: 9001; display: grid; place-items: center; background: #000; pointer-events: none; }
+.Astrie-mod-jumpscare img { width: 100%; height: 100%; object-fit: cover; }
+.Untertitel-zeile { margin: 0; font-size: 1.05rem; line-height: 1.4; text-align: center; animation: Untertitel-rein 0.18s ease-out; }
+.Untertitel-zeile[data-art="geraeusch"] { font-style: italic; opacity: 0.8; }
+.Untertitel-zeile.is-leaving { opacity: 0; transition: opacity 0.2s ease; }
+.Untertitel-sprecher { color: var(--material-you-accent, #cfa8f5); font-weight: 600; }
+@keyframes Untertitel-rein { from { opacity: 0; transform: translateY(6px); } }

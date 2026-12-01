@@ -1,0 +1,972 @@
+// Astrie framework – Mod-Kern (Schritt 3 des Plans): installiert, startet und überwacht Mods.
+//
+// Aufbau:
+//   Mod-Paket (.zip mit mod.json) → IndexedDB „astrieos_mods“ → je Mod ein eigener Worker (Mod_worker.js).
+//   Die Mod ruft `astrie.*` auf → Nachricht hierher → Erlaubnis + Schalter + Tempolimit prüfen → ausführen.
+//
+// Sicherheit:
+//   - Mods sehen weder Seite noch Daten von AstrieOS, nur was die API herausgibt.
+//   - Erlaubnisse stehen in mod.json, werden beim Installieren bestätigt und zusätzlich von den
+//     Modding-Schaltern in den Einstellungen (Flashing lights, Jumpscare, …) global an/aus geschaltet.
+//   - Hängt eine Mod, wird ihr Worker nach WATCHDOG_MS beendet. Nach MAX_ABSTUERZE bleibt sie aus.
+// Beschreibung für Mod-Autoren: MODDING.md im selben Ordner.
+const AstrieMods = {
+    API_VERSION: 1,
+    DB_NAME: 'astrieos_mods',
+    DB_VERSION: 1,
+    WORKER_URL: '/JavaScript/Astrie%20framework/Mod_worker.js',
+    EINSTELLUNG: 'moddingErlaubnisse',
+
+    // Sprachen, die der Worker schon ausführen kann. Weitere Sprachen dürfen installiert werden, warten aber.
+    SPRACHEN: { js: 'JavaScript', lua: 'Lua', java: 'Java', cs: 'C#' },
+    LAUFFAEHIG: new Set(['js', 'lua']),
+
+    // Erlaubnis → Schalter in den Einstellungen (Modding-Bereich).
+    ERLAUBNISSE: {
+        blitzlicht: { name: 'Blitzlicht-Effekte', schalter: 'Modding-lights' },
+        jumpscare: { name: 'Jumpscares', schalter: 'Modding-spook' },
+        hintergrund: { name: 'Hintergrund ändern', schalter: 'Modding-wallpaper' },
+        audio: { name: 'Töne abspielen', schalter: 'Modding-audio' },
+        dateien: { name: 'Deine Dateien lesen', schalter: 'Modding-folder' },
+        untertitel: { name: 'Untertitel anzeigen', schalter: 'Modding-subtitle' }
+    },
+
+    // AstrieOS-Ereignis → Name für Mods (+ welche Felder weitergegeben werden).
+    EREIGNISSE: {
+        'astrie-kiai': { name: 'kiai', felder: ['type', 'style', 'count', 'complete'] },
+        'astrie-window-opened': { name: 'fenster.geoeffnet', felder: ['id', 'title'] },
+        'astrie-window-closed': { name: 'fenster.geschlossen', felder: ['id'] },
+        'astrie-window-focused': { name: 'fenster.fokus', felder: ['id'] },
+        'astrie-window-minimized': { name: 'fenster.minimiert', felder: ['id'] },
+        'astrie-inactive-change': { name: 'inaktiv', felder: ['inactive'] },
+        'astrie-background-changed': { name: 'hintergrund', felder: ['type'] },
+        'astrie-account-changed': { name: 'konto', felder: [] }
+    },
+
+    GRENZEN: {
+        paketBytes: 20 * 1024 * 1024,
+        dateien: 500,
+        textBytes: 2 * 1024 * 1024,     // alle Textdateien zusammen (gehen in den Worker)
+        speicherWertBytes: 64 * 1024,
+        speicherGesamtBytes: 1024 * 1024,
+        logZeilen: 200
+    },
+    WATCHDOG_MS: 6000,
+    PING_MS: 2000,
+    MAX_ABSTUERZE: 3,
+
+    mods: new Map(),        // id → Eintrag (siehe _eintrag)
+    _db: null,
+    _bereit: null,
+    _pingTimer: null,
+
+    // ------------------------------------------------------------------ Start
+
+    init() {
+        if (this._bereit) return this._bereit;
+        Object.entries(this.EREIGNISSE).forEach(([event, info]) => {
+            window.addEventListener(event, e => this._weiterleiten(info, e.detail));
+        });
+        this._bindEinstellungen();
+        document.addEventListener('settings-template-ready', () => this._bindEinstellungen());
+        this._bereit = this._laden().catch(error => {
+            console.error('[Mods] Mod-Bibliothek konnte nicht geladen werden:', error);
+        });
+        const starten = () => this._bereit.then(() => this.alleStarten());
+        if (window.RenderKern?.nachStart) RenderKern.nachStart(starten, 500);
+        else starten();
+        return this._bereit;
+    },
+
+    async _laden() {
+        const pakete = await this._alle('pakete');
+        // Ladereihenfolge (Mod Loader): bestimmt Startreihenfolge und wer Ereignisse zuerst bekommt.
+        pakete.sort((a, b) => (a.reihenfolge ?? a.installiertAm ?? 0) - (b.reihenfolge ?? b.installiertAm ?? 0));
+        pakete.forEach((paket, index) => { paket.reihenfolge = index; this.mods.set(paket.id, this._eintrag(paket)); });
+        this._renderAlle();
+    },
+
+    _eintrag(paket) {
+        return {
+            id: paket.id,
+            paket,                // { id, manifest, dateien: { pfad: Blob }, aktiv, reihenfolge, quelle, installiertAm }
+            worker: null,
+            status: paket.aktiv ? 'Wartet auf Start' : 'Aus',
+            zustand: paket.aktiv ? 'wartet' : 'aus', // aus | wartet | laeuft | fehler
+            logs: [],
+            abos: new Set(),
+            urls: new Map(),      // pfad → Blob-URL
+            limits: new Map(),
+            letztesPong: 0,
+            abstuerze: 0,
+            hintergrundGesetzt: false
+        };
+    },
+
+    alleStarten() {
+        this.mods.forEach(eintrag => { if (eintrag.paket.aktiv && !eintrag.worker) this._starten(eintrag); });
+    },
+
+    // ------------------------------------------------------------------ Installieren
+
+    // Mods in Ladereihenfolge.
+    liste() {
+        return [...this.mods.values()];
+    },
+
+    // Nimmt eine .zip/.astriemod-Datei. Gibt die Mod-ID zurück oder null (abgebrochen).
+    // optionen.quelle = { plattform: 'github' | 'gitlab', repo, tag, url } bei Installation aus der Modding Bibliothek.
+    async installieren(datei, optionen = {}) {
+        await this.init();
+        if (datei.size > this.GRENZEN.paketBytes) throw new Error('Das Mod-Paket ist größer als 20 MB.');
+        let eintraege = (await this._zipLesen(datei)).filter(e => !e.name.endsWith('/') && !/(^|\/)(__MACOSX|\.DS_Store)/.test(e.name));
+        if (eintraege.length > this.GRENZEN.dateien) throw new Error(`Das Mod-Paket hat mehr als ${this.GRENZEN.dateien} Dateien.`);
+
+        // ZIP eines Ordners: gemeinsamen Oberordner abschneiden.
+        const manifestEintrag = eintraege.find(e => /(^|\/)mod\.json$/i.test(e.name) && e.name.split('/').length <= 2);
+        if (!manifestEintrag) throw new Error('Im Paket fehlt die Datei mod.json.');
+        const praefix = manifestEintrag.name.slice(0, manifestEintrag.name.length - 'mod.json'.length);
+        eintraege = eintraege.filter(e => e.name.startsWith(praefix)).map(e => ({ ...e, name: e.name.slice(praefix.length) }));
+
+        let roh;
+        try {
+            roh = JSON.parse(await manifestEintrag.blob.text());
+        } catch (error) {
+            throw new Error(`mod.json ist kein gültiges JSON (${error.message}).`);
+        }
+        const dateien = {};
+        eintraege.forEach(e => { if (this._sichererPfad(e.name)) dateien[e.name] = e.blob; });
+        const manifest = this._pruefeManifest(roh, dateien);
+
+        const vorher = this.mods.get(manifest.id);
+        const ok = await this._bestaetigen(manifest, vorher?.paket.manifest);
+        if (!ok) return null;
+
+        if (vorher) await this._stoppen(vorher, 'Wird aktualisiert');
+        const paket = {
+            id: manifest.id, manifest, dateien,
+            aktiv: vorher ? vorher.paket.aktiv : true,
+            reihenfolge: vorher ? vorher.paket.reihenfolge : this.mods.size,
+            quelle: this._quelle(optionen.quelle),
+            installiertAm: vorher?.paket.installiertAm || Date.now(),
+            aktualisiertAm: Date.now()
+        };
+        await this._schreiben('pakete', paket);
+        const eintrag = this._eintrag(paket);
+        this.mods.set(paket.id, eintrag); // Update behält seinen Platz in der Map
+        if (paket.aktiv) this._starten(eintrag);
+        this._renderAlle();
+        return paket.id;
+    },
+
+    _quelle(quelle) {
+        if (!quelle || !['github', 'gitlab'].includes(quelle.plattform)) return null;
+        const text = (wert, max) => String(wert ?? '').slice(0, max);
+        const url = text(quelle.url, 300);
+        return {
+            plattform: quelle.plattform,
+            repo: text(quelle.repo, 200),
+            tag: text(quelle.tag, 100),
+            url: /^https:\/\/(github\.com|gitlab\.com)\//.test(url) ? url : ''
+        };
+    },
+
+    _sichererPfad(pfad) {
+        return pfad && !pfad.startsWith('/') && !pfad.split('/').some(teil => teil === '..' || teil === '');
+    },
+
+    _pruefeManifest(roh, dateien) {
+        const fehler = text => { throw new Error(`mod.json: ${text}`); };
+        if (!roh || typeof roh !== 'object') fehler('muss ein Objekt sein.');
+        const text = (wert, max) => typeof wert === 'string' ? wert.trim().slice(0, max) : '';
+        const id = text(roh.id, 64).toLowerCase();
+        if (!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(id)) fehler('„id“ fehlt oder enthält ungültige Zeichen (erlaubt: a–z, 0–9, . _ -).');
+        const name = text(roh.name, 60);
+        if (!name) fehler('„name“ fehlt.');
+        const sprache = text(roh.sprache, 8).toLowerCase();
+        if (!this.SPRACHEN[sprache]) fehler(`„sprache“ muss eine von ${Object.keys(this.SPRACHEN).join(', ')} sein.`);
+        const einstieg = text(roh.einstieg, 200).replace(/^\.?\//, '');
+        if (!einstieg || !dateien[einstieg]) fehler(`Einstiegsdatei „${einstieg || '?'}“ ist nicht im Paket.`);
+        const api = Number(roh.api ?? 1);
+        if (!Number.isInteger(api) || api < 1) fehler('„api“ muss eine ganze Zahl ab 1 sein.');
+        if (api > this.API_VERSION) fehler(`Die Mod braucht API ${api}, AstrieOS kann ${this.API_VERSION}. Bitte AstrieOS aktualisieren.`);
+        const erlaubnisse = Array.isArray(roh.erlaubnisse) ? [...new Set(roh.erlaubnisse.map(String))] : [];
+        const unbekannt = erlaubnisse.filter(e => !this.ERLAUBNISSE[e]);
+        if (unbekannt.length) fehler(`Unbekannte Erlaubnis: ${unbekannt.join(', ')}.`);
+        // Cover ist optional; fehlt die Datei, wird es einfach nicht angezeigt.
+        const cover = text(roh.cover, 200).replace(/^\.?\//, '');
+        return {
+            id, name, sprache, einstieg, api, erlaubnisse,
+            cover: cover && dateien[cover] && this._mime(cover).startsWith('image/') ? cover : '',
+            version: text(roh.version, 20) || '0.0.0',
+            autor: text(roh.autor, 60) || 'Unbekannt',
+            beschreibung: text(roh.beschreibung, 300)
+        };
+    },
+
+    async _bestaetigen(manifest, alt) {
+        const erlaubnisse = manifest.erlaubnisse.length
+            ? manifest.erlaubnisse.map(e => `• ${this.ERLAUBNISSE[e].name}`).join('\n')
+            : '• keine besonderen Erlaubnisse';
+        const kopf = alt
+            ? `„${manifest.name}“ von ${alt.version} auf ${manifest.version} aktualisieren?`
+            : `„${manifest.name}“ ${manifest.version} von ${manifest.autor} installieren?`;
+        const hinweis = this.LAUFFAEHIG.has(manifest.sprache) ? ''
+            : `\n\n${this.SPRACHEN[manifest.sprache]} wird noch nicht unterstützt. Die Mod startet, sobald AstrieOS die Sprache kann.`;
+        const nachricht = `${kopf}\n\n${manifest.beschreibung ? manifest.beschreibung + '\n\n' : ''}Die Mod möchte:\n${erlaubnisse}${hinweis}`;
+        if (window.Popup?.confirm) {
+            return window.Popup.confirm(nachricht, { title: alt ? 'Mod aktualisieren' : 'Mod installieren', confirmLabel: alt ? 'Aktualisieren' : 'Installieren' });
+        }
+        return window.confirm(nachricht);
+    },
+
+    // Minimaler ZIP-Leser (gespeichert + Deflate), wie beim osu!-Import im Mediaplayer.
+    async _zipLesen(datei) {
+        const bytes = new Uint8Array(await datei.arrayBuffer());
+        const view = new DataView(bytes.buffer);
+        let ende = -1;
+        for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
+            if (view.getUint32(i, true) === 0x06054b50) { ende = i; break; }
+        }
+        if (ende < 0) throw new Error('Das ist keine gültige ZIP-Datei.');
+        const anzahl = view.getUint16(ende + 10, true);
+        let pos = view.getUint32(ende + 16, true);
+        const eintraege = [];
+        let entpackt = 0;
+        for (let i = 0; i < anzahl; i++) {
+            if (view.getUint32(pos, true) !== 0x02014b50) break;
+            const methode = view.getUint16(pos + 10, true);
+            const groesse = view.getUint32(pos + 20, true);
+            const nameLaenge = view.getUint16(pos + 28, true);
+            const extraLaenge = view.getUint16(pos + 30, true);
+            const kommentarLaenge = view.getUint16(pos + 32, true);
+            const lokal = view.getUint32(pos + 42, true);
+            const name = new TextDecoder().decode(bytes.subarray(pos + 46, pos + 46 + nameLaenge));
+            pos += 46 + nameLaenge + extraLaenge + kommentarLaenge;
+            const start = lokal + 30 + view.getUint16(lokal + 26, true) + view.getUint16(lokal + 28, true);
+            let daten = bytes.slice(start, start + groesse);
+            if (methode === 8) {
+                const stream = new Blob([daten]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+                daten = new Uint8Array(await new Response(stream).arrayBuffer());
+            } else if (methode !== 0) {
+                continue;
+            }
+            entpackt += daten.length;
+            if (entpackt > this.GRENZEN.paketBytes * 3) throw new Error('Das Mod-Paket ist entpackt zu groß.');
+            eintraege.push({ name, blob: new Blob([daten], { type: this._mime(name) }) });
+        }
+        return eintraege;
+    },
+
+    _mime(pfad) {
+        const endung = pfad.split('.').pop().toLowerCase();
+        return {
+            png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml',
+            mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4', flac: 'audio/flac',
+            json: 'application/json', txt: 'text/plain', md: 'text/markdown', js: 'text/javascript', lua: 'text/x-lua'
+        }[endung] || 'application/octet-stream';
+    },
+
+    _istText(pfad) {
+        return /\.(js|lua|json|txt|md|csv|ini|cfg|java|cs|xml|toml|yaml|yml)$/i.test(pfad);
+    },
+
+    // ------------------------------------------------------------------ An / Aus / Entfernen
+
+    async setAktiv(id, aktiv) {
+        const eintrag = this.mods.get(id);
+        if (!eintrag) return;
+        eintrag.paket.aktiv = aktiv;
+        await this._schreiben('pakete', eintrag.paket);
+        if (aktiv) {
+            eintrag.abstuerze = 0;
+            this._starten(eintrag);
+        } else {
+            await this._stoppen(eintrag, 'Aus');
+            eintrag.zustand = 'aus';
+        }
+        this._renderAlle();
+    },
+
+    // Mod Loader: Mod an Position `ziel` (0 = zuerst) schieben.
+    async verschieben(id, ziel) {
+        const liste = this.liste();
+        const von = liste.findIndex(e => e.id === id);
+        if (von < 0) return;
+        ziel = Math.max(0, Math.min(liste.length - 1, Math.round(ziel)));
+        if (ziel === von) return;
+        const [eintrag] = liste.splice(von, 1);
+        liste.splice(ziel, 0, eintrag);
+        this.mods = new Map(liste.map(e => [e.id, e]));
+        const geaendert = liste.filter((e, index) => {
+            if (e.paket.reihenfolge === index) return false;
+            e.paket.reihenfolge = index;
+            return true;
+        });
+        this._renderAlle();
+        await this._tx('pakete', 'readwrite', store => { geaendert.forEach(e => store.put(e.paket)); });
+    },
+
+    // Blob-URL des Covers aus dem Paket (oder '' ohne Cover).
+    coverUrl(id) {
+        const eintrag = this.mods.get(id);
+        const cover = eintrag?.paket.manifest.cover;
+        if (!cover) return '';
+        try { return this._dateiUrl(eintrag, cover, 'image/'); } catch { return ''; }
+    },
+
+    async neuStarten(id) {
+        const eintrag = this.mods.get(id);
+        if (!eintrag) return;
+        await this._stoppen(eintrag, 'Startet neu');
+        eintrag.abstuerze = 0;
+        if (eintrag.paket.aktiv) this._starten(eintrag);
+    },
+
+    async entfernen(id) {
+        const eintrag = this.mods.get(id);
+        if (!eintrag) return;
+        await this._stoppen(eintrag, 'Entfernt');
+        eintrag.urls.forEach(url => URL.revokeObjectURL(url));
+        this.mods.delete(id);
+        this.liste().forEach((e, index) => { e.paket.reihenfolge = index; });
+        await this._loeschen('pakete', id);
+        await this._speicherLeeren(id);
+        window.DebugMenu?.unregisterModule?.(`mod:${id}`);
+        this._renderAlle();
+    },
+
+    async alleEntfernen() {
+        await this.init();
+        const ids = [...this.mods.keys()];
+        for (const id of ids) await this.entfernen(id);
+        return ids.length;
+    },
+
+    // Für „Alle Daten löschen“: Worker beenden und Datenbank schließen.
+    schliessen() {
+        this.mods.forEach(eintrag => this._beenden(eintrag));
+        this._db?.close();
+        this._db = null;
+    },
+
+    // ------------------------------------------------------------------ Worker
+
+    _starten(eintrag) {
+        if (eintrag.worker) return;
+        const { manifest } = eintrag.paket;
+        if (!this.LAUFFAEHIG.has(manifest.sprache)) {
+            this._setStatus(eintrag, 'wartet', `Wartet auf ${this.SPRACHEN[manifest.sprache]}-Unterstützung`);
+            return;
+        }
+        if (eintrag.abstuerze >= this.MAX_ABSTUERZE) {
+            this._setStatus(eintrag, 'fehler', 'Zu oft abgestürzt – neu starten zum Wiederholen');
+            return;
+        }
+        let worker;
+        try {
+            worker = new Worker(this.WORKER_URL, { name: `mod:${manifest.id}` });
+        } catch (error) {
+            this._setStatus(eintrag, 'fehler', `Worker konnte nicht starten: ${error.message}`);
+            return;
+        }
+        eintrag.worker = worker;
+        eintrag.abos.clear();
+        eintrag.letztesPong = performance.now();
+        worker.onmessage = event => this._nachricht(eintrag, worker, event.data || {});
+        worker.onerror = event => {
+            event.preventDefault?.();
+            this._log(eintrag, 'fehler', event.message || 'Worker-Fehler');
+            this._absturz(eintrag, event.message || 'Worker-Fehler');
+        };
+        this._setStatus(eintrag, 'wartet', 'Startet …');
+        this._textDateien(eintrag.paket).then(dateien => {
+            if (eintrag.worker !== worker) return;
+            worker.postMessage({ typ: 'start', manifest, dateien });
+        }).catch(error => this._absturz(eintrag, error.message));
+        this._watchdog();
+    },
+
+    async _textDateien(paket) {
+        const dateien = {};
+        let summe = 0;
+        for (const [pfad, blob] of Object.entries(paket.dateien)) {
+            if (!this._istText(pfad)) continue;
+            summe += blob.size;
+            if (summe > this.GRENZEN.textBytes) throw new Error('Die Textdateien der Mod sind zusammen größer als 2 MB.');
+            dateien[pfad] = await blob.text();
+        }
+        return dateien;
+    },
+
+    _stoppen(eintrag, status) {
+        const worker = eintrag.worker;
+        if (!worker) {
+            this._setStatus(eintrag, eintrag.paket.aktiv ? 'wartet' : 'aus', status);
+            return Promise.resolve();
+        }
+        // Der Mod kurz Zeit für astrie.on('stopp') geben, dann hart beenden.
+        return new Promise(resolve => {
+            const fertig = () => {
+                this._beenden(eintrag);
+                this._setStatus(eintrag, eintrag.paket.aktiv ? 'wartet' : 'aus', status);
+                resolve();
+            };
+            const timer = window.setTimeout(fertig, 400);
+            eintrag.beimStopp = () => { window.clearTimeout(timer); fertig(); };
+            try { worker.postMessage({ typ: 'stopp' }); } catch { fertig(); }
+        });
+    },
+
+    _beenden(eintrag) {
+        eintrag.worker?.terminate();
+        eintrag.worker = null;
+        eintrag.beimStopp = null;
+        eintrag.abos.clear();
+        if (eintrag.hintergrundGesetzt) {
+            eintrag.hintergrundGesetzt = false;
+            window.Nutzerspeicher?._restoreSavedBackground?.().catch(() => {});
+        }
+    },
+
+    _absturz(eintrag, grund) {
+        if (!eintrag.worker) return;
+        this._beenden(eintrag);
+        eintrag.abstuerze += 1;
+        this._log(eintrag, 'fehler', `Beendet (${eintrag.abstuerze}. Absturz): ${grund}`);
+        const name = eintrag.paket.manifest.name;
+        const bleibtAus = eintrag.abstuerze >= this.MAX_ABSTUERZE;
+        this._setStatus(eintrag, 'fehler', `Abgestürzt: ${grund}${bleibtAus ? ` – ${eintrag.abstuerze}× abgestürzt, bleibt aus bis „Neu starten“` : ''}`);
+        window.Popup?.toast?.(`„${name}“ wurde beendet: ${grund}`, { title: 'Mod abgestürzt', type: 'error' });
+        if (eintrag.paket.aktiv && eintrag.abstuerze < this.MAX_ABSTUERZE) {
+            window.setTimeout(() => { if (!eintrag.worker && eintrag.paket.aktiv && this.mods.get(eintrag.id) === eintrag) this._starten(eintrag); }, 1500 * eintrag.abstuerze);
+        }
+    },
+
+    // Ein Timer für alle Mods: „ping“ senden, wer zu lange nicht antwortet, wird beendet.
+    _watchdog() {
+        if (this._pingTimer) return;
+        this._pingTimer = window.setInterval(() => {
+            const jetzt = performance.now();
+            let laufend = 0;
+            this.mods.forEach(eintrag => {
+                if (!eintrag.worker) return;
+                laufend += 1;
+                if (jetzt - eintrag.letztesPong > this.WATCHDOG_MS) {
+                    this._absturz(eintrag, `reagiert seit ${Math.round(this.WATCHDOG_MS / 1000)} s nicht (Endlosschleife?)`);
+                    return;
+                }
+                eintrag.worker.postMessage({ typ: 'ping', zeit: jetzt });
+            });
+            if (!laufend) {
+                window.clearInterval(this._pingTimer);
+                this._pingTimer = null;
+            }
+        }, this.PING_MS);
+    },
+
+    _nachricht(eintrag, worker, msg) {
+        if (eintrag.worker !== worker) return;
+        switch (msg.typ) {
+            case 'pong':
+                eintrag.letztesPong = performance.now();
+                break;
+            case 'bereit':
+                eintrag.letztesPong = performance.now();
+                this._setStatus(eintrag, 'laeuft', 'Läuft');
+                break;
+            case 'log':
+                this._log(eintrag, ['info', 'warn', 'fehler'].includes(msg.stufe) ? msg.stufe : 'info', String(msg.text ?? ''));
+                break;
+            case 'fehler':
+                this._log(eintrag, 'fehler', String(msg.text ?? ''));
+                if (msg.stack) console.debug(`[Mod ${eintrag.id}]`, msg.stack);
+                break;
+            case 'startfehler':
+                this._beenden(eintrag);
+                this._setStatus(eintrag, 'fehler', eintrag.logs.at(-1)?.text || 'Start fehlgeschlagen');
+                break;
+            case 'abo':
+                if (typeof msg.name !== 'string') return;
+                if (msg.an) eintrag.abos.add(msg.name);
+                else eintrag.abos.delete(msg.name);
+                break;
+            case 'aufruf':
+                this._aufruf(eintrag, worker, msg);
+                break;
+            case 'gestoppt':
+                eintrag.beimStopp?.();
+                break;
+        }
+    },
+
+    async _aufruf(eintrag, worker, { id, methode, args }) {
+        const antwort = daten => { if (eintrag.worker === worker) worker.postMessage({ typ: 'antwort', id, ...daten }); };
+        const api = this.API[methode];
+        try {
+            if (!api) throw new Error(`Unbekannte Funktion astrie.${methode}`);
+            if (api.erlaubnis) this._pruefeErlaubnis(eintrag, api.erlaubnis);
+            if (api.limit) this._pruefeLimit(eintrag, methode, api.limit);
+            const wert = await api.run.call(this, eintrag, ...(Array.isArray(args) ? args : []));
+            antwort({ ok: true, wert: wert === undefined ? null : wert });
+        } catch (error) {
+            antwort({ ok: false, fehler: error.message || String(error) });
+        }
+    },
+
+    // ------------------------------------------------------------------ Erlaubnisse
+
+    schalter() {
+        const gespeichert = window.Nutzerspeicher?.getSetting?.(this.EINSTELLUNG, {}) || {};
+        const werte = {};
+        Object.keys(this.ERLAUBNISSE).forEach(key => { werte[key] = gespeichert[key] !== false; });
+        return werte;
+    },
+
+    setSchalter(key, an) {
+        const werte = this.schalter();
+        werte[key] = Boolean(an);
+        window.Nutzerspeicher?.setSetting?.(this.EINSTELLUNG, werte);
+        this._renderSchalter();
+    },
+
+    darf(eintrag, erlaubnis) {
+        return eintrag.paket.manifest.erlaubnisse.includes(erlaubnis) && this.schalter()[erlaubnis];
+    },
+
+    _pruefeErlaubnis(eintrag, erlaubnis) {
+        const info = this.ERLAUBNISSE[erlaubnis];
+        if (!eintrag.paket.manifest.erlaubnisse.includes(erlaubnis)) {
+            throw new Error(`Erlaubnis „${erlaubnis}“ fehlt in mod.json.`);
+        }
+        if (!this.schalter()[erlaubnis]) {
+            throw new Error(`„${info.name}“ ist in den Einstellungen für alle Mods ausgeschaltet.`);
+        }
+    },
+
+    // limit = [anzahl, zeitfensterMs]
+    _pruefeLimit(eintrag, methode, [anzahl, fenster]) {
+        const jetzt = performance.now();
+        const liste = (eintrag.limits.get(methode) || []).filter(t => jetzt - t < fenster);
+        if (liste.length >= anzahl) throw new Error(`astrie.${methode}: höchstens ${anzahl}× pro ${fenster / 1000} s.`);
+        liste.push(jetzt);
+        eintrag.limits.set(methode, liste);
+    },
+
+    // ------------------------------------------------------------------ API (was Mods aufrufen können)
+
+    API: {
+        'benachrichtigen': {
+            limit: [3, 10000],
+            run(eintrag, titel, text) {
+                window.ReleaseNotifications?.notify(`${eintrag.paket.manifest.name}: ${this._text(titel, 80)}`, this._text(text, 300));
+            }
+        },
+        'toast': {
+            limit: [5, 10000],
+            run(eintrag, text, typ) {
+                window.Popup?.toast?.(this._text(text, 300), {
+                    title: eintrag.paket.manifest.name,
+                    type: ['info', 'success', 'warning', 'error'].includes(typ) ? typ : 'info'
+                });
+            }
+        },
+        'speicher.lesen': {
+            async run(eintrag, schluessel) {
+                const daten = await this._lesen('daten', this._speicherKey(eintrag.id, schluessel));
+                return daten ? daten.wert : null;
+            }
+        },
+        'speicher.schreiben': {
+            limit: [60, 10000],
+            async run(eintrag, schluessel, wert) {
+                const key = this._speicherKey(eintrag.id, schluessel);
+                let json;
+                try { json = JSON.stringify(wert ?? null); } catch { throw new Error('Wert muss als JSON speicherbar sein.'); }
+                if (json.length > this.GRENZEN.speicherWertBytes) throw new Error('Wert ist größer als 64 KB.');
+                const alle = await this._speicherAlle(eintrag.id);
+                const gesamt = alle.reduce((summe, d) => summe + (d.key === key ? 0 : d.bytes), 0) + json.length;
+                if (gesamt > this.GRENZEN.speicherGesamtBytes) throw new Error('Der Speicher dieser Mod ist voll (1 MB).');
+                await this._schreiben('daten', { key, mod: eintrag.id, wert: JSON.parse(json), bytes: json.length });
+            }
+        },
+        'speicher.loeschen': {
+            async run(eintrag, schluessel) {
+                await this._loeschen('daten', this._speicherKey(eintrag.id, schluessel));
+            }
+        },
+        'speicher.schluessel': {
+            async run(eintrag) {
+                const praefix = `${eintrag.id}\n`;
+                return (await this._speicherAlle(eintrag.id)).map(d => d.key.slice(praefix.length));
+            }
+        },
+        'audio.abspielen': {
+            erlaubnis: 'audio',
+            limit: [8, 2000],
+            run(eintrag, name) {
+                name = this._text(name, 200);
+                if (window.Sound?.paths?.[name]) {
+                    Sound.play(name);
+                    return;
+                }
+                const url = this._dateiUrl(eintrag, name, 'audio/');
+                const audio = new Audio(url);
+                audio.volume = Math.max(0, Math.min(1, window.Sound?.volume ?? 0.3));
+                audio.play().catch(() => {});
+            }
+        },
+        'hintergrund.setzen': {
+            erlaubnis: 'hintergrund',
+            limit: [2, 5000],
+            run(eintrag, pfad) {
+                const url = this._dateiUrl(eintrag, this._text(pfad, 200), 'image/');
+                if (!window.Nutzerspeicher?.ladeHintergrund) throw new Error('Hintergrund ist gerade nicht verfügbar.');
+                // Nur für diese Sitzung: Beim Ausschalten der Mod kommt der eigene Hintergrund zurück.
+                Nutzerspeicher.ladeHintergrund(url, 'static');
+                eintrag.hintergrundGesetzt = true;
+            }
+        },
+        'effekt.blitz': {
+            erlaubnis: 'blitzlicht',
+            limit: [4, 5000],
+            run(eintrag, farbe, ms) {
+                farbe = this._text(farbe, 40) || '#ffffff';
+                if (!CSS.supports('color', farbe)) throw new Error(`„${farbe}“ ist keine gültige Farbe.`);
+                const dauer = this._zahl(ms, 80, 1500, 300);
+                const blitz = document.createElement('div');
+                blitz.className = 'Astrie-mod-blitz';
+                blitz.style.background = farbe;
+                blitz.setAttribute('aria-hidden', 'true');
+                document.body.append(blitz);
+                blitz.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: dauer, easing: 'ease-out' }).finished
+                    .finally(() => blitz.remove());
+            }
+        },
+        'effekt.jumpscare': {
+            erlaubnis: 'jumpscare',
+            limit: [1, 30000],
+            run(eintrag, bild, sound) {
+                const bildUrl = this._dateiUrl(eintrag, this._text(bild, 200), 'image/');
+                const ebene = document.createElement('div');
+                ebene.className = 'Astrie-mod-jumpscare';
+                ebene.setAttribute('aria-hidden', 'true');
+                const img = document.createElement('img');
+                img.src = bildUrl;
+                img.alt = '';
+                ebene.append(img);
+                document.body.append(ebene);
+                if (sound) {
+                    const audio = new Audio(this._dateiUrl(eintrag, this._text(sound, 200), 'audio/'));
+                    audio.volume = Math.max(0, Math.min(1, window.Sound?.volume ?? 0.3));
+                    audio.play().catch(() => {});
+                }
+                ebene.animate([{ opacity: 0, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(1)', offset: 0.08 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
+                    { duration: 1100, easing: 'ease-out' }).finished.finally(() => ebene.remove());
+            }
+        },
+        'untertitel.zeigen': {
+            erlaubnis: 'untertitel',
+            limit: [10, 5000],
+            run(eintrag, text, ms, sprecher) {
+                if (!window.Untertitel) throw new Error('Untertitel sind gerade nicht verfügbar.');
+                // Sprecher = frei wählbar (z. B. Figur in der Mod), sonst der Mod-Name.
+                const id = Untertitel.zeigen(this._text(text, 200), {
+                    sprecher: this._text(sprecher, 40) || eintrag.paket.manifest.name,
+                    dauer: this._zahl(ms, 500, 15000, 3000),
+                    quelle: `mod:${eintrag.id}`
+                });
+                return id !== null; // false = Untertitel sind in den Einstellungen aus
+            }
+        },
+        'dateien.liste': {
+            erlaubnis: 'dateien',
+            limit: [10, 10000],
+            async run() {
+                const dm = await this._dateimanager();
+                const konto = dm.accountId();
+                return (await dm.allEntries())
+                    .filter(e => e.accountId === konto && !e.trashedAt)
+                    .map(e => ({ id: e.id, name: e.name, ordner: e.parentId, art: e.kind === 'folder' ? 'ordner' : 'datei', typ: e.mime || null, groesse: e.size || 0 }));
+            }
+        },
+        'dateien.lesen': {
+            erlaubnis: 'dateien',
+            limit: [20, 10000],
+            async run(eintrag, id) {
+                const dm = await this._dateimanager();
+                const datei = (await dm.allEntries()).find(e => e.id === id && e.accountId === dm.accountId() && !e.trashedAt);
+                if (!datei || datei.kind !== 'file' || !datei.blob) throw new Error('Datei nicht gefunden.');
+                const istText = /^text\/|json|xml|javascript/.test(datei.mime || '') || this._istText(datei.name) || /\.osu$/i.test(datei.name);
+                if (!istText) throw new Error('Nur Textdateien können gelesen werden.');
+                if (datei.size > 1024 * 1024) throw new Error('Datei ist größer als 1 MB.');
+                return datei.blob.text();
+            }
+        },
+        'system.info': {
+            run() {
+                return {
+                    astrieVersion: document.querySelector('meta[name="astrieos-version"]')?.content || null,
+                    apiVersion: this.API_VERSION,
+                    sprache: navigator.language,
+                    renderModus: window.AstrieRender?.mode || 'normal',
+                    erlaubnisse: this.schalter()
+                };
+            }
+        }
+    },
+
+    _text(wert, max) {
+        return String(wert ?? '').slice(0, max);
+    },
+
+    _zahl(wert, min, max, standard) {
+        const zahl = Number(wert);
+        return Number.isFinite(zahl) ? Math.max(min, Math.min(max, zahl)) : standard;
+    },
+
+    _speicherKey(id, schluessel) {
+        if (typeof schluessel !== 'string' || !schluessel || schluessel.length > 128) throw new Error('Schlüssel muss ein Text mit 1–128 Zeichen sein.');
+        return `${id}\n${schluessel}`;
+    },
+
+    // Blob-URL für eine Datei aus dem Mod-Paket (Bilder, Töne). `art` = erwarteter MIME-Anfang.
+    _dateiUrl(eintrag, pfad, art) {
+        pfad = pfad.replace(/^\.?\//, '');
+        const blob = eintrag.paket.dateien[pfad];
+        if (!blob) throw new Error(`Datei „${pfad}“ ist nicht im Mod-Paket.`);
+        const typ = blob.type || this._mime(pfad);
+        if (art && !typ.startsWith(art)) throw new Error(`„${pfad}“ ist keine ${art === 'image/' ? 'Bild' : 'Audio'}-Datei.`);
+        if (!eintrag.urls.has(pfad)) eintrag.urls.set(pfad, URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: typ })));
+        return eintrag.urls.get(pfad);
+    },
+
+    async _dateimanager() {
+        if (!window.Dateinmanager) await window.AstrieRuntime?.loadScript?.('/JavaScript/Dateinmanager.js');
+        if (!window.Dateinmanager) throw new Error('Der Dateimanager ist gerade nicht verfügbar.');
+        return window.Dateinmanager;
+    },
+
+    // ------------------------------------------------------------------ Ereignisse
+
+    _weiterleiten(info, detail) {
+        const daten = {};
+        if (detail && typeof detail === 'object') {
+            info.felder.forEach(feld => {
+                const wert = detail[feld];
+                if (['string', 'number', 'boolean'].includes(typeof wert)) daten[feld] = wert;
+            });
+        }
+        this.mods.forEach(eintrag => {
+            if (eintrag.worker && eintrag.abos.has(info.name)) {
+                eintrag.worker.postMessage({ typ: 'ereignis', name: info.name, daten });
+            }
+        });
+    },
+
+    // ------------------------------------------------------------------ Log & Status
+
+    _log(eintrag, stufe, text) {
+        eintrag.logs.push({ zeit: Date.now(), stufe, text });
+        if (eintrag.logs.length > this.GRENZEN.logZeilen) eintrag.logs.shift();
+        const ausgabe = stufe === 'fehler' ? console.warn : stufe === 'warn' ? console.warn : console.info;
+        ausgabe(`[Mod ${eintrag.id}] ${text}`);
+        this._renderLog(eintrag);
+    },
+
+    _setStatus(eintrag, zustand, status) {
+        eintrag.zustand = zustand;
+        eintrag.status = status;
+        this._renderAlle();
+    },
+
+    // ------------------------------------------------------------------ Datenbank
+
+    _oeffnen() {
+        if (this._db) return Promise.resolve(this._db);
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(this.DB_NAME, this.DB_VERSION);
+            request.onupgradeneeded = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains('pakete')) db.createObjectStore('pakete', { keyPath: 'id' });
+                if (!db.objectStoreNames.contains('daten')) db.createObjectStore('daten', { keyPath: 'key' });
+            };
+            request.onsuccess = () => {
+                this._db = request.result;
+                this._db.onversionchange = () => { this._db?.close(); this._db = null; };
+                resolve(this._db);
+            };
+            request.onerror = () => reject(request.error || new Error('IndexedDB ist nicht verfügbar.'));
+        });
+    },
+
+    async _tx(store, modus, arbeit) {
+        const db = await this._oeffnen();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(store, modus);
+            const request = arbeit(tx.objectStore(store));
+            tx.oncomplete = () => resolve(request?.result);
+            tx.onerror = () => reject(tx.error || new Error('Speichern fehlgeschlagen.'));
+            tx.onabort = () => reject(tx.error || new Error('Speichern abgebrochen (Speicher voll?).'));
+        });
+    },
+
+    _alle(store) { return this._tx(store, 'readonly', s => s.getAll()); },
+    _lesen(store, key) { return this._tx(store, 'readonly', s => s.get(key)); },
+    _schreiben(store, wert) { return this._tx(store, 'readwrite', s => s.put(wert)); },
+    _loeschen(store, key) { return this._tx(store, 'readwrite', s => s.delete(key)); },
+
+    _speicherAlle(id) {
+        return this._tx('daten', 'readonly', s => s.getAll(IDBKeyRange.bound(`${id}\n`, `${id}\n￿`)));
+    },
+
+    _speicherLeeren(id) {
+        return this._tx('daten', 'readwrite', s => s.delete(IDBKeyRange.bound(`${id}\n`, `${id}\n￿`)));
+    },
+
+    // ------------------------------------------------------------------ Einstellungen
+
+    _bindEinstellungen() {
+        Object.entries(this.ERLAUBNISSE).forEach(([key, info]) => {
+            const knopf = document.getElementById(info.schalter)?.closest('.Placeholder-btn');
+            if (!knopf || knopf.dataset.modSchalter) return;
+            knopf.dataset.modSchalter = key;
+            knopf.setAttribute('role', 'switch');
+            knopf.tabIndex = 0;
+            const umschalten = () => {
+                this.setSchalter(key, !this.schalter()[key]);
+                window.Sound?.play?.('default-select');
+            };
+            knopf.addEventListener('click', umschalten);
+            knopf.addEventListener('keydown', event => {
+                if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); umschalten(); }
+            });
+        });
+        const installieren = document.querySelector('[data-mod-installieren]');
+        const eingabe = document.querySelector('[data-mod-datei]');
+        if (installieren && eingabe && !installieren.dataset.bound) {
+            installieren.dataset.bound = 'true';
+            installieren.addEventListener('click', () => eingabe.click());
+            eingabe.addEventListener('change', async () => {
+                const datei = eingabe.files?.[0];
+                eingabe.value = '';
+                if (!datei) return;
+                try {
+                    const id = await this.installieren(datei);
+                    if (id) window.Popup?.toast?.(`„${this.mods.get(id)?.paket.manifest.name}“ ist installiert.`, { title: 'Mod installiert', type: 'success' });
+                } catch (error) {
+                    console.warn('[Mods] Installation fehlgeschlagen:', error);
+                    window.Popup?.alert?.(error.message, { title: 'Mod konnte nicht installiert werden', type: 'error' });
+                }
+            });
+        }
+        this._renderSchalter();
+        this._renderListe();
+    },
+
+    _renderSchalter() {
+        const werte = this.schalter();
+        Object.entries(this.ERLAUBNISSE).forEach(([key, info]) => {
+            const span = document.getElementById(info.schalter);
+            if (!span) return;
+            span.textContent = werte[key] ? 'an' : 'aus';
+            span.closest('.Placeholder-btn')?.setAttribute('aria-checked', String(werte[key]));
+        });
+    },
+
+    _renderAlle() {
+        this._renderListe();
+        window.dispatchEvent(new CustomEvent('astrie-mods-changed'));
+        this.mods.forEach(eintrag => {
+            const { manifest } = eintrag.paket;
+            window.DebugMenu?.registerModule?.({
+                id: `mod:${eintrag.id}`,
+                name: manifest.name,
+                version: manifest.version,
+                status: `${this.SPRACHEN[manifest.sprache]} · ${eintrag.status}`,
+                description: manifest.beschreibung || `von ${manifest.autor}`
+            });
+        });
+    },
+
+    _renderListe() {
+        const liste = document.querySelector('[data-mod-liste]');
+        if (!liste) return;
+        if (!this.mods.size) {
+            const leer = document.createElement('p');
+            leer.className = 'Mod-leer';
+            leer.textContent = 'Noch keine Mods installiert. Eine Mod ist eine .zip-Datei mit mod.json.';
+            liste.replaceChildren(leer);
+            return;
+        }
+        liste.replaceChildren(...[...this.mods.values()].map(eintrag => this._renderKarte(eintrag)));
+    },
+
+    _renderKarte(eintrag) {
+        const { manifest } = eintrag.paket;
+        const karte = document.createElement('article');
+        karte.className = 'Mod-karte';
+        karte.dataset.zustand = eintrag.zustand;
+        karte.dataset.mod = eintrag.id;
+
+        const kopf = document.createElement('div');
+        kopf.className = 'Mod-kopf';
+        const titel = document.createElement('strong');
+        titel.textContent = manifest.name;
+        const meta = document.createElement('small');
+        meta.textContent = `${manifest.version} · ${this.SPRACHEN[manifest.sprache]} · ${manifest.autor}`;
+        const status = document.createElement('span');
+        status.className = 'Mod-status';
+        status.textContent = eintrag.status;
+        kopf.append(titel, meta, status);
+
+        const knoepfe = document.createElement('div');
+        knoepfe.className = 'Mod-knoepfe';
+        const knopf = (text, aktion, gefahr = false) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = gefahr ? 'Placeholder-d-btn' : 'Placeholder-btn';
+            button.textContent = text;
+            button.addEventListener('click', aktion);
+            knoepfe.append(button);
+        };
+        knopf(eintrag.paket.aktiv ? 'Ausschalten' : 'Einschalten', () => this.setAktiv(eintrag.id, !eintrag.paket.aktiv));
+        if (eintrag.paket.aktiv) knopf('Neu starten', () => this.neuStarten(eintrag.id));
+        knopf('Entfernen', async () => {
+            const ok = window.Popup?.confirm
+                ? await window.Popup.confirm(`„${manifest.name}“ und alle gespeicherten Daten der Mod entfernen?`, { title: 'Mod entfernen', confirmLabel: 'Entfernen', danger: true, type: 'warning' })
+                : window.confirm(`„${manifest.name}“ entfernen?`);
+            if (ok) this.entfernen(eintrag.id);
+        }, true);
+
+        const erlaubnisse = document.createElement('p');
+        erlaubnisse.className = 'Mod-erlaubnisse';
+        const schalter = this.schalter();
+        erlaubnisse.textContent = manifest.erlaubnisse.length
+            ? `Darf: ${manifest.erlaubnisse.map(e => `${this.ERLAUBNISSE[e].name}${schalter[e] ? '' : ' (global aus)'}`).join(', ')}`
+            : 'Keine besonderen Erlaubnisse';
+
+        const log = document.createElement('pre');
+        log.className = 'Mod-log';
+        log.hidden = !eintrag.logs.length;
+        log.textContent = this._logText(eintrag);
+
+        karte.append(kopf, erlaubnisse, knoepfe, log);
+        return karte;
+    },
+
+    _logText(eintrag) {
+        const zeichen = { info: '·', warn: '!', fehler: '✕' };
+        return eintrag.logs.slice(-6).map(l => `${zeichen[l.stufe] || '·'} ${l.text}`).join('\n');
+    },
+
+    _renderLog(eintrag) {
+        const log = document.querySelector(`[data-mod-liste] .Mod-karte[data-mod="${CSS.escape(eintrag.id)}"] .Mod-log`);
+        if (!log) return;
+        log.hidden = false;
+        log.textContent = this._logText(eintrag);
+    }
+};
+
+window.AstrieMods = AstrieMods;
+AstrieMods.init();

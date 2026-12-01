@@ -1,0 +1,11 @@
+{
+    "id": "astrie.hallo-welt",
+    "name": "Hallo Welt",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Beispiel-Mod: zählt ihre Starts, grüßt beim Start und reagiert auf Kiai-Time.",
+    "sprache": "js",
+    "einstieg": "main.js",
+    "erlaubnisse": ["untertitel", "blitzlicht"],
+    "api": 1
+}

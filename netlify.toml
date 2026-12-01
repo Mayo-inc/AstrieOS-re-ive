@@ -21,6 +21,34 @@
   [headers.values]
     Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
 
+# Mod-Worker: Mods dürfen nichts nachladen und nichts ins Netz schicken (zusätzlich zur Sperre im Worker).
+# 'unsafe-eval' für JavaScript-Mods, 'wasm-unsafe-eval' + connect-src 'self' für die Lua-Engine (lädt glue.wasm,
+# bevor der Worker fetch für die Mod sperrt). Fremde Server bleiben gesperrt.
+[[headers]]
+  for = "/JavaScript/Astrie%20framework/Mod_worker.js"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'"
+
+[[headers]]
+  for = "/JavaScript/Astrie framework/Mod_worker.js"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'"
+
+# Modding Bibliothek: Zip-Downloads aus dem Browser blockieren GitHub (codeload, kein CORS) und GitLab
+# (Archiv-API antwortet Browsern mit 406). Darum holt AstrieOS Release-Tags über die eigene Domain.
+# Nur Tag-Zips, kein allgemeiner Proxy.
+[[redirects]]
+  from = "/__mod-quelle/github/:owner/:repo/zip/refs/tags/*"
+  to = "https://codeload.github.com/:owner/:repo/zip/refs/tags/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/__mod-quelle/gitlab/:projekt/:tag"
+  to = "https://gitlab.com/api/v4/projects/:projekt/repository/archive.zip?sha=:tag"
+  status = 200
+  force = true
+
 [[headers]]
   for = "/version.js"
   [headers.values]

@@ -1,0 +1,51 @@
+<!-- Mod Loader: installierte Mods an/aus, Reihenfolge, entfernen -->
+<template id="Mod-loader-ui">
+    <div class="Modl">
+        <header class="Modl-kopf">
+            <p class="Modl-hinweis">Oben = startet zuerst und bekommt Ereignisse zuerst. Ziehen oder mit ↑ ↓ verschieben.</p>
+            <span class="Modl-zahl" data-modl-zahl></span>
+        </header>
+        <ol class="Modl-liste" data-modl-liste aria-label="Installierte Mods"></ol>
+        <div class="Modl-leer" data-modl-leer hidden>
+            <p>Noch keine Mods installiert.</p>
+            <button class="Modb-knopf" type="button" data-modl-bibliothek>Modding Bibliothek öffnen</button>
+        </div>
+    </div>
+</template>
+
+<!-- Modding Bibliothek: Mods von GitHub/GitLab (Topic „astrieos-mod“) finden und installieren -->
+<template id="Mod-bibliothek-ui">
+    <div class="Modb">
+        <div class="Modb-leiste">
+            <input class="Modb-suche" type="search" placeholder="Mods durchsuchen …" aria-label="Mods durchsuchen" data-modb-suche>
+            <div class="Modb-plattformen" role="radiogroup" aria-label="Plattform">
+                <button type="button" role="radio" aria-checked="true" data-modb-plattform="alle">Alle</button>
+                <button type="button" role="radio" aria-checked="false" data-modb-plattform="github">GitHub</button>
+                <button type="button" role="radio" aria-checked="false" data-modb-plattform="gitlab">GitLab</button>
+            </div>
+            <button class="Modb-knopf Modb-knopf-leise" type="button" data-modb-neu title="Neu laden">Neu laden</button>
+            <button class="Modb-knopf" type="button" data-modb-hilfe aria-expanded="false">Mod veröffentlichen</button>
+        </div>
+        <div class="Modb-tags" data-modb-tags aria-label="Kategorien"></div>
+
+        <section class="Modb-hilfe" data-modb-hilfe-text hidden>
+            <h3>So landet deine Mod hier</h3>
+            <ol>
+                <li>Öffentliches Repo auf <b>GitHub</b> oder <b>GitLab</b> anlegen, <code>mod.json</code> liegt im obersten Ordner.</li>
+                <li>Das Topic <code>astrieos-mod</code> hinzufügen (GitHub: Zahnrad neben „About“, GitLab: Settings → General → Topics).</li>
+                <li>Optional Kategorien als Topics: <span data-modb-kategorien></span></li>
+                <li>Optional ein Cover: <code>"cover": "cover.png"</code> in der mod.json (16:9, z. B. 1280×720).</li>
+                <li>Ein <b>Release</b> mit Tag anlegen, z. B. <code>v1.0.0</code>. Nur Mods mit Release lassen sich installieren. Installiert wird der Code dieses Tags.</li>
+            </ol>
+            <p class="Modb-hinweis">Neue Repos erscheinen nach ein paar Minuten (Suchindex von GitHub/GitLab). Anleitung zur mod.json: MODDING.md im AstrieOS-Repo.</p>
+            <div class="Modb-hilfe-links">
+                <a href="https://github.com/new" target="_blank" rel="noopener noreferrer">Neues Repo auf GitHub</a>
+                <a href="https://gitlab.com/projects/new" target="_blank" rel="noopener noreferrer">Neues Projekt auf GitLab</a>
+                <a href="https://github.com/topics/astrieos-mod" target="_blank" rel="noopener noreferrer">Topic auf GitHub ansehen</a>
+            </div>
+        </section>
+
+        <p class="Modb-status" data-modb-status role="status"></p>
+        <div class="Modb-raster" data-modb-raster></div>
+    </div>
+</template>

@@ -258,6 +258,17 @@ function openDateinWindow() {
     return AstrieRuntime.open('datein');
 }
 
+function openModLoader() {
+    return AstrieRuntime.open('mod-loader');
+}
+
+function openModBibliothek() {
+    return AstrieRuntime.open('mod-bibliothek');
+}
+
+window.openModLoader = openModLoader;
+window.openModBibliothek = openModBibliothek;
+
 function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
@@ -459,6 +470,33 @@ const WallhavenManager = {
 
 // Export für andere Module
 window.WallhavenManager = WallhavenManager;
+
+// Mod Loader + Modding Bibliothek (Astrie framework, siehe JavaScript/Astrie framework/Mod_fenster.js)
+AstrieRuntime
+    .register({
+        id: 'mod-loader',
+        title: 'Mod Loader',
+        icon: '/Res/Bild/Icon/Topbar/handyman_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+        templateUrl: '/ui/Mods.html',
+        templateId: 'Mod-loader-ui',
+        styleUrl: '/ui/Ui_css/Mods.css',
+        scriptUrls: ['/JavaScript/Astrie framework/Mod_fenster.js'],
+        width: 720,
+        height: 560,
+        mount: ({ root, signal }) => window.ModLoader.mount(root, signal)
+    })
+    .register({
+        id: 'mod-bibliothek',
+        title: 'Modding Bibliothek',
+        icon: '/Res/Bild/Icon/Topbar/local_library_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+        templateUrl: '/ui/Mods.html',
+        templateId: 'Mod-bibliothek-ui',
+        styleUrl: '/ui/Ui_css/Mods.css',
+        scriptUrls: ['/JavaScript/Astrie framework/Mod_fenster.js'],
+        width: 1100,
+        height: 720,
+        mount: ({ root, signal }) => window.ModBibliothek.mount(root, signal)
+    });
 
 AstrieRuntime.register({
     id: 'wallhaven-search',

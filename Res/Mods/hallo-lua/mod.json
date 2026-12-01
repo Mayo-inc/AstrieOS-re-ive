@@ -1,0 +1,11 @@
+{
+    "id": "astrie.hallo-lua",
+    "name": "Hallo Lua",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Beispiel-Mod in Lua: Astrie begrüßt dich mit Untertiteln, zählt deine Besuche und feuert bei Kiai-Time mit.",
+    "sprache": "lua",
+    "einstieg": "main.lua",
+    "erlaubnisse": ["untertitel", "audio"],
+    "api": 1
+}

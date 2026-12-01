@@ -83,6 +83,7 @@ const Nutzerspeicher = {
                 await this._deleteDatabase(this.WALLPAPER_DB_NAME);
                 await this._deleteDatabase('astrieos_mediaplayer');
                 await this._deleteDatabase('astrieos_dateien');
+                await this._deleteDatabase('astrieos_mods');
                 localStorage.clear();
                 sessionStorage.clear();
                 window.location.assign('/');
@@ -108,6 +109,7 @@ const Nutzerspeicher = {
         }
         window.Dateinmanager?.closeDatabase?.();
         await window.Mediaplayer?.closeDB?.();
+        window.AstrieMods?.schliessen?.();
     },
 
     _deleteDatabase(name) {

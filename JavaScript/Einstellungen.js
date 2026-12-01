@@ -266,11 +266,11 @@ const EinstellungenHintergrund = {
             {
                 id: 'delete-all-modding-library',
                 title: 'Modding-Bibliothek leeren',
-                message: 'Möchtest du alle aktuell registrierten Modding-Erweiterungen aus der Bibliothek entfernen?',
+                message: 'Möchtest du alle installierten Mods samt ihren gespeicherten Daten entfernen?',
                 confirmLabel: 'Bibliothek leeren',
                 run: async () => {
-                    if (!window.DebugMenu) throw new Error('Die Modding-Bibliothek ist gerade nicht verfügbar.');
-                    const count = window.DebugMenu.clearModules();
+                    if (!window.AstrieMods && !window.DebugMenu) throw new Error('Die Modding-Bibliothek ist gerade nicht verfügbar.');
+                    const count = window.AstrieMods ? await window.AstrieMods.alleEntfernen() : window.DebugMenu.clearModules();
                     return `${count} ${count === 1 ? 'Mod wurde' : 'Mods wurden'} aus der Bibliothek entfernt.`;
                 }
             }

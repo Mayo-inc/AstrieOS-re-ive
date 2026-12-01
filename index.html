@@ -81,9 +81,7 @@
             (sehr cool für modding! :D)
         -->
         <div class="Untertitel-ui">
-            <div class="Untertitel-content">
-                <div class="Untertitel-text"><p><span id="subtitles-text">Hallo, das ist ein test!</span></p></div>
-            </div>
+            <div class="Untertitel-content" aria-live="polite"></div>
         </div>
 
         <!-- Taskbar -->
@@ -95,8 +93,8 @@
                 <div class="Taskbar-app" onclick="placeholder_setting()" ><img src="/Res/Bild/Icon/Topbar/settings_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p>Einstellungen</p></div>
                 <div class="Taskbar-app" onclick="openDateinWindow()"><img src="/Res/Bild/Icon/Topbar/folder_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p>Datein</p></div>
                 <div class="Taskbar-app"><img src="/Res/Bild/Icon/Topbar/globe_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p>Browser</p></div>
-                <div class="Taskbar-app"><img src="/Res/Bild/Icon/Topbar/local_library_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p>Modding Bibliothek</p></div>
-                <div class="Taskbar-app"><img src="/Res/Bild/Icon/Topbar/handyman_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p>Mod Loader</p></div>
+                <div class="Taskbar-app" onclick="openModBibliothek()"><img src="/Res/Bild/Icon/Topbar/local_library_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p>Modding Bibliothek</p></div>
+                <div class="Taskbar-app" onclick="openModLoader()"><img src="/Res/Bild/Icon/Topbar/handyman_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p>Mod Loader</p></div>
             </div>
         </div>
         <script src="/JavaScript/Render_kern.js"></script>
@@ -124,5 +122,6 @@
         <script src="/JavaScript/Markdown_changelog.js"></script>
         <script src="/JavaScript/Astrie framework/Main_render.js"></script>
         <script src="/JavaScript/Astrie framework/Messung.js"></script>
+        <script src="/JavaScript/Astrie framework/Mod_kern.js"></script>
     </body>
 </html>

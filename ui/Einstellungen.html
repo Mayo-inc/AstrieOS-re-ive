@@ -224,6 +224,11 @@
                         <input id="osu-betamap-hitsound-id" class="osu-beatmap-hitsounds" type="range" value="24" min="0" max="100">
                     </div>
                 </div>
+                <p>Untertitel</p>
+                <div class="Einstellungen-links">
+                    <button class="Placeholder-btn" type="button" data-untertitel-modus aria-pressed="true"><p>Untertitel: <span id="Untertitel-modus">Sprache &amp; Mods</span></p></button>
+                    <button class="Placeholder-btn" type="button" data-untertitel-test><p>Untertitel testen</p></button>
+                </div>
                 <p>Musikplayer</p>
                 <div class="Einstellungen-links">
                     <button class="Placeholder-btn" type="button" data-crossfade-toggle aria-pressed="false"><p>Crossfade: <span id="Musikplayer-effekt">Aus</span></p></button>
@@ -287,6 +292,12 @@
                     <div class="Placeholder-btn"><p>Datein erlaubnis: <span id="Modding-folder">an</span></p></div>
                     <div class="Placeholder-btn"><p>Untertitel erlaubnis: <span id="Modding-subtitle">an</span></p></div>
                 </div>
+                <p>Mods</p>
+                <div class="Einstellungen-links">
+                    <button class="Placeholder-btn" type="button" data-mod-installieren><p>Mod installieren (.zip)</p></button>
+                    <input type="file" accept=".zip,.astriemod,application/zip" data-mod-datei hidden>
+                </div>
+                <div class="Mod-liste" data-mod-liste></div>
                 <div class="Einstellungen-linie"></div>
                 <div id="Settings_debug" class="Einstellungen-header"><img class="Einstellungen-icon-header" src="/Res/Bild/Icon/EInstellungen/bug_report_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><h2>Debug</h2></div>
                 <p>Nutzbar tools</p>
