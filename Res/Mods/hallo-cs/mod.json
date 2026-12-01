@@ -1,0 +1,11 @@
+{
+    "id": "astrie.hallo-cs",
+    "name": "Hallo C#",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Beispiel-Mod in C#: Astrie begrüßt dich mit Untertiteln, zählt deine Besuche und feuert bei Kiai-Time mit.",
+    "sprache": "cs",
+    "einstieg": "HalloCs.dll",
+    "erlaubnisse": ["untertitel", "audio"],
+    "api": 1
+}

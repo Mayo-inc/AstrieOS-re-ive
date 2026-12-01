@@ -19,7 +19,7 @@ const AstrieMods = {
 
     // Sprachen, die der Worker schon ausführen kann. Weitere Sprachen dürfen installiert werden, warten aber.
     SPRACHEN: { js: 'JavaScript', lua: 'Lua', java: 'Java', cs: 'C#' },
-    LAUFFAEHIG: new Set(['js', 'lua']),
+    LAUFFAEHIG: new Set(['js', 'lua', 'java', 'cs']),
 
     // Erlaubnis → Schalter in den Einstellungen (Modding-Bereich).
     ERLAUBNISSE: {
@@ -47,6 +47,7 @@ const AstrieMods = {
         paketBytes: 20 * 1024 * 1024,
         dateien: 500,
         textBytes: 2 * 1024 * 1024,     // alle Textdateien zusammen (gehen in den Worker)
+        dllBytes: 16 * 1024 * 1024,     // C#: alle DLLs zusammen
         speicherWertBytes: 64 * 1024,
         speicherGesamtBytes: 1024 * 1024,
         logZeilen: 200
@@ -187,6 +188,10 @@ const AstrieMods = {
         if (!this.SPRACHEN[sprache]) fehler(`„sprache“ muss eine von ${Object.keys(this.SPRACHEN).join(', ')} sein.`);
         const einstieg = text(roh.einstieg, 200).replace(/^\.?\//, '');
         if (!einstieg || !dateien[einstieg]) fehler(`Einstiegsdatei „${einstieg || '?'}“ ist nicht im Paket.`);
+        // Java läuft nicht als Quelltext: TeaVM übersetzt die Mod beim Bauen zu JavaScript (./gradlew modPaket).
+        if (sprache === 'java' && !/\.js$/i.test(einstieg)) fehler('Java-Mods brauchen als „einstieg“ die von TeaVM gebaute .js-Datei (z. B. mod.js). Siehe MODDING.md → Java.');
+        // C# läuft als gebaute DLL (dotnet build), nicht als Quelltext.
+        if (sprache === 'cs' && !/\.dll$/i.test(einstieg)) fehler('C#-Mods brauchen als „einstieg“ die gebaute .dll (z. B. MeineMod.dll). Siehe MODDING.md → C#.');
         const api = Number(roh.api ?? 1);
         if (!Number.isInteger(api) || api < 1) fehler('„api“ muss eine ganze Zahl ab 1 sein.');
         if (api > this.API_VERSION) fehler(`Die Mod braucht API ${api}, AstrieOS kann ${this.API_VERSION}. Bitte AstrieOS aktualisieren.`);
@@ -380,9 +385,9 @@ const AstrieMods = {
             this._absturz(eintrag, event.message || 'Worker-Fehler');
         };
         this._setStatus(eintrag, 'wartet', 'Startet …');
-        this._textDateien(eintrag.paket).then(dateien => {
+        Promise.all([this._textDateien(eintrag.paket), this._binaerDateien(eintrag.paket)]).then(([dateien, binaer]) => {
             if (eintrag.worker !== worker) return;
-            worker.postMessage({ typ: 'start', manifest, dateien });
+            worker.postMessage({ typ: 'start', manifest, dateien, binaer }, Object.values(binaer));
         }).catch(error => this._absturz(eintrag, error.message));
         this._watchdog();
     },
@@ -397,6 +402,20 @@ const AstrieMods = {
             dateien[pfad] = await blob.text();
         }
         return dateien;
+    },
+
+    // DLLs für C#-Mods (als ArrayBuffer, wird an den Worker übergeben statt kopiert).
+    async _binaerDateien(paket) {
+        const binaer = {};
+        if (paket.manifest.sprache !== 'cs') return binaer;
+        let summe = 0;
+        for (const [pfad, blob] of Object.entries(paket.dateien)) {
+            if (!/\.dll$/i.test(pfad)) continue;
+            summe += blob.size;
+            if (summe > this.GRENZEN.dllBytes) throw new Error('Die DLLs der Mod sind zusammen größer als 16 MB.');
+            binaer[pfad] = await blob.arrayBuffer();
+        }
+        return binaer;
     },
 
     _stoppen(eintrag, status) {
@@ -606,13 +625,14 @@ const AstrieMods = {
             limit: [8, 2000],
             run(eintrag, name) {
                 name = this._text(name, 200);
-                if (window.Sound?.paths?.[name]) {
-                    Sound.play(name);
+                const sound = this._sound();
+                if (sound?.paths?.[name]) {
+                    sound.play(name);
                     return;
                 }
                 const url = this._dateiUrl(eintrag, name, 'audio/');
                 const audio = new Audio(url);
-                audio.volume = Math.max(0, Math.min(1, window.Sound?.volume ?? 0.3));
+                audio.volume = Math.max(0, Math.min(1, this._sound()?.volume ?? 0.3));
                 audio.play().catch(() => {});
             }
         },
@@ -658,7 +678,7 @@ const AstrieMods = {
                 document.body.append(ebene);
                 if (sound) {
                     const audio = new Audio(this._dateiUrl(eintrag, this._text(sound, 200), 'audio/'));
-                    audio.volume = Math.max(0, Math.min(1, window.Sound?.volume ?? 0.3));
+                    audio.volume = Math.max(0, Math.min(1, this._sound()?.volume ?? 0.3));
                     audio.play().catch(() => {});
                 }
                 ebene.animate([{ opacity: 0, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(1)', offset: 0.08 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }],
@@ -728,6 +748,11 @@ const AstrieMods = {
     _speicherKey(id, schluessel) {
         if (typeof schluessel !== 'string' || !schluessel || schluessel.length > 128) throw new Error('Schlüssel muss ein Text mit 1–128 Zeichen sein.');
         return `${id}\n${schluessel}`;
+    },
+
+    // Soundeffekt.js legt `const Sound` an – das hängt nicht an window.
+    _sound() {
+        return typeof Sound !== 'undefined' ? Sound : null;
     },
 
     // Blob-URL für eine Datei aus dem Mod-Paket (Bilder, Töne). `art` = erwarteter MIME-Anfang.
@@ -835,7 +860,7 @@ const AstrieMods = {
             knopf.tabIndex = 0;
             const umschalten = () => {
                 this.setSchalter(key, !this.schalter()[key]);
-                window.Sound?.play?.('default-select');
+                this._sound()?.play?.('default-select');
             };
             knopf.addEventListener('click', umschalten);
             knopf.addEventListener('keydown', event => {

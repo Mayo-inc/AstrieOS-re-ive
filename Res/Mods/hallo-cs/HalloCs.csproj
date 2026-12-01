@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- AstrieOS-Mod in C#. Bauen: dotnet build -c Release
+       → HalloCs.dll (neben mod.json, die führt AstrieOS aus) und bin/mod-paket/hallo-cs.zip zum Installieren. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseAppHost>false</UseAppHost>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AssemblyName>HalloCs</AssemblyName>
+    <ModPaketName>hallo-cs</ModPaketName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Das SDK steckt schon in AstrieOS: nur referenzieren, nicht mitliefern. -->
+    <Reference Include="Astrie.Sdk" HintPath="lib/Astrie.Sdk.dll" Private="false" />
+    <Compile Remove="bin/**;obj/**" />
+  </ItemGroup>
+
+  <!-- Nach dem Build: DLL neben mod.json legen und das Mod-Paket (.zip) bauen. -->
+  <Target Name="ModPaket" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <ModStaging>$(BaseIntermediateOutputPath)mod-paket/</ModStaging>
+    </PropertyGroup>
+    <ItemGroup>
+      <ModQuelle Include="**/*.cs" Exclude="bin/**;obj/**" />
+      <ModExtra Include="cover.*;assets/**" />
+    </ItemGroup>
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildProjectDirectory)" />
+    <RemoveDir Directories="$(ModStaging)" />
+    <Copy SourceFiles="mod.json;$(TargetPath)" DestinationFolder="$(ModStaging)" />
+    <Copy SourceFiles="@(ModQuelle);@(ModExtra)" DestinationFiles="@(ModQuelle->'$(ModStaging)src/%(RecursiveDir)%(Filename)%(Extension)');@(ModExtra->'$(ModStaging)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <MakeDir Directories="bin/mod-paket" />
+    <ZipDirectory SourceDirectory="$(ModStaging)" DestinationFile="bin/mod-paket/$(ModPaketName).zip" Overwrite="true" />
+    <Message Importance="high" Text="Mod-Paket: bin/mod-paket/$(ModPaketName).zip" />
+  </Target>
+</Project>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- SDK für C#-Mods. Wird in die AstrieOS-Laufzeit eingebaut und als Referenz in die Mod-Vorlage kopiert. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AstrieOS</RootNamespace>
+    <AssemblyName>Astrie.Sdk</AssemblyName>
+    <!-- Feste Version: Mods werden gegen 1.0.0.0 gebaut und laden die SDK-Version der Laufzeit. -->
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+    <!-- JSImport/JSExport gibt es nur im Browser; die öffentliche API bleibt plattformneutral. -->
+    <NoWarn>$(NoWarn);CA1416;CS1591;IL2026;IL3050</NoWarn>
+  </PropertyGroup>
+</Project>

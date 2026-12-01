@@ -1,0 +1,11 @@
+{
+    "id": "astrie.hallo-java",
+    "name": "Hallo Java",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Beispiel-Mod in Java: Astrie begrüßt dich mit Untertiteln, zählt deine Besuche und feuert bei Kiai-Time mit.",
+    "sprache": "java",
+    "einstieg": "mod.js",
+    "erlaubnisse": ["untertitel", "audio"],
+    "api": 1
+}

@@ -4,6 +4,8 @@ Eine Mod ist eine `.zip`-Datei mit einer `mod.json` und dem Code. Installiert wi
 Einstellungen unter **Modding → Mod installieren**. Beispiele (Quelle + fertige .zip):
 
 - `Res/Mods/hallo-lua/` → `Res/Mods/hallo-lua.zip`: Lua, mit eigenem Modul, Speicher, Timer, Untertiteln
+- `Res/Mods/hallo-java/` → `Res/Mods/hallo-java.zip`: Java (Gradle-Vorlage mit SDK)
+- `Res/Mods/hallo-cs/` → `Res/Mods/hallo-cs.zip`: C# (.NET-Vorlage mit SDK)
 - `Res/Mods/hallo-welt/` → `Res/Mods/hallo-welt.zip`: JavaScript
 
 ## mod.json
@@ -26,7 +28,7 @@ Einstellungen unter **Modding → Mod installieren**. Beispiele (Quelle + fertig
 |---|---|---|
 | `id` | ja | Eindeutig, nur `a–z 0–9 . _ -`. Gleiche ID = Update. |
 | `name` | ja | Anzeigename |
-| `sprache` | ja | `lua` (Lua 5.4), `js` (JavaScript); `java`, `cs` kommen später |
+| `sprache` | ja | `lua` (Lua 5.4), `java` (über TeaVM), `cs` (C#, .NET 10), `js` (JavaScript) – siehe unten |
 | `einstieg` | ja | Datei, mit der die Mod startet |
 | `erlaubnisse` | nein | Siehe unten. Ohne Erlaubnis gibt es nur Log, Toast, Benachrichtigung und Speicher. |
 | `api` | nein | API-Version, die die Mod braucht (aktuell 1) |
@@ -133,16 +135,119 @@ astrie.nach(1000, function() astrie.stoppen(id) end)              -- einmalig na
   `os.time`, `os.clock`, `os.date`, `os.difftime`. `load` nimmt nur Text, keinen Bytecode.
 - Die Lua-Engine (wasmoon, ~420 KB) lädt nur, wenn eine Lua-Mod startet, und bleibt danach im Cache.
 
+## Java
+
+Java läuft nicht als JVM im Browser. Beim Bauen übersetzt [TeaVM](https://teavm.org) die Mod zu
+JavaScript (`mod.js`), und AstrieOS führt diese Datei in derselben Sandbox aus wie JS- und Lua-Mods.
+Die Vorlage `Res/Mods/hallo-java/` enthält alles: Gradle-Projekt, SDK (Paket `astrie`) und eine Beispiel-Mod.
+
+```sh
+cp -r Res/Mods/hallo-java meine-mod && cd meine-mod
+# mod.json anpassen (id, name, …) und in build.gradle.kts die mainClass
+./gradlew modPaket      # braucht ein JDK ab 21; Gradle lädt TeaVM beim ersten Mal selbst
+```
+
+Das ergibt `mod.js` (neben `mod.json`) und `build/mod-paket/<name>.zip` zum Installieren.
+In der mod.json steht `"sprache": "java"` und `"einstieg": "mod.js"`.
+
+```java
+import astrie.Astrie;
+import astrie.AstrieFehler;
+
+public class MeineMod {
+    public static void main(String[] args) {
+        Astrie.on("start", daten -> {
+            int besuche = (int) Astrie.Speicher.lesen("besuche").zahl(0) + 1;
+            Astrie.Speicher.schreiben("besuche", besuche);
+            Astrie.Untertitel.zeigen("Besuch Nr. " + besuche, 3000, "Astrie");
+            Astrie.warten(1000);                      // wartet, ohne AstrieOS zu blockieren
+        });
+        Astrie.on("fenster.geoeffnet", daten -> System.out.println(daten.text("title", "?")));
+        Astrie.on("kiai", daten -> {
+            try {
+                Astrie.Audio.abspielen("notification-done");
+            } catch (AstrieFehler fehler) {         // z. B. Erlaubnis fehlt oder ist aus
+                Astrie.warn(fehler.getMessage());
+            }
+        });
+        int id = Astrie.alle(5000, () -> Astrie.log("alle 5 s"));
+        Astrie.nach(1000, () -> Astrie.stoppen(id));
+    }
+}
+```
+
+- Jeder Aufruf wartet von selbst auf das Ergebnis (wie in Lua). Ereignisse und Timer laufen in eigenen
+  Java-Threads, die sich beim Warten abwechseln.
+- Antworten und Ereignisdaten sind ein `Wert`: `text("feld", standard)`, `zahl(...)`, `wahr(...)`,
+  `feld(...)`, `element(i)`, `laenge()`, `json()`. Ein fehlender Wert ist leer, nicht `null`.
+- `Speicher.schreiben` nimmt Text, Zahlen, `boolean`, `null`, `Wert`, Listen, Maps und Arrays.
+- `System.out` und `System.err` landen im Mod-Log. Unbehandelte Exceptions in Ereignissen und Timern
+  werden mit Klassenname gemeldet, die Mod läuft weiter.
+- Es geht, was TeaVM aus der Java-Standardbibliothek kann (Collections, Strings, Math, Lambdas …),
+  aber kein Reflection-Laden fremder Klassen, keine Dateien und kein Netzwerk.
+- Für die Modding Bibliothek muss die gebaute `mod.js` im Repo liegen (mit committen), denn AstrieOS
+  installiert den Code des Release-Tags.
+
+## C#
+
+C#-Mods laufen auf einer echten .NET-10-Laufzeit (WebAssembly), die AstrieOS mitbringt
+(`Res/Laufzeit/DotNet`, ~3 MB komprimiert; lädt nur, wenn eine C#-Mod startet). Eine Mod ist nur ihre
+gebaute DLL – das SDK (`Astrie.Sdk`, Namespace `AstrieOS`) steckt schon in der Laufzeit.
+
+```sh
+cp -r Res/Mods/hallo-cs meine-mod && cd meine-mod
+# mod.json anpassen (id, name, einstieg) sowie AssemblyName und ModPaketName im .csproj
+dotnet build -c Release     # braucht das .NET 10 SDK
+```
+
+Das ergibt `<AssemblyName>.dll` (neben `mod.json`) und `bin/mod-paket/<name>.zip` zum Installieren.
+In der mod.json steht `"sprache": "cs"` und `"einstieg": "MeineMod.dll"`. Das Projekt muss
+`<OutputType>Exe</OutputType>` haben: AstrieOS ruft `Main` auf (auch Top-Level-Code mit `await`).
+
+```csharp
+using AstrieOS;
+
+Astrie.On("start", async daten =>
+{
+    var besuche = (int)(await Astrie.Speicher.Lesen("besuche")).Zahl(0) + 1;
+    await Astrie.Speicher.Schreiben("besuche", besuche);
+    await Astrie.Untertitel.Zeigen($"Besuch Nr. {besuche}", 3000, "Astrie");
+    await Astrie.Warten(1000);
+});
+Astrie.On("fenster.geoeffnet", daten => Console.WriteLine(daten["title"].Text("?")));
+Astrie.On("kiai", async daten =>
+{
+    try { await Astrie.Audio.Abspielen("notification-done"); }
+    catch (AstrieFehler fehler) { Astrie.Warn(fehler.Message); }   // z. B. Erlaubnis fehlt
+});
+var id = Astrie.Alle(5000, () => Astrie.Log("alle 5 s"));
+Astrie.Nach(1000, () => Astrie.Stoppen(id));
+```
+
+- Alle Aufrufe sind `async` (`await Astrie.…`). Es gibt nur einen Thread: niemals `.Wait()` oder
+  `.Result` benutzen – das wirft im Browser einen Fehler.
+- Antworten und Ereignisdaten sind ein `Wert`: `daten["type"].Text()`, `.Zahl(0)`, `.Wahr()`,
+  `liste[2]`, `.Laenge`, `.Elemente()`, `.Json`, `.Als<MeinRecord>()`.
+- `Speicher.Schreiben` nimmt alles, was sich als JSON schreiben lässt (auch Records und Listen).
+- `Console.WriteLine` / `Console.Error` landen im Mod-Log. Exceptions in Ereignissen und Timern werden
+  mit Typ gemeldet, die Mod läuft weiter.
+- Enthalten ist: CoreLib, Collections, LINQ, Regex, System.Text.Json, Memory, Threading/Tasks und
+  JS-Interop (`JSImport`/`JSHost`, mit denselben Sperren wie JavaScript-Mods). Kein Netzwerk
+  (`HttpClient`), keine Dateien. Eigene Bibliotheken: weitere `.dll` mit ins Paket legen.
+- Für die Modding Bibliothek muss die gebaute DLL im Repo liegen (mit committen).
+- Laufzeit neu bauen (nur für AstrieOS selbst): `Werkzeuge/AstrieDotNet/bauen.sh`.
+
 ## Was eine Mod nicht kann
 
 Jede Mod läuft in einem eigenen Worker und sieht weder die Seite noch Daten von AstrieOS.
 `fetch`, `XMLHttpRequest`, `WebSocket`, `importScripts`, `indexedDB`, `caches` und Co. sind gesperrt.
 Auf Netlify verbietet zusätzlich ein Content-Security-Policy-Header Netzwerkzugriffe.
 
-Reagiert eine Mod 6 Sekunden lang nicht (z. B. Endlosschleife, auch `while true do end` in Lua),
+Reagiert eine Mod 6 Sekunden lang nicht (z. B. Endlosschleife, auch `while true do end` in Lua
+oder `while (true) {}` in Java und C#),
 wird sie beendet und neu gestartet.
 Nach 3 Abstürzen bleibt sie aus, bis du in der Mod-Karte auf **Neu starten** klickst.
 
 ## Grenzen
 
-Paket bis 20 MB und 500 Dateien, Textdateien zusammen bis 2 MB.
+Paket bis 20 MB und 500 Dateien, Textdateien zusammen bis 2 MB, DLLs (C#) zusammen bis 16 MB.

@@ -1,0 +1,139 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Astrie.Sdk</name>
+    </assembly>
+    <members>
+        <member name="T:AstrieOS.Astrie">
+            <summary>
+            Zugang zu AstrieOS für C#-Mods (API 1). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
+            Fehlt eine Erlaubnis oder ist ein Limit erreicht, wirft der Aufruf eine <see cref="T:AstrieOS.AstrieFehler"/>.
+            </summary>
+            <example>
+            <code>
+            Astrie.On("start", async daten =>
+            {
+                var besuche = (int)(await Astrie.Speicher.Lesen("besuche")).Zahl(0) + 1;
+                await Astrie.Speicher.Schreiben("besuche", besuche);
+                await Astrie.Untertitel.Zeigen($"Hallo aus C#! Besuch Nr. {besuche}", 3000, "Astrie");
+            });
+            </code>
+            </example>
+        </member>
+        <member name="F:AstrieOS.Astrie.ApiVersion">
+            <summary>Version der AstrieOS-Mod-API, gegen die dieses SDK gebaut ist.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Log(System.Object[])">
+            <summary>Schreibt in das Log der Mod (Mod-Karte und Konsole). Console.WriteLine geht auch.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Datei(System.String)">
+            <summary>Textdatei aus dem eigenen Mod-Paket (z. B. Daten als JSON). Sofort, ohne Erlaubnis.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.On(System.String,System.Func{AstrieOS.Wert,System.Threading.Tasks.Task})">
+            <summary>
+            Ereignis abonnieren: "start", "stopp", "kiai", "fenster.geoeffnet", "fenster.geschlossen",
+            "fenster.fokus", "fenster.minimiert", "inaktiv", "hintergrund", "konto". Siehe MODDING.md.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Warten(System.Int32)">
+            <summary>Wartet <paramref name="ms"/> Millisekunden, ohne AstrieOS zu blockieren.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Nach(System.Int32,System.Func{System.Threading.Tasks.Task})">
+            <summary>Führt <paramref name="aufgabe"/> einmal nach <paramref name="ms"/> aus. ID für <see cref="M:AstrieOS.Astrie.Stoppen(System.Int32)"/>.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Alle(System.Int32,System.Func{System.Threading.Tasks.Task})">
+            <summary>Führt <paramref name="aufgabe"/> alle <paramref name="ms"/> aus (mindestens 50 ms).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Toast(System.String,System.String)">
+            <summary>Kurze Meldung unten rechts. typ: "info", "success", "warning" oder "error". Max. 5 / 10 s.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Benachrichtigen(System.String,System.String)">
+            <summary>Benachrichtigung im Benachrichtigungszentrum. Max. 3 / 10 s.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.SystemInfo">
+            <summary>{ astrieVersion, apiVersion, sprache, renderModus, erlaubnisse }</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Speicher">
+            <summary>Eigener Speicher der Mod (JSON, max. 64 KB pro Wert, 1 MB pro Mod).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Speicher.Lesen(System.String)">
+            <summary>Gespeicherter Wert oder ein leerer <see cref="T:AstrieOS.Wert"/>.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Speicher.Schreiben(System.String,System.Object)">
+            <summary>Speichert alles, was sich als JSON schreiben lässt (Zahlen, Text, Listen, Records …).</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Audio">
+            <summary>Erlaubnis „audio“: Systemton (z. B. "notification-done") oder Datei aus dem Paket.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Hintergrund">
+            <summary>Erlaubnis „hintergrund“: Bild aus dem Paket, nur solange die Mod läuft.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Effekt.Blitz(System.String,System.Int32)">
+            <summary>Erlaubnis „blitzlicht“: Farbe wie "#ff0000", 80–1500 ms.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Effekt.Jumpscare(System.String,System.String)">
+            <summary>Erlaubnis „jumpscare“: Bild und Ton aus dem Paket, max. 1 / 30 s.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Untertitel">
+            <summary>Erlaubnis „untertitel“. Ohne Sprecher steht der Mod-Name davor.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Dateien">
+            <summary>Erlaubnis „dateien“: Dateien aus dem AstrieOS-Dateimanager lesen.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Dateien.Liste">
+            <summary>Liste von { id, name, ordner, art, typ, groesse }.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Dateien.Lesen(System.String)">
+            <summary>Textdateien bis 1 MB.</summary>
+        </member>
+        <member name="T:AstrieOS.AstrieFehler">
+            <summary>AstrieOS hat einen Aufruf abgelehnt (fehlende Erlaubnis, Limit, ungültiger Wert …).</summary>
+        </member>
+        <member name="T:AstrieOS.Bruecke">
+            <summary>Verbindung zum Mod-Worker (Mod_worker.js → Modul „astrie“). Nicht für Mods gedacht.</summary>
+        </member>
+        <member name="T:AstrieOS.Ereignisse">
+            <summary>Vom Worker aufgerufen, wenn ein abonniertes Ereignis eintrifft.</summary>
+        </member>
+        <member name="T:AstrieOS.Wert">
+            <summary>
+            Ein Wert aus AstrieOS (Ereignisdaten, Speicher, Antworten):
+            <c>daten["type"].Text()</c>, <c>wert.Zahl(0)</c>, <c>liste[2]["name"].Text("?")</c>.
+            Ein fehlender Wert ist „leer“ statt null – Lesen wirft also nie eine NullReferenceException.
+            </summary>
+        </member>
+        <member name="F:AstrieOS.Wert.Leer">
+            <summary>Ein leerer Wert.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.IstLeer">
+            <summary>null, undefined oder nicht vorhanden.</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Text(System.String)">
+            <summary>Als Text (Zahlen und Objekte als JSON), oder <paramref name="standard"/> wenn leer.</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Zahl(System.Double)">
+            <summary>Als Zahl, oder <paramref name="standard"/> wenn leer bzw. keine Zahl.</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Wahr">
+            <summary>Wahr wie in JavaScript: true, Zahl ≠ 0, nicht-leerer Text, Objekt, Liste.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.Item(System.String)">
+            <summary>Feld eines Objekts, z. B. <c>daten["title"]</c>.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.Item(System.Int32)">
+            <summary>Element einer Liste.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.Laenge">
+            <summary>Länge einer Liste (0, wenn keine Liste).</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Elemente">
+            <summary>Alle Elemente einer Liste.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.Json">
+            <summary>Als JSON-Text.</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Als``1">
+            <summary>In einen eigenen Typ umwandeln, z. B. <c>wert.Als&lt;MeinRecord&gt;()</c>.</summary>
+        </member>
+    </members>
+</doc>

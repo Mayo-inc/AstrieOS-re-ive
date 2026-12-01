@@ -1,0 +1,342 @@
+package astrie;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
+
+import org.teavm.interop.Async;
+import org.teavm.interop.AsyncCallback;
+import org.teavm.jso.JSBody;
+import org.teavm.jso.JSFunctor;
+import org.teavm.jso.JSObject;
+
+/**
+ * Zugang zu AstrieOS für Java-Mods (API 1). Gegenstück zu {@code astrie} in JavaScript und Lua.
+ *
+ * <p>Alle Aufrufe warten von selbst auf das Ergebnis – kein Callback nötig. Fehlt eine Erlaubnis
+ * oder ist ein Limit erreicht, wird eine {@link AstrieFehler} geworfen.
+ *
+ * <pre>{@code
+ * Astrie.on("start", daten -> {
+ *     double besuche = Astrie.Speicher.lesen("besuche").zahl(0) + 1;
+ *     Astrie.Speicher.schreiben("besuche", besuche);
+ *     Astrie.Untertitel.zeigen("Hallo aus Java!", 3000, "Astrie");
+ * });
+ * }</pre>
+ */
+public final class Astrie {
+    private Astrie() {
+    }
+
+    /** Version der AstrieOS-Mod-API, gegen die dieses SDK gebaut ist. */
+    public static final int API_VERSION = 1;
+
+    // ------------------------------------------------------------------ Log
+
+    /** Schreibt in das Log der Mod (Mod-Karte und Konsole). Wie {@code System.out.println}. */
+    public static void log(Object... teile) {
+        logJs("log", verbinden(teile));
+    }
+
+    public static void warn(Object... teile) {
+        logJs("warn", verbinden(teile));
+    }
+
+    public static void fehler(Object... teile) {
+        logJs("fehler", verbinden(teile));
+    }
+
+    // ------------------------------------------------------------------ Mod
+
+    public static String modId() {
+        return modFeld("id");
+    }
+
+    public static String modName() {
+        return modFeld("name");
+    }
+
+    public static String modVersion() {
+        return modFeld("version");
+    }
+
+    /** Textdatei aus dem eigenen Mod-Paket (z. B. Daten als JSON). Sofort, ohne Erlaubnis. */
+    public static String datei(String pfad) {
+        String text = dateiJs(pfad);
+        if (text == null) throw new AstrieFehler("Datei „" + pfad + "“ ist nicht im Mod-Paket.");
+        return text;
+    }
+
+    // ------------------------------------------------------------------ Ereignisse
+
+    /** Funktion für {@link #on}. Läuft in einem eigenen Java-Thread, darf also warten. */
+    @FunctionalInterface
+    public interface Ereignis {
+        void behandeln(Wert daten) throws Exception;
+    }
+
+    /**
+     * Ereignis abonnieren: "start", "stopp", "kiai", "fenster.geoeffnet", "fenster.geschlossen",
+     * "fenster.fokus", "fenster.minimiert", "inaktiv", "hintergrund", "konto". Siehe MODDING.md.
+     */
+    public static void on(String name, Ereignis ereignis) {
+        onJs(name, (daten, fertig) -> new Thread(() -> {
+            try {
+                ereignis.behandeln(new Wert(daten));
+            } catch (Throwable fehler) {
+                fehler("Fehler in Astrie.on(\"" + name + "\"): " + beschreiben(fehler));
+            } finally {
+                fertig.fertig();
+            }
+        }).start());
+    }
+
+    // ------------------------------------------------------------------ Warten & Timer
+
+    /** Wartet {@code ms} Millisekunden, ohne AstrieOS zu blockieren. */
+    public static void warten(long ms) {
+        try {
+            Thread.sleep(Math.max(0, ms));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    // JavaScript hat nur einen echten Thread: Java-Threads wechseln sich nur beim Warten ab, ein HashSet reicht.
+    private static final Set<Integer> TIMER = new HashSet<>();
+    private static int naechsterTimer = 1;
+
+    /** Führt {@code aufgabe} einmal nach {@code ms} aus. Gibt eine ID für {@link #stoppen} zurück. */
+    public static int nach(long ms, Runnable aufgabe) {
+        int id = naechsterTimer++;
+        TIMER.add(id);
+        new Thread(() -> {
+            warten(ms);
+            if (TIMER.remove(id)) ausfuehren(aufgabe);
+        }).start();
+        return id;
+    }
+
+    /** Führt {@code aufgabe} alle {@code ms} aus (mindestens 50 ms). */
+    public static int alle(long ms, Runnable aufgabe) {
+        int id = naechsterTimer++;
+        long abstand = Math.max(50, ms);
+        TIMER.add(id);
+        new Thread(() -> {
+            while (true) {
+                warten(abstand);
+                if (!TIMER.contains(id)) return;
+                ausfuehren(aufgabe);
+            }
+        }).start();
+        return id;
+    }
+
+    public static void stoppen(int id) {
+        TIMER.remove(id);
+    }
+
+    private static void ausfuehren(Runnable aufgabe) {
+        try {
+            aufgabe.run();
+        } catch (Throwable fehler) {
+            fehler("Fehler im Timer: " + beschreiben(fehler));
+        }
+    }
+
+    // ------------------------------------------------------------------ Meldungen
+
+    /** Kurze Meldung unten rechts. typ: "info", "success", "warning" oder "error". Max. 5 / 10 s. */
+    public static void toast(String text, String typ) {
+        rufen("toast", text, typ);
+    }
+
+    public static void toast(String text) {
+        toast(text, "info");
+    }
+
+    /** Benachrichtigung im Benachrichtigungszentrum. Max. 3 / 10 s. */
+    public static void benachrichtigen(String titel, String text) {
+        rufen("benachrichtigen", titel, text);
+    }
+
+    // ------------------------------------------------------------------ Bereiche
+
+    /** Eigener Speicher der Mod (JSON, max. 64 KB pro Wert, 1 MB pro Mod). */
+    public static final class Speicher {
+        private Speicher() {
+        }
+
+        /** Gespeicherter Wert oder ein leerer {@link Wert}. */
+        public static Wert lesen(String schluessel) {
+            return rufen("speicher.lesen", schluessel);
+        }
+
+        /** Speichert String, Zahl, boolean, null, {@link Wert}, Listen, Maps oder Arrays. */
+        public static void schreiben(String schluessel, Object wert) {
+            rufen("speicher.schreiben", schluessel, wert);
+        }
+
+        public static void loeschen(String schluessel) {
+            rufen("speicher.loeschen", schluessel);
+        }
+
+        public static List<String> schluessel() {
+            Wert liste = rufen("speicher.schluessel");
+            List<String> ergebnis = new ArrayList<>();
+            for (int i = 0; i < liste.laenge(); i++) ergebnis.add(liste.element(i).text());
+            return ergebnis;
+        }
+    }
+
+    /** Erlaubnis „audio“: Systemton (z. B. "notification-done") oder Datei aus dem Paket. */
+    public static final class Audio {
+        private Audio() {
+        }
+
+        public static void abspielen(String name) {
+            rufen("audio.abspielen", name);
+        }
+    }
+
+    /** Erlaubnis „hintergrund“: Bild aus dem Paket, nur solange die Mod läuft. */
+    public static final class Hintergrund {
+        private Hintergrund() {
+        }
+
+        public static void setzen(String pfad) {
+            rufen("hintergrund.setzen", pfad);
+        }
+    }
+
+    public static final class Effekt {
+        private Effekt() {
+        }
+
+        /** Erlaubnis „blitzlicht“: Farbe wie "#ff0000", 80–1500 ms. */
+        public static void blitz(String farbe, int ms) {
+            rufen("effekt.blitz", farbe, ms);
+        }
+
+        /** Erlaubnis „jumpscare“: Bild und Ton aus dem Paket, max. 1 / 30 s. */
+        public static void jumpscare(String bild, String ton) {
+            rufen("effekt.jumpscare", bild, ton);
+        }
+    }
+
+    /** Erlaubnis „untertitel“. Ohne Sprecher steht der Mod-Name davor. */
+    public static final class Untertitel {
+        private Untertitel() {
+        }
+
+        public static boolean zeigen(String text, int ms, String sprecher) {
+            return rufen("untertitel.zeigen", text, ms, sprecher).wahr();
+        }
+
+        public static boolean zeigen(String text, int ms) {
+            return zeigen(text, ms, null);
+        }
+
+        public static boolean zeigen(String text) {
+            return zeigen(text, 3000, null);
+        }
+    }
+
+    /** Erlaubnis „dateien“: Dateien aus dem AstrieOS-Dateimanager lesen. */
+    public static final class Dateien {
+        private Dateien() {
+        }
+
+        /** Liste von { id, name, ordner, art, typ, groesse }. */
+        public static Wert liste() {
+            return rufen("dateien.liste");
+        }
+
+        /** Textdateien bis 1 MB. */
+        public static String lesen(String id) {
+            return rufen("dateien.lesen", id).text();
+        }
+    }
+
+    /** { astrieVersion, apiVersion, sprache, renderModus, erlaubnisse } */
+    public static Wert systemInfo() {
+        return rufen("system.info");
+    }
+
+    // ------------------------------------------------------------------ Brücke zu JavaScript
+
+    /** Ruft astrie.&lt;methode&gt;(…) im Worker auf und wartet auf das Ergebnis. */
+    static Wert rufen(String methode, Object... args) {
+        return new Wert(warteAuf(methode, Json.von(args)));
+    }
+
+    @Async
+    private static native JSObject warteAuf(String methode, String argsJson);
+
+    private static void warteAuf(String methode, String argsJson, AsyncCallback<JSObject> callback) {
+        rufenJs(methode, argsJson, callback::complete, text -> callback.error(new AstrieFehler(text)));
+    }
+
+    @JSFunctor
+    interface Erfolg extends JSObject {
+        void ok(JSObject wert);
+    }
+
+    @JSFunctor
+    interface Misserfolg extends JSObject {
+        void fehl(String text);
+    }
+
+    @JSFunctor
+    interface Fertig extends JSObject {
+        void fertig();
+    }
+
+    @JSFunctor
+    interface Handler extends JSObject {
+        void aufruf(JSObject daten, Fertig fertig);
+    }
+
+    @JSBody(params = { "methode", "argsJson", "ok", "fehl" }, script = ""
+            // TeaVM benennt die Parameter um (b, c, d, e …) – innere Namen deshalb lang halten.
+            + "var astrieTeile = methode.split('.'), astrieZiel = astrie, astrieBesitzer = null;"
+            + "for (var astrieIndex = 0; astrieIndex < astrieTeile.length; astrieIndex++) {"
+            + " astrieBesitzer = astrieZiel; astrieZiel = astrieZiel[astrieTeile[astrieIndex]]; }"
+            + "Promise.resolve().then(function () { return astrieZiel.apply(astrieBesitzer, JSON.parse(argsJson)); })"
+            + ".then(function (astrieWert) { ok(astrieWert === undefined ? null : astrieWert); },"
+            + " function (astrieGrund) { fehl(String(astrieGrund && astrieGrund.message || astrieGrund)); });")
+    private static native void rufenJs(String methode, String argsJson, Erfolg ok, Misserfolg fehl);
+
+    @JSBody(params = { "name", "fn" }, script = ""
+            + "astrie.on(name, function (astrieDaten) { return new Promise(function (astrieFertig) {"
+            + " fn(astrieDaten === undefined ? null : astrieDaten, astrieFertig); }); });")
+    private static native void onJs(String name, Handler fn);
+
+    @JSBody(params = { "stufe", "text" }, script = "astrie[stufe](text);")
+    private static native void logJs(String stufe, String text);
+
+    @JSBody(params = "feld", script = "var astrieMod = astrie.mod; return astrieMod ? String(astrieMod[feld]) : null;")
+    private static native String modFeld(String feld);
+
+    @JSBody(params = "pfad", script = "try { return astrie.datei(pfad); } catch (astrieGrund) { return null; }")
+    private static native String dateiJs(String pfad);
+
+    // ------------------------------------------------------------------ Hilfen
+
+    private static String verbinden(Object[] teile) {
+        StringBuilder text = new StringBuilder();
+        for (Object teil : teile) {
+            if (text.length() > 0) text.append(' ');
+            text.append(teil instanceof Throwable ? beschreiben((Throwable) teil) : String.valueOf(teil));
+        }
+        return text.toString();
+    }
+
+    static String beschreiben(Throwable fehler) {
+        String nachricht = fehler.getMessage();
+        if (fehler instanceof AstrieFehler) return nachricht;
+        String name = fehler.getClass().getSimpleName();
+        return nachricht == null ? name : name + ": " + nachricht;
+    }
+}

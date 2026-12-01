@@ -5,8 +5,9 @@
 // - Alles, was eine Mod darf, läuft über `astrie.*` → Nachricht an Mod_kern.js → Erlaubnis-Prüfung dort.
 // - Hängt die Mod (Endlosschleife), antwortet dieser Worker nicht mehr auf „ping“ und wird vom Kern beendet.
 //
-// Sprachen: Jede Sprache ist eine „Laufzeit“ in LAUFZEITEN. JavaScript (Referenz) und Lua 5.4 (wasmoon,
-// wird nur für Lua-Mods geladen) laufen, Java und C# kommen später.
+// Sprachen: Jede Sprache ist eine „Laufzeit“ in LAUFZEITEN. JavaScript (Referenz), Lua 5.4 (wasmoon),
+// Java (mit TeaVM vorab zu JavaScript übersetzt) und C# (.NET als WebAssembly). Lua und .NET laden nur,
+// wenn eine Mod dieser Sprache startet.
 'use strict';
 
 (() => {
@@ -172,8 +173,121 @@
                 return fn(astrie);
             }
         },
-        lua: LuaLaufzeit()
+        lua: LuaLaufzeit(),
+        java: JavaLaufzeit(),
+        cs: DotNetLaufzeit()
     };
+
+    // ------------------------------------------------------------------ C# (.NET als WebAssembly)
+
+    // Gemeinsame .NET-Laufzeit aus Res/Laufzeit/DotNet (gebaut mit Werkzeuge/AstrieDotNet/bauen.sh).
+    // Die Mod ist nur ihre DLL; das SDK (Astrie.Sdk, Namespace AstrieOS) steckt schon in der Laufzeit.
+    // Console.Out / Console.Error landen im Mod-Log.
+    function DotNetLaufzeit() {
+        const BASIS = '/Res/Laufzeit/DotNet/';
+        let host = null;
+
+        // astrie.speicher.lesen → astrie.speicher.lesen(...args)
+        const rufen = async (methode, argsJson) => {
+            let ziel = astrie;
+            let besitzer = null;
+            for (const teil of String(methode).split('.')) {
+                besitzer = ziel;
+                ziel = ziel?.[teil];
+            }
+            if (typeof ziel !== 'function') throw new Error(`Unbekannte Funktion astrie.${methode}`);
+            const wert = await ziel.apply(besitzer, JSON.parse(argsJson));
+            return JSON.stringify(wert === undefined ? null : wert);
+        };
+
+        return {
+            async vorbereiten() {
+                const { dotnet } = await import(`${BASIS}dotnet.js`);
+                const runtime = await dotnet
+                    .withModuleConfig({
+                        print: text => log('info', [text]),
+                        printErr: text => log('fehler', [text])
+                    })
+                    .create();
+                let ereignisse = null;
+                runtime.setModuleImports('astrie', {
+                    rufen,
+                    log: (stufe, text) => log(stufe === 'log' ? 'info' : stufe, [text]),
+                    mod: feld => (manifest && manifest[feld] != null ? String(manifest[feld]) : null),
+                    datei: pfad => textDateien[String(pfad).replace(/^\.?\//, '')] ?? null,
+                    abonnieren: name => astrie.on(name, daten => ereignisse.Ausloesen(name, JSON.stringify(daten ?? null)))
+                });
+                const config = runtime.getConfig();
+                host = (await runtime.getAssemblyExports(config.mainAssemblyName)).Host;
+                ereignisse = (await runtime.getAssemblyExports('Astrie.Sdk')).AstrieOS.Ereignisse;
+                await runtime.runMain(config.mainAssemblyName, []);
+            },
+            async ausfuehren(_code, pfad, binaer) {
+                // Weitere DLLs im Paket (Bibliotheken der Mod) zuerst laden, dann die Mod selbst starten.
+                for (const [name, daten] of Object.entries(binaer)) {
+                    if (name !== pfad) host.DllLaden(new Uint8Array(daten));
+                }
+                await host.ModStarten(new Uint8Array(binaer[pfad]));
+            }
+        };
+    }
+
+    // ------------------------------------------------------------------ Java (TeaVM)
+
+    // Java-Mods werden beim Bauen mit TeaVM zu JavaScript übersetzt (Vorlage: Res/Mods/hallo-java).
+    // Die Ausgabe definiert `main`; das SDK (Paket `astrie`) spricht über @JSBody mit `astrie`.
+    // System.out / System.err landen im Mod-Log.
+    function JavaLaufzeit() {
+        const zeilen = stufe => {
+            let puffer = '';
+            return text => {
+                puffer += String(text);
+                let index;
+                while ((index = puffer.indexOf('\n')) >= 0) {
+                    const zeile = puffer.slice(0, index);
+                    puffer = puffer.slice(index + 1);
+                    if (zeile.trim()) log(stufe, [zeile]);
+                }
+                if (puffer.length > 2000) { log(stufe, [puffer]); puffer = ''; }
+            };
+        };
+        // Unbehandelte Java-Exception → lesbarer Fehler („NullPointerException: …“ statt „null“).
+        const javaFehler = (main, error) => {
+            if (!(error instanceof Error)) return error;
+            let name = '';
+            try {
+                const ausnahme = main.javaException?.(error);
+                if (ausnahme) name = String(ausnahme).replace(/@[0-9a-f]+$/i, '').split(/[.$]/).pop();
+            } catch {}
+            if (!name || name === 'null') name = 'Unbehandelte Java-Exception in main()';
+            const text = error.message && error.message !== 'null' ? `${name}: ${error.message}` : name;
+            const neu = new Error(text);
+            neu.stack = error.stack;
+            return neu;
+        };
+        return {
+            ausfuehren(code, pfad) {
+                const fn = new Function('astrie', '$rt_putStdoutCustom', '$rt_putStderrCustom',
+                    `"use strict";\n${code}\n;return typeof main === 'function' ? main : null;\n//# sourceURL=mod://${manifest.id}/${pfad}`);
+                const main = fn(astrie, zeilen('info'), zeilen('fehler'));
+                if (!main) throw new Error(`${pfad} ist keine TeaVM-Ausgabe (main fehlt). Siehe MODDING.md → Java.`);
+                // main läuft als TeaVM-Thread und kann warten. Fertig ist der Start, wenn main zurückkehrt –
+                // oder wenn es wartet (Threads laufen danach weiter wie Timer).
+                return new Promise((resolve, reject) => {
+                    let fertig = false;
+                    main([], ergebnis => {
+                        if (fertig) {
+                            if (ergebnis instanceof Error) melden(javaFehler(main, ergebnis), 'Fehler in main');
+                            return;
+                        }
+                        fertig = true;
+                        ergebnis instanceof Error ? reject(javaFehler(main, ergebnis)) : resolve();
+                    });
+                    if (!fertig) { fertig = true; resolve(); }
+                });
+            }
+        };
+    }
 
     // ------------------------------------------------------------------ Lua (wasmoon = Lua 5.4 als WebAssembly)
 
@@ -385,11 +499,12 @@ end
         textDateien = daten.dateien || {};
         const laufzeit = LAUFZEITEN[manifest.sprache];
         if (!laufzeit) throw new Error(`Sprache „${manifest.sprache}“ wird noch nicht unterstützt.`);
+        const binaer = daten.binaer || {};
         const code = textDateien[manifest.einstieg];
-        if (code == null) throw new Error(`Einstiegsdatei „${manifest.einstieg}“ fehlt.`);
+        if (code == null && !binaer[manifest.einstieg]) throw new Error(`Einstiegsdatei „${manifest.einstieg}“ fehlt.`);
         await laufzeit.vorbereiten?.();
         sperren();
-        await laufzeit.ausfuehren(code, manifest.einstieg);
+        await laufzeit.ausfuehren(code, manifest.einstieg, binaer);
         gestartet = true;
         senden({ typ: 'bereit' });
         await ausloesen('start', {});
@@ -397,7 +512,9 @@ end
 
     // ------------------------------------------------------------------ Nachrichten vom Kern
 
-    self.onmessage = async event => {
+    // addEventListener statt self.onmessage: Ist onmessage gesetzt, hält sich die .NET-Laufzeit für einen
+    // eigenen Hilfs-Thread und dotnet.create() wartet endlos.
+    self.addEventListener('message', async event => {
         const msg = event.data || {};
         switch (msg.typ) {
             case 'ping':
@@ -428,7 +545,7 @@ end
                 senden({ typ: 'gestoppt' });
                 break;
         }
-    };
+    });
 
     self.addEventListener('error', event => {
         event.preventDefault();
