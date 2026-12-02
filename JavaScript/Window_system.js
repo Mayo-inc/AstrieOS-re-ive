@@ -169,8 +169,11 @@ const WindowManager = {
         return true;
     },
 
+    // Optional: welche Fenster gerade fokussiert werden dürfen (Orbit blendet Fenster anderer Sternbilder aus).
+    focusFilter: null,
+
     _focusTopWindow() {
-        const candidates = Object.values(this.windows).filter(item => !item.minimized);
+        const candidates = Object.values(this.windows).filter(item => !item.minimized && (!this.focusFilter || this.focusFilter(item)));
         candidates.sort((a, b) => Number(b.outline.style.zIndex) - Number(a.outline.style.zIndex));
         this._activeId = null;
         if (candidates[0]) this.focusWindow(candidates[0].id);
@@ -323,6 +326,7 @@ const WindowManager = {
             win.outline.style.translate = offset;
             win.content.style.translate = offset;
             action.translated = true;
+            window.dispatchEvent(new CustomEvent('astrie-window-dragging', { detail: { id: win.id, x: action.lastX, y: action.lastY } }));
             return;
         }
         const minWidth = Math.min(this.minWidth, bounds.width);
@@ -353,6 +357,9 @@ const WindowManager = {
             win.content.style.translate = '';
             win.outline.classList.remove('is-dragging');
             win.content.classList.remove('is-dragging');
+            window.dispatchEvent(new CustomEvent('astrie-window-dropped', {
+                detail: { id: win.id, type: action.type, x: action.lastX, y: action.lastY, startPos: { ...action.pos }, moved: action.translated || action.lastX !== action.startX || action.lastY !== action.startY }
+            }));
         }
         if (action) window.BackgroundTracking?.setFrozen(false);
     },

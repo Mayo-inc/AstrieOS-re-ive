@@ -12,7 +12,7 @@ const APP_SHELL = [
     '/JavaScript/Render_kern.js', '/JavaScript/Window_system.js', '/JavaScript/Erfolgen.js', '/JavaScript/ui.js', '/JavaScript/Dateinmanager.js',
     '/JavaScript/Soundeffekt.js', '/JavaScript/toggle.js', '/JavaScript/Ladenoverlay.js',
     '/JavaScript/Hintergrund-tracking.js', '/JavaScript/Nutzeruhr.js', '/JavaScript/untertitlel_system.js',
-    '/JavaScript/Benachrichtigen.js', '/JavaScript/Wurfphysik.js', '/JavaScript/Lauftext.js', '/JavaScript/Orbit.js', '/JavaScript/Orbit_hilfe.js', '/JavaScript/Browser.js', '/JavaScript/Update_hernterladen.js', '/JavaScript/Markdown_changelog.js', '/JavaScript/Einstellungen.js',
+    '/JavaScript/Benachrichtigen.js', '/JavaScript/Wurfphysik.js', '/JavaScript/Lauftext.js', '/JavaScript/Orbit.js', '/JavaScript/Orbit_hilfe.js', '/JavaScript/Orbit_sternbilder.js', '/JavaScript/Orbit_desktop.js', '/JavaScript/Browser.js', '/JavaScript/Update_hernterladen.js', '/JavaScript/Markdown_changelog.js', '/JavaScript/Einstellungen.js',
     '/JavaScript/Mediaplayer.js', '/JavaScript/Osu.js', '/JavaScript/Storyboard.js', '/JavaScript/Fensterleiste.js', '/JavaScript/Fenster_player.js',
     '/JavaScript/Astrie framework/Main_render.js', '/JavaScript/Astrie framework/Messung.js',
     '/JavaScript/Astrie framework/Mod_kern.js', '/JavaScript/Astrie framework/Mod_worker.js',

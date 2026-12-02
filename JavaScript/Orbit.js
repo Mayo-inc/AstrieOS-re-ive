@@ -114,6 +114,7 @@
             if (this.leiste) this.leiste.hidden = !an;
             if (!an && this.offen) this.kernSchliessen();
             this.aktiv = an;
+            this._sbAnwenden?.(an);
             this.beobachter?.disconnect();
             if (an) this.beobachter?.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
             const wm = window.WindowManager;
@@ -229,7 +230,9 @@
             badge.setAttribute('aria-label', 'Orbit ist noch in Entwicklung – mehr erfahren');
             badge.addEventListener('click', () => this.indevUmschalten?.());
 
-            leiste.append(kern, el('span', 'Orbit-trenner'), apps, el('span', 'Orbit-trenner'), tray, badge);
+            // Sternbilder (Arbeitsflächen) zwischen Kern und Apps – siehe Orbit_sternbilder.js
+            const sternbilder = this._sbLeisteBauen?.();
+            leiste.append(kern, el('span', 'Orbit-trenner'), ...(sternbilder ? [sternbilder, el('span', 'Orbit-trenner')] : []), apps, el('span', 'Orbit-trenner'), tray, badge);
             document.body.append(leiste);
             this.leiste = leiste;
 
