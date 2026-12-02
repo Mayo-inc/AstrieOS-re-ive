@@ -17,6 +17,9 @@ const Untertitel = {
         'notification-done': 'Erfolgston',
         'notification-error': 'Fehlerton',
         'notification-cancel': 'Abbruchton',
+        'achievement': 'Erfolgs-Fanfare',
+        'glass-break-1': 'Glas zerbricht',
+        'glass-break-2': 'Glas zerbricht',
         'menu-open': 'Menü öffnet sich',
         'menu-close': 'Menü schließt sich'
     },

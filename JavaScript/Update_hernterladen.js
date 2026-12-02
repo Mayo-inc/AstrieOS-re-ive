@@ -153,6 +153,10 @@ const AppUpdater = {
     },
 
     _showInfo(message) {
+        if (window.Benachrichtigungen) {
+            window.Benachrichtigungen.zeigen({ titel: 'AstrieOS-Update', text: message, typ: 'update', quelle: 'AstrieOS Update', dauer: 0 });
+            return;
+        }
         let stack = document.querySelector('.Release-toast-stack');
         if (!stack) {
             stack = document.createElement('div');

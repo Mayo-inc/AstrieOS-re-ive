@@ -101,6 +101,10 @@ function open_Changelogmk(version) {
 }
 
 function placeholder_notifield() {
+    if (window.Benachrichtigungen && document.querySelector('.Bn-panel')) {
+        Benachrichtigungen.panelUmschalten();
+        return;
+    }
     const el = document.querySelector('.Benachrichtigung-content')
     if (el) {
         el.classList.contains('Open') ? Sound.play('menu-close') : Sound.play('menu-open');

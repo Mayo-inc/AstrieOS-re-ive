@@ -431,6 +431,20 @@
             const text = button.textContent;
             button.disabled = true;
             button.textContent = 'Lädt …';
+            const meldung = window.Benachrichtigungen?.zeigen({
+                titel: `${repo.name} wird geladen …`,
+                text: `Release ${release.tag} von ${repo.plattform === 'gitlab' ? 'GitLab' : 'GitHub'}`,
+                quelle: 'Modding Bibliothek',
+                icon: this._coverUrl(repo),
+                fortschritt: 'unbestimmt',
+                ton: false
+            });
+            const fortschritt = (geladen, gesamt) => {
+                const mb = zahl => (zahl / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+                window.Benachrichtigungen?.aktualisieren(meldung, gesamt
+                    ? { fortschritt: geladen / gesamt, fortschrittText: `${mb(geladen)} von ${mb(gesamt)} MB` }
+                    : { fortschritt: 'unbestimmt', fortschrittText: `${mb(geladen)} MB` });
+            };
             try {
                 const antwort = await fetch(this._downloadUrl(repo, release.tag), { signal: AbortSignal.timeout?.(60000) });
                 const typ = antwort.headers.get('content-type') || '';
@@ -441,16 +455,28 @@
                     if (antwort.status === 404) throw new Error(`Release ${release.tag} wurde nicht gefunden.`);
                     throw new Error(`Download fehlgeschlagen (HTTP ${antwort.status}).`);
                 }
-                const blob = await this._lesenBis(antwort, AstrieMods.GRENZEN.paketBytes);
+                const blob = await this._lesenBis(antwort, AstrieMods.GRENZEN.paketBytes, fortschritt);
+                window.Benachrichtigungen?.aktualisieren(meldung, { titel: `${repo.name} wird installiert …`, fortschritt: 'unbestimmt', fortschrittText: '' });
                 const datei = new File([blob], `${repo.name}-${release.tag}.zip`, { type: 'application/zip' });
                 const id = await AstrieMods.installieren(datei, {
                     quelle: { plattform: repo.plattform, repo: repo.repo, tag: release.tag, url: repo.url }
                 });
-                if (id) window.Popup?.toast?.(`„${AstrieMods.mods.get(id)?.paket.manifest.name}“ ${release.tag} ist installiert.`, { title: 'Mod installiert', type: 'success' });
+                const name = AstrieMods.mods.get(id)?.paket.manifest.name || repo.name;
+                if (id && meldung) {
+                    window.Benachrichtigungen.aktualisieren(meldung, { fertig: true, typ: 'erfolg', titel: 'Mod installiert', text: `„${name}“ ${release.tag} ist installiert.`, fortschrittText: 'Fertig' });
+                } else if (id) {
+                    window.Popup?.toast?.(`„${name}“ ${release.tag} ist installiert.`, { title: 'Mod installiert', type: 'success' });
+                } else {
+                    window.Benachrichtigungen?.loeschen(meldung);
+                }
             } catch (error) {
                 console.warn('[Modding Bibliothek] Installation fehlgeschlagen:', error);
-                const meldung = error.name === 'TimeoutError' ? 'Der Download hat zu lange gedauert.' : error.message;
-                window.Popup?.alert?.(meldung, { title: 'Mod konnte nicht installiert werden', type: 'error' });
+                const grund = error.name === 'TimeoutError' ? 'Der Download hat zu lange gedauert.' : error.message;
+                if (meldung) {
+                    window.Benachrichtigungen.aktualisieren(meldung, { fertig: true, typ: 'fehler', titel: 'Mod konnte nicht installiert werden', text: grund, fortschritt: null, dauer: 9000 });
+                } else {
+                    window.Popup?.alert?.(grund, { title: 'Mod konnte nicht installiert werden', type: 'error' });
+                }
             } finally {
                 button.disabled = false;
                 button.textContent = text;
@@ -459,8 +485,9 @@
         },
 
         // Antwort lesen, aber höchstens `max` Bytes (Content-Length kann fehlen).
-        async _lesenBis(antwort, max) {
-            if (Number(antwort.headers.get('content-length')) > max) throw new Error('Das Mod-Paket ist größer als 20 MB.');
+        async _lesenBis(antwort, max, beiFortschritt) {
+            const gesamt = Number(antwort.headers.get('content-length')) || 0;
+            if (gesamt > max) throw new Error('Das Mod-Paket ist größer als 20 MB.');
             if (!antwort.body) return antwort.blob();
             const reader = antwort.body.getReader();
             const teile = [];
@@ -469,6 +496,7 @@
                 const { done, value } = await reader.read();
                 if (done) break;
                 summe += value.byteLength;
+                beiFortschritt?.(summe, gesamt);
                 if (summe > max) {
                     reader.cancel().catch(() => {});
                     throw new Error('Das Mod-Paket ist größer als 20 MB.');

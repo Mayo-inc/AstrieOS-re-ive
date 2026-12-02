@@ -92,17 +92,10 @@ body {
     color: var(--material-you-light-text);
 }
 
-.material-you-enabled .Settings-update-button,
-.material-you-enabled .Release-toast-action {
+.material-you-enabled .Settings-update-button {
     border-color: color-mix(in srgb, var(--material-you-primary) 65%, white);
     background-color: var(--material-you-primary);
     color: var(--material-you-on-primary);
-}
-
-.material-you-enabled .Release-toast {
-    background-color: color-mix(in srgb, var(--material-you-dark) 92%, transparent);
-    border-color: color-mix(in srgb, var(--material-you-light) 45%, transparent);
-    color: var(--material-you-dark-text);
 }
 
 .material-you-enabled .Placeholder-user-btn.aktiv {
@@ -932,7 +925,7 @@ body {
 .Settings-update-card p { margin: 4px 0 0; opacity: 0.72; font-size: 0.88rem; }
 .Settings-debug-note { margin-top: 8px; opacity: 0.55; font-size: 0.82rem; }
 .Settings-update-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.Settings-update-button, .Settings-later-button, .Release-toast-action {
+.Settings-update-button, .Settings-later-button {
     border: 0;
     border-radius: 10px;
     padding: 8px 12px;
@@ -941,9 +934,9 @@ body {
     font-weight: 600;
     cursor: pointer;
 }
-.Settings-update-button, .Release-toast-action { background: #bd82eb; }
+.Settings-update-button { background: #bd82eb; }
 .Settings-later-button { background: rgb(255 255 255 / 0.14); }
-.Settings-update-button:hover, .Release-toast-action:hover { filter: brightness(1.1); }
+.Settings-update-button:hover { filter: brightness(1.1); }
 .Settings-later-button:hover { background: rgb(255 255 255 / 0.24); }
 
 .Placeholder-d-btn {
@@ -1824,189 +1817,11 @@ button.Placeholder-d-btn {
     color: #ffffff;
 }
 
-.Benachrichtigung-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.Benachricht-nummer {
-    font-weight: 600;
-}
-
-.Benachricht-scroll {
-    overflow: scroll;
-    height: 280px;
-}
-
-.Benachricht-clear {
-    padding: 4px 18px;
-    border-radius: 14px;
-    font-weight: 500;
-    background-color: transparent;
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0.18s;
-    transition-timing-function: ease;
-    cursor: pointer;
-    border: 0;
-    color: inherit;
-    font: inherit;
-}
-
-.Benachricht-clear.is-disabled {
-    opacity: 0.45;
-    cursor: default;
-}
-
-.Benachricht-clear:hover {
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0s;
-    transition-timing-function: ease;
-    background-color: rgb(255 255 255 / 0.28);
-}
-
-.Benachricht-leer {
-    opacity: 0.5;
-    font-weight: 600;
-    font-size: 1.5rem;
-    text-align: center;
-}
-
-.Benachricht-linie {
-    margin-top: 8px;
-    margin-bottom: 8px;
-    width: 100%;
-    height: 2px;
-    background-color: #ffffff;
-}
-
-.Benachricht-item {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    margin: 8px 0;
-    padding: 12px;
-    border-radius: 14px;
-    background: rgb(0 0 0 / 0.18);
-}
-
-.material-you-enabled .Benachrichtigung-content .Benachricht-linie {
-    background-color: var(--material-you-light);
-}
-
-.material-you-enabled .Benachrichtigung-content .Benachricht-item {
-    background-color: color-mix(in srgb, var(--material-you-light) 12%, var(--material-you-dark));
-    border: 1px solid color-mix(in srgb, var(--material-you-light) 30%, transparent);
-}
-
-.material-you-enabled .Benachrichtigung-content .Benachricht-clear:hover {
-    background-color: var(--material-you-light);
-    color: var(--material-you-light-text);
-}
-
-.Benachricht-item img { width: 30px; height: 30px; }
-.Benachricht-item-text { min-width: 0; flex: 1; }
-.Benachricht-item-title, .Benachricht-item-detail { margin: 0; }
-.Benachricht-item-title { font-weight: 600; }
-.Benachricht-item-detail { margin-top: 3px; opacity: 0.68; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.Benachricht-item time { display: block; margin-top: 5px; opacity: 0.5; font-size: 0.75rem; }
-
-.Release-toast-stack {
-    position: fixed;
-    top: 18px;
-    right: 18px;
-    z-index: 10000002;
-    display: grid;
-    gap: 10px;
-    width: min(370px, calc(100vw - 36px));
-    pointer-events: none;
-}
-
-.Release-toast {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 14px;
-    border: 1px solid rgb(255 255 255 / 0.22);
-    border-radius: 16px;
-    color: #fff;
-    background: rgb(27 20 43 / 0.9);
-    box-shadow: 0 14px 36px rgb(0 0 0 / 0.35);
-    backdrop-filter: var(--ui-backdrop-override, blur(calc(18px * var(--ui-blur-scale, 1))));
-    pointer-events: auto;
-    animation: Release-toast-in 0.25s ease-out;
-}
-
-.Release-toast img { width: 32px; height: 32px; }
-.Release-toast-content { min-width: 0; flex: 1; }
-.Release-toast p { margin: 0; }
-.Release-toast-title { font-weight: 600; }
-.Release-toast-body { margin-top: 3px !important; opacity: 0.72; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.Release-toast-close { border: 0; padding: 2px 6px; color: inherit; background: transparent; border-radius: 8px; font: inherit; font-size: 1.25rem; cursor: pointer; }
-.Release-toast-close:hover { background: rgb(255 255 255 / 0.16); }
-.Release-toast-actions { display: flex; gap: 8px; margin-top: 10px; }
-.Release-toast-later { border: 0; border-radius: 10px; padding: 8px 12px; color: inherit; background: rgb(255 255 255 / 0.14); font: inherit; cursor: pointer; }
-.Release-toast.is-leaving { animation: Release-toast-out 0.2s ease-in forwards; }
-
-@keyframes Release-toast-in { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
-@keyframes Release-toast-out { to { opacity: 0; transform: translateX(28px); } }
-
 @media (max-width: 620px) {
-    .Benachrichtigung-content { left: 12px; right: 12px; width: auto; }
-    .Release-toast-stack { top: 12px; right: 12px; width: calc(100vw - 24px); }
     .Account-switch-region { top: 88px; left: 12px; width: min(360px, calc(100vw - 24px)); }
 }
 
-.Benachricht-btn {
-    margin-top: 8px;
-    margin-bottom: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 18px;
-    border-radius: 14px;
-    background-color: rgb(0 0 0 / 0.14);
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0.18s;
-    transition-timing-function: ease;
-}
 
-.Benachricht-btn:hover {
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0s;
-    transition-timing-function: ease;
-    background-color: rgb(0 0 0 / 0.28);
-}
-
-.Benachricht-img {
-    width: 34px;
-}
-
-.Btn-header {
-    font-weight: 600;
-}
-
-.Benachricht-clear-btn {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 48px;
-    width: 48px;
-    border-radius: 14px;
-    cursor: pointer;
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0.18s;
-    transition-timing-function: ease;
-}
-
-.Benachricht-clear-btn:hover {
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0s;
-    transition-timing-function: ease;
-    background-color: rgb(255 255 255 / 0.28);
-}
 
 /* Hintergrund Standard Button */
 .Hintergrund-standard {

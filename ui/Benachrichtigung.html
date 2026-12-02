@@ -1,23 +1,23 @@
+<!-- Benachrichtigungs-Panel (Glocke in der Topbar). Logik: JavaScript/Benachrichtigen.js -->
 <template id="Benachrichtigung-ui">
     <div class="Benachrichtigung-placeholder">
-        <div class="Benachrichtigung-content">
-            <div class="Benachrichtigung-header">
-                <p>Benachrichtigungen <span class="Benachricht-nummer" data-notification-count>0</span></p>
-                <button class="Benachricht-clear" type="button" data-notification-clear>alle löschen</button>
-            </div>
-            <div class="Benachricht-linie"></div>
-            <div class="Benachricht-scroll" data-notification-list aria-live="polite">
-                <div class="Benachricht-leer"><p>Ganz leise sein...(╭ರ_•́)</p></div>
-            </div>
+        <section class="Benachrichtigung-content Bn-panel" aria-label="Benachrichtigungen">
+            <header class="Bn-panel-kopf">
+                <h2 class="Bn-panel-titel">Benachrichtigungen <span class="Bn-chip" data-notification-count>0</span></h2>
+                <button class="Bn-panel-knopf" type="button" data-notification-clear title="Alle Meldungen aus dem Verlauf werfen">Alle wegwerfen</button>
+            </header>
 
-            <div class="Benachrichtigung-header">
-                <p>Laufende Vorgänge <span class="Benachricht-nummer" data-activity-count>0</span></p>
-                <span class="Benachricht-clear is-disabled" aria-hidden="true">Live-Status</span>
-            </div>
-            <div class="Benachricht-linie"></div>
-            <div class="Benachricht-scroll" data-activity-list aria-live="polite">
-                <div class="Benachricht-leer"><p>Ganz leise sein...(╭ರ_•́)</p></div>
-            </div>
-        </div>
+            <section class="Bn-bereich" hidden>
+                <h3 class="Bn-gruppe-titel">Gerade aktiv <span class="Bn-chip Bn-chip-leise" data-activity-count>0</span></h3>
+                <div class="Bn-aktiv" data-activity-list aria-live="polite"></div>
+            </section>
+
+            <div class="Bn-verlauf" data-notification-list aria-live="polite"></div>
+
+            <footer class="Bn-panel-fuss">
+                <span><b>→</b> schieben: in den Verlauf</span>
+                <span><b>←</b> ziehen: loslassen oder wegwerfen</span>
+            </footer>
+        </section>
     </div>
 </template>

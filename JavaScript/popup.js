@@ -345,6 +345,17 @@ const Popup = {
     },
 
     async toast(message, options = {}) {
+        // Mitteilungen laufen über das Benachrichtigungssystem (wischen, werfen, Verlauf).
+        if (window.Benachrichtigungen) {
+            return window.Benachrichtigungen.zeigen({
+                titel: options.title || 'AstrieOS',
+                text: String(message ?? ''),
+                typ: options.type,
+                quelle: options.quelle,
+                ton: options.sound === false ? false : undefined,
+                dauer: Number.isFinite(options.duration) ? options.duration : 5000
+            });
+        }
         const initialized = await this.init();
         if (!initialized) {
             console.info(`[${options.title || 'AstrieOS'}] ${message}`);

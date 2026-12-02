@@ -99,6 +99,52 @@ const achievementDefinitions = [
         id: 'error', title: 'Oops …', description: 'AstrieOS hat einen Fehler entdeckt.',
         category: 'Geheim', isUnlocked: data => data.errors >= 1,
         progress: data => ({ current: data.errors, target: 1 })
+    },
+    // Benachrichtigungen: wischen, werfen, zerbrechen (Benachrichtigen.js + Wurfphysik.js)
+    {
+        id: 'bn_weeee', title: 'Weeeeeeeeeeee!!!!!!!!!!!', description: 'Wirf eine Benachrichtigung mit voller Wucht quer durchs Bild.',
+        category: 'Benachrichtigungen', isUnlocked: data => data.bnSchnellsterWurf >= 3200,
+        progress: data => ({ current: Math.min(3200, data.bnSchnellsterWurf), target: 3200, format: value => `${Math.round(value)} px/s` })
+    },
+    {
+        id: 'bn_nicht_gelesen', title: 'Sorry, ich konnte nicht lesen', description: 'Wirf eine Meldung weg, keine 2 Sekunden nachdem sie aufgetaucht ist.',
+        category: 'Benachrichtigungen', isUnlocked: data => data.bnUngelesenWeg >= 1,
+        progress: data => ({ current: data.bnUngelesenWeg, target: 1 })
+    },
+    {
+        id: 'bn_spaeter', title: 'Später, versprochen!', description: 'Schiebe 25 Meldungen in den Verlauf.',
+        category: 'Benachrichtigungen', isUnlocked: data => data.bnVerlauf >= 25,
+        progress: data => ({ current: data.bnVerlauf, target: 25 })
+    },
+    {
+        id: 'bn_flipper', title: 'Flipperautomat', description: 'Eine geworfene Meldung prallt achtmal ab, ohne dass du sie anfasst.',
+        category: 'Benachrichtigungen', isUnlocked: data => data.bnMaxAbpraller >= 8,
+        progress: data => ({ current: Math.min(8, data.bnMaxAbpraller), target: 8 })
+    },
+    {
+        id: 'bn_jongleur', title: 'Jongleur', description: 'Fang eine fliegende Meldung in der Luft wieder auf.',
+        category: 'Benachrichtigungen', isUnlocked: data => data.bnGefangen >= 1,
+        progress: data => ({ current: data.bnGefangen, target: 1 })
+    },
+    {
+        id: 'bn_hochstapler', title: 'Hochstapler', description: 'Fünf weggeworfene Meldungen liegen gleichzeitig herum.',
+        category: 'Benachrichtigungen', isUnlocked: data => data.bnMaxHaufen >= 5,
+        progress: data => ({ current: Math.min(5, data.bnMaxHaufen), target: 5 })
+    },
+    {
+        id: 'bn_putz', title: 'Frühjahrsputz', description: 'Wirf mit „Alle wegwerfen“ mindestens zehn Meldungen auf einmal weg.',
+        category: 'Benachrichtigungen', isUnlocked: data => data.bnPutz >= 10,
+        progress: data => ({ current: Math.min(10, data.bnPutz), target: 10 })
+    },
+    {
+        id: 'bn_muellabfuhr', title: 'Müllabfuhr', description: 'Wirf insgesamt hundert Meldungen weg.',
+        category: 'Benachrichtigungen', isUnlocked: data => data.bnGeworfen >= 100,
+        progress: data => ({ current: data.bnGeworfen, target: 100 })
+    },
+    {
+        id: 'bn_scherben', title: 'Scherben bringen Glück', description: 'Lass eine Meldung zerbrechen (Einstellungen → Allgemein → Benachrichtigungen).',
+        category: 'Geheim', isUnlocked: data => data.bnZerbrochen >= 1,
+        progress: data => ({ current: data.bnZerbrochen, target: 1 })
     }
 ];
 
@@ -168,6 +214,27 @@ const UserStatus = {
             this._updateAchievements();
             this._saveAndNotify();
         });
+        // Benachrichtigungen werfen, wischen, zerbrechen (Benachrichtigen.js / Wurfphysik.js)
+        window.addEventListener('astrie-wurf', event => {
+            const detail = event.detail || {};
+            const d = this.data;
+            switch (detail.art) {
+                case 'wurf': d.bnSchnellsterWurf = Math.max(d.bnSchnellsterWurf, Number(detail.tempo) || 0); break;
+                case 'weggeworfen':
+                    d.bnGeworfen += 1;
+                    if (Number(detail.alterMs) < 2000) d.bnUngelesenWeg += 1;
+                    break;
+                case 'verlauf': d.bnVerlauf += 1; break;
+                case 'abprall': d.bnMaxAbpraller = Math.max(d.bnMaxAbpraller, Number(detail.anzahl) || 0); break;
+                case 'haufen': d.bnMaxHaufen = Math.max(d.bnMaxHaufen, Number(detail.anzahl) || 0); break;
+                case 'gefangen': d.bnGefangen += 1; break;
+                case 'putz': d.bnPutz = Math.max(d.bnPutz, Number(detail.anzahl) || 0); break;
+                case 'zerbrochen': d.bnZerbrochen += 1; break;
+                default: return;
+            }
+            if (this._updateAchievements()) this._saveAndNotify();
+            else this._save();
+        });
         window.addEventListener('gamepadconnected', () => {
             this.data.gamepadConnections = Math.max(1, this.data.gamepadConnections + 1);
             this._updateAchievements();
@@ -225,6 +292,8 @@ const UserStatus = {
             visits: 0, firstSeen: null, lastVisit: null, clicks: 0, errors: 0,
             musicStarts: 0, gamepadConnections: 0,
             kiaiStarts: 0, kiaiCompleted: 0, kiaiStars: 0, kiaiBiggestFountain: 0, kiaiStyles: [],
+            bnGeworfen: 0, bnVerlauf: 0, bnSchnellsterWurf: 0, bnUngelesenWeg: 0, bnMaxAbpraller: 0,
+            bnMaxHaufen: 0, bnGefangen: 0, bnPutz: 0, bnZerbrochen: 0,
             activeMilliseconds: 0, afkMilliseconds: 0, longestSessionMilliseconds: 0,
             sessionStartActiveMilliseconds: 0, achievements: {}
         };
@@ -234,7 +303,9 @@ const UserStatus = {
         const defaults = this._createDefaults();
         const data = { ...defaults, ...(saved || {}) };
         ['visits', 'clicks', 'errors', 'musicStarts', 'gamepadConnections', 'activeMilliseconds', 'afkMilliseconds', 'longestSessionMilliseconds',
-            'kiaiStarts', 'kiaiCompleted', 'kiaiStars', 'kiaiBiggestFountain']
+            'kiaiStarts', 'kiaiCompleted', 'kiaiStars', 'kiaiBiggestFountain',
+            'bnGeworfen', 'bnVerlauf', 'bnSchnellsterWurf', 'bnUngelesenWeg', 'bnMaxAbpraller',
+            'bnMaxHaufen', 'bnGefangen', 'bnPutz', 'bnZerbrochen']
             .forEach(key => {
                 const value = Number(data[key]);
                 data[key] = Number.isFinite(value) ? Math.max(0, value) : defaults[key];
@@ -363,6 +434,22 @@ const UserStatus = {
     _showAchievementNotification(id) {
         const achievement = this.achievementDefinitions.find(item => item.id === id);
         if (!achievement) return;
+        if (window.Benachrichtigungen) {
+            const gesamt = this.achievementDefinitions.length;
+            const geschafft = this.achievementDefinitions.filter(item => this.data?.achievements?.[item.id]).length;
+            window.Benachrichtigungen.zeigen({
+                id: `erfolg-${id}-${Date.now().toString(36)}`,
+                typ: 'trophae',
+                titel: achievement.title,
+                text: achievement.description,
+                quelle: 'Erfolg freigeschaltet',
+                fortschritt: gesamt ? geschafft / gesamt : null,
+                fortschrittText: `${geschafft} von ${gesamt} Erfolgen`,
+                aktionen: typeof openwindow_trophy === 'function' ? [{ text: 'Erfolge ansehen', run: () => openwindow_trophy() }] : null,
+                dauer: 7000
+            });
+            return;
+        }
         let region = document.querySelector('.Achievement-notifications');
         if (!region) {
             region = document.createElement('div');

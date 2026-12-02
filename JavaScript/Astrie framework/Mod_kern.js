@@ -578,7 +578,7 @@ const AstrieMods = {
         'benachrichtigen': {
             limit: [3, 10000],
             run(eintrag, titel, text) {
-                window.ReleaseNotifications?.notify(`${eintrag.paket.manifest.name}: ${this._text(titel, 80)}`, this._text(text, 300));
+                window.Benachrichtigungen?.zeigen({ titel: this._text(titel, 80), text: this._text(text, 300), quelle: eintrag.paket.manifest.name });
             }
         },
         'toast': {
@@ -586,6 +586,7 @@ const AstrieMods = {
             run(eintrag, text, typ) {
                 window.Popup?.toast?.(this._text(text, 300), {
                     title: eintrag.paket.manifest.name,
+                    quelle: 'Mod',
                     type: ['info', 'success', 'warning', 'error'].includes(typ) ? typ : 'info'
                 });
             }

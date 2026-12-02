@@ -14,6 +14,10 @@ const Sound = {
         ];
         const basePath = '/Res/Audio/Soundeffekt/System/';
         names.forEach(name => { this.paths[name] = basePath + name + '.wav'; });
+        // Erfolge (osu!-Medaille) und zerbrechende Benachrichtigungen
+        this.paths.achievement = '/Res/Audio/Soundeffekt/osu!/fortschirtten/medal-get.mp3';
+        this.paths['glass-break-1'] = '/Res/Audio/Soundeffekt/benachrichten/glass-ball-broken.mp3';
+        this.paths['glass-break-2'] = '/Res/Audio/Soundeffekt/benachrichten/glass-breaking-ni-lamok.mp3';
         const preload = () => {
             this.preloading = true;
             Object.keys(this.paths).forEach(name => this._load(name));
@@ -48,6 +52,23 @@ const Sound = {
         clone.volume = Math.max(0, Math.min(1, volume));
         clone.playbackRate = Math.max(0.75, Math.min(1.25, playbackRate));
         clone.play().catch(() => {});
+        return clone;
+    },
+
+    // Lange Sounds (z. B. die osu!-Medaille) nach `nachMs` über `fadeMs` sanft ausblenden.
+    ausblenden(audio, nachMs, fadeMs = 900) {
+        if (!audio) return;
+        window.setTimeout(() => {
+            const start = audio.volume;
+            const beginn = performance.now();
+            const schritt = () => {
+                const t = Math.min(1, (performance.now() - beginn) / fadeMs);
+                audio.volume = Math.max(0, start * (1 - t) * (1 - t));
+                if (t < 1 && !audio.paused) window.setTimeout(schritt, 30);
+                else audio.pause();
+            };
+            schritt();
+        }, Math.max(0, nachMs));
     },
 
     playSliderTick(value, min, max) {
