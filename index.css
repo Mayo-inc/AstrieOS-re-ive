@@ -1746,6 +1746,27 @@ button.Placeholder-d-btn {
 .Window-control:hover { border-color: rgb(255 255 255 / .12); background: rgb(255 255 255 / .12); }
 .Window-control:active { transform: scale(.92); }
 .Window-control:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+/* Tooltip der Fensterknöpfe: eigenes schwebendes Element (der Fensterrahmen schneidet sonst ab), siehe Window_system.js */
+.Window-tipp {
+    position: fixed;
+    z-index: 2147482000;
+    max-width: min(320px, calc(100vw - 24px));
+    padding: 6px 10px;
+    border: 1px solid rgb(255 255 255 / .13);
+    border-radius: 9px;
+    background: #2a2236;
+    color: #fff;
+    font-family: Google-sans, system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: 0 10px 30px rgb(0 0 0 / .45);
+    opacity: 0;
+    transform: translateY(-4px);
+    pointer-events: none;
+    transition: opacity .12s, transform .12s;
+}
+.Window-tipp.Open { opacity: 1; transform: none; }
 .Window-schließen:hover { border-color: rgb(255 114 128 / .4); background: #c83b50; }
 .Window-fullscreen[aria-pressed="true"] { background: rgb(255 255 255 / .1); }
 

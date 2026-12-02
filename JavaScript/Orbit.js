@@ -123,7 +123,11 @@
             }
             this._wasserzeichen(an);
             this._einstellungAnzeigen();
-            if (an) this._aktualisieren();
+            if (an) {
+                this._aktualisieren();
+                window.dispatchEvent(new CustomEvent('astrie-orbit', { detail: { art: 'an' } }));
+                this._tourPruefen?.();
+            }
             window.dispatchEvent(new CustomEvent('astrie-desktop-manager', { detail: { modus } }));
         },
 
@@ -218,8 +222,12 @@
 
             tray.append(glocke, this.uhr, konto);
 
-            const badge = el('span', 'Orbit-indev', 'in-dev');
-            badge.title = 'Orbit ist noch in Entwicklung (Early Access)';
+            // „in-dev“-Schild: Klick öffnet den Hinweis (mit sehr viel Gelaber) – siehe Orbit_hilfe.js
+            const badge = el('button', 'Orbit-indev', 'in-dev');
+            badge.type = 'button';
+            badge.dataset.tipp = 'Was heißt in-dev?';
+            badge.setAttribute('aria-label', 'Orbit ist noch in Entwicklung – mehr erfahren');
+            badge.addEventListener('click', () => this.indevUmschalten?.());
 
             leiste.append(kern, el('span', 'Orbit-trenner'), apps, el('span', 'Orbit-trenner'), tray, badge);
             document.body.append(leiste);
@@ -404,12 +412,14 @@
             this.eingabe.focus({ preventScroll: true });
             this._musikLaden();
             if (typeof Sound !== 'undefined') Sound.play('menu-open');
+            window.dispatchEvent(new CustomEvent('astrie-orbit', { detail: { art: 'kern-offen' } }));
         },
 
         kernSchliessen() {
             if (!this.offen) return;
             this.offen = false;
             this.kern.classList.remove('Open');
+            window.dispatchEvent(new CustomEvent('astrie-orbit', { detail: { art: 'kern-zu' } }));
             this.leiste?.classList.remove('is-kern-offen');
             window.clearTimeout(this.osuTimer);
             this.osuAbbruch?.abort();
@@ -494,6 +504,8 @@
             const materialYou = Boolean(window.Nutzerspeicher?.getSetting?.('materialYouEnabled', false));
             const audio = window.Mediaplayer?.audio;
             const liste = [
+                { titel: 'Orbit-Tour starten', unter: 'Die Einführung noch einmal ansehen', icon: ICON('search'), worte: 'tour hilfe einführung tutorial anleitung', los: () => this.tourStarten?.() },
+                { titel: 'Was heißt in-dev?', unter: 'Orbit ist noch in Entwicklung – mit Gelaber', icon: EICON('bug_report'), worte: 'in-dev early access entwicklung beta info yapping über', los: () => this.indevOeffnen?.() },
                 { titel: 'Benachrichtigungs-Verlauf öffnen', unter: 'Glocke · alle Meldungen', icon: ICON('notifications'), worte: 'benachrichtigungen verlauf glocke', los: () => window.placeholder_notifield?.() },
                 { titel: `Material You ${materialYou ? 'ausschalten' : 'einschalten'}`, unter: 'Farben aus dem Hintergrund', icon: '/Res/Bild/Icon/EInstellungen/Hintergrund formaten/image_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', worte: 'material you farben theme design',
                   wert: materialYou ? 'an' : 'aus', los: () => window.Nutzerspeicher?.setMaterialYouEnabled?.(!materialYou) },
@@ -766,6 +778,7 @@
         _ausfuehren(treffer) {
             if (!treffer || treffer.inaktiv || !treffer.los) return;
             this.kernSchliessen();
+            window.dispatchEvent(new CustomEvent('astrie-orbit', { detail: { art: 'kern', gruppe: treffer.gruppe } }));
             try {
                 const ergebnis = treffer.los();
                 ergebnis?.catch?.(fehler => console.error('[Orbit] Aktion fehlgeschlagen:', fehler));

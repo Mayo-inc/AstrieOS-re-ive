@@ -145,6 +145,26 @@ const achievementDefinitions = [
         id: 'bn_scherben', title: 'Scherben bringen Glück', description: 'Lass eine Meldung zerbrechen (Einstellungen → Allgemein → Benachrichtigungen).',
         category: 'Geheim', isUnlocked: data => data.bnZerbrochen >= 1,
         progress: data => ({ current: data.bnZerbrochen, target: 1 })
+    },
+    {
+        id: 'orbit_abheben', title: 'Abheben!', description: 'Schalte den Desktop-Manager Orbit zum ersten Mal ein.',
+        category: 'Orbit', isUnlocked: data => data.orbitAn >= 1,
+        progress: data => ({ current: Math.min(1, data.orbitAn), target: 1 })
+    },
+    {
+        id: 'orbit_tourist', title: 'Weltraumtourist', description: 'Schau dir die Orbit-Tour bis zum Ende an.',
+        category: 'Orbit', isUnlocked: data => data.orbitTour >= 1,
+        progress: data => ({ current: data.orbitTour, target: 1 })
+    },
+    {
+        id: 'orbit_kernkraft', title: 'Kernkraft', description: 'Öffne 50 Dinge über den Kern.',
+        category: 'Orbit', isUnlocked: data => data.orbitKern >= 50,
+        progress: data => ({ current: Math.min(50, data.orbitKern), target: 50 })
+    },
+    {
+        id: 'orbit_yapping', title: 'Hörst du mir überhaupt zu?', description: 'Lies das komplette Gelaber hinter dem in-dev-Schild.',
+        category: 'Geheim', isUnlocked: data => data.orbitYap >= 1,
+        progress: data => ({ current: data.orbitYap, target: 1 })
     }
 ];
 
@@ -237,6 +257,19 @@ const UserStatus = {
             if (this._updateAchievements()) this._saveAndNotify();
             else this._save();
         });
+        // Orbit (Orbit.js / Orbit_hilfe.js)
+        window.addEventListener('astrie-orbit', event => {
+            const d = this.data;
+            switch (event.detail?.art) {
+                case 'an': if (d.orbitAn >= 1) return; d.orbitAn = 1; break;
+                case 'tour': d.orbitTour += 1; break;
+                case 'kern': d.orbitKern += 1; break;
+                case 'yap': d.orbitYap += 1; break;
+                default: return;
+            }
+            if (this._updateAchievements()) this._saveAndNotify();
+            else this._save();
+        });
         window.addEventListener('gamepadconnected', () => {
             this.data.gamepadConnections = Math.max(1, this.data.gamepadConnections + 1);
             this._updateAchievements();
@@ -296,6 +329,7 @@ const UserStatus = {
             kiaiStarts: 0, kiaiCompleted: 0, kiaiStars: 0, kiaiBiggestFountain: 0, kiaiStyles: [],
             bnGeworfen: 0, bnVerlauf: 0, bnSchnellsterWurf: 0, bnUngelesenWeg: 0, bnMaxAbpraller: 0,
             bnMaxHaufen: 0, bnGefangen: 0, bnPutz: 0, bnZerbrochen: 0,
+            orbitAn: 0, orbitTour: 0, orbitKern: 0, orbitYap: 0,
             activeMilliseconds: 0, afkMilliseconds: 0, longestSessionMilliseconds: 0,
             sessionStartActiveMilliseconds: 0, achievements: {}
         };
@@ -307,7 +341,7 @@ const UserStatus = {
         ['visits', 'clicks', 'errors', 'musicStarts', 'gamepadConnections', 'activeMilliseconds', 'afkMilliseconds', 'longestSessionMilliseconds',
             'kiaiStarts', 'kiaiCompleted', 'kiaiStars', 'kiaiBiggestFountain',
             'bnGeworfen', 'bnVerlauf', 'bnSchnellsterWurf', 'bnUngelesenWeg', 'bnMaxAbpraller',
-            'bnMaxHaufen', 'bnGefangen', 'bnPutz', 'bnZerbrochen']
+            'bnMaxHaufen', 'bnGefangen', 'bnPutz', 'bnZerbrochen', 'orbitAn', 'orbitTour', 'orbitKern', 'orbitYap']
             .forEach(key => {
                 const value = Number(data[key]);
                 data[key] = Number.isFinite(value) ? Math.max(0, value) : defaults[key];

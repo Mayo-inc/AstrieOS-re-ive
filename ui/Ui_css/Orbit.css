@@ -293,3 +293,171 @@ body.is-orbit .Untertitel-ui { bottom: 104px; }
     .Orbit-leiste, .Orbit-kern::before { animation: none; }
     .Orbit-palette, .Orbit-schleier { transition: none; }
 }
+
+/* ------------------------------------------------------------------ Knöpfe (Dialog, Tour) */
+
+.Orbit-knopf {
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 99px;
+    background: rgb(255 255 255 / 0.08);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color .15s, transform .12s;
+}
+.Orbit-knopf:hover { background: rgb(255 255 255 / 0.14); }
+.Orbit-knopf:active { transform: scale(.96); }
+.Orbit-knopf.haupt { background: var(--orbit-akzent); color: var(--orbit-auf-akzent); }
+.Orbit-knopf.haupt:hover { background: color-mix(in srgb, var(--orbit-akzent) 85%, #fff); }
+.Orbit-knopf:disabled { opacity: .55; cursor: default; transform: none; }
+.Orbit-knopf:focus-visible { outline: 2px solid var(--orbit-akzent); outline-offset: 2px; }
+
+/* in-dev-Schild ist ein Knopf */
+.Orbit-indev { border: 0; cursor: pointer; font-family: inherit; transition: transform .15s, box-shadow .15s; }
+.Orbit-indev:hover { transform: translateY(-1px) scale(1.06); box-shadow: 0 6px 18px rgb(255 140 120 / 0.45); }
+.Orbit-indev[data-tipp]::after { left: auto; right: 0; transform: translate(0, 4px); }
+.Orbit-indev[data-tipp]:hover::after { transform: translate(0, 0); }
+
+/* ------------------------------------------------------------------ in-dev-Dialog (Gelaber) */
+
+.Orbit-indev-dialog {
+    position: fixed;
+    right: max(16px, calc(50vw - 480px));
+    bottom: 96px;
+    z-index: 9400000;
+    display: flex;
+    flex-direction: column;
+    width: min(460px, calc(100vw - 32px));
+    max-height: calc(100vh - 130px);
+    box-sizing: border-box;
+    padding: 18px 20px 16px;
+    border: 1px solid rgb(255 179 92 / 0.4);
+    border-radius: 24px;
+    background: var(--orbit-flaeche);
+    backdrop-filter: var(--ui-backdrop-override, blur(calc(30px * var(--ui-blur-scale, 1))));
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.6), 0 0 50px rgb(255 140 120 / 0.12);
+    color: #fff;
+    font-family: Google-sans, system-ui, sans-serif;
+    opacity: 0;
+    transform: translateY(14px) scale(.97);
+    transform-origin: 85% 100%;
+    transition: opacity .18s, transform .24s cubic-bezier(.2, .9, .3, 1.25);
+}
+.Orbit-indev-dialog[hidden] { display: none; }
+.Orbit-indev-dialog.Open { opacity: 1; transform: none; }
+.Orbit-indev-kopf { display: flex; align-items: flex-start; gap: 12px; }
+.Orbit-indev-kopf > div { flex: 1; }
+.Orbit-indev-schild { display: inline-block; padding: 2px 8px; border-radius: 99px; background: linear-gradient(90deg, #ffb35c, #ff7ac6); color: #2a1020; font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+.Orbit-indev-kopf h3 { margin: 8px 0 2px; font-size: 21px; }
+.Orbit-indev-kopf small { color: var(--orbit-leise); font-size: 12px; }
+.Orbit-indev-zu { flex: none; width: 32px; height: 32px; border: 0; border-radius: 10px; display: grid; place-items: center; background: rgb(255 255 255 / 0.06); cursor: pointer; }
+.Orbit-indev-zu:hover { background: #c83b50; }
+.Orbit-indev-zu img { width: 18px; height: 18px; }
+
+.Orbit-yap { flex: 1 1 auto; min-height: 60px; max-height: min(300px, 42vh); overflow-y: auto; margin: 14px -6px 0; padding: 0 6px; scrollbar-width: thin; }
+.Orbit-yap-zeile {
+    position: relative;
+    margin: 0 0 8px;
+    padding: 10px 13px;
+    border-radius: 4px 16px 16px 16px;
+    background: rgb(255 255 255 / 0.06);
+    font-size: 13.5px;
+    line-height: 1.45;
+    animation: Orbit-yap-rein .32s cubic-bezier(.2, .9, .3, 1.3);
+}
+.Orbit-yap-zeile:last-child { background: color-mix(in srgb, var(--orbit-akzent) 16%, transparent); }
+@keyframes Orbit-yap-rein { from { opacity: 0; transform: translateY(8px) scale(.96); } }
+
+.Orbit-indev-status { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.Orbit-indev-spalte { padding: 10px 12px; border-radius: 14px; background: rgb(255 255 255 / 0.04); font-size: 12.5px; }
+.Orbit-indev-spalte h4 { margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: rgb(255 255 255 / 0.5); }
+.Orbit-indev-spalte span { display: block; padding: 2px 0 2px 18px; position: relative; color: rgb(255 255 255 / 0.85); }
+.Orbit-indev-spalte span::before { position: absolute; left: 0; }
+.Orbit-indev-spalte.ja span::before { content: "✓"; color: #8fe3a8; }
+.Orbit-indev-spalte.bald span::before { content: "○"; color: #ffb35c; }
+.Orbit-indev-fuss { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* ------------------------------------------------------------------ Tour */
+
+.Orbit-tour { position: fixed; inset: 0; z-index: 9450000; pointer-events: none; font-family: Google-sans, system-ui, sans-serif; color: #fff; opacity: 0; transition: opacity .22s; }
+.Orbit-tour.Open { opacity: 1; }
+.Orbit-tour.versteckt { opacity: 0; visibility: hidden; }
+.Orbit-tour-schleier { position: absolute; inset: 0; background: rgb(6 3 12 / 0.72); opacity: 0; transition: opacity .25s; }
+.Orbit-tour.ohne-ziel .Orbit-tour-schleier { opacity: 1; pointer-events: auto; backdrop-filter: blur(6px); }
+.Orbit-tour-loch {
+    position: absolute;
+    border-radius: 16px;
+    box-shadow: 0 0 0 200vmax rgb(6 3 12 / 0.7), 0 0 0 2px var(--orbit-akzent), 0 0 30px 6px color-mix(in srgb, var(--orbit-akzent) 55%, transparent);
+    transition: left .35s cubic-bezier(.2, .9, .3, 1), top .35s cubic-bezier(.2, .9, .3, 1), width .35s cubic-bezier(.2, .9, .3, 1), height .35s cubic-bezier(.2, .9, .3, 1), border-radius .35s;
+}
+.Orbit-tour-loch.rund { border-radius: 50%; }
+.Orbit-tour-loch[hidden] { display: none; }
+
+.Orbit-tour-blase {
+    position: absolute;
+    width: min(400px, calc(100vw - 24px));
+    box-sizing: border-box;
+    padding: 18px 20px 16px;
+    border: 1px solid color-mix(in srgb, var(--orbit-akzent) 40%, transparent);
+    border-radius: 22px;
+    background: #221a2e;
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+    font-size: 14px;
+    pointer-events: auto;
+    transition: left .35s cubic-bezier(.2, .9, .3, 1), top .35s cubic-bezier(.2, .9, .3, 1);
+}
+.Orbit-tour-blase small { color: var(--orbit-akzent); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.Orbit-tour-blase h3 { margin: 6px 0 10px; font-size: 20px; }
+.Orbit-tour-blase p { margin: 8px 0; line-height: 1.5; color: rgb(255 255 255 / 0.82); }
+.Orbit-tasten { display: flex; gap: 6px; margin: 10px 0; }
+.Orbit-tasten kbd { padding: 6px 12px; border: 1px solid var(--orbit-rand); border-bottom-width: 3px; border-radius: 9px; background: rgb(255 255 255 / 0.1); font-family: inherit; font-size: 14px; font-weight: 600; }
+.Orbit-tour-knopf { display: flex; align-items: center; gap: 12px; padding: 6px 0; color: rgb(255 255 255 / 0.82); }
+.Orbit-tour-knopf b { color: #fff; }
+.Orbit-tour-fk { flex: none; width: 34px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: rgb(255 255 255 / 0.08); }
+.Orbit-tour-fk.zu { background: #c83b50; }
+.Orbit-tour-fk img { width: 18px; height: 18px; }
+.Orbit-tour-punkte { margin: 6px 0; padding: 0; list-style: none; }
+.Orbit-tour-punkte li { position: relative; padding: 5px 0 5px 26px; line-height: 1.4; color: rgb(255 255 255 / 0.85); }
+.Orbit-tour-punkte li::before { position: absolute; left: 2px; top: 5px; width: 18px; text-align: center; color: var(--orbit-akzent); font-weight: 700; }
+.Orbit-tour-punkte li.punkt::before { content: "•"; color: rgb(255 255 255 / 0.6); }
+.Orbit-tour-punkte li.strich::before { content: "━"; }
+.Orbit-tour-punkte li.klick::before { content: "↧"; }
+.Orbit-tour-punkte li.rechts::before { content: "→"; }
+.Orbit-tour-punkte li.links::before { content: "←"; }
+.Orbit-tour-punkte li.glocke::before { content: "●"; font-size: 11px; top: 7px; }
+.Orbit-tour-probier { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--orbit-akzent) 13%, transparent); font-size: 13px; line-height: 1.45; }
+.Orbit-tour-fuss { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.Orbit-tour-fortschritt { display: flex; gap: 5px; margin-right: auto; }
+.Orbit-tour-fortschritt i { width: 7px; height: 7px; border-radius: 4px; background: rgb(255 255 255 / 0.25); transition: width .25s, background-color .25s; }
+.Orbit-tour-fortschritt i.fertig { background: color-mix(in srgb, var(--orbit-akzent) 55%, transparent); }
+.Orbit-tour-fortschritt i.an { width: 20px; background: var(--orbit-akzent); }
+.Orbit-tour-pfeil { position: absolute; left: calc(var(--pfeil-x, 50%) - 10px); width: 0; height: 0; border: 10px solid transparent; }
+.Orbit-tour-blase[data-seite="oben"] .Orbit-tour-pfeil { bottom: -20px; border-top-color: #221a2e; }
+.Orbit-tour-blase[data-seite="unten"] .Orbit-tour-pfeil { top: -20px; border-bottom-color: #221a2e; }
+.Orbit-tour-blase:not([data-seite="oben"]):not([data-seite="unten"]) .Orbit-tour-pfeil { display: none; }
+
+/* Willkommen */
+.Orbit-tour-blase.Orbit-willkommen { width: min(820px, calc(100vw - 24px)); padding: 32px 36px 24px; border-radius: 30px; text-align: center; background: rgb(28 21 38 / 0.97); }
+.Orbit-kern-gross { width: 88px; height: 88px; margin: 0 auto 16px; }
+.Orbit-kern-gross::before { width: 26px; height: 26px; }
+.Orbit-willkommen h2 { margin: 0; font-size: 32px; }
+.Orbit-willkommen-unter { margin: 8px 0 22px !important; font-size: 15px; }
+.Orbit-willkommen-karten { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; text-align: left; }
+.Orbit-willkommen-karte { padding: 15px; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 18px; background: rgb(255 255 255 / 0.05); font-size: 12.5px; line-height: 1.4; color: var(--orbit-leise); }
+.Orbit-willkommen-karte .nr { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 10px; border-radius: 10px; background: color-mix(in srgb, var(--orbit-akzent) 18%, transparent); color: var(--orbit-akzent); font-weight: 700; }
+.Orbit-willkommen-karte b { display: block; margin-bottom: 4px; color: #fff; font-size: 14px; }
+.Orbit-willkommen-fuss { display: flex; justify-content: center; gap: 10px; margin-top: 24px; }
+.Orbit-willkommen-fuss .Orbit-knopf { padding: 12px 22px; font-size: 14px; }
+.Orbit-willkommen-klein { margin-top: 14px !important; font-size: 12px; color: rgb(255 255 255 / 0.45) !important; }
+
+@media (max-width: 760px) {
+    .Orbit-willkommen-karten { grid-template-columns: 1fr 1fr; }
+    .Orbit-indev-status { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .Orbit-yap-zeile { animation: none; }
+    .Orbit-tour-loch, .Orbit-tour-blase, .Orbit-indev-dialog { transition: none; }
+}

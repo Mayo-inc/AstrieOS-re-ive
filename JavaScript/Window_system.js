@@ -194,18 +194,52 @@ const WindowManager = {
             event.stopPropagation();
             this._beginInteraction(event, win, 'resize');
         });
-        this._makeButton(minimizeButton, 'Fenster minimieren', () => this.minimizeWindow(win.id));
-        this._makeButton(maximizeButton, 'Fenster maximieren', () => this.maximizeWindow(win.id));
-        this._makeButton(closeButton, 'Fenster schließen', () => this.closeWindow(win.id));
+        this._makeButton(minimizeButton, 'Fenster minimieren', () => this.minimizeWindow(win.id), 'Minimieren – zurückholen über die Leiste');
+        this._makeButton(maximizeButton, 'Fenster maximieren', () => this.maximizeWindow(win.id), 'Maximieren – oder Doppelklick auf den Titel');
+        this._makeButton(closeButton, 'Fenster schließen', () => this.closeWindow(win.id), 'Schließen');
         this._updateControls(win);
     },
 
-    _makeButton(element, label, action) {
+    _makeButton(element, label, action, tipp = label) {
         if (!element) return;
         element.type = 'button';
         element.setAttribute('aria-label', label);
-        element.title = label;
+        // Eigener Tooltip (CSS, data-tipp) statt des Browser-Tooltips – sagt auch, was der Knopf macht.
+        element.removeAttribute('title');
+        element.dataset.tipp = tipp;
+        element.addEventListener('pointerenter', () => this._tippPlanen(element));
+        element.addEventListener('pointerleave', () => this._tippWeg());
+        element.addEventListener('focus', () => element.matches(':focus-visible') && this._tippPlanen(element, 0));
+        element.addEventListener('blur', () => this._tippWeg());
+        element.addEventListener('pointerdown', () => this._tippWeg());
         element.addEventListener('click', event => { event.stopPropagation(); action(); });
+    },
+
+    _tippPlanen(element, verzoegerung = 400) {
+        window.clearTimeout(this._tippTimer);
+        this._tippTimer = window.setTimeout(() => {
+            if (!element.isConnected || this._interaction) return;
+            if (!this._tipp) {
+                this._tipp = document.createElement('div');
+                this._tipp.className = 'Window-tipp';
+                this._tipp.setAttribute('aria-hidden', 'true');
+                document.body.append(this._tipp);
+            }
+            const tipp = this._tipp;
+            tipp.textContent = element.dataset.tipp || '';
+            const r = element.getBoundingClientRect();
+            const breite = tipp.offsetWidth;
+            // unter dem Knopf, rechtsbündig – und immer im Bild
+            const x = Math.min(Math.max(12, r.right - breite), window.innerWidth - breite - 12);
+            tipp.style.left = `${Math.round(x)}px`;
+            tipp.style.top = `${Math.round(r.bottom + 8)}px`;
+            tipp.classList.add('Open');
+        }, verzoegerung);
+    },
+
+    _tippWeg() {
+        window.clearTimeout(this._tippTimer);
+        this._tipp?.classList.remove('Open');
     },
 
     _updateControls(win) {
@@ -213,7 +247,8 @@ const WindowManager = {
         if (!maximize) return;
         const label = win.state === 'maximized' ? 'Fenster wiederherstellen' : 'Fenster maximieren';
         maximize.setAttribute('aria-label', label);
-        maximize.title = label;
+        maximize.removeAttribute('title');
+        maximize.dataset.tipp = `${win.state === 'maximized' ? 'Wiederherstellen' : 'Maximieren'} – oder Doppelklick auf den Titel`;
         maximize.setAttribute('aria-pressed', String(win.state === 'maximized'));
         win.outline.dataset.windowState = win.state;
     },
