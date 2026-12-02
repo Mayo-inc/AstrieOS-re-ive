@@ -2669,3 +2669,15 @@ button.Placeholder-d-btn {
 @media (prefers-reduced-motion: reduce) {
     .is-lauftext > .Lauftext-innen { animation: none !important; }
 }
+
+/* Nutzernamen: einzeilig abschneiden, zu lange laufen als Lauftext (Lauftext.js). */
+.Nutzerui > p,
+.Gretter-btn > p,
+.Gretter-dropdown-btn > span,
+.Placeholder-user-btn > p {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

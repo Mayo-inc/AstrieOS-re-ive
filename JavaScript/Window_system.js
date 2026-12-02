@@ -375,7 +375,9 @@ const WindowManager = {
         };
     },
 
-    _availableBounds() { return { width: window.innerWidth, height: window.innerHeight }; },
+    // Platz, den eine Leiste unten freihält (Orbit setzt das), damit maximierte Fenster nicht darunter liegen.
+    reservedBottom: 0,
+    _availableBounds() { return { width: window.innerWidth, height: Math.max(160, window.innerHeight - (this.reservedBottom || 0)) }; },
     _clamp(value, min, max) { return Math.min(Math.max(value, min), Math.max(min, max)); },
     _playSound(name) {
         if (typeof Sound !== 'undefined' && typeof Sound.play === 'function') Sound.play(name);

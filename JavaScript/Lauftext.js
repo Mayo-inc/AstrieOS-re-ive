@@ -19,8 +19,12 @@
         { sel: '.Fp-title, .Fp-top-title', modus: 'immer' },
         { sel: '.Mediaplayer-btn[aria-current="true"] .Mediaplayer-btn-title', modus: 'immer' },
         { sel: '.Fensterleiste-preview-title', modus: 'immer' },
+        // Nutzernamen: Topbar, Sperrbildschirm, aktives Konto, Konto-Wechsel, Erfolge-Profil
+        { sel: '.Nutzerui > p, .Gretter-btn > p, .Placeholder-user-btn.aktiv > p, .Account-switch-copy strong, .Achievement-profile-identity h1', modus: 'immer' },
         { sel: '[data-lauftext="immer"]', modus: 'immer' },
         // beim Drüberfahren
+        { sel: '.Gretter-dropdown-btn > span', modus: 'hover', bereich: '.Gretter-dropdown-btn' },
+        { sel: '.Placeholder-user-btn > p', modus: 'hover', bereich: '.Placeholder-user-btn' },
         { sel: '.Mediaplayer-btn-title, .Mediaplayer-btn-artour', modus: 'hover', bereich: '.Mediaplayer-btn' },
         { sel: '.Osu-titel, .Osu-kuenstler, .Osu-mapper', modus: 'hover', bereich: '.Osu-karte' },
         { sel: '.Osu-diff-name strong', modus: 'hover', bereich: '.Osu-diff-zeile' },

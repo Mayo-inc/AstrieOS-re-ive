@@ -150,6 +150,10 @@
 
 .Gretter-dropdown-btn { min-height: 56px; }
 
+/* Konto und Desktop teilen sich die Zeile gleich – ein langer Nutzername läuft dann als Lauftext,
+   statt den Desktop-Knopf zusammenzudrücken. */
+.Gretter-dropdown > .Gretter-btn { flex: 1 1 0; min-width: 0; }
+
 .Gretter-user-pfp {
     border-radius: 14px;
 }

@@ -19,11 +19,14 @@ const GretterManager = {
             event.preventDefault();
             this.startSession();
         });
-        root.querySelector('[data-desktop-manager="re-ive"]')?.addEventListener('click', () => {
-            this.selectedDesktop = 're-ive';
-            root.querySelector('.Desktop-manager').textContent = 'Re-ive!';
-            root.querySelector('[data-gretter-menu="desktop"]')?.classList.remove('Open');
+        // Desktop-Manager: Re-ive! (klassisch) oder Orbit [in-dev]. Vorauswahl = zuletzt benutzter.
+        root.querySelectorAll('[data-desktop-manager]').forEach(button => {
+            button.addEventListener('click', () => {
+                this.waehleDesktop(button.dataset.desktopManager);
+                root.querySelector('[data-gretter-menu="desktop"]')?.classList.remove('Open');
+            });
         });
+        this.waehleDesktop(Nutzerspeicher.getSetting('desktopManager', 're-ive'));
         window.addEventListener('astrie-background-changed', () => this.syncBackground());
         window.addEventListener('astrie-account-changed', () => this.renderAccounts());
 
@@ -31,6 +34,15 @@ const GretterManager = {
         this.syncBackground();
         this.updateClock();
         this.clockInterval = window.setInterval(() => this.updateClock(), 1000);
+    },
+
+    waehleDesktop(id) {
+        const button = this.root?.querySelector(`[data-desktop-manager="${id === 'orbit' ? 'orbit' : 're-ive'}"]`);
+        if (!button) return;
+        this.selectedDesktop = button.dataset.desktopManager;
+        const label = this.root.querySelector('.Desktop-manager');
+        if (label) label.textContent = button.textContent;
+        this.root.querySelectorAll('[data-desktop-manager]').forEach(b => b.classList.toggle('aktiv', b === button));
     },
 
     updateClock() {
