@@ -2252,6 +2252,15 @@ button.Placeholder-d-btn {
     .cover-fade-layer.is-leaving { transform: none; }
 }
 
+/* osu!-Storyboard (Storyboard.js) über Cover und Video */
+.Mediaplayer-storyboard {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
 .Mediaplayer-beatmap-video {
     position: absolute;
     inset: 0;

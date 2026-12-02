@@ -58,6 +58,8 @@ const Mediaplayer = {
     skinObjectUrls: new Map(),
     skinNumberFonts: new Map(),
     _comboNumbers: new WeakMap(),
+    storyboard: null,
+    storyboardToken: 0,
 
     init() {
         const attach = () => {
@@ -251,12 +253,13 @@ const Mediaplayer = {
         window.addEventListener('focus', () => this.setBackgroundDuck(document.hidden));
     },
 
-    async importFiles(files) {
+    async importFiles(files, optionen = {}) {
         const input = document.querySelector('[data-player-upload]');
         if (input) input.value = '';
         if (!files.length) return;
 
-        window.ReleaseNotifications?.notify(
+        // Der Browser (osu! Beatmaps) zeigt seinen eigenen Fortschritt.
+        if (!optionen.leise) window.ReleaseNotifications?.notify(
             'Medien-Upload gestartet',
             `${files.length} ${files.length === 1 ? 'Datei wird' : 'Dateien werden'} in deine Mediathek importiert …`,
             'notification-default'
@@ -325,9 +328,11 @@ const Mediaplayer = {
             }
             this.renderPlaylist();
             this.setStatus(added ? `${added} Titel zur Bibliothek hinzugefügt.` : 'Keine unterstützten Audiodateien gefunden.');
-            if (added && this.currentIndex < 0) this.select(0, true);
+            if (added && this.currentIndex < 0 && !optionen.leise) this.select(0, true);
 
-            if (added && failed) {
+            if (optionen.leise) {
+                // Der Aufrufer meldet selbst, ob es geklappt hat.
+            } else if (added && failed) {
                 window.ReleaseNotifications?.notify(
                     'Upload teilweise fertig',
                     `${added} ${added === 1 ? 'Medium wurde' : 'Medien wurden'} hinzugefügt; einige Dateien konnten nicht importiert werden.`,
@@ -660,6 +665,51 @@ const Mediaplayer = {
         // Für Material You („Farbe synchronisieren: Cover-Art“).
         this.coverArtUrl = cover ? this.assetUrl(track, cover) : '';
         window.dispatchEvent(new CustomEvent('astrie-cover-art', { detail: { url: this.coverArtUrl } }));
+        this.startStoryboard(track);
+    },
+
+    // osu!-Storyboard (JavaScript/Storyboard.js) als Ebene über Cover und Video.
+    // Läuft mit „Beatmap-Storyboard“ oder „Beatmap-Effekte automatisch“, sobald die Map eins hat.
+    async startStoryboard(track) {
+        this.stopStoryboard();
+        const options = Osu.options();
+        const auto = options.enabled && options.autoEffects;
+        if (track?.type !== 'osu' || !options.enabled || !(options.storyboard || auto)) return;
+        if (!(track.files || []).some(file => /\.(osb|osu)$/i.test(file.name))) return;
+        const token = ++this.storyboardToken;
+        try {
+            await window.AstrieRuntime?.loadScript('/JavaScript/Storyboard.js');
+            const dateien = track.files.map(file => ({ name: file.name, blob: file.blob }));
+            const szene = await window.Storyboard?.ausDateien(dateien, track.beatmap);
+            if (!szene || token !== this.storyboardToken || this.tracks[this.currentIndex] !== track) return;
+            const overlay = document.querySelector('.cover-overlay');
+            if (!overlay) return;
+            const canvas = document.createElement('canvas');
+            canvas.className = 'Mediaplayer-storyboard';
+            canvas.setAttribute('aria-hidden', 'true');
+            overlay.append(canvas);
+            this.storyboard = { token, canvas, bild: window.Storyboard.erstellen(canvas, szene) };
+            RenderKern.run('osu-storyboard', () => {
+                const storyboard = this.storyboard;
+                if (!storyboard || storyboard.token !== token) return false;
+                // Nur zeichnen, wenn man es sieht. Gleiche Zeit + gleiche Größe = kein neues Bild.
+                if (!document.hidden && document.querySelector('.Mediaplayer-placeholder.Open')) {
+                    storyboard.bild.zeichnen(this.audio.currentTime * 1000);
+                }
+                return true;
+            }, { priority: 28 });
+        } catch (error) {
+            console.warn('[Mediaplayer] Storyboard konnte nicht geladen werden:', error);
+        }
+    },
+
+    stopStoryboard() {
+        this.storyboardToken += 1;
+        RenderKern.stop('osu-storyboard');
+        if (!this.storyboard) return;
+        this.storyboard.bild.zerstoeren();
+        this.storyboard.canvas.remove();
+        this.storyboard = null;
     },
 
     // Friert das aktuelle Cover (Bild + evtl. Video) als Ebene ein, damit es über dem neuen ausblenden kann.
@@ -738,6 +788,7 @@ const Mediaplayer = {
     },
 
     clearBeatmapVisuals() {
+        this.stopStoryboard();
         document.querySelector('.Mediaplayer-beatmap-video')?.remove();
         const image = document.querySelector('.cover-center');
         if (image) image.src = '/Res/Bild/Hintergrund/Default-Banner.png';
@@ -2310,6 +2361,7 @@ const Mediaplayer = {
                 this.renderBeatmapGameplay();
                 this.syncBeatmapWallpaper();
                 this.startGameplayLoop();
+                if (['enabled', 'storyboard', 'autoEffects'].includes(key)) this.startStoryboard(this.tracks[this.currentIndex]);
             });
         });
         renderOptions();

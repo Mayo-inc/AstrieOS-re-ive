@@ -9,6 +9,7 @@
  *
  * Ist `Wurfphysik.zerbrechlich` an, kann eine Karte bei einem harten Aufprall
  * (ab ZERBRECHEN_TEMPO) mit ZERBRECHEN_CHANCE in Scherben zerspringen.
+ * `quelle` (Standard 'benachrichtigung', z. B. 'tab' im Browser) steht in jedem Ereignis.
  * Ereignisse für Erfolge: window 'astrie-wurf' mit detail.art =
  *   'wurf' { tempo } · 'abprall' { anzahl } · 'gefangen' · 'haufen' { anzahl } · 'zerbrochen' */
 const Wurfphysik = {
@@ -67,6 +68,7 @@ const Wurfphysik = {
             lebenMs: 0,
             abpraller: 0,
             zerbricht: null,
+            quelle: optionen.quelle || 'benachrichtigung',
             weg: false,
             beimEntfernen: optionen.beimEntfernen
         };
@@ -102,7 +104,7 @@ const Wurfphysik = {
         const px = start?.x ?? event.clientX;
         const py = start?.y ?? event.clientY;
         // Aus der Luft gefischt (nicht beim ersten Losreißen aus dem Stapel).
-        if (!start && !k.liegt && Math.hypot(k.vx, k.vy) > 700) this._melden('gefangen');
+        if (!start && !k.liegt && Math.hypot(k.vx, k.vy) > 700) this._melden('gefangen', { quelle: k.quelle });
         k.gegriffen = {
             id: event.pointerId,
             dx: start?.griffX ?? (px - k.x),
@@ -133,7 +135,7 @@ const Wurfphysik = {
             k.gegriffen = null;
             k.abpraller = 0;
             k.el.classList.remove('is-gegriffen');
-            this._melden('wurf', { tempo: Math.round(Math.hypot(vx, vy)) });
+            this._melden('wurf', { tempo: Math.round(Math.hypot(vx, vy)), quelle: k.quelle });
             this._starten();
         };
         window.addEventListener('pointermove', bewegen);
@@ -193,7 +195,7 @@ const Wurfphysik = {
         for (const k of [...this.koerper]) {
             if (k.zerbricht && !k.weg) this._zerbrechen(k);
         }
-        const liegend = this.koerper.filter(k => k.liegt && !k.weg).length;
+        const liegend = this.koerper.filter(k => k.liegt && !k.weg && k.quelle === 'benachrichtigung').length;
         if (liegend >= 3 && jetzt - this.letzterHaufen > 500) {
             this.letzterHaufen = jetzt;
             this._melden('haufen', { anzahl: liegend });
@@ -357,7 +359,7 @@ const Wurfphysik = {
     _aufprall(k, tempo, x, y) {
         if (k.weg || k.zerbricht || tempo < 250) return;
         k.abpraller += 1;
-        if (k.abpraller >= 3) this._melden('abprall', { anzahl: k.abpraller });
+        if (k.abpraller >= 3) this._melden('abprall', { anzahl: k.abpraller, quelle: k.quelle });
         if (this.zerbrechlich && tempo >= this.ZERBRECHEN_TEMPO && Math.random() < this.ZERBRECHEN_CHANCE) {
             k.zerbricht = { x, y, tempo };
         }
@@ -424,7 +426,7 @@ const Wurfphysik = {
         });
         vorlage.remove();
         k.beimEntfernen?.();
-        this._melden('zerbrochen');
+        this._melden('zerbrochen', { quelle: k.quelle });
         if (typeof Sound !== 'undefined' && Sound?.play) {
             const ton = Math.random() < 0.5 ? 'glass-break-1' : 'glass-break-2';
             try { Sound.play(ton, 0.92 + Math.random() * 0.16); } catch { /* Ton ist nur Beiwerk. */ }

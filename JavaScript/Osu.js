@@ -317,6 +317,7 @@ const Osu = {
             artist: metadata.artistunicode || metadata.artist || '',
             difficultyName: metadata.version || '',
             creator: metadata.creator || '',
+            beatmapSetId: Math.max(0, Number(metadata.beatmapsetid) || 0),
             videoFilename: video?.filename || '',
             videoOffset: video?.offset || 0,
             backgroundFilename,

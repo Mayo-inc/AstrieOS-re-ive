@@ -130,6 +130,11 @@ const Benachrichtigungen = {
         document.querySelectorAll(`.Bn-karte[data-id="${CSS.escape(id)}"]`).forEach(karte => this._karteAktualisieren(karte, eintrag));
 
         const toast = this.toasts.get(id);
+        if (Array.isArray(aenderungen.aktionen) && toast) {
+            toast.karte.querySelector('.Bn-aktionen')?.remove();
+            const leiste = this._aktionsLeiste(eintrag, true, aenderungen.aktionen);
+            if (leiste) toast.karte.querySelector('.Bn-inhalt').append(leiste);
+        }
         if (aenderungen.fertig && toast) {
             const dauer = Number.isFinite(aenderungen.dauer) ? aenderungen.dauer : 5000;
             this._ablaufStarten(toast.karte, id, dauer);
@@ -137,7 +142,7 @@ const Benachrichtigungen = {
         }
 
         // Reiner Fortschritt wird nur gedrosselt gespeichert.
-        const nurFortschritt = Object.keys(aenderungen).every(k => k === 'fortschritt' || k === 'fortschrittText');
+        const nurFortschritt = Object.keys(aenderungen).every(k => ['fortschritt', 'fortschrittText', 'aktionen'].includes(k));
         if (!nurFortschritt || performance.now() - (this._letztesSpeichern || 0) > 1000) {
             this._letztesSpeichern = performance.now();
             this._speichern();
@@ -619,28 +624,8 @@ const Benachrichtigungen = {
         fortschritt.append(balken, prozent);
         inhalt.append(fortschritt);
 
-        const knoepfe = this._aktionen(eintrag, toast, aktionen);
-        if (knoepfe.length) {
-            const leiste = document.createElement('div');
-            leiste.className = 'Bn-aktionen';
-            knoepfe.forEach(aktion => {
-                const knopf = document.createElement('button');
-                knopf.type = 'button';
-                knopf.className = aktion.primaer ? 'Bn-aktion is-primaer' : 'Bn-aktion';
-                knopf.textContent = aktion.text;
-                knopf.addEventListener('click', event => {
-                    event.stopPropagation();
-                    try {
-                        aktion.run?.(eintrag);
-                    } catch (fehler) {
-                        console.warn('[Benachrichtigungen] Aktion fehlgeschlagen', fehler);
-                    }
-                    if (toast && aktion.schliessen !== false) this._inVerlauf(eintrag.id, { auto: true });
-                });
-                leiste.append(knopf);
-            });
-            inhalt.append(leiste);
-        }
+        const leiste = this._aktionsLeiste(eintrag, toast, aktionen);
+        if (leiste) inhalt.append(leiste);
 
         const zu = document.createElement('button');
         zu.type = 'button';
@@ -705,6 +690,30 @@ const Benachrichtigungen = {
         const beschriftung = eintrag.fortschrittText || (unbestimmt ? '' : `${Math.round(wert * 100)} %`);
         block.querySelector('.Bn-fortschritt-text').textContent = beschriftung;
         block.setAttribute('aria-valuetext', beschriftung || 'läuft');
+    },
+
+    _aktionsLeiste(eintrag, toast, aktionen) {
+        const knoepfe = this._aktionen(eintrag, toast, aktionen);
+        if (!knoepfe.length) return null;
+        const leiste = document.createElement('div');
+        leiste.className = 'Bn-aktionen';
+        knoepfe.forEach(aktion => {
+            const knopf = document.createElement('button');
+            knopf.type = 'button';
+            knopf.className = aktion.primaer ? 'Bn-aktion is-primaer' : 'Bn-aktion';
+            knopf.textContent = aktion.text;
+            knopf.addEventListener('click', event => {
+                event.stopPropagation();
+                try {
+                    aktion.run?.(eintrag);
+                } catch (fehler) {
+                    console.warn('[Benachrichtigungen] Aktion fehlgeschlagen', fehler);
+                }
+                if (toast && aktion.schliessen !== false) this._inVerlauf(eintrag.id, { auto: true });
+            });
+            leiste.append(knopf);
+        });
+        return leiste;
     },
 
     _aktionen(eintrag, toast, eigene) {

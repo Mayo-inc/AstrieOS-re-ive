@@ -1,0 +1,23 @@
+<!-- Astrie Browser: Tabs, Adressleiste, Seiten. Logik: JavaScript/Browser.js -->
+<template id="Browser-ui">
+    <div class="Br">
+        <div class="Br-tableiste">
+            <div class="Br-tabs" role="tablist" aria-label="Tabs" data-br-tabs></div>
+            <button class="Br-knopf Br-neu" type="button" data-br-neu data-br-icon="plus" title="Neuer Tab" aria-label="Neuer Tab"></button>
+        </div>
+        <form class="Br-leiste" data-br-form autocomplete="off">
+            <button class="Br-knopf" type="button" data-br-zurueck data-br-icon="zurueck" title="Zurück" aria-label="Zurück"></button>
+            <button class="Br-knopf" type="button" data-br-vor data-br-icon="vor" title="Vor" aria-label="Vor"></button>
+            <button class="Br-knopf" type="button" data-br-neuladen data-br-icon="neuladen" title="Neu laden" aria-label="Neu laden"></button>
+            <button class="Br-knopf" type="button" data-br-start data-br-icon="start" title="Startseite" aria-label="Startseite"></button>
+            <label class="Br-adresse">
+                <span class="Br-modus" data-br-modus></span>
+                <input type="text" data-br-adresse spellcheck="false" placeholder="Wikipedia durchsuchen oder Adresse eingeben" aria-label="Adresse oder Suchbegriff">
+            </label>
+            <button class="Br-knopf" type="button" data-br-stern data-br-icon="stern" title="Lesezeichen" aria-label="Lesezeichen" aria-pressed="false"></button>
+            <button class="Br-knopf" type="button" data-br-extern data-br-icon="extern" title="Im echten Browser-Tab öffnen" aria-label="Im echten Browser-Tab öffnen"></button>
+        </form>
+        <div class="Br-ladebalken" data-br-laden aria-hidden="true"></div>
+        <div class="Br-inhalt" data-br-inhalt></div>
+    </div>
+</template>

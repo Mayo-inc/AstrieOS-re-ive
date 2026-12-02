@@ -269,6 +269,15 @@ function openModBibliothek() {
 window.openModLoader = openModLoader;
 window.openModBibliothek = openModBibliothek;
 
+/** Astrie Browser öffnen, optional direkt mit einer Adresse (neuer Tab). */
+async function openBrowser(url) {
+    const fenster = await AstrieRuntime.open('browser');
+    if (url && fenster) window.AstrieBrowser?.oeffnenUrl(url);
+    return fenster;
+}
+
+window.openBrowser = openBrowser;
+
 function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
@@ -496,6 +505,18 @@ AstrieRuntime
         width: 1100,
         height: 720,
         mount: ({ root, signal }) => window.ModBibliothek.mount(root, signal)
+    })
+    .register({
+        id: 'browser',
+        title: 'Browser',
+        icon: '/Res/Bild/Icon/Topbar/globe_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+        templateUrl: '/ui/Browser.html',
+        templateId: 'Browser-ui',
+        styleUrl: '/ui/Ui_css/Browser.css',
+        scriptUrls: ['/JavaScript/Browser.js'],
+        width: 1120,
+        height: 740,
+        mount: ({ root, signal }) => window.AstrieBrowser.mount(root, signal)
     });
 
 AstrieRuntime.register({

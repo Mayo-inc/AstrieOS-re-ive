@@ -218,6 +218,8 @@ const UserStatus = {
         window.addEventListener('astrie-wurf', event => {
             const detail = event.detail || {};
             const d = this.data;
+            // Nur Benachrichtigungen zählen (keine geworfenen Browser-Tabs).
+            if (detail.quelle && detail.quelle !== 'benachrichtigung') return;
             switch (detail.art) {
                 case 'wurf': d.bnSchnellsterWurf = Math.max(d.bnSchnellsterWurf, Number(detail.tempo) || 0); break;
                 case 'weggeworfen':

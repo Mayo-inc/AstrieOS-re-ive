@@ -14,10 +14,10 @@ const DebugMenu = {
     delaySamples: [],
     performanceTimer: null,
     scripts: [
-        'Benachrichtigen.js', 'Wurfphysik.js', 'Debug-menu.js', 'Einstellungen.js', 'Erfolgen.js', 'Gretter.js',
+        'Benachrichtigen.js', 'Wurfphysik.js', 'Browser.js', 'Debug-menu.js', 'Einstellungen.js', 'Erfolgen.js', 'Gretter.js',
         'Hintergrund-tracking.js', 'Ladenoverlay.js', 'Nutzerkonto.js', 'Nutzerspeicher.js',
         'Nutzeruhr.js', 'Soundeffekt.js', 'toggle.js', 'ui.js', 'untertitlel_system.js',
-        'Update_hernterladen.js', 'Window_system.js', 'popup.js', 'Render_kern.js', 'Osu.js', 'Mediaplayer.js', 'Fensterleiste.js', 'Fenster_player.js',
+        'Update_hernterladen.js', 'Window_system.js', 'popup.js', 'Render_kern.js', 'Osu.js', 'Storyboard.js', 'Mediaplayer.js', 'Fensterleiste.js', 'Fenster_player.js',
         'Astrie framework/Main_render.js', 'Astrie framework/Messung.js'
     ].map((name) => `/JavaScript/${name}`),
 
