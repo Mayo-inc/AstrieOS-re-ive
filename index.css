@@ -2638,3 +2638,34 @@ button.Placeholder-d-btn {
 .Untertitel-zeile.is-leaving { opacity: 0; transition: opacity 0.2s ease; }
 .Untertitel-sprecher { color: var(--material-you-accent, #cfa8f5); font-weight: 600; }
 @keyframes Untertitel-rein { from { opacity: 0; transform: translateY(6px); } }
+
+/* ------------------------------------------------------------ Lauftext (JavaScript/Lauftext.js)
+   Zu lange einzeilige Titel laufen hin und her, mit kurzer Pause an beiden Enden. */
+.is-lauftext {
+    text-overflow: clip !important;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+}
+/* Am Anfang steht der Text noch am linken Rand: dort nicht ausblenden. */
+.is-lauftext.lauftext-hover:not(.is-laufend) {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent 100%);
+}
+.is-lauftext > .Lauftext-innen {
+    display: inline-block;
+    padding-left: 0;
+    white-space: nowrap;
+    will-change: transform;
+    animation: Lauftext var(--lauf-dauer, 6s) ease-in-out infinite alternate;
+}
+.is-lauftext.lauftext-hover > .Lauftext-innen { animation: none; }
+.is-lauftext.lauftext-hover.is-laufend > .Lauftext-innen { animation: Lauftext var(--lauf-dauer, 6s) ease-in-out .25s infinite alternate; }
+
+@keyframes Lauftext {
+    0%, 14% { transform: translateX(0); }
+    86%, 100% { transform: translateX(calc(-1 * var(--lauf-weite, 0px))); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .is-lauftext > .Lauftext-innen { animation: none !important; }
+}

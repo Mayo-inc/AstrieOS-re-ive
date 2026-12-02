@@ -293,6 +293,8 @@
 }
 .Bn-karte.has-cover > * { position: relative; }
 .Bn-karte.has-cover > .Bn-ablauf { position: absolute; }
+/* „Jetzt läuft“: Titel und Künstler einzeilig – zu lange laufen als Lauftext (Lauftext.js). */
+.Bn-karte[data-typ="musik"] :is(.Bn-titel, .Bn-text) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .Bn-karte.has-cover .Bn-symbol { width: 56px; height: 56px; border-radius: 14px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.35); }
 
 .Bn-equalizer { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; flex: none; }
