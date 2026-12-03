@@ -179,6 +179,14 @@ const Dateinmanager = {
         }
     },
 
+    async togglePrivat(entry) {
+        entry.privat = !entry.privat;
+        if (!entry.privat) delete entry.privat;
+        await this.write(entry);
+        await this.refresh();
+        this.setStatus(entry.privat ? `„${entry.name}“ ist privat und kommt in keinen Export.` : `„${entry.name}“ ist nicht mehr privat.`);
+    },
+
     async rename(entry) {
         const name = await this.ask('Neuer Name:', entry.name);
         if (!name) return;
@@ -262,6 +270,9 @@ const Dateinmanager = {
     },
 
     async openFile(entry) {
+        if (/\.astrie$/i.test(entry.name) && window.Sicherung) {
+            return window.Sicherung.importieren(new File([entry.blob], entry.name, { type: entry.mime || 'application/zip' }));
+        }
         const type = this.fileType(entry);
         if (type === 'audio' || type === 'video' || type === 'osu') {
             const label = { audio: 'Audiofenster', video: 'Videofenster', osu: 'osu!-Fenster' }[type];
@@ -528,6 +539,12 @@ const Dateinmanager = {
         row.append(open);
         if (this.inTrash) this.addAction(row, 'Wiederherstellen', '↶', () => this.restore(entry));
         else if (entry.kind === 'file') this.addAction(row, 'Herunterladen', '↓', () => this.download(entry));
+        if (!this.inTrash) {
+            // 🔐 Privat: kommt in keinen Export (Sicherung.js) – bei Ordnern alles darin
+            row.classList.toggle('is-privat', Boolean(entry.privat));
+            this.addAction(row, entry.privat ? 'Privat – wird nie exportiert (Klick hebt das auf)' : 'Privat machen – nie exportieren', entry.privat ? '🔐' : '🔓', () => this.togglePrivat(entry));
+            row.lastElementChild.classList.toggle('is-privat', Boolean(entry.privat));
+        }
         this.addAction(row, 'Umbenennen', '✎', () => this.rename(entry));
         this.addAction(row, this.inTrash ? 'Endgültig löschen' : 'In Papierkorb verschieben', '×', () => this.inTrash ? this.deletePermanently(entry) : this.trashEntry(entry), true);
         return row;

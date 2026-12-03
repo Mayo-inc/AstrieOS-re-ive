@@ -229,6 +229,8 @@
                     case 'erfolge': this.nutzercenterSchliessen(); return window.openwindow_trophy?.();
                     case 'neu': return this._ncNeuesKonto();
                     case 'dauerhaft': return this._ncDauerhaft();
+                    case 'exportieren': return window.Sicherung?.exportieren?.();
+                    case 'importieren': return window.Sicherung?.importieren?.();
                     case 'auge': {
                         const feld = this.ncForm.elements.passwort;
                         feld.type = feld.type === 'password' ? 'text' : 'password';
@@ -375,7 +377,7 @@
     <div class="On-tipp">${andere.length ? 'Klick auf einen Planeten wechselt das Konto – mit Passwort geht es über den Gretter.' : 'Nur du hier. Mit „Neu“ kommt ein weiteres Konto dazu.'}</div>
   </div>
   <div class="On-karte On-speicher">
-    <h4>Speicher auf diesem Gerät<button type="button" disabled title="Kommt bald: Export &amp; Import als .astrie-Datei">${ic('export', 'On-i klein')}Exportieren · bald</button></h4>
+    <h4>Speicher auf diesem Gerät<button type="button" data-aktion="importieren" title="Eine .astrie-Sicherung einlesen (oder hierher ziehen)">Importieren</button><button type="button" data-aktion="exportieren" title="Als .astrie-Datei sichern – zum Teilen oder als Backup">${ic('export', 'On-i klein')}Exportieren</button></h4>
     <div class="On-balken"></div>
     <div class="On-leg"><span class="On-leise">Wird gemessen …</span></div>
     <div class="On-dauerhaft"></div>
@@ -741,6 +743,8 @@ ${mitPw && e.hinweis ? `<small>Hinweis bei falschem Passwort: ${esc(e.hinweis)}<
         return [...befehle.call(this),
             { titel: 'Nutzercenter', unter: 'Profil, Zeit, Erfolge, Konten und Speicher', icon: '/Res/Bild/Icon/Topbar/person_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', worte: 'nutzercenter konto profil account ich statistik speicher', los: () => this.nutzercenterOeffnen() },
             { titel: 'Profil bearbeiten', unter: 'Name, Bild, Banner, Kontofarbe, Passwort', icon: '/Res/Bild/Icon/Nutzercenter/person_edit_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', worte: 'profil bearbeiten name bild banner farbe kontofarbe passwort', los: () => this.nutzercenterOeffnen('profil') },
+            { titel: 'Sicherung exportieren', unter: '.astrie-Datei – zum Teilen oder als Backup', icon: '/Res/Bild/Icon/EInstellungen/description_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', worte: 'sicherung export exportieren backup teilen astrie speichern daten', los: () => window.Sicherung?.exportieren?.() },
+            { titel: 'Sicherung importieren', unter: '.astrie-Datei einlesen', icon: '/Res/Bild/Icon/EInstellungen/description_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', worte: 'sicherung import importieren backup wiederherstellen astrie laden daten', los: () => window.Sicherung?.importieren?.() },
             { titel: 'Sperren', unter: 'Zurück zum Gretter', icon: '/Res/Bild/Icon/Topbar/person_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', worte: 'sperren abmelden lock sperrbildschirm gretter konto wechseln', los: () => this._ncSperren(window.Nutzerspeicher?.getAktiveKontoId?.()) }
         ];
     };

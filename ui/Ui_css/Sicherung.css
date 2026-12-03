@@ -1,0 +1,76 @@
+/* Sicherung: Export & Import (JavaScript/Sicherung.js). Funktioniert in Orbit und im klassischen Desktop. */
+
+.Sg { position: fixed; inset: 0; z-index: 8600000; display: grid; place-items: center; padding: 16px; background: rgb(6 3 12 / 0); font-family: Google-sans, system-ui, sans-serif; color: #fff; transition: background-color .2s ease; }
+.Sg.Open { background: rgb(6 3 12 / 0.55); backdrop-filter: blur(8px); }
+.Sg-box { display: flex; flex-direction: column; width: min(640px, 100%); max-height: calc(100vh - 32px); overflow: hidden; border: 1px solid color-mix(in srgb, var(--orbit-akzent, #bd82eb) 35%, transparent); border-radius: 26px; background: color-mix(in srgb, rgb(22 16 31 / 0.98) 95%, var(--orbit-akzent, #bd82eb)); box-shadow: 0 40px 100px rgb(0 0 0 / 0.6), 0 0 60px color-mix(in srgb, var(--orbit-akzent, #bd82eb) 14%, transparent); opacity: 0; transform: translateY(10px) scale(.98); transition: opacity .2s ease, transform .25s cubic-bezier(.2, .9, .3, 1); }
+.Sg.Open .Sg-box { opacity: 1; transform: none; }
+.Sg button { font: inherit; color: inherit; }
+.Sg-kopf { display: flex; align-items: flex-start; gap: 12px; padding: 20px 22px 14px; }
+.Sg-titel { flex: 1; min-width: 0; }
+.Sg-titel b { display: block; font-size: 21px; }
+.Sg-titel span { display: block; margin-top: 3px; font-size: 13px; color: rgb(255 255 255 / 0.6); }
+.Sg-zu { width: 34px; height: 34px; flex: none; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.07); font-size: 20px; line-height: 1; cursor: pointer; }
+.Sg-zu:hover { background: #c83b50; }
+.Sg-inhalt { flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 8px; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
+.Sg-fuss { display: flex; align-items: center; gap: 10px; padding: 14px 22px 18px; border-top: 1px solid rgb(255 255 255 / 0.1); }
+.Sg-summe { flex: 1; font-size: 13px; color: rgb(255 255 255 / 0.65); }
+.Sg-summe b { color: #fff; }
+.Sg-knopf { position: relative; overflow: hidden; height: 40px; padding: 0 18px; border: 1px solid rgb(255 255 255 / 0.14); border-radius: 99px; background: rgb(255 255 255 / 0.07); font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.Sg-knopf:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+.Sg-knopf.haupt { border-color: transparent; background: var(--orbit-akzent, #bd82eb); color: var(--orbit-auf-akzent, #21182b); }
+.Sg-knopf.haupt:hover:not(:disabled) { background: color-mix(in srgb, var(--orbit-akzent, #bd82eb) 85%, #fff); }
+.Sg-knopf:disabled { opacity: .45; cursor: not-allowed; }
+.Sg-knopf:focus-visible, .Sg-zu:focus-visible, .Sg-preset:focus-visible { outline: 2px solid var(--orbit-akzent, #bd82eb); outline-offset: 2px; }
+.Sg-knopf.halten { --halten: 0; }
+.Sg-knopf.halten::before { content: ""; position: absolute; inset: 0; transform: scaleX(var(--halten)); transform-origin: left; background: rgb(255 255 255 / 0.35); }
+.Sg-knopf.halten span { position: relative; }
+.Sg-knopf.muss-halten { touch-action: none; user-select: none; }
+
+.Sg-presets, .Sg-modus { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.Sg-modus { margin: 14px 0 10px; }
+.Sg-preset { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border: 1px solid rgb(255 255 255 / 0.1); border-radius: 16px; background: rgb(255 255 255 / 0.04); text-align: left; cursor: pointer; }
+.Sg-preset b { font-size: 14.5px; }
+.Sg-preset span { font-size: 12px; color: rgb(255 255 255 / 0.6); }
+.Sg-preset:hover { background: rgb(255 255 255 / 0.08); }
+.Sg-preset.an { border-color: color-mix(in srgb, var(--orbit-akzent, #bd82eb) 65%, transparent); background: color-mix(in srgb, var(--orbit-akzent, #bd82eb) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-akzent, #bd82eb) 40%, transparent); }
+
+.Sg-liste { overflow: hidden; border: 1px solid rgb(255 255 255 / 0.08); border-radius: 18px; background: rgb(255 255 255 / 0.035); }
+.Sg-teil { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-top: 1px solid rgb(255 255 255 / 0.06); cursor: pointer; }
+.Sg-teil:first-child { border-top: 0; }
+.Sg-teil:hover { background: rgb(255 255 255 / 0.035); }
+.Sg-teil input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--orbit-akzent, #bd82eb); cursor: pointer; }
+.Sg-teil-text { flex: 1; min-width: 0; }
+.Sg-teil-text b { display: block; font-size: 14px; font-weight: 600; }
+.Sg-teil-text small { display: block; margin-top: 1px; font-size: 12px; line-height: 1.35; color: rgb(255 255 255 / 0.58); }
+.Sg-teil em { flex: none; font-style: normal; font-size: 12.5px; color: rgb(255 255 255 / 0.7); font-variant-numeric: tabular-nums; }
+.Sg-teil.gesperrt { cursor: not-allowed; opacity: .55; }
+.Sg-teil.code .Sg-teil-text small { color: #ffd59a; }
+
+.Sg-hinweis p, .Sg-warnung { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.45; color: rgb(255 255 255 / 0.72); }
+.Sg-warnung { margin: 0 0 12px; padding: 10px 13px; border: 1px solid rgb(245 198 107 / 0.4); border-radius: 14px; background: rgb(245 198 107 / 0.1); color: #ffe2a8; }
+.Sg-nicht { margin: 12px 0 4px; padding: 10px 13px; border: 1px solid rgb(255 255 255 / 0.08); border-radius: 14px; background: rgb(0 0 0 / 0.2); font-size: 12.5px; color: rgb(255 255 255 / 0.7); }
+.Sg-nicht summary { cursor: pointer; color: #fff; }
+.Sg-nicht p { margin: 8px 0 0; line-height: 1.5; }
+.Sg-platz-balken { height: 8px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 0.1); }
+.Sg-platz-balken i { display: block; height: 100%; background: var(--orbit-akzent, #bd82eb); transform-origin: left; }
+.Sg-platz-balken i.voll { background: #ff6b7f; }
+.Sg-fehler { margin: 8px 2px 0; font-size: 12.5px; color: #ffc2cb; }
+.Sg-leise { color: rgb(255 255 255 / 0.6); font-size: 13px; }
+
+.Sg-fortschritt { padding: 18px 2px 14px; }
+.Sg-fz { font-size: 15px; font-weight: 600; }
+.Sg-balken { height: 10px; margin: 12px 0 8px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 0.1); }
+.Sg-balken i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, var(--orbit-akzent, #bd82eb), #ff7ac6); transition: transform .2s linear; }
+.Sg-fd { font-size: 12.5px; color: rgb(255 255 255 / 0.6); font-variant-numeric: tabular-nums; }
+.Sg-ergebnis { padding: 18px 2px 12px; }
+.Sg-ergebnis b { display: block; font-size: 18px; color: #8fe3a8; }
+.Sg-ergebnis.fehler b { color: #ffc2cb; }
+.Sg-ergebnis p { margin: 8px 0 0; font-size: 13.5px; line-height: 1.5; color: rgb(255 255 255 / 0.8); }
+
+@media (prefers-reduced-motion: reduce) {
+    .Sg-box, .Sg-balken i { transition: none; }
+}
+
+/* Dateimanager: 🔐 Privat – nie exportieren */
+.Datein-row.is-privat .Datein-item-name::after { content: " 🔐"; }
+.Datein-action.is-privat { color: #ffd59a; }
