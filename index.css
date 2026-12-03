@@ -922,6 +922,7 @@ body {
     border-radius: 14px;
     background: rgb(73 39 99 / 0.38);
 }
+.Settings-update-card[hidden] { display: none; }
 .Settings-update-card p { margin: 4px 0 0; opacity: 0.72; font-size: 0.88rem; }
 .Settings-debug-note { margin-top: 8px; opacity: 0.55; font-size: 0.82rem; }
 .Settings-update-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }

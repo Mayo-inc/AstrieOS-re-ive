@@ -922,3 +922,163 @@ body.is-orbit :is(.Window-outline, .Window-content).orbit-fliegt { will-change: 
 body.is-orbit .Window-content.orbit-fliegt { pointer-events: none; }
 body.is-orbit :is(.Window-outline, .Window-content).orbit-korb { transition: translate .28s cubic-bezier(.5, 0, .9, .4), opacity .28s ease-in; opacity: 0; pointer-events: none; }
 
+/* ------------------------------------------------------------------ Einstellungen im Orbit-Stil (Orbit_einstellungen.js) */
+
+/* Klassisch: die neuen Seiten sind unsichtbar fürs Layout, die Orbit-Teile fehlen ganz */
+.Os-seite { display: contents; }
+:is(.Os-titel, .Os-held, .Os-kopf, .Os-nav, .Os-leer, .Os-text, .Os-wert, .Os-schalter, .Os-pfeil, .Os-chips-titel) { display: none; }
+
+body.is-orbit .Einstellungen-placeholder { align-items: flex-start; }
+body.is-orbit .Einstellungen-placeholder > .PLaceholder-content {
+    display: grid; grid-template-columns: 252px minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr);
+    width: min(1250px, calc(100vw - 32px)); height: calc(100vh - 96px - 28px); margin-top: 14px; box-sizing: border-box;
+    overflow: hidden; border: 1px solid color-mix(in srgb, var(--orbit-akzent) 30%, transparent); border-radius: 26px;
+    background: color-mix(in srgb, rgb(22 16 31 / 0.97) 94%, var(--orbit-akzent));
+    box-shadow: 0 40px 100px rgb(0 0 0 / 0.55), 0 0 60px color-mix(in srgb, var(--orbit-akzent) 12%, transparent);
+    font-family: Google-sans, system-ui, sans-serif; color: #fff;
+    transform: translateY(12px) scale(.985); transition: transform .28s cubic-bezier(.2, .9, .3, 1);
+}
+body.is-orbit .Einstellungen-placeholder.Open > .PLaceholder-content { transform: none; }
+body.is-orbit .Einstellungen-placeholder :is(.Placeholder-header, .Placeholder-dashboard, .Einstellungen-linie, .Einstellungen-header, .Os-alt-titel, .Os-versteckt, .Os-leer-links) { display: none !important; }
+body.is-orbit .Einstellungen-placeholder > .Placeholder-close {
+    top: 22px; right: calc((100vw - min(1250px, 100vw - 32px)) / 2 + 12px); z-index: 2; padding: 8px; border-radius: 12px; background: rgb(255 255 255 / 0.06);
+}
+body.is-orbit .Einstellungen-placeholder > .Placeholder-close:hover { background: #c83b50; }
+body.is-orbit .Einstellungen-placeholder > .Placeholder-close img { width: 20px; height: 20px; }
+
+body.is-orbit .Os-kopf { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-bottom: 1px solid var(--orbit-rand); background: rgb(255 255 255 / 0.03); font-size: 15px; }
+body.is-orbit .Os-kopf img { width: 20px; height: 20px; }
+body.is-orbit .Os-kopf span { color: var(--orbit-leise); font-size: 13px; }
+
+/* Seitenleiste */
+body.is-orbit .Os-nav { display: flex; flex-direction: column; gap: 3px; min-height: 0; padding: 14px 12px; overflow-y: auto; border-right: 1px solid var(--orbit-rand); scrollbar-width: thin; }
+body.is-orbit .Os-suche { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; padding: 0 12px; height: 40px; border: 1px solid var(--orbit-rand); border-radius: 13px; background: rgb(0 0 0 / 0.25); }
+body.is-orbit .Os-suche:focus-within { border-color: var(--orbit-akzent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orbit-akzent) 22%, transparent); }
+body.is-orbit .Os-suche img { width: 17px; height: 17px; opacity: .6; }
+body.is-orbit .Os-suche input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 13.5px; }
+body.is-orbit .Os-suche input::placeholder { color: rgb(255 255 255 / 0.45); }
+body.is-orbit .Os-nav-knopf { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border: 0; border-radius: 13px; background: none; color: rgb(255 255 255 / 0.78); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+body.is-orbit .Os-nav-knopf img { width: 20px; height: 20px; opacity: .8; }
+body.is-orbit .Os-nav-knopf span { flex: 1; }
+body.is-orbit .Os-nav-knopf small { padding: 2px 7px; border-radius: 99px; background: rgb(255 255 255 / 0.08); color: var(--orbit-leise); font-size: 10.5px; }
+body.is-orbit .Os-nav-knopf em { font-style: normal; color: var(--orbit-leise); font-size: 12px; }
+body.is-orbit .Os-nav-knopf:hover { background: rgb(255 255 255 / 0.06); color: #fff; }
+body.is-orbit .Os-nav-knopf:focus-visible { outline: 2px solid var(--orbit-akzent); outline-offset: 1px; }
+body.is-orbit .Os-nav-knopf.an { background: color-mix(in srgb, var(--orbit-akzent) 22%, transparent); color: #fff; font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-akzent) 45%, transparent); }
+body.is-orbit .Os-nav-knopf.an img { opacity: 1; }
+body.is-orbit .Os-nav.Os-sucht .Os-nav-knopf.an { background: none; box-shadow: none; font-weight: 400; color: rgb(255 255 255 / 0.78); }
+body.is-orbit .Os-nav hr { width: 100%; height: 1px; margin: 8px 0; border: 0; background: var(--orbit-rand); }
+body.is-orbit .Os-tipp { display: grid; gap: 6px; margin-top: auto; padding: 12px 13px; border: 1px solid color-mix(in srgb, var(--orbit-akzent) 30%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--orbit-akzent) 10%, transparent); font-size: 12px; line-height: 1.5; color: rgb(255 255 255 / 0.75); }
+body.is-orbit .Os-tipp b { color: #fff; font-size: 12.5px; }
+body.is-orbit .Os-tipp kbd { padding: 1px 6px; border-radius: 5px; background: rgb(255 255 255 / 0.12); font-family: inherit; font-size: 11px; color: #fff; }
+
+/* Inhalt */
+body.is-orbit .Einstellungen-placeholder .Einstellungen-scroll { grid-column: 2; grid-row: 2; height: auto; min-height: 0; margin: 0; padding: 26px 34px 48px; overflow-y: auto; border: 0; border-radius: 0; background: none; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
+body.is-orbit .Os-nav { scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
+/* Solange die Einstellungen offen sind, liegt das Wasserzeichen dahinter (das in-dev-Schild an der Leiste bleibt) */
+body.is-orbit:has(.Einstellungen-placeholder.Open) .Early-access { z-index: 4999999; }
+body.is-orbit .Einstellungen-placeholder .Materialyou-live-interval { display: grid; gap: 8px; }
+body.is-orbit .Os-seite { display: none; }
+body.is-orbit .Os-seite.an, body.is-orbit .Os-sucht .Os-seite.Os-fund { display: block; }
+body.is-orbit .Os-sucht .Os-seite.an:not(.Os-fund) { display: none; }
+body.is-orbit .Os-titel { display: block; margin-bottom: 18px; }
+body.is-orbit .Os-titel h2 { margin: 0; font-size: 30px; letter-spacing: -0.01em; }
+body.is-orbit .Os-titel p { margin: 4px 0 0; color: var(--orbit-leise); font-size: 14px; }
+body.is-orbit .Os-sucht .Os-titel { margin: 18px 0 8px; }
+body.is-orbit .Os-sucht .Os-titel h2 { font-size: 18px; }
+body.is-orbit .Os-sucht .Os-titel p { display: none; }
+body.is-orbit .Os-weg, body.is-orbit .Einstellungen-placeholder .Os-chips.Os-weg { display: none !important; }
+body.is-orbit .Os-gruppe-titel { margin: 22px 4px 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: rgb(255 255 255 / 0.5); }
+
+/* Karten mit Zeilen */
+body.is-orbit .Einstellungen-placeholder .Einstellungen-links { display: flex; flex-direction: column; gap: 0; margin: 0 0 12px; overflow: hidden; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 18px; background: rgb(255 255 255 / 0.035); }
+body.is-orbit .Einstellungen-placeholder .Placeholder-btn {
+    display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; margin: 0; padding: 11px 18px; box-sizing: border-box;
+    border: 0; border-top: 1px solid rgb(255 255 255 / 0.06); border-radius: 0; background: none; color: #fff; white-space: normal; font-family: inherit;
+}
+body.is-orbit .Einstellungen-placeholder .Einstellungen-links > .Placeholder-btn:first-child,
+body.is-orbit .Einstellungen-placeholder .Einstellungen-links > .Os-versteckt:first-child + .Placeholder-btn { border-top: 0; }
+body.is-orbit .Einstellungen-placeholder .Placeholder-btn:hover { background: rgb(255 255 255 / 0.04); color: #fff; }
+body.is-orbit .Einstellungen-placeholder .Placeholder-btn:focus-visible { outline: 2px solid var(--orbit-akzent); outline-offset: -2px; }
+body.is-orbit .Einstellungen-placeholder .Einstellungen-scroll > .Os-seite > .Placeholder-btn { margin-bottom: 12px; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 18px; background: rgb(255 255 255 / 0.035); }
+body.is-orbit .Einstellungen-placeholder [data-os-art]:not([data-os-art="eigen"]):not([data-os-art="auswahl"]) > :is(p, .Placeholder-icon) { display: none; }
+body.is-orbit .Os-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+body.is-orbit .Os-text b { font-size: 14.5px; font-weight: 600; }
+body.is-orbit .Os-text small { font-size: 12px; color: var(--orbit-leise); line-height: 1.35; }
+
+body.is-orbit .Os-schalter { display: block; flex: none; position: relative; width: 46px; height: 26px; border-radius: 99px; background: rgb(255 255 255 / 0.16); transition: background-color .2s; }
+body.is-orbit .Os-schalter::after { content: ""; position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+body.is-orbit [data-os-an="true"] > .Os-schalter { background: var(--orbit-akzent); }
+body.is-orbit [data-os-an="true"] > .Os-schalter::after { transform: translateX(20px); background: var(--orbit-auf-akzent); }
+body.is-orbit .Os-wert { display: inline-flex; align-items: center; flex: none; gap: 6px; padding: 6px 12px; border-radius: 99px; background: rgb(255 255 255 / 0.08); font-size: 12.5px; color: rgb(255 255 255 / 0.85); white-space: nowrap; }
+body.is-orbit [data-os-art="wahl"] > .Os-wert::after { content: "›"; font-size: 16px; line-height: 1; color: var(--orbit-leise); }
+body.is-orbit [data-os-art="regler"] > .Os-wert { min-width: 52px; justify-content: center; background: none; padding: 0; color: var(--orbit-leise); font-variant-numeric: tabular-nums; }
+body.is-orbit .Os-pfeil { display: block; flex: none; font-size: 20px; color: var(--orbit-leise); }
+body.is-orbit .Einstellungen-placeholder [data-os-art][disabled], body.is-orbit .Einstellungen-placeholder [data-os-art]:has(input:disabled) { opacity: .45; }
+
+/* Regler */
+body.is-orbit .Einstellungen-placeholder [data-os-art="regler"] input[type="range"] {
+    flex: 0 1 260px; width: 260px; height: 6px; margin: 0; appearance: none; -webkit-appearance: none; border-radius: 99px; cursor: pointer;
+    background: rgb(255 255 255 / 0.14); accent-color: var(--orbit-akzent);
+}
+body.is-orbit .Einstellungen-placeholder [data-os-art="regler"] input[type="range"]::-moz-range-progress { height: 6px; border-radius: 99px; background: var(--orbit-akzent); }
+body.is-orbit .Einstellungen-placeholder [data-os-art="regler"] input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--orbit-akzent) 35%, transparent); }
+body.is-orbit .Einstellungen-placeholder [data-os-art="regler"] input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--orbit-akzent) 35%, transparent); }
+body.is-orbit .Einstellungen-placeholder .Materialyou-live-interval { flex-wrap: wrap; }
+body.is-orbit .Einstellungen-placeholder [data-os-art="auswahl"] select { margin-left: auto; padding: 7px 10px; border: 1px solid var(--orbit-rand); border-radius: 10px; background: rgb(0 0 0 / 0.3); color: #fff; font: inherit; font-size: 13px; color-scheme: dark; }
+
+/* Auswahl als Chips */
+body.is-orbit .Os-chips-titel { display: flex; flex-direction: column; gap: 2px; margin: 14px 4px 8px; }
+body.is-orbit .Os-chips-titel b { font-size: 14.5px; font-weight: 600; }
+body.is-orbit .Os-chips-titel small { font-size: 12px; color: var(--orbit-leise); }
+body.is-orbit .Einstellungen-placeholder .Os-chips { display: flex !important; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; background: none; }
+body.is-orbit .Einstellungen-placeholder .Os-chips .Placeholder-f-btn { width: auto; margin: 0; padding: 8px 14px; gap: 8px; border: 1px solid var(--orbit-rand); border-radius: 99px; background: rgb(255 255 255 / 0.05); color: rgb(255 255 255 / 0.8); font-size: 13px; }
+body.is-orbit .Einstellungen-placeholder .Os-chips .Placeholder-f-btn p { margin: 0; }
+body.is-orbit .Einstellungen-placeholder .Os-chips .Placeholder-f-btn:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
+body.is-orbit .Einstellungen-placeholder .Os-chips .Placeholder-f-btn[aria-pressed="true"] { border-color: transparent; background: var(--orbit-akzent); color: var(--orbit-auf-akzent); font-weight: 700; }
+body.is-orbit .Einstellungen-placeholder .Os-chips .Palette-preview { flex: 0 0 26px; width: 26px; height: 14px; border-radius: 99px; }
+
+/* Andere Blöcke angleichen */
+body.is-orbit .Einstellungen-placeholder :is(.osu-skin-overview, .Einstellungen-hintergrund-display, .Einstellungen-ui-platform-display, .Settings-update-card) { margin: 0 0 12px; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 18px; background: rgb(255 255 255 / 0.035); }
+body.is-orbit .Einstellungen-placeholder .Placeholder-d-btn { border-radius: 14px; }
+
+/* Material-You-Vorschau oben in „Display“ */
+body.is-orbit .Os-held { display: flex; gap: 22px; align-items: center; margin-bottom: 8px; padding: 16px; border: 1px solid rgb(255 255 255 / 0.08); border-radius: 22px; background: rgb(255 255 255 / 0.04); }
+body.is-orbit .Os-vorschau { position: relative; flex: none; width: 300px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; background: linear-gradient(135deg, #3a2460, #160f22); }
+body.is-orbit .Os-vorschau img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.is-orbit .Os-mini-fenster { position: absolute; left: 6%; top: 9%; width: 42%; height: 46%; border: 1px solid color-mix(in srgb, var(--orbit-akzent) 70%, transparent); border-radius: 7px; background: rgb(24 18 34 / 0.85); box-shadow: 0 6px 18px rgb(0 0 0 / 0.4); }
+body.is-orbit .Os-mini-fenster::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18%; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--orbit-akzent) 45%, transparent); }
+body.is-orbit .Os-mini-leiste { position: absolute; left: 50%; bottom: 6%; width: 56%; height: 10%; transform: translateX(-50%); border-radius: 99px; background: rgb(22 17 32 / 0.75); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15); }
+body.is-orbit .Os-mini-leiste::before { content: ""; position: absolute; left: 4%; top: 18%; height: 64%; aspect-ratio: 1; border-radius: 50%; background: var(--orbit-akzent); box-shadow: 0 0 8px var(--orbit-akzent); }
+body.is-orbit .Os-held-text { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+body.is-orbit .Os-held-text b { font-size: 17px; }
+body.is-orbit .Os-held-text small { color: var(--orbit-leise); font-size: 12.5px; line-height: 1.45; }
+body.is-orbit .Os-farben { display: flex; gap: 10px; }
+body.is-orbit .Os-farben i { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15); }
+body.is-orbit .Os-farben i:first-child { box-shadow: 0 0 0 3px rgb(22 16 31), 0 0 0 5px #fff; }
+body.is-orbit .Os-farben.aus { filter: grayscale(1) opacity(.45); }
+
+/* Suche: nichts gefunden · Sprung aus dem Kern */
+body.is-orbit .Os-leer.an { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 60px 20px; text-align: center; }
+body.is-orbit .Os-leer b { font-size: 18px; }
+body.is-orbit .Os-leer span { color: var(--orbit-leise); font-size: 13px; }
+body.is-orbit .Os-blitz { animation: Os-blitz 1.6s ease-out; }
+@keyframes Os-blitz { 0%, 30% { background: color-mix(in srgb, var(--orbit-akzent) 32%, transparent); box-shadow: inset 0 0 0 2px var(--orbit-akzent); } 100% { background: transparent; box-shadow: inset 0 0 0 2px transparent; } }
+
+/* Kern: Regler direkt in der Trefferzeile */
+.Orbit-treffer .Orbit-regler { flex: 0 0 140px; width: 140px; margin: 0; accent-color: var(--orbit-akzent); cursor: pointer; }
+.Orbit-treffer.mit-regler .Orbit-wert { min-width: 48px; text-align: center; }
+
+@media (max-width: 860px) {
+    body.is-orbit .Einstellungen-placeholder > .PLaceholder-content { grid-template-columns: 1fr; grid-template-rows: 54px auto minmax(0, 1fr); }
+    body.is-orbit .Os-nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--orbit-rand); }
+    body.is-orbit .Os-suche { flex: 1 0 100%; }
+    body.is-orbit .Os-tipp, body.is-orbit .Os-nav hr { display: none; }
+    body.is-orbit .Einstellungen-placeholder .Einstellungen-scroll { grid-column: 1; grid-row: 3; padding: 18px; }
+    body.is-orbit .Os-held { flex-direction: column; align-items: stretch; }
+    body.is-orbit .Os-vorschau { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.is-orbit .Einstellungen-placeholder > .PLaceholder-content, body.is-orbit .Os-schalter::after { transition: none; }
+    body.is-orbit .Os-blitz { animation: none; }
+}

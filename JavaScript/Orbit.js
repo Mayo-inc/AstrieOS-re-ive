@@ -37,7 +37,7 @@
         { id: 'befehle', text: 'Befehle' },
         { id: 'web', text: 'Web' }
     ];
-    const GRUPPEN = { apps: 'Apps', musik: 'Deine Musik', beatmaps: 'Beatmaps online', befehle: 'Befehle', web: 'Web' };
+    const GRUPPEN = { apps: 'Apps', musik: 'Deine Musik', beatmaps: 'Beatmaps online', befehle: 'Befehle', einstellungen: 'Einstellungen', web: 'Web' };
 
     const el = (tag, klasse, text) => {
         const node = document.createElement(tag);
@@ -388,6 +388,18 @@
             } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
                 this._waehlen(this.auswahl + (event.key === 'ArrowDown' ? 1 : -1));
+            } else if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && this.treffer[this.auswahl]?.regler && !event.shiftKey
+                && this.eingabe.selectionStart === this.eingabe.value.length) {
+                // Gewählter Regler: ← → ändern ihn direkt (nur mit dem Cursor am Ende der Eingabe)
+                event.preventDefault();
+                const t = this.treffer[this.auswahl];
+                const v = Math.max(t.regler.min, Math.min(t.regler.max, t.regler.wert() + (event.key === 'ArrowRight' ? 1 : -1) * t.regler.schritt));
+                t.regler.setzen(v);
+                const zeile = this.liste.querySelector(`#Orbit-treffer-${this.auswahl}`);
+                const r = zeile?.querySelector('.Orbit-regler');
+                if (r) r.value = String(v);
+                const w = zeile?.querySelector('.Orbit-wert');
+                if (w) w.textContent = t.regler.text();
             } else if (event.key === 'Enter') {
                 event.preventDefault();
                 this._ausfuehren(this.treffer[this.auswahl]);
@@ -663,6 +675,15 @@
                     const p = punkte(q, b.titel, b.worte);
                     if (p) alle.push({ gruppe: 'befehle', p, ...b });
                 });
+                // Jede Einstellung (Orbit_einstellungen.js) – nur die besten, sonst flutet es die Liste
+                if (!leer && this._einstellungTreffer) {
+                    this._einstellungTreffer()
+                        .map(b => ({ ...b, p: punkte(q, b.titel, b.worte) }))
+                        .filter(b => b.p >= 25)
+                        .sort((a, b) => b.p - a.p)
+                        .slice(0, 6)
+                        .forEach(b => alle.push({ gruppe: 'einstellungen', ...b }));
+                }
             }
             if (zeige('musik') && this.musik && (!leer || f === 'musik')) {
                 this._coverFreigeben();
@@ -757,7 +778,25 @@
                 const text = el('span', 'Orbit-treffer-text');
                 text.append(el('b', '', t.titel), el('span', '', t.unter || ''));
                 zeile.append(bild, text);
-                if (t.wert) zeile.append(el('span', `Orbit-wert ${t.wert === 'an' ? 'an' : ''}`, t.wert));
+                const wert = t.wert || t.regler ? el('span', `Orbit-wert ${t.wert === 'an' ? 'an' : ''}`, t.regler ? t.regler.text() : t.wert) : null;
+                if (t.regler) {
+                    // Regler direkt im Kern: ziehen oder ← → (siehe _taste)
+                    const r = el('input', 'Orbit-regler');
+                    r.type = 'range';
+                    r.min = String(t.regler.min);
+                    r.max = String(t.regler.max);
+                    r.value = String(t.regler.wert());
+                    r.tabIndex = -1;
+                    r.setAttribute('aria-label', t.titel);
+                    r.addEventListener('input', () => {
+                        t.regler.setzen(Number(r.value));
+                        wert.textContent = t.regler.text();
+                    });
+                    ['click', 'pointerdown'].forEach(typ => r.addEventListener(typ, event => event.stopPropagation()));
+                    zeile.append(r);
+                    zeile.classList.add('mit-regler');
+                }
+                if (wert) zeile.append(wert);
                 if (t.taste) zeile.append(el('span', 'Orbit-taste', t.taste));
                 zeile.addEventListener('pointermove', () => { if (this.auswahl !== i && !t.inaktiv) this._waehlen(i, false); });
                 zeile.addEventListener('click', () => this._ausfuehren(t));

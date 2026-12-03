@@ -29,8 +29,8 @@
         'Du liest das immer noch? Wow. Die meisten haben spätestens bei „Pinky promise“ aufgehört. (⊙_⊙)',
         'Okay, letzte Zeile, ganz ehrlich: Danke fürs Ausprobieren! Ideen oder Bugs? Ab damit ins Repo. ദ്ദി(•̀ ᗜ <)'
     ];
-    const LAEUFT = ['Orbit-Leiste & Kern', 'Sternbilder & Tiling', 'Lebendiger Desktop', 'Mediaplayer-Bühne', 'Gretter mit Planeten', 'Schnell-Panel & Wecker', 'Fenster mit Schwung werfen', 'Einführungstour'];
-    const KOMMT = ['Einstellungen im Orbit-Stil', 'Eigene Widgets von Mods', 'Deine Ideen! (ദ്ദി˙ᗜ˙)'];
+    const LAEUFT = ['Orbit-Leiste & Kern', 'Sternbilder & Tiling', 'Lebendiger Desktop', 'Mediaplayer-Bühne', 'Gretter mit Planeten', 'Schnell-Panel & Wecker', 'Fenster mit Schwung werfen', 'Einstellungen im Orbit-Stil', 'Einführungstour'];
+    const KOMMT = ['Nutzercenter im Orbit-Stil', 'Export & Import', 'Eigene Widgets von Mods', 'Deine Ideen! (ദ്ദി˙ᗜ˙)'];
 
     Object.assign(Orbit, {
         indev: null,
