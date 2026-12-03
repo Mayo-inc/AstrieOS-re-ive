@@ -22,15 +22,15 @@
         'Und Orbit ist noch frischer. Gerade erst geschlüpft, noch wackelig auf den Beinen, und hat heute zum ersten Mal „Leertaste“ gesagt.',
         'Was heißt das für dich? Dinge können sich ändern, verschwinden, plötzlich glitzern oder an Stellen kaputt sein, an die nicht mal wir gedacht haben.',
         'Wenn etwas komisch aussieht: Das ist kein Bug, das ist ein Feature. … Okay, nein. Wahrscheinlich ein Bug. ( ˘•ω•˘ )',
-        'Sternbilder, Tiling, der lebendige Desktop, die Bühne, ein Wecker und sogar Planeten im Gretter sind schon da! Fenster mit Schwung werfen kommt noch. Versprochen. Ehrenwort. Pinky promise. ᕙ(  •̀ ᗜ •́  )ᕗ',
+        'Sternbilder, Tiling, der lebendige Desktop, die Bühne, ein Wecker und sogar Planeten im Gretter sind schon da! Und Fenster fliegen jetzt. Mit Schwung. Wie versprochen. Pinky promise eingelöst. ᕙ(  •̀ ᗜ •́  )ᕗ',
         'Übrigens läuft das hier alles in deinem Browser. Ein ganzes kleines OS. Mit osu!-Beatmaps. Und Benachrichtigungen, die man werfen kann. Wer macht sowas? Wir. Wir machen sowas.',
         'Fun Fact: Der Kern heißt Kern, weil „Leuchtkugel“ zu sehr nach Silvester klang und „Suchknopf“ einfach traurig ist.',
         'Noch ein Fun Fact: Diese Zeilen hat niemand bestellt. Du klickst trotzdem weiter. Respekt.',
         'Du liest das immer noch? Wow. Die meisten haben spätestens bei „Pinky promise“ aufgehört. (⊙_⊙)',
         'Okay, letzte Zeile, ganz ehrlich: Danke fürs Ausprobieren! Ideen oder Bugs? Ab damit ins Repo. ദ്ദി(•̀ ᗜ <)'
     ];
-    const LAEUFT = ['Orbit-Leiste & Kern', 'Sternbilder & Tiling', 'Lebendiger Desktop', 'Mediaplayer-Bühne', 'Gretter mit Planeten', 'Schnell-Panel & Wecker', 'Einführungstour'];
-    const KOMMT = ['Fenster mit Schwung werfen', 'Eigene Widgets von Mods', 'Deine Ideen! (ദ്ദി˙ᗜ˙)'];
+    const LAEUFT = ['Orbit-Leiste & Kern', 'Sternbilder & Tiling', 'Lebendiger Desktop', 'Mediaplayer-Bühne', 'Gretter mit Planeten', 'Schnell-Panel & Wecker', 'Fenster mit Schwung werfen', 'Einführungstour'];
+    const KOMMT = ['Einstellungen im Orbit-Stil', 'Eigene Widgets von Mods', 'Deine Ideen! (ദ്ദി˙ᗜ˙)'];
 
     Object.assign(Orbit, {
         indev: null,
@@ -196,7 +196,7 @@
                     klein: 'Sternbilder', titel: 'Mehrere Arbeitsflächen',
                     punkte: [
                         ['klick', 'Klick auf ein Sternbild: dorthin wechseln. Klick auf das aktive: Übersicht über alle.'],
-                        ['rechts', 'Ein Fenster an der Titelleiste auf ein Sternbild ziehen: Es zieht dorthin um.'],
+                        ['rechts', 'Ein Fenster an der Titelleiste auf ein Sternbild ziehen – oder mit Schwung draufwerfen: Es zieht dorthin um.'],
                         ['kacheln', 'Der Knopf mit den Kacheln ordnet die Fenster von selbst an (Tiling).'],
                         ['taste', 'Strg + Alt + ←/→ oder 1–9 wechselt, Rechtsklick benennt um.']
                     ]
@@ -209,7 +209,7 @@
                         [WIN_ICON('select_window'), 'Maximieren', '– nimmt den ganzen Platz. Geht auch per Doppelklick auf den Titel.'],
                         [WIN_ICON('close'), 'Schließen', '– weg damit.', 'zu']
                     ],
-                    probier: '👆 Fenster lassen sich an der Titelleiste verschieben und unten rechts größer ziehen.'
+                    probier: '👆 Fenster lassen sich an der Titelleiste verschieben, unten rechts größer ziehen – und mit Schwung werfen.'
                 },
                 {
                     id: 'glocke', ziel: '.Orbit-leiste .Orbit-glocke', rund: true,

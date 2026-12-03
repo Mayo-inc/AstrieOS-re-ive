@@ -915,3 +915,10 @@ body.is-orbit.bn-nicht-stoeren .Orbit-glocke::after { content: ""; position: abs
 @media (prefers-reduced-motion: reduce) {
     .Orbit-pn-kachel, .Orbit-pn-spur i { transition: none; }
 }
+
+/* ------------------------------------------------------------------ Fenster werfen (Orbit_wurf.js) */
+
+body.is-orbit :is(.Window-outline, .Window-content).orbit-fliegt { will-change: translate; }
+body.is-orbit .Window-content.orbit-fliegt { pointer-events: none; }
+body.is-orbit :is(.Window-outline, .Window-content).orbit-korb { transition: translate .28s cubic-bezier(.5, 0, .9, .4), opacity .28s ease-in; opacity: 0; pointer-events: none; }
+
