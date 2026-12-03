@@ -154,7 +154,9 @@ body.changelog-open { overflow: hidden; }
 .Changelogmd-main-content { padding: 8px 18px 28px; line-height: 1.55; }
 .Changelogmd-main-content h3, .Changelogmd-main-content h4 { margin: 20px 0 8px; }
 .Changelogmd-main-content p, .Changelogmd-main-content li { line-height: 1.55; }
-.Changelogmd-main-content li { margin-left: 22px; }
+.Changelogmd-main-content ul { margin: 0 0 6px; padding: 0; }
+.Changelogmd-main-content li { margin-left: 22px; margin-bottom: 4px; }
+.Changelogmd-main-content code { padding: 1px 6px; border-radius: 6px; background: rgb(255 255 255 / 0.1); font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .88em; }
 .Changelogmd-main-content p:first-child { margin-top: 0; }
 
 @media (max-width: 600px) {

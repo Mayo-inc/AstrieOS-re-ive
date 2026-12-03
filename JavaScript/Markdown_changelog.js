@@ -121,15 +121,39 @@ const Changelog = {
         this._renderReleaseInfo(entry);
         if (!content) return;
         content.replaceChildren();
+        let liste = null;   // aufeinanderfolgende Punkte landen in einer echten <ul>
         entry.markdown.split(/\r?\n/).forEach(line => {
             const trimmed = line.trim();
             if (!trimmed || /^<!--/.test(trimmed)) return;
             const heading = trimmed.match(/^(#{1,3})\s+(.+)$/);
             const list = trimmed.match(/^[-*]\s+(.+)$/);
             const element = document.createElement(heading ? `h${heading[1].length + 2}` : list ? 'li' : 'p');
-            element.textContent = heading?.[2] || list?.[1] || trimmed;
-            content.append(element);
+            this._inline(element, heading?.[2] || list?.[1] || trimmed);
+            if (list) {
+                if (!liste) { liste = document.createElement('ul'); content.append(liste); }
+                liste.append(element);
+            } else {
+                liste = null;
+                content.append(element);
+            }
         });
+    },
+
+    /** **fett** und `code` – als echte Elemente, nie als HTML (der Text bleibt Text). */
+    _inline(ziel, text) {
+        const muster = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+        let letzte = 0;
+        let treffer;
+        while ((treffer = muster.exec(text))) {
+            if (treffer.index > letzte) ziel.append(text.slice(letzte, treffer.index));
+            const roh = treffer[0];
+            const fett = roh.startsWith('**');
+            const element = document.createElement(fett ? 'strong' : 'code');
+            element.textContent = fett ? roh.slice(2, -2) : roh.slice(1, -1);
+            ziel.append(element);
+            letzte = treffer.index + roh.length;
+        }
+        if (letzte < text.length) ziel.append(text.slice(letzte));
     },
 
     async _renderReleaseInfo(entry) {
