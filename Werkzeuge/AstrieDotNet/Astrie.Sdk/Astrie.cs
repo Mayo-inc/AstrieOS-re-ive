@@ -226,6 +226,20 @@ public static class Astrie
         public static async Task<string> Lesen(string id) => (await Rufen("dateien.lesen", id)).Text() ?? "";
     }
 
+    /// <summary>
+    /// Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod. Beispiel:
+    /// <c>Widget.Zeigen(new { titel = "Zähler", zahl = 42, einheit = "Besuche", fortschritt = 0.4,
+    /// zeilen = new[] { new { text = "Heute", wert = "3" } }, knoepfe = new[] { new { id = "reset", text = "Zurücksetzen" } } })</c>.
+    /// Klicks auf Knöpfe: <c>Astrie.On("widget.knopf", daten => …)</c> mit daten["knopf"].
+    /// </summary>
+    public static class Widget
+    {
+        public static Task Zeigen(object inhalt, string schluessel = "haupt") => Rufen("widget.zeigen", inhalt, schluessel);
+
+        /// <summary>Ohne Schlüssel: alle Widgets dieser Mod entfernen.</summary>
+        public static Task Entfernen(string? schluessel = null) => Rufen("widget.entfernen", schluessel);
+    }
+
     // ------------------------------------------------------------------ Hilfen
 
     internal static async Task<Wert> Rufen(string methode, params object?[] args)

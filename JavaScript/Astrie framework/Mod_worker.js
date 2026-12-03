@@ -159,6 +159,11 @@
         }),
         system: Object.freeze({
             info: () => aufruf('system.info')
+        }),
+        // Erlaubnis „widget“: Karte auf dem lebendigen Desktop (Orbit). Klicks: astrie.on('widget.knopf', …)
+        widget: Object.freeze({
+            zeigen: (inhalt, schluessel) => aufruf('widget.zeigen', inhalt, schluessel),
+            entfernen: schluessel => aufruf('widget.entfernen', schluessel)
         })
     });
 
@@ -459,6 +464,10 @@ astrie = {
     lesen = function(id) return ruf('dateien.lesen', id) end,
   },
   system = { info = function() return ruf('system.info') end },
+  widget = {
+    zeigen = function(inhalt, schluessel) return ruf('widget.zeigen', inhalt, schluessel) end,
+    entfernen = function(schluessel) return ruf('widget.entfernen', schluessel) end,
+  },
 }
 print = astrie.log
 

@@ -253,6 +253,62 @@
     100% { transform: none; box-shadow: 0 0 0 14px transparent; }
 }
 
+/* Im Takt der Medaille (Benachrichtigungen._takt): wartet, bis der Ton spielt.
+ * --bn-takt gleicht einen verspäteten Start aus (negativ = schon gelaufen). */
+.Bn-toast > .Bn-karte.bn-takt .Bn-symbol { animation: Bn-glanz 1.2s ease both paused; }
+.Bn-toast > .Bn-karte.bn-takt-los .Bn-symbol {
+    animation: Bn-glanz 1.2s ease calc(.24s + var(--bn-takt, 0s)) both, Bn-schwellen 1.4s ease-in-out calc(1.63s + var(--bn-takt, 0s)) both;
+}
+
+.Bn-funke {
+    position: absolute;
+    left: 34px;
+    top: 34px;
+    width: 9px;
+    height: 9px;
+    margin: -4.5px 0 0 -4.5px;
+    background: var(--bn-typ);
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    opacity: 0;
+    pointer-events: none;
+}
+.bn-takt-los .Bn-funke { animation: Bn-funke .7s cubic-bezier(.2, .8, .3, 1) both; }
+.bn-takt-los .Bn-funke:nth-of-type(1) { --fx: -22px; --fy: -20px; animation-delay: calc(.72s + var(--bn-takt, 0s)); }
+.bn-takt-los .Bn-funke:nth-of-type(2) { --fx: 26px; --fy: -18px; animation-delay: calc(.83s + var(--bn-takt, 0s)); }
+.bn-takt-los .Bn-funke:nth-of-type(3) { --fx: 4px; --fy: 27px; animation-delay: calc(.92s + var(--bn-takt, 0s)); }
+
+@keyframes Bn-funke {
+    0% { opacity: 0; transform: translate(0, 0) scale(.2) rotate(0deg); }
+    30% { opacity: 1; transform: translate(calc(var(--fx) * .7), calc(var(--fy) * .7)) scale(1.25) rotate(45deg); }
+    100% { opacity: 0; transform: translate(var(--fx), var(--fy)) scale(.5) rotate(90deg); }
+}
+
+@keyframes Bn-schwellen {
+    0%, 100% { filter: none; }
+    50% { filter: brightness(1.2) drop-shadow(0 0 8px color-mix(in srgb, var(--bn-typ) 60%, transparent)); }
+}
+
+/* Der Balken wächst beim Anschwellen vom alten auf den neuen Stand. */
+.bn-takt .Bn-fortschritt-balken span { transform: scaleX(var(--bn-von, var(--bn-wert, 0))); transition: none; }
+.bn-takt-los .Bn-fortschritt-balken span { animation: Bn-fuellen 1s cubic-bezier(.3, 0, .2, 1) calc(1.63s + var(--bn-takt, 0s)) both; }
+.bn-takt-los .Bn-fortschritt-balken::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    transform: translateX(-100%);
+    animation: Bn-streifen 1.1s ease-in-out calc(1.75s + var(--bn-takt, 0s)) both;
+}
+
+@keyframes Bn-fuellen {
+    from { transform: scaleX(var(--bn-von, var(--bn-wert, 0))); }
+    to { transform: scaleX(var(--bn-wert, 0)); }
+}
+
+@keyframes Bn-streifen {
+    to { transform: translateX(100%); }
+}
+
 /* Restzeit: läuft ab, pausiert beim Draufzeigen, Fokussieren und Ziehen. */
 .Bn-ablauf {
     position: absolute;
@@ -639,6 +695,9 @@
     .Bn-toast, .Bn-eintrag { transition-duration: .01ms; }
     .Bn-fortschritt.is-unbestimmt .Bn-fortschritt-balken span { animation-duration: 3s; }
     .Bn-toast > .Bn-karte[data-typ="trophae"] .Bn-symbol { animation: none; }
+    .Bn-toast > .Bn-karte.bn-takt .Bn-symbol, .Bn-toast > .Bn-karte.bn-takt-los .Bn-symbol { animation: none; }
+    .bn-takt-los .Bn-funke, .bn-takt-los .Bn-fortschritt-balken::after { animation: none; display: none; }
+    .bn-takt-los .Bn-fortschritt-balken span { animation-duration: .01ms; }
     .Bn-equalizer i { animation: none; transform: scaleY(.6); }
     [data-bn-glocke].is-puls img, [data-bn-glocke].is-puls .Bn-glocke-zahl { animation: none; }
 }

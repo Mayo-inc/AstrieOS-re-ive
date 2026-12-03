@@ -28,7 +28,8 @@ const AstrieMods = {
         hintergrund: { name: 'Hintergrund ändern', schalter: 'Modding-wallpaper' },
         audio: { name: 'Töne abspielen', schalter: 'Modding-audio' },
         dateien: { name: 'Deine Dateien lesen', schalter: 'Modding-folder' },
-        untertitel: { name: 'Untertitel anzeigen', schalter: 'Modding-subtitle' }
+        untertitel: { name: 'Untertitel anzeigen', schalter: 'Modding-subtitle' },
+        widget: { name: 'Widgets auf dem Desktop', schalter: 'Modding-widget' }
     },
 
     // AstrieOS-Ereignis → Name für Mods (+ welche Felder weitergegeben werden).
@@ -57,6 +58,8 @@ const AstrieMods = {
     MAX_ABSTUERZE: 3,
 
     mods: new Map(),        // id → Eintrag (siehe _eintrag)
+    widgets: new Map(),     // Mod-ID → Map(Schlüssel → geprüfte Widget-Daten), angezeigt vom lebendigen Desktop (Orbit)
+    MAX_WIDGETS: 3,         // pro Mod
     _db: null,
     _bereit: null,
     _pingTimer: null,
@@ -438,6 +441,7 @@ const AstrieMods = {
     },
 
     _beenden(eintrag) {
+        if (this.widgets.delete(eintrag.id)) this._widgetsGeaendert();
         eintrag.worker?.terminate();
         eintrag.worker = null;
         eintrag.beimStopp = null;
@@ -706,8 +710,9 @@ const AstrieMods = {
             async run() {
                 const dm = await this._dateimanager();
                 const konto = dm.accountId();
-                return (await dm.allEntries())
-                    .filter(e => e.accountId === konto && !e.trashedAt)
+                const eigene = (await dm.allEntries()).filter(e => e.accountId === konto);
+                return eigene
+                    .filter(e => !e.trashedAt && !this._privat(e, eigene))
                     .map(e => ({ id: e.id, name: e.name, ordner: e.parentId, art: e.kind === 'folder' ? 'ordner' : 'datei', typ: e.mime || null, groesse: e.size || 0 }));
             }
         },
@@ -716,12 +721,39 @@ const AstrieMods = {
             limit: [20, 10000],
             async run(eintrag, id) {
                 const dm = await this._dateimanager();
-                const datei = (await dm.allEntries()).find(e => e.id === id && e.accountId === dm.accountId() && !e.trashedAt);
+                const eigene = (await dm.allEntries()).filter(e => e.accountId === dm.accountId());
+                const datei = eigene.find(e => e.id === id && !e.trashedAt && !this._privat(e, eigene));
                 if (!datei || datei.kind !== 'file' || !datei.blob) throw new Error('Datei nicht gefunden.');
                 const istText = /^text\/|json|xml|javascript/.test(datei.mime || '') || this._istText(datei.name) || /\.osu$/i.test(datei.name);
                 if (!istText) throw new Error('Nur Textdateien können gelesen werden.');
                 if (datei.size > 1024 * 1024) throw new Error('Datei ist größer als 1 MB.');
                 return datei.blob.text();
+            }
+        },
+        'widget.zeigen': {
+            erlaubnis: 'widget',
+            limit: [20, 10000],
+            run(eintrag, inhalt, schluessel) {
+                const key = this._text(schluessel, 24) || 'haupt';
+                const eigene = this.widgets.get(eintrag.id) || new Map();
+                if (!eigene.has(key) && eigene.size >= this.MAX_WIDGETS) throw new Error(`Höchstens ${this.MAX_WIDGETS} Widgets pro Mod.`);
+                eigene.set(key, this._widgetDaten(eintrag, inhalt));
+                this.widgets.set(eintrag.id, eigene);
+                this._widgetsGeaendert();
+                // Sichtbar sind Widgets auf dem lebendigen Desktop von Orbit
+                return { orbit: Boolean(window.Orbit?.aktiv) };
+            }
+        },
+        'widget.entfernen': {
+            run(eintrag, schluessel) {
+                const eigene = this.widgets.get(eintrag.id);
+                if (!eigene) return;
+                if (schluessel == null) this.widgets.delete(eintrag.id);
+                else {
+                    eigene.delete(this._text(schluessel, 24));
+                    if (!eigene.size) this.widgets.delete(eintrag.id);
+                }
+                this._widgetsGeaendert();
             }
         },
         'system.info': {
@@ -735,6 +767,54 @@ const AstrieMods = {
                 };
             }
         }
+    },
+
+    /** 🔐 Privat im Dateimanager (auch über einen privaten Ordner) – sehen Mods nie. */
+    _privat(eintrag, alle) {
+        const nachId = new Map(alle.map(e => [e.id, e]));
+        for (let x = eintrag, n = 0; x && n < 64; x = nachId.get(x.parentId), n++) if (x.privat) return true;
+        return false;
+    },
+
+    /** Widget-Inhalt prüfen: nur Text, Zahlen, Farben und Bilder aus dem eigenen Paket – nie HTML. */
+    _widgetDaten(eintrag, roh) {
+        if (!roh || typeof roh !== 'object') throw new Error('astrie.widget.zeigen({ titel, zahl, zeilen, … }) erwartet ein Objekt.');
+        const farbe = this._text(roh.farbe, 40);
+        const fortschritt = Number(roh.fortschritt);
+        return {
+            titel: this._text(roh.titel, 40) || eintrag.paket.manifest.name,
+            untertitel: this._text(roh.untertitel, 80),
+            zahl: roh.zahl == null || roh.zahl === '' ? null : this._text(typeof roh.zahl === 'number' ? roh.zahl.toLocaleString('de-DE') : roh.zahl, 16),
+            einheit: this._text(roh.einheit, 20),
+            zeilen: (Array.isArray(roh.zeilen) ? roh.zeilen : []).slice(0, 5).map(z => (z && typeof z === 'object'
+                ? { text: this._text(z.text, 60), wert: this._text(z.wert == null ? '' : z.wert, 24) }
+                : { text: this._text(z, 60), wert: '' })).filter(z => z.text || z.wert),
+            fortschritt: roh.fortschritt == null || !Number.isFinite(fortschritt) ? null : Math.max(0, Math.min(1, fortschritt)),
+            farbe: farbe && CSS.supports('color', farbe) && !/url\(|var\(/i.test(farbe) ? farbe : null,
+            bild: roh.bild ? this._dateiUrl(eintrag, this._text(roh.bild, 200), 'image/') : null,
+            knoepfe: (Array.isArray(roh.knoepfe) ? roh.knoepfe : []).slice(0, 3).map(k => ({ id: this._text(k?.id, 24), text: this._text(k?.text, 24) })).filter(k => k.id && k.text),
+            mod: eintrag.paket.manifest.name,
+            zeit: Date.now()
+        };
+    },
+
+    /** Alle Widgets für die Anzeige: [{ modId, schluessel, ...daten }] */
+    alleWidgets() {
+        const liste = [];
+        this.widgets.forEach((eigene, modId) => eigene.forEach((daten, schluessel) => liste.push({ modId, schluessel, ...daten })));
+        return liste;
+    },
+
+    _widgetsGeaendert() {
+        window.dispatchEvent(new CustomEvent('astrie-mod-widgets'));
+    },
+
+    /** Klick auf einen Widget-Knopf → Ereignis „widget.knopf“ an genau diese Mod. */
+    widgetKnopf(modId, schluessel, knopf) {
+        const eintrag = this.mods.get(modId);
+        if (!eintrag?.worker || !eintrag.abos.has('widget.knopf')) return false;
+        eintrag.worker.postMessage({ typ: 'ereignis', name: 'widget.knopf', daten: { widget: String(schluessel), knopf: String(knopf) } });
+        return true;
     },
 
     _text(wert, max) {

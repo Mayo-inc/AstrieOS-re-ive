@@ -65,8 +65,9 @@ ausgeschaltet werden.
 | `jumpscare` | Jumpscare | `astrie.effekt.jumpscare` |
 | `hintergrund` | Hintergrund erlaubnis | `astrie.hintergrund.setzen` |
 | `audio` | Audio erlaubnis | `astrie.audio.abspielen` |
-| `dateien` | Datein erlaubnis | `astrie.dateien.*` (nur lesen) |
+| `dateien` | Datein erlaubnis | `astrie.dateien.*` (nur lesen, ohne 🔐 private Dateien) |
 | `untertitel` | Untertitel erlaubnis | `astrie.untertitel.zeigen` |
+| `widget` | Widget erlaubnis | `astrie.widget.*` – Karten auf dem lebendigen Desktop (Orbit) |
 
 ## API (`astrie`)
 
@@ -102,7 +103,34 @@ await astrie.untertitel.zeigen('Text', 3000, 'Astrie');      // Sprecher optiona
 await astrie.dateien.liste();                                // → [{ id, name, ordner, art, typ, groesse }] (dateien)
 await astrie.dateien.lesen(id);                              // Textdateien bis 1 MB (dateien)
 await astrie.system.info();                                  // { astrieVersion, apiVersion, sprache, renderModus, erlaubnisse }
+await astrie.widget.zeigen({ titel: 'Zähler', zahl: 42 });   // Karte auf dem Desktop, max. 3 pro Mod (widget)
+await astrie.widget.entfernen();                             // alle Widgets dieser Mod (oder einen Schlüssel)
+astrie.on('widget.knopf', ({ widget, knopf }) => {});        // Klick auf einen Knopf im eigenen Widget
 ```
+
+## Widgets
+
+Mit der Erlaubnis `widget` legt eine Mod bis zu **drei Karten** auf den lebendigen Desktop von Orbit
+(sichtbar, wenn kein Fenster offen ist). Ein Widget ist nur **Inhalt** – AstrieOS zeichnet es im eigenen
+Stil, HTML oder CSS der Mod gibt es nicht. Ruf `zeigen` einfach erneut auf, um es zu aktualisieren
+(max. 20× pro 10 s). Wird die Mod ausgeschaltet oder stürzt ab, verschwinden ihre Widgets.
+
+```js
+await astrie.widget.zeigen({
+    titel: 'Besucher-Zähler',            // bis 40 Zeichen (sonst der Mod-Name)
+    zahl: 42, einheit: 'Besuche',        // große Zahl – steht auch in der Mods-Liste neben dem Namen
+    untertitel: 'Noch 8 bis 50',         // bis 80 Zeichen
+    zeilen: [{ text: 'Heute', wert: '3' }], // bis 5 Zeilen
+    fortschritt: 0.4,                    // 0–1, Balken
+    farbe: '#8fe3a8',                    // Akzentfarbe (CSS-Farbe)
+    bild: 'icon.png',                    // kleines Bild aus dem eigenen Paket
+    knoepfe: [{ id: 'reset', text: 'Zurücksetzen' }] // bis 3 → astrie.on('widget.knopf', …)
+}, 'haupt');                             // Schlüssel, falls die Mod mehrere Widgets hat
+```
+
+Gibt `{ orbit: true }` zurück, wenn Orbit gerade aktiv ist. Im klassischen Desktop bleibt das Widget gespeichert
+und erscheint, sobald Orbit läuft. Beispiel: `Res/Mods/besucher-zaehler` (auch als .zip).
+Java: `Astrie.Widget.zeigen(Map.of("titel", "…", "zahl", 42))`, C#: `Widget.Zeigen(new { titel = "…", zahl = 42 })`.
 
 ## Lua
 

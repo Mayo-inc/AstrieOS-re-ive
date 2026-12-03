@@ -98,17 +98,21 @@ const Benachrichtigungen = {
         }
 
         // Laufender Fortschritt bleibt stehen, bis er fertig ist.
-        const laeuft = eintrag.fortschritt !== null && eintrag.fortschritt !== 1;
+        // (Der Balken einer Erfolgs-Meldung ist ein Stand, kein laufender Vorgang.)
+        const laeuft = typ !== 'trophae' && eintrag.fortschritt !== null && eintrag.fortschritt !== 1;
         const dauer = Number.isFinite(optionen.dauer) ? Math.max(0, optionen.dauer) : laeuft ? 0 : this.STANDARD_DAUER;
         // Nicht stören: still in den Verlauf (die Glocke zählt mit), außer Fortschritt und Wichtiges.
-        const still = this.einstellungen().nichtStoeren && !optionen.wichtig && !laeuft && !this.toasts.has(eintrag.id);
+        // `toast: false`: nur in den Verlauf (z. B. wenn ein Erfolg schon im Vollbild gefeiert wird).
+        const still = optionen.toast === false || (this.einstellungen().nichtStoeren && !optionen.wichtig && !laeuft && !this.toasts.has(eintrag.id));
         if (still) {
             this._glockePuls();
         } else {
             this._toast(eintrag, { dauer, aktionen: optionen.aktionen, imVerlauf: optionen.verlauf !== false });
         }
 
-        if (optionen.ton !== false && !still) this._ton(typeof optionen.ton === 'string' ? optionen.ton : this.TYPEN[typ].ton);
+        const audio = optionen.ton !== false && !still ? this._ton(typeof optionen.ton === 'string' ? optionen.ton : this.TYPEN[typ].ton) : null;
+        // Erfolge: Die Meldung tanzt im Takt der Medaille.
+        if (typ === 'trophae' && !still) this._takt(eintrag.id, audio, optionen.fortschrittVon);
         document.dispatchEvent(new CustomEvent('astrie-benachrichtigung', { detail: { ...eintrag } }));
         return eintrag.id;
     },
@@ -198,7 +202,9 @@ const Benachrichtigungen = {
     SCHALTER: {
         jetztLaeuft: { id: 'Bn-schalter-musik', standard: true },
         zerbrechen: { id: 'Bn-schalter-zerbrechen', standard: false },
-        nichtStoeren: { id: 'Bn-schalter-stille', standard: false }
+        nichtStoeren: { id: 'Bn-schalter-stille', standard: false },
+        // Erfolge als Meldung (Standard) oder als Vollbild-Animation (JavaScript/Erfolg_animation.js)
+        erfolgVollbild: { id: 'Bn-schalter-erfolg', standard: false, texte: ['Meldung', 'Vollbild'] }
     },
 
     einstellungen() {
@@ -224,7 +230,7 @@ const Benachrichtigungen = {
         Object.entries(this.SCHALTER).forEach(([key, info]) => {
             const span = document.getElementById(info.id);
             if (!span) return;
-            span.textContent = werte[key] ? 'an' : 'aus';
+            span.textContent = info.texte ? info.texte[werte[key] ? 1 : 0] : werte[key] ? 'an' : 'aus';
             span.closest('.Placeholder-btn')?.setAttribute('aria-checked', String(werte[key]));
         });
     },
@@ -1193,7 +1199,41 @@ const Benachrichtigungen = {
         try {
             const audio = Sound.play(name);
             if (ausblenden) Sound.ausblenden?.(audio, ausblenden, 900);
+            return audio || null;
         } catch { /* Ton ist nur Beiwerk. */ }
+        return null;
+    },
+
+    /**
+     * Erfolgs-Meldung im Takt der osu!-Medaille (medal-get.mp3):
+     * 0,24 s Schlag → Pokal springt, 0,72 / 0,83 / 0,92 s → drei Funken, 1,63 s Anschwellen → Balken füllt sich.
+     * Die Uhr startet, wenn der Ton wirklich spielt (`playing`), späte Starts werden über currentTime ausgeglichen.
+     */
+    _takt(id, audio, von) {
+        const karte = this.toasts.get(id)?.karte;
+        if (!karte) return;
+        karte.classList.add('bn-takt');
+        const ziel = Number(karte.querySelector('.Bn-fortschritt')?.style.getPropertyValue('--bn-wert'));
+        if (Number.isFinite(von) && Number.isFinite(ziel)) karte.style.setProperty('--bn-von', String(Math.max(0, Math.min(ziel, von))));
+        const symbol = karte.querySelector('.Bn-symbol');
+        for (let i = 0; i < 3; i++) {
+            const funke = document.createElement('i');
+            funke.className = 'Bn-funke';
+            funke.setAttribute('aria-hidden', 'true');
+            karte.insertBefore(funke, symbol?.nextSibling || null);
+        }
+        let los = false;
+        const starten = () => {
+            if (los) return;
+            los = true;
+            const versatz = audio && !audio.paused ? Math.min(0.6, audio.currentTime || 0) : 0;
+            karte.style.setProperty('--bn-takt', `${-versatz}s`);
+            karte.classList.add('bn-takt-los');
+        };
+        if (audio && !audio.paused && audio.currentTime > 0) starten();
+        else audio?.addEventListener('playing', starten, { once: true });
+        // Ohne Ton (stumm, blockiert, lädt zu lange) läuft der Takt trotzdem.
+        window.setTimeout(starten, audio ? 650 : 0);
     }
 };
 

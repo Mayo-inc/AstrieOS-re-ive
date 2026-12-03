@@ -1,0 +1,11 @@
+{
+    "id": "astrie.besucher-zaehler",
+    "name": "Besucher-Zähler",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Beispiel-Mod für Widgets: zählt deine Besuche und zeigt sie als Karte auf dem lebendigen Desktop (Orbit).",
+    "sprache": "js",
+    "einstieg": "main.js",
+    "erlaubnisse": ["widget"],
+    "api": 1
+}

@@ -57,6 +57,7 @@
                     <div class="Placeholder-btn" title="Zeigt Titel und Cover, wenn ein neuer Song startet"><img class="Placeholder-icon" src="/Res/Bild/Icon/Topbar/music_note_2_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><p>„Jetzt läuft“-Meldung: <span id="Bn-schalter-musik">an</span></p></div>
                     <div class="Placeholder-btn" title="Hart geworfene Meldungen können am Rand in Scherben zerspringen"><img class="Placeholder-icon" src="/Res/Bild/Icon/Topbar/notifications_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><p>Zerbrechen beim harten Wurf: <span id="Bn-schalter-zerbrechen">aus</span></p></div>
                     <div class="Placeholder-btn" title="Meldungen landen still im Verlauf – ohne Einblenden und ohne Ton. Downloads mit Fortschritt und der Wecker kommen trotzdem durch."><img class="Placeholder-icon" src="/Res/Bild/Icon/Topbar/notifications_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><p>Nicht stören: <span id="Bn-schalter-stille">aus</span></p></div>
+                    <div class="Placeholder-btn" title="Meldung: die Erfolgs-Meldung im Takt des Medaillen-Sounds. Vollbild: eine große Animation – in Re-ive! schlicht mit schwebenden Formen, in Orbit ein neuer Stern mit Monden (ohne Blitzen). Bei „Nicht stören“ und „Bewegung reduzieren“ bleibt es bei der Meldung."><img class="Placeholder-icon" src="/Res/Bild/Icon/Topbar/trophy_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><p>Erfolge zeigen als: <span id="Bn-schalter-erfolg">Meldung</span></p></div>
                 </div>
                 <div class="Einstellungen-linie"></div>
                 <div id="Settings_display" class="Einstellungen-header"><img class="Einstellungen-icon-header" src="/Res/Bild/Icon/EInstellungen/monitor_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><h2>Display</h2></div>
@@ -70,6 +71,7 @@
                 </div>
                 <div class="Einstellungen-links">
                     <button class="Placeholder-btn" type="button" data-render-quality aria-pressed="true"><p>Grafikqualität: <span data-render-quality-label>Automatisch · Schön</span></p></button>
+                    <button class="Placeholder-btn" type="button" title="Ruhig: fast keine Bewegung. Normal: wie gewohnt. Verspielt: Extra-Animationen überall – Fenster federn, Listen purzeln herein, Symbole hüpfen, Widgets schweben."><p>Animationen: <span id="Animationen-stufe">Normal</span></p></button>
                 </div>
                 <div class="Einstellungen-links">
                     <button class="Placeholder-btn" type="button" data-fps-show aria-pressed="false"><p>Fps anzeigen: <span id="fps-counter-id">Aus</span></p></button>
@@ -116,6 +118,7 @@
                     <div class="Placeholder-btn" title="Orbit: neue Leiste mit Kern-Suche (Strg + Leertaste) – noch in Entwicklung"><img class="Placeholder-icon" src="/Res/Bild/Icon/Gretter/desktop_windows_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><p>Desktop-Manager: <span id="Orbit-schalter">Re-ive! (klassisch)</span></p></div>
                     <div class="Placeholder-btn" title="Orbit: Ohne offene Fenster spielt das Storyboard der laufenden Map als Hintergrund"><img class="Placeholder-icon" src="/Res/Bild/Icon/Topbar/music_note_2_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><p>Orbit: Lebendiger Desktop: <span id="Orbit-schalter-lebendig">an</span></p></div>
                     <div class="Placeholder-btn" title="Orbit: Uhr, Jetzt läuft, Erfolge und Mods auf dem leeren Desktop"><img class="Placeholder-icon" src="/Res/Bild/Icon/Topbar/alarm_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><p>Orbit: Desktop-Widgets: <span id="Orbit-schalter-widgets">an</span></p></div>
+                    <div class="Placeholder-btn" title="Orbit: Der Kern in der Leiste und im Gretter pulsiert im BPM der laufenden Beatmap (sonst im Bass), mit einem Ring aus Frequenz-Balken"><img class="Placeholder-icon" src="/Res/Bild/Icon/Topbar/music_note_2_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><p>Orbit: Kern im Takt der Musik: <span id="Orbit-schalter-takt">an</span></p></div>
                 </div>
                 <div class="Einstellungen-ui-platform-display">
                     <div class="Placeholder-f-btn"><p>auto</p></div>
@@ -305,6 +308,9 @@
                 <div class="Einstellungen-links">
                     <div class="Placeholder-btn"><p>Datein erlaubnis: <span id="Modding-folder">an</span></p></div>
                     <div class="Placeholder-btn"><p>Untertitel erlaubnis: <span id="Modding-subtitle">an</span></p></div>
+                </div>
+                <div class="Einstellungen-links">
+                    <div class="Placeholder-btn" title="Mods dürfen eigene Widgets auf den lebendigen Desktop (Orbit) legen"><p>Widget erlaubnis: <span id="Modding-widget">an</span></p></div>
                 </div>
                 <p>Mods</p>
                 <div class="Einstellungen-links">

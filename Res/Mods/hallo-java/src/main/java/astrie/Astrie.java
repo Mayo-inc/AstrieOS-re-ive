@@ -259,6 +259,34 @@ public final class Astrie {
         }
     }
 
+    /**
+     * Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod.
+     * Inhalt als Map: titel, zahl, einheit, untertitel, zeilen (Liste von Maps mit text/wert),
+     * fortschritt (0–1), farbe ("#8fe3a8"), bild (Bild aus dem Paket), knoepfe (Liste von Maps mit id/text).
+     * Klicks auf Knöpfe: {@code Astrie.on("widget.knopf", daten -> …)} mit daten.feld("knopf").
+     */
+    public static final class Widget {
+        private Widget() {
+        }
+
+        public static void zeigen(java.util.Map<String, ?> inhalt) {
+            zeigen(inhalt, "haupt");
+        }
+
+        public static void zeigen(java.util.Map<String, ?> inhalt, String schluessel) {
+            rufen("widget.zeigen", inhalt, schluessel);
+        }
+
+        /** Alle Widgets dieser Mod entfernen. */
+        public static void entfernen() {
+            rufen("widget.entfernen");
+        }
+
+        public static void entfernen(String schluessel) {
+            rufen("widget.entfernen", schluessel);
+        }
+    }
+
     /** { astrieVersion, apiVersion, sprache, renderModus, erlaubnisse } */
     public static Wert systemInfo() {
         return rufen("system.info");

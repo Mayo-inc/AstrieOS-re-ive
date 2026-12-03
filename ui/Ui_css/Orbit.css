@@ -605,7 +605,7 @@ body.orbit-lebendig .Orbit-dt-buehne { opacity: 1; }
 
 .Orbit-dt-spalte { position: absolute; top: 48px; display: flex; flex-direction: column; gap: 22px; width: min(420px, calc(50vw - 60px)); }
 .Orbit-dt-spalte.links { left: 56px; }
-.Orbit-dt-spalte.rechts { right: 56px; width: min(340px, calc(50vw - 60px)); }
+.Orbit-dt-spalte.rechts { right: 56px; bottom: 104px; width: min(340px, calc(50vw - 60px)); gap: 16px; overflow: hidden; }
 .Orbit-dt-uhr { text-shadow: 0 4px 30px rgb(0 0 0 / 0.55); }
 .Orbit-dt-uhr b { display: block; font-size: clamp(64px, 8vw, 112px); font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
 .Orbit-dt-uhr span { display: block; margin-top: 6px; font-size: clamp(16px, 1.6vw, 22px); color: rgb(255 255 255 / 0.82); }
@@ -658,6 +658,30 @@ body.orbit-lebendig .Orbit-dt-buehne { opacity: 1; }
 .Orbit-w-mod-zustand { flex: none; color: var(--orbit-leise); }
 .Orbit-w-mod.laeuft .Orbit-w-mod-zustand { color: #8fe3a8; }
 .Orbit-w-mod.fehler .Orbit-w-mod-zustand { color: #ff8a98; }
+.Orbit-w-mod .Orbit-w-mod-zustand.zahl { color: #fff; font-variant-numeric: tabular-nums; }
+
+/* Widgets von Mods (astrie.widget.zeigen) – nur Text, Zahlen, Balken, Knöpfe */
+.Orbit-w-modwidgets { display: flex; flex-direction: column; gap: 16px; }
+.Orbit-w-modw { --mw: var(--orbit-akzent); border-color: color-mix(in srgb, var(--mw) 35%, var(--orbit-rand)); }
+.Orbit-w-modw h5 { display: flex; align-items: center; gap: 8px; }
+.Orbit-w-modw h5 img { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; }
+.Orbit-w-modw h5 span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.Orbit-w-modw h5 em { padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--mw) 22%, transparent); color: var(--mw); font-style: normal; font-size: 10px; letter-spacing: .06em; }
+.Orbit-w-modw-zahl { display: flex; align-items: baseline; gap: 8px; }
+.Orbit-w-modw-zahl b { font-size: 38px; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 24px color-mix(in srgb, var(--mw) 45%, transparent); }
+.Orbit-w-modw-zahl span { font-size: 14px; color: var(--orbit-leise); }
+.Orbit-w-modw-unter { margin: 4px 0 0; font-size: 12.5px; color: var(--orbit-leise); }
+.Orbit-w-modw-zeile { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid rgb(255 255 255 / 0.07); font-size: 13px; }
+.Orbit-w-modw-zeile:first-of-type { margin-top: 8px; }
+.Orbit-w-modw-zeile span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: rgb(255 255 255 / 0.8); }
+.Orbit-w-modw-zeile b { flex: none; font-weight: 600; }
+.Orbit-w-modw-balken { height: 6px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 0.12); }
+.Orbit-w-modw-balken i { display: block; height: 100%; transform-origin: left; background: var(--mw); transition: transform .4s ease; }
+.Orbit-w-modw-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.Orbit-w-modw-knoepfe button { padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--mw) 45%, transparent); border-radius: 99px; background: color-mix(in srgb, var(--mw) 14%, transparent); color: #fff; font: inherit; font-size: 12px; cursor: pointer; }
+.Orbit-w-modw-knoepfe button:hover { background: color-mix(in srgb, var(--mw) 30%, transparent); }
+.Orbit-w-modw-knoepfe button:focus-visible { outline: 2px solid var(--mw); outline-offset: 2px; }
+.Orbit-w-modw-mehr { margin: 0; font-size: 12px; color: var(--orbit-leise); text-align: right; }
 .Orbit-w-mods-leer { padding: 6px 0; border: 0; background: none; color: var(--orbit-leise); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .Orbit-w-mods-leer:hover { color: #fff; text-decoration: underline; }
 
@@ -1306,4 +1330,20 @@ body.is-orbit:has(.On.Open) .Early-access { z-index: 4999999; }
 }
 @media (prefers-reduced-motion: reduce) {
     .On-fenster { transition: opacity .15s; transform: none; }
+}
+
+/* ------------------------------------------------------------------ Kern im Takt (JavaScript/Orbit_takt.js)
+ * --takt (0…1) kommt jedes Bild aus dem Beat der Map bzw. dem Bass. `scale` addiert sich zu transform (Hover bleibt). */
+.Orbit-kern.im-takt { scale: calc(1 + var(--takt, 0) * 0.09); transition: transform .2s cubic-bezier(.2, .9, .3, 1.4); }
+.Orbit-kern.im-takt::before { animation: none; scale: calc(0.78 + var(--takt, 0) * 0.4); }
+.Orbit-kern.im-takt.takt-kiai { box-shadow: 0 0 calc(22px + var(--takt, 0) * 26px) color-mix(in srgb, var(--orbit-akzent) 85%, transparent), inset 0 0 8px rgb(255 255 255 / 0.5); }
+.Og-kern.im-takt { scale: calc(1 + var(--takt, 0) * 0.06); }
+.Og-kern.im-takt.takt-kiai { scale: calc(1 + var(--takt, 0) * 0.09); }
+.Orbit-takt-ring {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    pointer-events: none;
+    z-index: -1;
 }

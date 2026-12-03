@@ -86,6 +86,17 @@
         <member name="M:AstrieOS.Astrie.Dateien.Lesen(System.String)">
             <summary>Textdateien bis 1 MB.</summary>
         </member>
+        <member name="T:AstrieOS.Astrie.Widget">
+            <summary>
+            Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod. Beispiel:
+            <c>Widget.Zeigen(new { titel = "Zähler", zahl = 42, einheit = "Besuche", fortschritt = 0.4,
+            zeilen = new[] { new { text = "Heute", wert = "3" } }, knoepfe = new[] { new { id = "reset", text = "Zurücksetzen" } } })</c>.
+            Klicks auf Knöpfe: <c>Astrie.On("widget.knopf", daten => …)</c> mit daten["knopf"].
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Widget.Entfernen(System.String)">
+            <summary>Ohne Schlüssel: alle Widgets dieser Mod entfernen.</summary>
+        </member>
         <member name="T:AstrieOS.AstrieFehler">
             <summary>AstrieOS hat einen Aufruf abgelehnt (fehlende Erlaubnis, Limit, ungültiger Wert …).</summary>
         </member>

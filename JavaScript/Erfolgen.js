@@ -521,7 +521,12 @@ const UserStatus = {
         if (window.Benachrichtigungen) {
             const gesamt = this.achievementDefinitions.length;
             const geschafft = this.achievementDefinitions.filter(item => this.data?.achievements?.[item.id]).length;
+            // Vollbild-Animation (Einstellung „Erfolge zeigen als“) – die Meldung landet dann nur still im Verlauf.
+            const vollbild = window.ErfolgAnimation?.moeglich?.()
+                && ErfolgAnimation.zeigen({ titel: achievement.title, text: achievement.description, kategorie: achievement.category, geschafft, gesamt });
             window.Benachrichtigungen.zeigen({
+                toast: !vollbild,
+                ton: !vollbild,
                 id: `erfolg-${id}-${Date.now().toString(36)}`,
                 typ: 'trophae',
                 titel: achievement.title,
@@ -529,6 +534,7 @@ const UserStatus = {
                 quelle: 'Erfolg freigeschaltet',
                 fortschritt: gesamt ? geschafft / gesamt : null,
                 fortschrittText: `${geschafft} von ${gesamt} Erfolgen`,
+                fortschrittVon: gesamt ? Math.max(0, geschafft - 1) / gesamt : null,
                 aktionen: typeof openwindow_trophy === 'function' ? [{ text: 'Erfolge ansehen', run: () => openwindow_trophy() }] : null,
                 dauer: 7000
             });

@@ -77,6 +77,7 @@
                 }, true));
                 status()?.subscribe?.(snapshot => this._dtErfolg(snapshot));
                 window.addEventListener('astrie-mods-changed', () => this.aktiv && this._dtMods());
+                window.addEventListener('astrie-mod-widgets', () => this.aktiv && this._dtModWidgets());
                 window.addEventListener('astrie-account-changed', () => this.aktiv && this._dtPruefen());
                 document.addEventListener('settings-template-ready', () => this._dtSchalterBinden());
                 document.addEventListener('visibilitychange', pruefen);
@@ -105,7 +106,7 @@
             this.dt.classList.toggle('lebendig', werte.lebendig);
             this._dtZeigen(leer && (werte.lebendig || werte.widgets));
             this._dtMusik();
-            this._dtMods();
+            this._dtModWidgets();   // zeichnet auch die Mods-Liste
             this._dtErfolg(status()?.snapshot?.());
         },
 
@@ -204,7 +205,8 @@
             const modsKopf = el('h5', '', 'Mods');
             this.dtModsListe = el('div', 'Orbit-w-mods-liste');
             mods.append(modsKopf, this.dtModsListe);
-            rechts.append(erfolg, mods);
+            this.dtModWidgets = el('div', 'Orbit-w-modwidgets');
+            rechts.append(erfolg, mods, this.dtModWidgets);
 
             this.dtKiai = el('div', 'Orbit-dt-kiai', '✦ KIAI TIME');
             this.dtKiai.setAttribute('aria-hidden', 'true');
@@ -400,9 +402,14 @@
                 return;
             }
             const TEXT = { laeuft: '● läuft', wartet: '○ wartet', fehler: '✕ Fehler', aus: 'aus' };
+            const widgets = window.AstrieMods?.alleWidgets?.() || [];
             liste.slice(0, 4).forEach(eintrag => {
                 const zeile = el('div', `Orbit-w-mod ${eintrag.zustand}`);
-                zeile.append(el('span', '', eintrag.paket?.manifest?.name || eintrag.id), el('span', 'Orbit-w-mod-zustand', TEXT[eintrag.zustand] || eintrag.zustand));
+                // Mit Widget: Name „(Widget)“ und – wenn da – die Zahl statt des Zustands (z. B. „42 Besuche“)
+                const widget = widgets.find(w => w.modId === eintrag.id);
+                const name = `${eintrag.paket?.manifest?.name || eintrag.id}${widget ? ' (Widget)' : ''}`;
+                const wert = widget?.zahl ? `${widget.zahl}${widget.einheit ? ` ${widget.einheit}` : ''}` : (TEXT[eintrag.zustand] || eintrag.zustand);
+                zeile.append(el('span', '', name), el('span', `Orbit-w-mod-zustand${widget?.zahl ? ' zahl' : ''}`, wert));
                 this.dtModsListe.append(zeile);
             });
             if (liste.length > 4) {
@@ -411,6 +418,65 @@
                 mehr.addEventListener('click', () => window.openModLoader?.());
                 this.dtModsListe.append(mehr);
             }
+        },
+
+        /** Widgets von Mods (astrie.widget.zeigen) als eigene Karten unter „Mods“. Nur Text – nie HTML der Mod. */
+        _dtModWidgets() {
+            if (!this.dtModWidgets) return;
+            const alle = window.AstrieMods?.alleWidgets?.() || [];
+            const sichtbar = alle.slice(0, 3);
+            this.dtModWidgets.replaceChildren(...sichtbar.map(w => {
+                const karte = el('section', 'Orbit-widget Orbit-w-modw');
+                if (w.farbe) karte.style.setProperty('--mw', w.farbe);
+                const kopf = el('h5');
+                if (w.bild) {
+                    const img = el('img');
+                    img.src = w.bild;
+                    img.alt = '';
+                    kopf.append(img);
+                }
+                kopf.append(el('span', '', w.titel), el('em', '', 'Mod'));
+                karte.append(kopf);
+                if (w.zahl) {
+                    const zahl = el('div', 'Orbit-w-modw-zahl');
+                    zahl.append(el('b', '', w.zahl));
+                    if (w.einheit) zahl.append(el('span', '', w.einheit));
+                    karte.append(zahl);
+                }
+                if (w.untertitel) karte.append(el('p', 'Orbit-w-modw-unter', w.untertitel));
+                w.zeilen.forEach(z => {
+                    const zeile = el('div', 'Orbit-w-modw-zeile');
+                    zeile.append(el('span', '', z.text), el('b', '', z.wert));
+                    karte.append(zeile);
+                });
+                if (w.fortschritt != null) {
+                    const balken = el('div', 'Orbit-w-modw-balken');
+                    const fuell = el('i');
+                    fuell.style.transform = `scaleX(${w.fortschritt})`;
+                    balken.append(fuell);
+                    karte.append(balken);
+                }
+                if (w.knoepfe.length) {
+                    const reihe = el('div', 'Orbit-w-modw-knoepfe');
+                    w.knoepfe.forEach(k => {
+                        const knopf = el('button', '', k.text);
+                        knopf.type = 'button';
+                        knopf.addEventListener('click', () => {
+                            const ok = window.AstrieMods?.widgetKnopf?.(w.modId, w.schluessel, k.id);
+                            if (typeof Sound !== 'undefined') Sound.play(ok ? 'default-select' : 'noclick-select');
+                        });
+                        reihe.append(knopf);
+                    });
+                    karte.append(reihe);
+                }
+                karte.setAttribute('aria-label', `Widget von ${w.mod}: ${w.titel}`);
+                return karte;
+            }));
+            if (alle.length > sichtbar.length) {
+                const mehr = el('p', 'Orbit-w-modw-mehr', `+ ${alle.length - sichtbar.length} weitere Widgets`);
+                this.dtModWidgets.append(mehr);
+            }
+            this._dtMods();
         },
 
         // ------------------------------------------------------------------ Einstellungen
