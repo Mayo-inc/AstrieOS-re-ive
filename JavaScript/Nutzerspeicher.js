@@ -1263,6 +1263,20 @@ const Nutzerspeicher = {
         if (updates.bannerUrl !== undefined) {
             konto.bannerUrl = updates.bannerUrl;
         }
+        // Orbit-Nutzercenter: Kontofarbe (#rrggbb), Desktop zum Start ('orbit' | 're-ive'), Passwort-Hinweis für den Gretter
+        if (updates.farbe !== undefined) {
+            if (/^#[0-9a-f]{6}$/i.test(updates.farbe || '')) konto.farbe = updates.farbe;
+            else delete konto.farbe;
+        }
+        if (updates.desktop !== undefined) {
+            if (updates.desktop === 'orbit' || updates.desktop === 're-ive') konto.desktop = updates.desktop;
+            else delete konto.desktop;
+        }
+        if (updates.passwortHinweis !== undefined) {
+            const hinweis = String(updates.passwortHinweis || '').trim().slice(0, 80);
+            if (hinweis) konto.passwortHinweis = hinweis;
+            else delete konto.passwortHinweis;
+        }
         
         if (!this._speichereKonten(konten)) return false;
         window.dispatchEvent(new CustomEvent('astrie-account-changed', { detail: { kontoId } }));

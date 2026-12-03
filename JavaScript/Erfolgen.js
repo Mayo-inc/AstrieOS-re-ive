@@ -233,6 +233,17 @@ const UserStatus = {
         document.addEventListener('play', event => {
             if (!event.target?.matches?.('[data-music-player]')) return;
             this.data.musicStarts += 1;
+            // Meistgehört: jeder Titel zählt einmal pro Start (nicht bei Pause → Weiter)
+            const player = window.Mediaplayer;
+            const track = player?.tracks?.[player.currentIndex];
+            if (track && track.id !== this._letzterTitel) {
+                this._letzterTitel = track.id;
+                const titel = `${track.title || 'Unbekannt'}${track.artist ? ` – ${track.artist}` : ''}`.slice(0, 120);
+                const liste = this.data.musikTitel || (this.data.musikTitel = {});
+                liste[titel] = (liste[titel] || 0) + 1;
+                const sortiert = Object.entries(liste).sort((a, b) => b[1] - a[1]);
+                if (sortiert.length > 40) this.data.musikTitel = Object.fromEntries(sortiert.slice(0, 30));
+            }
             this._updateAchievements();
             this._saveAndNotify();
         }, true);
@@ -282,7 +293,7 @@ const UserStatus = {
                 case 'yap': d.orbitYap += 1; break;
                 case 'sternbild-wurf': d.orbitUmzug += 1; break;
                 case 'fenster-korb': d.orbitKorb += 1; break;
-                case 'fenster-wurf': d.orbitFensterAbpraller = Math.max(d.orbitFensterAbpraller, Number(event.detail.abpraller) || 0); break;
+                case 'fenster-wurf': d.orbitFensterWuerfe += 1; d.orbitFensterAbpraller = Math.max(d.orbitFensterAbpraller, Number(event.detail.abpraller) || 0); break;
                 default: return;
             }
             if (this._updateAchievements()) this._saveAndNotify();
@@ -347,7 +358,8 @@ const UserStatus = {
             kiaiStarts: 0, kiaiCompleted: 0, kiaiStars: 0, kiaiBiggestFountain: 0, kiaiStyles: [],
             bnGeworfen: 0, bnVerlauf: 0, bnSchnellsterWurf: 0, bnUngelesenWeg: 0, bnMaxAbpraller: 0,
             bnMaxHaufen: 0, bnGefangen: 0, bnPutz: 0, bnZerbrochen: 0,
-            orbitAn: 0, orbitTour: 0, orbitKern: 0, orbitYap: 0, orbitUmzug: 0, orbitKorb: 0, orbitFensterAbpraller: 0,
+            orbitAn: 0, orbitTour: 0, orbitKern: 0, orbitYap: 0, orbitUmzug: 0, orbitKorb: 0, orbitFensterAbpraller: 0, orbitFensterWuerfe: 0,
+            aktivProTag: {}, musikTitel: {},
             activeMilliseconds: 0, afkMilliseconds: 0, longestSessionMilliseconds: 0,
             sessionStartActiveMilliseconds: 0, achievements: {}
         };
@@ -359,13 +371,18 @@ const UserStatus = {
         ['visits', 'clicks', 'errors', 'musicStarts', 'gamepadConnections', 'activeMilliseconds', 'afkMilliseconds', 'longestSessionMilliseconds',
             'kiaiStarts', 'kiaiCompleted', 'kiaiStars', 'kiaiBiggestFountain',
             'bnGeworfen', 'bnVerlauf', 'bnSchnellsterWurf', 'bnUngelesenWeg', 'bnMaxAbpraller',
-            'bnMaxHaufen', 'bnGefangen', 'bnPutz', 'bnZerbrochen', 'orbitAn', 'orbitTour', 'orbitKern', 'orbitYap', 'orbitUmzug', 'orbitKorb', 'orbitFensterAbpraller']
+            'bnMaxHaufen', 'bnGefangen', 'bnPutz', 'bnZerbrochen', 'orbitAn', 'orbitTour', 'orbitKern', 'orbitYap', 'orbitUmzug', 'orbitKorb', 'orbitFensterAbpraller', 'orbitFensterWuerfe']
             .forEach(key => {
                 const value = Number(data[key]);
                 data[key] = Number.isFinite(value) ? Math.max(0, value) : defaults[key];
             });
         data.kiaiStyles = Array.isArray(saved?.kiaiStyles) ? [...new Set(saved.kiaiStyles.filter(style => typeof style === 'string'))] : [];
         data.achievements = { ...defaults.achievements, ...(saved?.achievements || {}) };
+        // Für das Nutzercenter: aktive Zeit pro Tag (14 Tage) und wie oft welcher Titel lief
+        const zahlen = objekt => Object.fromEntries(Object.entries(objekt && typeof objekt === 'object' ? objekt : {})
+            .filter(([, wert]) => Number.isFinite(Number(wert)) && Number(wert) > 0).map(([key, wert]) => [String(key).slice(0, 120), Number(wert)]));
+        data.aktivProTag = zahlen(saved?.aktivProTag);
+        data.musikTitel = zahlen(saved?.musikTitel);
         data.sessionStartActiveMilliseconds = data.activeMilliseconds;
         return data;
     },
@@ -455,12 +472,25 @@ const UserStatus = {
         const elapsed = Math.max(0, Math.min(now - this.lastTick, 10_000));
         this.lastTick = now;
         if (!document.hidden) {
-            if (now - this.lastActivity < this.idleAfter) this.data.activeMilliseconds += elapsed;
+            if (now - this.lastActivity < this.idleAfter) {
+                this.data.activeMilliseconds += elapsed;
+                this._tagZaehlen(now, elapsed);
+            }
             else this.data.afkMilliseconds += elapsed;
         }
         this.data.longestSessionMilliseconds = Math.max(this.data.longestSessionMilliseconds, this._activeSession(now));
         this._updateAchievements();
         this._saveAndNotify();
+    },
+
+    /** Aktive Zeit des heutigen Tages; behält die letzten 14 Tage. */
+    _tagZaehlen(now, ms) {
+        const d = new Date(now);
+        const tag = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const proTag = this.data.aktivProTag || (this.data.aktivProTag = {});
+        proTag[tag] = (proTag[tag] || 0) + ms;
+        const tage = Object.keys(proTag).sort();
+        while (tage.length > 14) delete proTag[tage.shift()];
     },
 
     _activeSession(now) {
@@ -480,7 +510,7 @@ const UserStatus = {
 
     _unlock(id, condition, announce) {
         if (!condition || this.data.achievements[id]) return false;
-        this.data.achievements[id] = true;
+        this.data.achievements[id] = Date.now(); // Zeitpunkt (ältere Einträge sind nur `true`)
         if (announce) this._showAchievementNotification(id);
         return true;
     },
