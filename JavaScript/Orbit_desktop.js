@@ -170,8 +170,8 @@
             zeile.append(this.dtMusikZeit, knoepfe);
             text.append(this.dtMusikLabel, this.dtMusikTitel, this.dtMusikUnter, balken, zeile);
             musik.append(this.dtCover, text);
-            this.dtCover.addEventListener('click', () => window.openMusikplayerPanel?.());
-            this.dtCover.title = 'Mediaplayer öffnen';
+            this.dtCover.addEventListener('click', () => (this.buehneOeffnen ? this.buehneOeffnen() : window.openMusikplayerPanel?.()));
+            this.dtCover.title = 'Bühne öffnen';
             this.dtMusik = musik;
             links.append(uhr, musik);
 
@@ -242,7 +242,9 @@
                     this.dtKiai.classList.toggle('an', kiai);
                     this.dt.classList.toggle('kiai', kiai);
                 }
-                if (this.dtStoryboard && this.dtEinstellungen().lebendig) this.dtStoryboard.bild.zeichnen(t * 1000);
+                // In der Bühne zählt deren Storyboard-Schalter, sonst „Lebendiger Desktop“.
+                const zeichnen = this.buOffen ? this.buEbenen?.().storyboard !== false : this.dtEinstellungen().lebendig;
+                if (this.dtStoryboard && zeichnen) this.dtStoryboard.bild.zeichnen(t * 1000);
             }
             return true;
         },

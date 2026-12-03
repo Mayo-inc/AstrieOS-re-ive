@@ -8,6 +8,9 @@
  *                           prallt am Browserrand ab und wird aus dem Verlauf gelöscht
  * Tastatur auf einer Meldung: → Verlauf, ← / Entf wegwerfen.
  *
+ * Nicht stören (Einstellung): Meldungen landen still im Verlauf, ohne Toast und Ton. Ausnahmen:
+ * laufender Fortschritt (z. B. Downloads) und zeigen({ …, wichtig: true }) (z. B. der Wecker).
+ *
  * Fortschritt: zeigen({ …, fortschritt: 0 }) → Balken (0–1, oder 'unbestimmt'),
  *              aktualisieren(id, { fortschritt: 0.5, text }) und am Ende
  *              aktualisieren(id, { fertig: true, titel, text }) – dann läuft die Meldung ab. */
@@ -97,9 +100,15 @@ const Benachrichtigungen = {
         // Laufender Fortschritt bleibt stehen, bis er fertig ist.
         const laeuft = eintrag.fortschritt !== null && eintrag.fortschritt !== 1;
         const dauer = Number.isFinite(optionen.dauer) ? Math.max(0, optionen.dauer) : laeuft ? 0 : this.STANDARD_DAUER;
-        this._toast(eintrag, { dauer, aktionen: optionen.aktionen, imVerlauf: optionen.verlauf !== false });
+        // Nicht stören: still in den Verlauf (die Glocke zählt mit), außer Fortschritt und Wichtiges.
+        const still = this.einstellungen().nichtStoeren && !optionen.wichtig && !laeuft && !this.toasts.has(eintrag.id);
+        if (still) {
+            this._glockePuls();
+        } else {
+            this._toast(eintrag, { dauer, aktionen: optionen.aktionen, imVerlauf: optionen.verlauf !== false });
+        }
 
-        if (optionen.ton !== false) this._ton(typeof optionen.ton === 'string' ? optionen.ton : this.TYPEN[typ].ton);
+        if (optionen.ton !== false && !still) this._ton(typeof optionen.ton === 'string' ? optionen.ton : this.TYPEN[typ].ton);
         document.dispatchEvent(new CustomEvent('astrie-benachrichtigung', { detail: { ...eintrag } }));
         return eintrag.id;
     },
@@ -188,7 +197,8 @@ const Benachrichtigungen = {
     EINSTELLUNG: 'benachrichtigungen',
     SCHALTER: {
         jetztLaeuft: { id: 'Bn-schalter-musik', standard: true },
-        zerbrechen: { id: 'Bn-schalter-zerbrechen', standard: false }
+        zerbrechen: { id: 'Bn-schalter-zerbrechen', standard: false },
+        nichtStoeren: { id: 'Bn-schalter-stille', standard: false }
     },
 
     einstellungen() {
@@ -209,6 +219,8 @@ const Benachrichtigungen = {
     _einstellungenAnwenden() {
         const werte = this.einstellungen();
         if (window.Wurfphysik) Wurfphysik.zerbrechlich = werte.zerbrechen;
+        document.body?.classList.toggle('bn-nicht-stoeren', werte.nichtStoeren);
+        window.dispatchEvent(new CustomEvent('astrie-benachrichtigung-einstellung', { detail: { ...werte } }));
         Object.entries(this.SCHALTER).forEach(([key, info]) => {
             const span = document.getElementById(info.id);
             if (!span) return;

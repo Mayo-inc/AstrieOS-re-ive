@@ -22,15 +22,15 @@
         'Und Orbit ist noch frischer. Gerade erst geschlüpft, noch wackelig auf den Beinen, und hat heute zum ersten Mal „Leertaste“ gesagt.',
         'Was heißt das für dich? Dinge können sich ändern, verschwinden, plötzlich glitzern oder an Stellen kaputt sein, an die nicht mal wir gedacht haben.',
         'Wenn etwas komisch aussieht: Das ist kein Bug, das ist ein Feature. … Okay, nein. Wahrscheinlich ein Bug. ( ˘•ω•˘ )',
-        'Sternbilder, Tiling und der lebendige Desktop sind schon da! Die Mediaplayer-Bühne kommt noch. Versprochen. Ehrenwort. Pinky promise. ᕙ(  •̀ ᗜ •́  )ᕗ',
+        'Sternbilder, Tiling, der lebendige Desktop, die Bühne, ein Wecker und sogar Planeten im Gretter sind schon da! Fenster mit Schwung werfen kommt noch. Versprochen. Ehrenwort. Pinky promise. ᕙ(  •̀ ᗜ •́  )ᕗ',
         'Übrigens läuft das hier alles in deinem Browser. Ein ganzes kleines OS. Mit osu!-Beatmaps. Und Benachrichtigungen, die man werfen kann. Wer macht sowas? Wir. Wir machen sowas.',
         'Fun Fact: Der Kern heißt Kern, weil „Leuchtkugel“ zu sehr nach Silvester klang und „Suchknopf“ einfach traurig ist.',
         'Noch ein Fun Fact: Diese Zeilen hat niemand bestellt. Du klickst trotzdem weiter. Respekt.',
         'Du liest das immer noch? Wow. Die meisten haben spätestens bei „Pinky promise“ aufgehört. (⊙_⊙)',
         'Okay, letzte Zeile, ganz ehrlich: Danke fürs Ausprobieren! Ideen oder Bugs? Ab damit ins Repo. ദ്ദി(•̀ ᗜ <)'
     ];
-    const LAEUFT = ['Orbit-Leiste', 'Kern-Suche', 'Sternbilder (Arbeitsflächen)', 'Fenster anordnen (Tiling)', 'Lebendiger Desktop', 'Einführungstour'];
-    const KOMMT = ['Mediaplayer-Bühne', 'Fenster mit Schwung werfen', 'Gretter mit Planeten', 'Eigene Widgets von Mods'];
+    const LAEUFT = ['Orbit-Leiste & Kern', 'Sternbilder & Tiling', 'Lebendiger Desktop', 'Mediaplayer-Bühne', 'Gretter mit Planeten', 'Schnell-Panel & Wecker', 'Einführungstour'];
+    const KOMMT = ['Fenster mit Schwung werfen', 'Eigene Widgets von Mods', 'Deine Ideen! (ദ്ദി˙ᗜ˙)'];
 
     Object.assign(Orbit, {
         indev: null,
@@ -217,7 +217,7 @@
                     punkte: [
                         ['rechts', 'Nach rechts schieben: ab in den Verlauf, für später.'],
                         ['links', 'Nach links ziehen: losreißen, fallen lassen oder quer durchs Bild werfen.'],
-                        ['glocke', 'Die Glocke zeigt, wie viele noch ungelesen sind.']
+                        ['glocke', 'Die Glocke zeigt, wie viele noch ungelesen sind. Oben im Panel: Kacheln, Lautstärke und Wecker.']
                     ]
                 },
                 {
