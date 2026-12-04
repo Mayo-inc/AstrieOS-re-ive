@@ -36,6 +36,7 @@ const AstrieRender = {
     VERLUST_GRENZE: [3, 30000],    // so viele Kontextverluste in so vielen ms → GPU für diese Sitzung aus
     _supported: null,
     _ebenen: new Set(),            // alle lebenden GPU-Ebenen
+    _szenen3d: new Set(),          // 3D-Szenen (Szene3d.js): je ein eigener Kontext von Three.js
     _gpu: null,                    // der gemeinsame Kontext: { canvas (OffscreenCanvas), gl, verloren, gezaehlt }
     UEBERGABE_MAX_MS: 1.5,         // Median der Bildübergabe; darüber ist „je Canvas“ schneller
     UEBERGABE_PROBEN: 30,
@@ -82,6 +83,7 @@ const AstrieRender = {
             gemeinsamAus: this._gemeinsamAus,
             ebenen: this._ebenen.size,
             kontexte: gemeinsam ? (this._gpu && !this._gpu.verloren && !this._gpu.gl.isContextLost() ? 1 : 0) : this._ebenen.size,
+            szenen3d: this._szenen3d.size,
             max: gemeinsam ? 1 : this.MAX_KONTEXTE,
             verluste: this._verlusteGesamt,
             grund: this._ohneGpuGrund
@@ -105,7 +107,7 @@ const AstrieRender = {
     _ebeneAnlegen(Klasse, canvas) {
         this._aufraeumen();
         const gemeinsam = this._gemeinsamMoeglich();
-        if (!gemeinsam && this._ebenen.size >= this.MAX_KONTEXTE) return { layer: null, grund: 'budget' };
+        if (!gemeinsam && this._ebenen.size + this._szenen3d.size >= this.MAX_KONTEXTE) return { layer: null, grund: 'budget' };
         let ziel;
         if (gemeinsam) {
             const gpu = this._gemeinsamerKontext();

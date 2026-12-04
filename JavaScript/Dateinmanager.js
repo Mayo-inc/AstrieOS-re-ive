@@ -25,6 +25,7 @@ const Dateinmanager = {
         image: '/Res/Bild/Icon/Window/file_image.svg',
         pdf: '/Res/Bild/Icon/Window/file_pdf.svg',
         osu: '/Res/Bild/Icon/Window/file_osu.svg',
+        model: '/Res/Bild/Icon/Window/file_model.svg',
         generic: '/Res/Bild/Icon/Window/file_generic.svg',
         player: '/Res/Bild/Icon/Topbar/music_note_2_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg'
     },
@@ -264,6 +265,7 @@ const Dateinmanager = {
         if (mime.startsWith('video/') || /^(mp4|webm|mov|m4v|ogv|avi|mkv)$/.test(extension)) return 'video';
         if (mime.startsWith('image/') || /^(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/.test(extension)) return 'image';
         if (extension === 'pdf' || mime === 'application/pdf') return 'pdf';
+        if (/^(glb|gltf|obj|stl)$/.test(extension) || mime.startsWith('model/')) return 'model';
         if (/^(txt|md|markdown|csv|log|ini|xml|ya?ml)$/.test(extension)) return 'text';
         if (/^(js|mjs|cjs|ts|tsx|jsx|html?|css|json|py|java|c|cc|cpp|h|hpp|sh|sql|php|rs|go|vue|svelte)$/.test(extension)) return 'code';
         return 'generic';
@@ -387,6 +389,23 @@ const Dateinmanager = {
                 viewer.textContent = type === 'osu'
                     ? `Die Beatmap konnte nicht geöffnet werden. ${error.message || ''}`
                     : 'Der Player konnte nicht geladen werden. Du kannst die Datei herunterladen.';
+            }
+            return;
+        }
+
+        if (type === 'model') {
+            try {
+                if (!window.ModellViewer) await window.AstrieRuntime.loadScript('/JavaScript/Modell_viewer.js');
+                if (!window.WindowManager?.windows?.[windowId]) return; // währenddessen geschlossen
+                await window.ModellViewer.create({
+                    entry, viewer, windowId,
+                    geschwister: this.siblingFiles(entry),
+                    onClose: callback => this.onWindowClosed(windowId, callback),
+                    onDownload: () => this.download(entry)
+                });
+            } catch (error) {
+                console.error('[Dateinmanager] 3D-Viewer konnte nicht geladen werden:', error);
+                viewer.textContent = 'Der 3D-Viewer konnte nicht geladen werden. Du kannst die Datei herunterladen.';
             }
             return;
         }

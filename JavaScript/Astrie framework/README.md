@@ -22,6 +22,7 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 |---|---|
 | `../Render_kern.js` | Ein gemeinsamer Frame-Takt für alle Animationen (Lesen → Aufgaben → Schreiben). Schläft, wenn nichts zu tun ist. |
 | `Main_render.js` | GPU-Ebene (WebGL2): Kiai-Sterne mit Instancing in einem Draw-Call, Blitz und Randglühen als Shader, Visualizer-Balken, osu!-Gameplay (Kreise, Slider, Skins als Textur-Atlas). Einstellung **Display → Web-Render**. Ohne WebGL2 fällt alles still auf „Normale“ zurück. Verwaltet die WebGL-Kontexte (siehe unten). |
+| `Szene3d.js` | **3D-Ebene**: `AstrieSzene3d.erstellen(canvas)` → Szene mit Kamera, Licht und Modell-Laden (.glb, .gltf, .obj + .mtl, .stl). Das eigentliche 3D macht Three.js, das erst beim ersten Bedarf lädt (`Res/Lib/three/`, gebaut mit `Werkzeuge/Three/bauen.sh`). Benutzt vom 3D-Viewer im Dateimanager (`../Modell_viewer.js`). |
 | `Messung.js` | Ladezeit (Navigation- und Paint-Timing, Marke `astrie-bereit`), Ziele (FPS, Ruckler, JS-Zeit pro Frame) und Render-Vergleich „Normale“ gegen „Astrie framework“. Zu sehen im **Debug-Menü → Leistung**. |
 | `Mod_kern.js` | Der Mod-Host im Hauptfenster: installieren (auch Modpacks), Warteschlange beim Start, Abhängigkeiten, Erlaubnisse, Grenzen, Watchdog und die ganze `astrie.*`-API. |
 | `Mod_worker.js` | Hier läuft genau **eine** Mod, in einem eigenen Web Worker. Sperrt Netzwerk und Speicher und enthält die Laufzeiten (JS, Lua, Java/TeaVM, C#/.NET). |
@@ -92,8 +93,11 @@ Damit 20 Mods genauso sicher sind wie eine:
 - **Vollbild-Effekte** haben eine Pixeldichte nach Grafikqualität (`effektDpr`: Schön 2, Ausgewogen 1,5,
   Leistung 1). Ein 4K-Bildschirm mit doppelter Pixeldichte müsste sonst 8 Mio. Pixel pro Frame füllen.
 - Shader lesen Texturen **außerhalb** von Verzweigungen (Mipmaps sind in Verzweigungen undefiniert).
+- **3D-Szenen** haben je einen eigenen Kontext (Three.js braucht ihn für sich). Sie zeichnen nur, wenn sich
+  etwas bewegt (Kamera, Animation, Drehen), pausieren bei minimiertem Fenster, richten Pixeldichte,
+  Kantenglättung und Schatten nach der Grafikqualität und geben beim Schließen den Kontext sofort zurück.
 - Zustand ansehen: **Debug-Menü → Render-Kern → GPU (Astrie framework)**: gemeinsam oder je Canvas,
-  Ebenen, Verluste und Grund.
+  Ebenen, 3D-Szenen, Verluste und Grund.
 
 ## Mitmachen
 
@@ -117,7 +121,8 @@ python3 -m http.server 8080       # oder ein anderer statischer Server, gebaut w
 ### Wie der Code geschrieben ist
 
 - **Normales JavaScript**, keine Frameworks, kein Bundler. Jedes Modul ist ein Objekt auf `window`
-  (`window.AstrieMods`, `window.AstrieRender` …).
+  (`window.AstrieMods`, `window.AstrieRender` …). Einzige Ausnahme ist Three.js für die 3D-Ebene: fertig
+  gebündelt in `Res/Lib/three/`, damit niemand dafür npm braucht.
 - **Deutsche Namen** für Variablen, Funktionen und Kommentare (`installieren`, `erlaubnisse`, `_pumpe`).
   Kommentare erklären **warum**, nicht was.
 - **Fremde Texte nie als HTML.** Alles, was von Mods, Nutzern oder aus dem Netz kommt, geht über `textContent`,
@@ -184,9 +189,11 @@ In `Mod_worker.js` einen Eintrag in `LAUFZEITEN` mit `vorbereiten()` und `ausfue
   Zuerst messen.
 - **GPU-Zeit messen** mit `EXT_disjoint_timer_query_webgl2`, damit der Render-Test nicht nur JS-Zeit sieht.
 - **GPU-Ebene**: weitere Effekte auf WebGL2, später vielleicht WebGPU.
+- **3D**: Draco- und KTX2-komprimierte glTF-Modelle (brauchen Decoder als WebAssembly), FBX, eine
+  Vorschau als Vorschaubild im Dateimanager, und 3D für Mods (Three.js im Mod-Worker auf einem OffscreenCanvas).
 
 ### Lizenz
 
 AstrieOS re-ive und das Astrie framework stehen unter der **MIT-Lizenz** (siehe [`LICENSE`](../../LICENSE)).
 Wer einen Beitrag schickt, stellt ihn unter dieselbe Lizenz. Die mitgelieferten Laufzeiten behalten ihre
-eigenen Lizenzen (wasmoon: MIT, .NET: MIT, siehe `Res/Laufzeit/*/`).
+eigenen Lizenzen (wasmoon: MIT, .NET: MIT, siehe `Res/Laufzeit/*/`; Three.js: MIT, siehe `Res/Lib/three/`).

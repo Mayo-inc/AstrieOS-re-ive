@@ -1,0 +1,145 @@
+/* 3D-Viewer (JavaScript/Modell_viewer.js) im Datei-Vorschaufenster */
+.File-preview.File-preview-model { padding: 0; gap: 0; background: #07070b; }
+.File-preview-model .File-preview-viewer { display: block; overflow: hidden; border: 0; border-radius: 0; background: transparent; }
+.File-preview-model .File-preview-download { display: none; } /* sitzt in der Bedienleiste */
+
+.Mv {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 38%, #2b2346 0%, #14111f 58%, #09080e 100%);
+    color: #fff;
+    font-family: Google-sans, Arial, sans-serif;
+    user-select: none;
+}
+
+.Mv-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    cursor: grab;
+}
+.Mv-canvas:active { cursor: grabbing; }
+
+.Mv-lade {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px;
+    text-align: center;
+    color: #ffffffb0;
+    font-size: 0.95rem;
+}
+.Mv-lade.ist-fehler { color: #ffb4c4; }
+.Mv-lade[hidden], .Mv-info[hidden], .Mv-hinweis[hidden] { display: none; }
+.Mv-kreisel {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 3px solid #ffffff22;
+    border-top-color: #c9a0ff;
+    animation: Mv-drehen 0.9s linear infinite;
+}
+@keyframes Mv-drehen { to { rotate: 360deg; } }
+
+.Mv-info {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: calc(100% - 24px);
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: #0d0b16b8;
+    border: 1px solid #ffffff1c;
+    backdrop-filter: blur(10px);
+    font-size: 0.8rem;
+    pointer-events: none;
+}
+.Mv-info b { font-weight: 600; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Mv-info span { color: #ffffff9c; }
+
+.Mv-hinweis {
+    position: absolute;
+    left: 50%;
+    bottom: 64px;
+    translate: -50% 0;
+    padding: 6px 12px;
+    border-radius: 99px;
+    background: #00000066;
+    color: #ffffffb0;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+}
+.Mv-hinweis.ist-weg { opacity: 0; }
+
+.Mv-marke {
+    position: absolute;
+    right: 14px;
+    top: 14px;
+    color: #ffffff55;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    pointer-events: none;
+}
+
+.Mv-leiste {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 14px;
+    background: #0d0b16c4;
+    border: 1px solid #ffffff1c;
+    backdrop-filter: blur(10px);
+}
+.Mv-leiste[hidden] { display: none; }
+
+.Mv-knopf,
+.Mv-auswahl {
+    padding: 7px 12px;
+    border: 1px solid #ffffff1f;
+    border-radius: 10px;
+    background: #ffffff0f;
+    color: #fff;
+    font: inherit;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+.Mv-knopf:hover,
+.Mv-auswahl:hover { background: #ffffff1f; }
+.Mv-knopf[aria-pressed="true"] { background: #c9a0ff33; border-color: #c9a0ff88; color: #f0e2ff; }
+.Mv-knopf:focus-visible,
+.Mv-auswahl:focus-visible { outline: 2px solid #c9a0ff; outline-offset: 1px; }
+.Mv-auswahl { max-width: 180px; }
+.Mv-auswahl option { background: #1a1626; }
+.Mv-trenner { width: 1px; height: 22px; background: #ffffff22; margin: 0 2px; }
+.Mv-luecke { flex: 1; }
+
+.material-you-enabled .Mv-knopf[aria-pressed="true"] { background: color-mix(in srgb, var(--material-you-light, #c9a0ff) 22%, transparent); border-color: var(--material-you-light, #c9a0ff); }
+
+@container (max-width: 520px) {
+    .Mv-hinweis { display: none; }
+    .Mv-marke { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .Mv-kreisel { animation-duration: 2.4s; }
+}
