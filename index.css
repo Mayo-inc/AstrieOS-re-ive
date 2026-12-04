@@ -2302,6 +2302,42 @@ button.Placeholder-d-btn {
     pointer-events: none;
 }
 
+/* Blitz und Randglühen im 2D-Modus: feste Verläufe, nur die Deckkraft ändert sich (läuft im Compositor) */
+.Osu-kiai-licht {
+    position: fixed;
+    z-index: 21;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.Osu-kiai-licht > span {
+    position: absolute;
+    opacity: 0;
+    will-change: opacity;
+}
+
+.Osu-kiai-blitz {
+    inset: 0;
+    background: radial-gradient(circle calc(max(100vw, 100vh) * 0.9) at 50% 100%, var(--osu-flash-color, #fff), transparent);
+}
+
+.Osu-kiai-rand {
+    top: 0;
+    bottom: 0;
+    width: 18vw;
+}
+
+.Osu-kiai-rand.is-links {
+    left: 0;
+    background: linear-gradient(to right, var(--osu-flash-color, #fff), transparent);
+}
+
+.Osu-kiai-rand.is-rechts {
+    right: 0;
+    background: linear-gradient(to left, var(--osu-flash-color, #fff), transparent);
+}
+
 .Osu-kiai-cover-flash {
     position: absolute;
     z-index: 3;

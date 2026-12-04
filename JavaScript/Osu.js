@@ -652,6 +652,31 @@ const Osu = {
         if (!track?.beatmap) return;
         this.seek(track, now);
         this.preload(track);
+        this._vorwaermen(track.beatmap);
+    },
+
+    // Hat die Beatmap Kiai-Time: Zeichenebene, Größe und Sternbild schon jetzt vorbereiten,
+    // damit der erste Kiai-Frame nicht Canvas anlegen, Bild dekodieren und Textur hochladen muss.
+    _vorwaermen(beatmap) {
+        if (!(this.effect('starFountains') || this.effect('kiaiFlash'))) return;
+        if (!(this.timelineFor(beatmap) || []).some(point => point.kiai)) return;
+        const leerlauf = window.requestIdleCallback || (fn => window.setTimeout(fn, 200));
+        leerlauf(() => {
+            const canvas = this._ensureLayer();
+            const dpr = window.AstrieRender?.effektDpr?.() || window.devicePixelRatio || 1;
+            const width = Math.round(window.innerWidth * dpr);
+            const height = Math.round(window.innerHeight * dpr);
+            if (canvas.width !== width || canvas.height !== height) {
+                canvas.width = width;
+                canvas.height = height;
+                this.fx.schmutz = null;
+            }
+            const star = this.fx.star;
+            Promise.resolve(star?.decode?.()).catch(() => {}).then(() => {
+                if (star?.complete && star.naturalWidth && this.fx.gpu && !this.fx.gpu.lost) this.fx.gpu.setTexture(star);
+            });
+            this.fx.flashColor = this._flashColor();
+        }, { timeout: 1500 });
     },
 
     // Nach Seek: Ereignis-Index neu suchen, Kiai-Zustand still übernehmen (keine Fontäne beim Springen).
@@ -1138,6 +1163,8 @@ const Osu = {
         const wantGpu = Boolean(window.AstrieRender?.useGpu());
         if (this.fx.canvas?.isConnected && this.fx.wantGpu === wantGpu && !this.fx.gpu?.lost) return this.fx.canvas;
         this.fx.canvas?.remove();
+        this.fx.licht?.el.remove();
+        this.fx.licht = null;
         const canvas = document.createElement('canvas');
         canvas.className = 'Osu-kiai-layer';
         canvas.setAttribute('aria-hidden', 'true');
@@ -1146,11 +1173,65 @@ const Osu = {
         this.fx.wantGpu = wantGpu;
         this.fx.gpu = wantGpu ? AstrieRender.createSpriteLayer(canvas) : null;
         this.fx.context = this.fx.gpu ? null : canvas.getContext('2d');
+        this.fx.schmutz = null;
+        if (this.fx.context) this.fx.licht = this._lichtAnlegen(canvas);
         if (!this.fx.star) {
             this.fx.star = new Image();
             this.fx.star.src = this.ASSETS.star;
         }
         return canvas;
+    },
+
+    // 2D-Weg: Blitz und Randglühen sind CSS-Verläufe, deren Deckkraft pro Frame gesetzt wird.
+    // Das übernimmt der Compositor – ein Vollbild-Verlauf im 2D-Canvas kostete pro Frame 10–30 ms.
+    _lichtAnlegen(canvas) {
+        const el = document.createElement('div');
+        el.className = 'Osu-kiai-licht';
+        el.setAttribute('aria-hidden', 'true');
+        const teil = name => {
+            const span = document.createElement('span');
+            span.className = name;
+            el.append(span);
+            return span;
+        };
+        const licht = { el, blitz: teil('Osu-kiai-blitz'), left: teil('Osu-kiai-rand is-links'), right: teil('Osu-kiai-rand is-rechts'), werte: {}, farbe: '' };
+        canvas.before(el);
+        return licht;
+    },
+
+    _lichtSetzen(werte, farbe) {
+        const licht = this.fx.licht;
+        if (!licht) return;
+        if (licht.farbe !== farbe) {
+            licht.farbe = farbe;
+            licht.el.style.setProperty('--osu-flash-color', `rgb(${farbe})`);
+        }
+        for (const [teil, wert] of Object.entries(werte)) {
+            const text = wert > 0.002 ? wert.toFixed(3) : '0';
+            if (licht.werte[teil] === text) continue;
+            licht.werte[teil] = text;
+            licht[teil].style.opacity = text;
+        }
+    },
+
+    // Nur den Bereich löschen, in dem letztes Bild etwas stand (statt jedes Mal den ganzen Bildschirm).
+    _leeren2d(context) {
+        const s = this.fx.schmutz;
+        this.fx.schmutz = null;
+        if (!s) return;
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0);
+    },
+
+    _schmutzig(x, y, r) {
+        const s = this.fx.schmutz;
+        if (!s) this.fx.schmutz = { x0: x - r, y0: y - r, x1: x + r, y1: y + r };
+        else {
+            if (x - r < s.x0) s.x0 = x - r;
+            if (y - r < s.y0) s.y0 = y - r;
+            if (x + r > s.x1) s.x1 = x + r;
+            if (y + r > s.y1) s.y1 = y + r;
+        }
     },
 
     _startFx() {
@@ -1171,6 +1252,7 @@ const Osu = {
         if (canvas.width !== width || canvas.height !== height) {
             canvas.width = width;
             canvas.height = height;
+            fx.schmutz = null; // neue Größe = Canvas ist schon leer
         }
         const gravity = height * 1.25;
 
@@ -1207,7 +1289,7 @@ const Osu = {
         if (gpu) {
             gpu.begin(width, height);
             if (star) gpu.setTexture(star);
-        } else context.clearRect(0, 0, width, height);
+        } else this._leeren2d(context);
 
         // Blitzlicht (von unten Mitte) und „wand“-Randglühen: erst mit den aktuellen Werten zeichnen, dann abklingen lassen.
         const flash = fx.flash > 0.002 ? fx.flash : 0;
@@ -1216,23 +1298,7 @@ const Osu = {
         if (gpu) {
             gpu.glow(flash, edgeLeft, edgeRight, this._rgbUnit(fx.flashColor));
         } else {
-            if (flash) {
-                const glow = context.createRadialGradient(width / 2, height, 0, width / 2, height, Math.max(width, height) * 0.9);
-                glow.addColorStop(0, `rgba(${fx.flashColor}, ${flash})`);
-                glow.addColorStop(1, `rgba(${fx.flashColor}, 0)`);
-                context.fillStyle = glow;
-                context.fillRect(0, 0, width, height);
-            }
-            for (const [side, value] of [['left', edgeLeft], ['right', edgeRight]]) {
-                if (!value) continue;
-                const reach = width * 0.18;
-                const from = side === 'left' ? 0 : width;
-                const edge = context.createLinearGradient(from, 0, side === 'left' ? reach : width - reach, 0);
-                edge.addColorStop(0, `rgba(${fx.flashColor}, ${value})`);
-                edge.addColorStop(1, `rgba(${fx.flashColor}, 0)`);
-                context.fillStyle = edge;
-                context.fillRect(side === 'left' ? 0 : width - reach, 0, reach, height);
-            }
+            this._lichtSetzen({ blitz: flash, left: edgeLeft, right: edgeRight }, fx.flashColor);
             context.globalCompositeOperation = 'lighter';
         }
         fx.flash = flash ? flash * Math.exp(-delta * 9) : 0;
@@ -1271,6 +1337,8 @@ const Osu = {
             }
             if (particle.rocket) {
                 // Leuchtschweif hinter der Rakete.
+                context.setTransform(1, 0, 0, 1, 0, 0);
+                this._schmutzig(particle.x, particle.y, Math.hypot(particle.vx, particle.vy) * 0.07 + 4 * dpr);
                 context.globalAlpha = 0.55 * fade;
                 context.strokeStyle = `rgb(${fx.flashColor})`;
                 context.lineWidth = 2.5 * dpr;
@@ -1280,28 +1348,34 @@ const Osu = {
                 context.lineTo(particle.x, particle.y);
                 context.stroke();
             }
+            const px = particle.x + wobble;
+            const cos = Math.cos(particle.rotation);
+            const sin = Math.sin(particle.rotation);
+            const halb = particle.size / 2;
+            this._schmutzig(px, particle.y, halb * 1.42 + 2);
             context.globalAlpha = fade;
-            context.save();
-            context.translate(particle.x + wobble, particle.y);
-            context.rotate(particle.rotation);
-            if (star) context.drawImage(star, -particle.size / 2, -particle.size / 2, particle.size, particle.size);
+            context.setTransform(cos, sin, -sin, cos, px, particle.y);
+            if (star) context.drawImage(star, -halb, -halb, particle.size, particle.size);
             else {
                 context.fillStyle = '#fff2a8';
-                context.fillRect(-particle.size / 4, -particle.size / 4, particle.size / 2, particle.size / 2);
+                context.fillRect(-halb / 2, -halb / 2, halb, halb);
             }
-            context.restore();
             return particle.y < height + 60 * dpr;
         });
         if (born.length) fx.particles.push(...born);
         if (gpu) gpu.end(this._rgbUnit(fx.flashColor));
         else {
+            context.setTransform(1, 0, 0, 1, 0, 0);
             context.globalAlpha = 1;
             context.globalCompositeOperation = 'source-over';
         }
 
         if (fx.particles.length || fx.spawners.length || fx.flash > 0 || fx.edges.left > 0 || fx.edges.right > 0) return true;
         if (gpu) gpu.clear();
-        else context.clearRect(0, 0, width, height);
+        else {
+            this._leeren2d(context);
+            this._lichtSetzen({ blitz: 0, left: 0, right: 0 }, fx.flashColor);
+        }
         return false;
     },
 
