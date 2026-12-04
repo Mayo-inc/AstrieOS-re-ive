@@ -72,17 +72,28 @@ Damit 20 Mods genauso sicher sind wie eine:
 
 ## Rendern: worauf die GPU-Ebene achtet
 
-- **Kontext-Budget**: Jede Ebene (Visualizer-Canvas, Kiai-Sterne, osu!-Gameplay) ist ein eigener WebGL2-Kontext,
-  und Browser erlauben nur wenige (Chrome 16, danach verliert der älteste seinen). AstrieRender hält höchstens
-  `MAX_KONTEXTE` (12), gibt die Kontexte entfernter Canvases sofort frei und lässt darüber hinaus in 2D zeichnen.
-- **Kontextverlust** (Treiber-Reset, Speicher voll): Die Ebene bekommt beim nächsten Zeichnen ein frisches
-  Canvas. Erst bei 3 Verlusten in 30 s läuft die Sitzung auf „Normale“, mit Grund im Debug-Menü.
+- **Ein Kontext für alle**: Alle Ebenen (Visualizer, Kiai-Sterne, osu!-Gameplay) zeichnen mit **einem**
+  WebGL2-Kontext auf einem unsichtbaren `OffscreenCanvas`. Jedes fertige Bild geht als `ImageBitmap` an das
+  sichtbare Canvas der Ebene (Kontext `bitmaprenderer`). Shader gibt es nur einmal, und es gibt kein
+  Kontext-Limit. Die Canvases bleiben normale Elemente in ihren Fenstern. Wohin eine Ebene zeichnet, steckt in
+  ihrem **Ziel** (`AstrieZielGemeinsam` / `AstrieZielEigen`). Die Ebenen selbst sammeln nur und zeichnen in
+  `end()`/`draw()` am Stück, weil der Kontext geteilt ist und jede Ebene ihren GL-Zustand selbst setzt (`_zustand`).
+- **Selbsttest**: Nicht jeder Browser reicht das Bild billig weiter. Firefox kopiert es über die CPU zurück
+  (gemessen etwa 7 ms für einen Visualizer-Streifen und 17 ms für Vollbild). Die ersten 35 Übergaben werden gemessen.
+  Liegt der Median über `UEBERGABE_MAX_MS` (1,5 ms), schaltet AstrieOS auf **„je Canvas ein Kontext“** und merkt sich
+  das pro Browser-Version (`localStorage: astrieos.gpu.uebergabe`).
+- **Rückfall „je Canvas“**: höchstens `MAX_KONTEXTE` (12, Chrome erlaubt 16), Kontexte entfernter Canvases
+  werden sofort freigegeben, darüber hinaus zeichnet ein Canvas in 2D.
+- **Kontextverlust** (Treiber-Reset, Speicher voll): Die Ebenen bekommen beim nächsten Zeichnen ein frisches
+  Canvas bzw. einen frischen gemeinsamen Kontext. Erst bei 3 Verlusten in 30 s läuft die Sitzung auf „Normale“,
+  mit Grund im Debug-Menü.
 - **Pro Frame ein frischer Puffer** (Buffer-Orphaning): kein Warten darauf, dass die GPU den letzten Frame
   gelesen hat.
 - **Vollbild-Effekte** haben eine Pixeldichte nach Grafikqualität (`effektDpr`: Schön 2, Ausgewogen 1,5,
   Leistung 1). Ein 4K-Bildschirm mit doppelter Pixeldichte müsste sonst 8 Mio. Pixel pro Frame füllen.
 - Shader lesen Texturen **außerhalb** von Verzweigungen (Mipmaps sind in Verzweigungen undefiniert).
-- Zustand ansehen: **Debug-Menü → Render-Kern → GPU (Astrie framework)**, also Kontexte, Verluste und Grund.
+- Zustand ansehen: **Debug-Menü → Render-Kern → GPU (Astrie framework)**: gemeinsam oder je Canvas,
+  Ebenen, Verluste und Grund.
 
 ## Mitmachen
 
@@ -168,8 +179,9 @@ In `Mod_worker.js` einen Eintrag in `LAUFZEITEN` mit `vorbereiten()` und `ausfue
 - **Modpack exportieren**: die installierten Mods im Mod Loader als `modpack.zip` speichern.
 - **Mehr Ereignisse** für Mods: Songwechsel, Beats und Takt (wie beim Orbit-Kern), Sternbild-Wechsel.
 - **Messung pro Mod**: Wie viel CPU-Zeit und Speicher braucht jede Mod? Anzeige im Mod Loader.
-- **Ein WebGL-Kontext für alles**: statt einem pro Canvas einen gemeinsamen (OffscreenCanvas, Ergebnis per
-  `transferToImageBitmap` in die Canvases). Damit wäre das Kontext-Budget ganz weg.
+- **Rendern im Worker**: Der gemeinsame Kontext könnte in einen Worker wandern (`transferControlToOffscreen`).
+  Dann blockiert Zeichnen nie die Oberfläche, und Firefox reicht Bilder aus Workern womöglich billiger weiter.
+  Zuerst messen.
 - **GPU-Zeit messen** mit `EXT_disjoint_timer_query_webgl2`, damit der Render-Test nicht nur JS-Zeit sieht.
 - **GPU-Ebene**: weitere Effekte auf WebGL2, später vielleicht WebGPU.
 

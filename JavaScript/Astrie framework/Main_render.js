@@ -14,20 +14,34 @@
 // Einstellungen › Display › „Web-Render“: „Normale“ (2D-Canvas wie bisher) oder „Astrie framework“ (GPU).
 // Ohne WebGL2 fällt alles still auf „Normale“ zurück.
 //
-// Kontexte: Jede Ebene ist ein eigener WebGL2-Kontext, und Browser erlauben nur wenige gleichzeitig (Chrome 16,
-// danach verliert der älteste seinen Kontext). Darum zählt AstrieRender alle Ebenen (_ebenen): höchstens
-// MAX_KONTEXTE, Ebenen von entfernten Canvases werden sofort freigegeben, darüber hinaus zeichnet ein Canvas
-// in 2D. Verliert eine Ebene ihren Kontext (Treiber-Reset, Speicher), bekommt sie beim nächsten Zeichnen ein
-// frisches Canvas. Erst nach VERLUST_GRENZE Verlusten in kurzer Zeit schaltet die Sitzung auf „Normale“.
+// Ein Kontext für alle: ALLE Ebenen zeichnen mit EINEM WebGL2-Kontext auf einem unsichtbaren OffscreenCanvas.
+// Nach jedem Bild wird es als ImageBitmap an das sichtbare Canvas der Ebene weitergereicht („bitmaprenderer“,
+// ohne Kopie auf der CPU). Shader gibt es nur einmal, und das Kontext-Limit der Browser (Chrome 16) spielt keine
+// Rolle mehr. Die sichtbaren Canvases bleiben normale Elemente in ihren Fenstern (Überlappen, Tiling …).
+// Wohin eine Ebene zeichnet, kapselt ihr „Ziel“: AstrieZielGemeinsam (Standard) oder AstrieZielEigen
+// (Rückfall ohne OffscreenCanvas: ein Kontext pro Canvas, höchstens MAX_KONTEXTE, darüber 2D).
+// Verliert der Kontext sich (Treiber-Reset, Speicher), melden alle Ebenen `lost`, die Aufrufer legen sie neu an,
+// und es gibt einen frischen Kontext. Erst nach VERLUST_GRENZE Verlusten in kurzer Zeit → „Normale“.
+// Selbsttest: Nicht jeder Browser reicht das Bild billig weiter – Firefox kopiert es über die CPU zurück
+// (gemessen: ~7 ms für einen Visualizer-Streifen, ~17 ms für den ganzen Bildschirm). Die ersten Übergaben werden
+// gemessen; sind sie langsamer als UEBERGABE_MAX_MS, wechselt AstrieOS auf „je Canvas ein Kontext“ und merkt sich
+// das pro Browser-Version (localStorage), damit der Test nicht jedes Mal läuft.
 const AstrieRender = {
     MODES: ['normal', 'astrie'],
     LABELS: { normal: 'Normale', astrie: 'Astrie framework' },
 
     mode: 'normal',
-    MAX_KONTEXTE: 12,              // unter Chromes Grenze von 16 – Platz für Videos, Browser-App & Co.
+    GEMEINSAM: true,               // ein Kontext für alle Ebenen (wenn der Browser OffscreenCanvas kann)
+    MAX_KONTEXTE: 12,              // nur im Rückfall (Kontext je Canvas): unter Chromes Grenze von 16
     VERLUST_GRENZE: [3, 30000],    // so viele Kontextverluste in so vielen ms → GPU für diese Sitzung aus
     _supported: null,
     _ebenen: new Set(),            // alle lebenden GPU-Ebenen
+    _gpu: null,                    // der gemeinsame Kontext: { canvas (OffscreenCanvas), gl, verloren, gezaehlt }
+    UEBERGABE_MAX_MS: 1.5,         // Median der Bildübergabe; darüber ist „je Canvas“ schneller
+    UEBERGABE_PROBEN: 30,
+    UEBERGABE_SPEICHER: 'astrieos.gpu.uebergabe',
+    _uebergabe: [],
+    _gemeinsamAus: '',             // Grund, warum der gemeinsame Kontext für diesen Browser aus ist
     _verluste: [],
     _verlusteGesamt: 0,
     _ohneGpuGrund: '',
@@ -35,6 +49,7 @@ const AstrieRender = {
     _colors: new Map(),
 
     init() {
+        this._uebergabeLaden();
         const saved = typeof Nutzerspeicher !== 'undefined' ? Nutzerspeicher.getSetting('webRender', 'normal') : 'normal';
         this.mode = this.MODES.includes(saved) ? saved : 'normal';
         document.addEventListener('click', event => {
@@ -60,10 +75,14 @@ const AstrieRender = {
     /** Für Debug-Menü und Messung: Wie geht es der GPU-Ebene? */
     status() {
         this._aufraeumen();
+        const gemeinsam = this._gemeinsamMoeglich();
         return {
             gpu: this.useGpu(),
-            kontexte: this._ebenen.size,
-            max: this.MAX_KONTEXTE,
+            gemeinsam,
+            gemeinsamAus: this._gemeinsamAus,
+            ebenen: this._ebenen.size,
+            kontexte: gemeinsam ? (this._gpu && !this._gpu.verloren && !this._gpu.gl.isContextLost() ? 1 : 0) : this._ebenen.size,
+            max: gemeinsam ? 1 : this.MAX_KONTEXTE,
             verluste: this._verlusteGesamt,
             grund: this._ohneGpuGrund
         };
@@ -85,26 +104,120 @@ const AstrieRender = {
      */
     _ebeneAnlegen(Klasse, canvas) {
         this._aufraeumen();
-        if (this._ebenen.size >= this.MAX_KONTEXTE) return { layer: null, grund: 'budget' };
+        const gemeinsam = this._gemeinsamMoeglich();
+        if (!gemeinsam && this._ebenen.size >= this.MAX_KONTEXTE) return { layer: null, grund: 'budget' };
+        let ziel;
+        if (gemeinsam) {
+            const gpu = this._gemeinsamerKontext();
+            if (!gpu) return { layer: null, grund: this._ebenen.size ? 'fehler' : 'kontext' };
+            ziel = new AstrieZielGemeinsam(canvas, gpu);
+        } else {
+            ziel = new AstrieZielEigen(canvas, Klasse.KONTEXT);
+        }
+        if (!ziel.gl) return { layer: null, grund: 'kontext' };
         let layer;
         try {
-            layer = new Klasse(canvas);
+            layer = new Klasse(ziel);
         } catch (error) {
             console.warn('[AstrieRender] GPU-Ebene konnte nicht gebaut werden:', error);
-            return { layer: null, grund: layer?.gl?.isContextLost?.() ? 'kontext' : 'fehler' };
+            return { layer: null, grund: ziel.verloren ? 'kontext' : 'fehler' };
         }
-        if (!layer.gl) return { layer: null, grund: 'kontext' };
         this._ebenen.add(layer);
-        canvas.addEventListener('webglcontextlost', event => {
-            event.preventDefault();
-            layer.lost = true;
-            this._ebenen.delete(layer);
-            if (!layer.freigegeben) this._verlust();
-        });
+        if (!gemeinsam) {
+            canvas.addEventListener('webglcontextlost', event => {
+                event.preventDefault();
+                this._ebenen.delete(layer);
+                if (!layer.freigegeben) this._verlust();
+            });
+        }
         return { layer };
     },
 
-    /** Ebenen, deren Canvas nicht mehr auf der Seite ist, geben ihren Kontext sofort zurück (nicht erst beim GC). */
+    _gemeinsamMoeglich() {
+        return this.GEMEINSAM && !this._gemeinsamAus && typeof OffscreenCanvas === 'function'
+            && typeof OffscreenCanvas.prototype.transferToImageBitmap === 'function'
+            && typeof ImageBitmapRenderingContext === 'function';
+    },
+
+    /** Der eine Kontext für alle Ebenen – nach einem Verlust ein frischer. null = kein WebGL2. */
+    _gemeinsamerKontext() {
+        const alt = this._gpu;
+        if (alt && !alt.verloren && !alt.gl.isContextLost()) return alt;
+        if (alt && !alt.gezaehlt) {
+            alt.gezaehlt = true;
+            this._verlust();
+            if (this._supported === false) return null;
+        }
+        let canvas;
+        let gl = null;
+        try {
+            canvas = new OffscreenCanvas(1, 1);
+            gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: true, stencil: false });
+        } catch { /* gibt es nicht */ }
+        if (!gl) return null;
+        const gpu = { canvas, gl, verloren: false, gezaehlt: false };
+        canvas.addEventListener?.('webglcontextlost', event => {
+            event.preventDefault();
+            gpu.verloren = true;
+        });
+        this._gpu = gpu;
+        return gpu;
+    },
+
+    // ------------------------------------------------------------------ Selbsttest der Bildübergabe
+
+    _uebergabeLaden() {
+        try {
+            const gemerkt = JSON.parse(localStorage.getItem(this.UEBERGABE_SPEICHER) || 'null');
+            if (gemerkt?.ua !== navigator.userAgent) return; // anderer Browser oder neue Version → neu messen
+            this._uebergabeEntschieden = true;
+            if (gemerkt.langsam) this._gemeinsamAus = `Bildübergabe zu langsam (${Number(gemerkt.median).toFixed(1)} ms pro Bild)`;
+        } catch { /* kein localStorage → einfach messen */ }
+    },
+
+    /** Von AstrieZielGemeinsam nach jeder Übergabe aufgerufen, bis entschieden ist. */
+    _uebergabeGemessen(ms) {
+        if (this._uebergabeEntschieden) return;
+        this._uebergabe.push(ms);
+        if (this._uebergabe.length < this.UEBERGABE_PROBEN + 5) return;
+        const proben = this._uebergabe.slice(5).sort((a, b) => a - b); // die ersten 5 (Aufwärmen) zählen nicht
+        const median = proben[Math.floor(proben.length / 2)];
+        const langsam = median > this.UEBERGABE_MAX_MS;
+        this._uebergabeEntschieden = true;
+        this._uebergabe = [];
+        try {
+            localStorage.setItem(this.UEBERGABE_SPEICHER, JSON.stringify({ ua: navigator.userAgent, langsam, median, zeit: Date.now() }));
+        } catch { /* nicht schlimm */ }
+        console.info(`[AstrieRender] Bildübergabe: ${median.toFixed(2)} ms pro Bild → ${langsam ? 'je Canvas ein Kontext' : 'ein Kontext für alle'}`);
+        if (langsam) this._gemeinsamAbschalten(`Bildübergabe zu langsam (${median.toFixed(1)} ms pro Bild)`);
+    },
+
+    /** Alle Ebenen im gemeinsamen Kontext abmelden – die Aufrufer legen sie beim nächsten Bild je Canvas neu an. */
+    _gemeinsamAbschalten(grund) {
+        this._gemeinsamAus = grund;
+        this._ebenen.forEach(ebene => {
+            if (!(ebene.ziel instanceof AstrieZielGemeinsam)) return;
+            this._freigeben(ebene);
+        });
+        const gpu = this._gpu;
+        this._gpu = null;
+        if (gpu) {
+            gpu.gezaehlt = true; // kein Verlust, Absicht
+            try { gpu.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* egal */ }
+        }
+        window.dispatchEvent(new CustomEvent('astrie-render-change', { detail: { mode: this.mode, gpu: this.useGpu(), gemeinsam: false } }));
+    },
+
+    /** Programm pro Kontext nur einmal bauen (im gemeinsamen Kontext teilen sich alle Ebenen einer Art eins). */
+    _programm(gl, schluessel, vertexSource, fragmentSource) {
+        if (!this._programme) this._programme = new WeakMap();
+        let liste = this._programme.get(gl);
+        if (!liste) this._programme.set(gl, liste = new Map());
+        if (!liste.has(schluessel)) liste.set(schluessel, astrieProgram(gl, vertexSource, fragmentSource));
+        return liste.get(schluessel);
+    },
+
+    /** Ebenen, deren Canvas nicht mehr auf der Seite ist, geben ihre GPU-Sachen sofort zurück (nicht erst beim GC). */
     _aufraeumen() {
         this._ebenen.forEach(layer => { if (layer.lost || !layer.canvas.isConnected) this._freigeben(layer); });
     },
@@ -114,7 +227,7 @@ const AstrieRender = {
         if (layer.freigegeben) return;
         layer.freigegeben = true;
         layer.lost = true;
-        try { if (!layer.gl?.isContextLost()) layer.gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* egal */ }
+        layer.ziel?.freigeben(layer);
     },
 
     _verlust() {
@@ -312,18 +425,154 @@ function astrieProgram(gl, vertexSource, fragmentSource) {
     return program;
 }
 
-class AstrieSpriteLayer {
+// Wohin eine Ebene zeichnet. Beide Ziele: gl, verloren, vorbereiten(w, h), abgeben(), leeren(), freigeben(ebene).
+
+// Standard: der gemeinsame Kontext. Gezeichnet wird ins OffscreenCanvas, das fertige Bild geht als ImageBitmap
+// an das sichtbare Canvas (Kontext „bitmaprenderer“ – reicht nur den Puffer weiter, keine Pixel-Kopie auf der CPU).
+class AstrieZielGemeinsam {
+    constructor(canvas, gpu) {
+        this.canvas = canvas;
+        this.gpu = gpu;
+        this.gl = null;
+        let ausgabe = null;
+        try { ausgabe = canvas.getContext('bitmaprenderer'); } catch { /* Canvas hat schon einen anderen Kontext */ }
+        if (!ausgabe) return;
+        this.ausgabe = ausgabe;
+        this.gl = gpu.gl;
+    }
+
+    get verloren() {
+        return this.gpu.verloren || this.gl.isContextLost();
+    }
+
+    vorbereiten(width, height) {
+        const leinwand = this.gpu.canvas;
+        width = Math.max(1, Math.round(width));
+        height = Math.max(1, Math.round(height));
+        // Nur bei anderer Größe neu anlegen – gleich große Ebenen (z. B. Visualizer) teilen sich den Puffer.
+        if (leinwand.width !== width) leinwand.width = width;
+        if (leinwand.height !== height) leinwand.height = height;
+        this.gl.viewport(0, 0, width, height);
+    }
+
+    abgeben() {
+        const start = performance.now();
+        this.ausgabe.transferFromImageBitmap(this.gpu.canvas.transferToImageBitmap());
+        AstrieRender._uebergabeGemessen(performance.now() - start);
+    }
+
+    leeren() {
+        try {
+            this.ausgabe.transferFromImageBitmap(null); // null = durchsichtig
+        } catch {
+            const gl = this.gl;
+            this.vorbereiten(1, 1);
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            this.abgeben();
+        }
+    }
+
+    freigeben(ebene) {
+        if (!this.verloren) ebene.zerstoeren?.();
+    }
+}
+
+// Rückfall ohne OffscreenCanvas: ein eigener Kontext auf dem sichtbaren Canvas (wie früher).
+class AstrieZielEigen {
+    constructor(canvas, attribute) {
+        this.canvas = canvas;
+        let gl = null;
+        try { gl = canvas.getContext('webgl2', attribute); } catch { /* egal */ }
+        this.gl = gl && !gl.isContextLost() ? gl : null;
+    }
+
+    get verloren() {
+        return !this.gl || this.gl.isContextLost();
+    }
+
+    vorbereiten(width, height) {
+        this.gl.viewport(0, 0, width, height);
+    }
+
+    abgeben() { /* zeichnet direkt aufs Canvas */ }
+
+    leeren() {
+        if (this.verloren) return;
+        const gl = this.gl;
+        gl.clearColor(0, 0, 0, 0);
+        gl.clearDepth(1);
+        gl.depthMask(true);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    }
+
+    freigeben() {
+        try { if (!this.verloren) this.gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* egal */ }
+    }
+}
+
+// Gemeinsames aller Ebenen: Ziel, verloren?, GPU-Objekte zum Aufräumen.
+class AstrieEbene {
+    constructor(ziel) {
+        this.ziel = ziel;
+        this.canvas = ziel.canvas;
+        this.gl = ziel.gl;
+        this._lost = false;
+        this._objekte = [];
+    }
+
+    get lost() {
+        return this._lost || this.ziel.verloren;
+    }
+
+    set lost(wert) {
+        this._lost = Boolean(wert);
+    }
+
+    /** Merkt sich Puffer, VAOs und Texturen, damit zerstoeren() sie im gemeinsamen Kontext wieder freigibt. */
+    _merken(art, objekt) {
+        this._objekte.push([art, objekt]);
+        return objekt;
+    }
+
+    zerstoeren() {
+        const gl = this.gl;
+        this._objekte.forEach(([art, objekt]) => {
+            if (art === 'puffer') gl.deleteBuffer(objekt);
+            else if (art === 'vao') gl.deleteVertexArray(objekt);
+            else if (art === 'textur') gl.deleteTexture(objekt);
+        });
+        this._objekte = [];
+    }
+
+    // Die Kontext-Einstellungen sind geteilt: Jede Ebene setzt vor dem Zeichnen, was sie braucht.
+    _zustand({ tiefe = false } = {}) {
+        const gl = this.gl;
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        if (tiefe) {
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthFunc(gl.LESS);
+            gl.depthMask(true);
+            gl.clearDepth(1);
+        } else {
+            gl.disable(gl.DEPTH_TEST);
+        }
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT | (tiefe ? gl.DEPTH_BUFFER_BIT : 0));
+    }
+}
+
+class AstrieSpriteLayer extends AstrieEbene {
     // Pro Sprite: x, y, Breite, Höhe (Pixel), Drehung, Deckkraft, Art (0 Textur, 1 Schweif, 2 Ersatz-Quadrat).
     static FLOATS = 7;
+    static KONTEXT = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false };
 
-    constructor(canvas) {
-        this.canvas = canvas;
-        this.lost = false;
-        const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
-        this.gl = gl;
-        if (!gl || gl.isContextLost()) { this.gl = null; return; }
+    constructor(ziel) {
+        super(ziel);
+        const gl = this.gl;
 
-        this.spriteProgram = this._program(`#version 300 es
+        this.spriteProgram = AstrieRender._programm(gl, 'sprite', `#version 300 es
             layout(location = 0) in vec2 a_corner;
             layout(location = 1) in vec4 a_rect;
             layout(location = 2) in vec3 a_extra;
@@ -357,7 +606,7 @@ class AstrieSpriteLayer {
                     : vec4(1.0, 0.949, 0.659, 1.0);
                 color = base * v_alpha;
             }`);
-        this.glowProgram = this._program(`#version 300 es
+        this.glowProgram = AstrieRender._programm(gl, 'leuchten', `#version 300 es
             void main() {
                 vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0);
                 gl_Position = vec4(p, 0.0, 1.0);
@@ -390,14 +639,14 @@ class AstrieSpriteLayer {
         this.data = new Float32Array(this.capacity * AstrieSpriteLayer.FLOATS);
         this.count = 0;
 
-        this.spriteVao = gl.createVertexArray();
+        this.spriteVao = this._merken('vao', gl.createVertexArray());
         gl.bindVertexArray(this.spriteVao);
-        const corners = gl.createBuffer();
+        const corners = this._merken('puffer', gl.createBuffer());
         gl.bindBuffer(gl.ARRAY_BUFFER, corners);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0);
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-        this.instances = gl.createBuffer();
+        this.instances = this._merken('puffer', gl.createBuffer());
         gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
         gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
         const stride = AstrieSpriteLayer.FLOATS * 4;
@@ -407,19 +656,15 @@ class AstrieSpriteLayer {
         gl.enableVertexAttribArray(2);
         gl.vertexAttribPointer(2, 3, gl.FLOAT, false, stride, 16);
         gl.vertexAttribDivisor(2, 1);
-        this.glowVao = gl.createVertexArray();
+        this.glowVao = this._merken('vao', gl.createVertexArray());
         gl.bindVertexArray(null);
 
         // Bis der Stern geladen ist: 1×1 durchsichtig, damit der Sampler nie ins Leere greift.
-        this.texture = gl.createTexture();
+        this.texture = this._merken('textur', gl.createTexture());
         gl.bindTexture(gl.TEXTURE_2D, this.texture);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         this.textureSource = null;
-        gl.enable(gl.BLEND);
-    }
-
-    _program(vertexSource, fragmentSource) {
-        return astrieProgram(this.gl, vertexSource, fragmentSource);
+        this._leuchten = null;
     }
 
     // Bild einmal auf die GPU laden (vormultipliertes Alpha, damit additives Mischen sauber ist).
@@ -437,31 +682,31 @@ class AstrieSpriteLayer {
         this.textureSource = image;
     }
 
+    // begin() → glow()/sprite()/trail() sammeln nur → end() zeichnet alles am Stück (der Kontext ist geteilt).
     begin(width, height) {
-        const gl = this.gl;
         this.width = width;
         this.height = height;
         this.count = 0;
-        gl.viewport(0, 0, width, height);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
+        this._leuchten = null;
     }
 
     clear() {
-        const gl = this.gl;
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (!this.lost) this.ziel.leeren();
     }
 
     // Blitzlicht (radial von unten Mitte) und Randglühen in einem Durchgang. color = [r, g, b] in 0–1.
     glow(flash, left, right, color) {
         if (flash <= 0 && left <= 0 && right <= 0) return;
+        this._leuchten = [flash, left, right, color[0], color[1], color[2]];
+    }
+
+    _leuchtenZeichnen([flash, left, right, r, g, b]) {
         const gl = this.gl;
         gl.useProgram(this.glowProgram);
         gl.bindVertexArray(this.glowVao);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.uniform2f(this.uniforms.glowSize, this.width, this.height);
-        gl.uniform3f(this.uniforms.glowColor, color[0], color[1], color[2]);
+        gl.uniform3f(this.uniforms.glowColor, r, g, b);
         gl.uniform3f(this.uniforms.glow, flash, left, right);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -495,7 +740,16 @@ class AstrieSpriteLayer {
 
     // Alle gesammelten Sprites in einem Draw-Call, additiv gemischt (wie „lighter“ im 2D-Canvas).
     end(trailColor) {
-        if (!this.count) return;
+        if (this.lost) return;
+        const gl = this.gl;
+        this.ziel.vorbereiten(this.width, this.height);
+        this._zustand();
+        if (this._leuchten) this._leuchtenZeichnen(this._leuchten);
+        if (this.count) this._sterneZeichnen(trailColor);
+        this.ziel.abgeben();
+    }
+
+    _sterneZeichnen(trailColor) {
         const gl = this.gl;
         gl.useProgram(this.spriteProgram);
         gl.bindVertexArray(this.spriteVao);
@@ -517,16 +771,14 @@ class AstrieSpriteLayer {
 // Visualizer-Balken: eine Instanz pro Balken, nur die Höhe kommt pro Frame aus dem Puffer.
 // Gezeichnet wird in „logischen“ Koordinaten (Länge = Frequenzachse, Dicke = Balkenhöhe, Basis unten),
 // die Matrix dreht/spiegelt das wie context.setTransform für oben/links/rechts.
-class AstrieBarLayer {
+class AstrieBarLayer extends AstrieEbene {
     static MODE = { hsl: 0, length: 1, thickness: 2 };
+    static KONTEXT = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false };
 
-    constructor(canvas) {
-        this.canvas = canvas;
-        this.lost = false;
-        const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
-        this.gl = gl;
-        if (!gl || gl.isContextLost()) { this.gl = null; return; }
-        this.program = astrieProgram(gl, `#version 300 es
+    constructor(ziel) {
+        super(ziel);
+        const gl = this.gl;
+        this.program = AstrieRender._programm(gl, 'balken', `#version 300 es
             layout(location = 0) in vec2 a_corner;
             layout(location = 1) in float a_height;
             uniform vec2 u_canvas;
@@ -578,14 +830,14 @@ class AstrieBarLayer {
             count: uniform('u_count'), minHeight: uniform('u_minHeight'),
             mode: uniform('u_mode'), stops: uniform('u_stops'), stopCount: uniform('u_stopCount')
         };
-        this.vao = gl.createVertexArray();
+        this.vao = this._merken('vao', gl.createVertexArray());
         gl.bindVertexArray(this.vao);
-        const corners = gl.createBuffer();
+        const corners = this._merken('puffer', gl.createBuffer());
         gl.bindBuffer(gl.ARRAY_BUFFER, corners);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0);
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-        this.heights = gl.createBuffer();
+        this.heights = this._merken('puffer', gl.createBuffer());
         this.capacity = 0;
         gl.bindBuffer(gl.ARRAY_BUFFER, this.heights);
         gl.enableVertexAttribArray(1);
@@ -594,15 +846,10 @@ class AstrieBarLayer {
         gl.bindVertexArray(null);
         this.stops = new Float32Array(16);
         this.matrix = new Float32Array(9);
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
 
     clear() {
-        const gl = this.gl;
-        if (this.lost) return;
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (!this.lost) this.ziel.leeren();
     }
 
     /**
@@ -612,11 +859,15 @@ class AstrieBarLayer {
      *  colors = null → Regenbogen (hsl 260–340°) pro Balken, sonst Verlauf entlang `axis`.
      */
     draw(frame) {
-        const gl = this.gl;
         if (this.lost) return;
-        gl.viewport(0, 0, frame.width, frame.height);
-        this.clear();
-        if (!frame.count) return;
+        this.ziel.vorbereiten(frame.width, frame.height);
+        this._zustand();
+        if (frame.count) this._balkenZeichnen(frame);
+        this.ziel.abgeben();
+    }
+
+    _balkenZeichnen(frame) {
+        const gl = this.gl;
         gl.useProgram(this.program);
         gl.bindVertexArray(this.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.heights);
@@ -672,20 +923,19 @@ class AstrieInstances {
 // Slider-Bahnen sind viele Stempel entlang des Pfads. Damit sich die halbtransparenten Stempel nicht
 // aufaddieren, schreiben sie Tiefe: derselbe Slider hat überall dieselbe Tiefe, Überlappungen fallen weg.
 // Frühere Objekte liegen näher (oben), wie in osu!.
-class AstrieGameplayLayer {
+class AstrieGameplayLayer extends AstrieEbene {
     // x, y, Breite, Höhe, r, g, b, a, u0, v0, u1, v1, Art, Parameter, Tiefe
     static FLOATS = 15;
     static KIND = { image: 0, disc: 1, ring: 2, stamp: 3 };
     static ATTRIBUTE = [[1, 4, 0], [2, 4, 16], [3, 4, 32], [4, 3, 48]]; // Ort, Floats, Byte-Versatz
 
-    constructor(canvas) {
-        this.canvas = canvas;
-        this.lost = false;
+    static KONTEXT = { alpha: true, premultipliedAlpha: true, antialias: false, depth: true, stencil: false };
+
+    constructor(ziel) {
+        super(ziel);
         this.atlasKey = null;
-        const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: true, stencil: false });
-        this.gl = gl;
-        if (!gl || gl.isContextLost()) { this.gl = null; return; }
-        this.program = astrieProgram(gl, `#version 300 es
+        const gl = this.gl;
+        this.program = AstrieRender._programm(gl, 'gameplay', `#version 300 es
             layout(location = 0) in vec2 a_corner;
             layout(location = 1) in vec4 a_rect;
             layout(location = 2) in vec4 a_color;
@@ -739,11 +989,11 @@ class AstrieGameplayLayer {
         this.uniforms = { size: gl.getUniformLocation(this.program, 'u_size'), atlas: gl.getUniformLocation(this.program, 'u_atlas') };
         this.stamps = new AstrieInstances(AstrieGameplayLayer.FLOATS, 1024);
         this.sprites = new AstrieInstances(AstrieGameplayLayer.FLOATS, 256);
-        this.buffer = gl.createBuffer();
+        this.buffer = this._merken('puffer', gl.createBuffer());
         this.bufferBytes = 0;
-        this.vao = gl.createVertexArray();
+        this.vao = this._merken('vao', gl.createVertexArray());
         gl.bindVertexArray(this.vao);
-        const corners = gl.createBuffer();
+        const corners = this._merken('puffer', gl.createBuffer());
         gl.bindBuffer(gl.ARRAY_BUFFER, corners);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0);
@@ -756,13 +1006,9 @@ class AstrieGameplayLayer {
             gl.vertexAttribDivisor(location, 1);
         });
         gl.bindVertexArray(null);
-        this.atlas = gl.createTexture();
+        this.atlas = this._merken('textur', gl.createTexture());
         gl.bindTexture(gl.TEXTURE_2D, this.atlas);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-        gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        gl.enable(gl.DEPTH_TEST);
-        gl.depthFunc(gl.LESS);
     }
 
     setAtlas(key, source) {
@@ -816,20 +1062,19 @@ class AstrieGameplayLayer {
     }
 
     clear() {
-        if (this.lost) return;
-        const gl = this.gl;
-        gl.clearColor(0, 0, 0, 0);
-        gl.clearDepth(1);
-        gl.depthMask(true);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        if (!this.lost) this.ziel.leeren();
     }
 
     end() {
         if (this.lost) return;
+        this.ziel.vorbereiten(this.width, this.height);
+        this._zustand({ tiefe: true });
+        if (this.stamps.count || this.sprites.count) this._objekteZeichnen();
+        this.ziel.abgeben();
+    }
+
+    _objekteZeichnen() {
         const gl = this.gl;
-        gl.viewport(0, 0, this.width, this.height);
-        this.clear();
-        if (!this.stamps.count && !this.sprites.count) return;
         gl.useProgram(this.program);
         gl.bindVertexArray(this.vao);
         gl.uniform2f(this.uniforms.size, this.width, this.height);
@@ -867,5 +1112,7 @@ class AstrieGameplayLayer {
 window.AstrieRender = AstrieRender;
 window.AstrieSpriteLayer = AstrieSpriteLayer;
 window.AstrieBarLayer = AstrieBarLayer;
+window.AstrieZielGemeinsam = AstrieZielGemeinsam;
+window.AstrieZielEigen = AstrieZielEigen;
 window.AstrieGameplayLayer = AstrieGameplayLayer;
 AstrieRender.init();

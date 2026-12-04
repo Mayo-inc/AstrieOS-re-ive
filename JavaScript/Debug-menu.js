@@ -262,7 +262,7 @@ const DebugMenu = {
                 const gpu = AstrieRender.status();
                 return ['GPU (Astrie framework)', gpu.grund
                     ? `Aus: ${gpu.grund}`
-                    : `${gpu.gpu ? 'An' : 'Normale'} · ${gpu.kontexte}/${gpu.max} Kontexte${gpu.verluste ? ` · ${gpu.verluste}× Kontext verloren` : ''}`];
+                    : `${gpu.gpu ? 'An' : 'Normale'} · ${gpu.gemeinsam ? `1 Kontext für ${gpu.ebenen} ${gpu.ebenen === 1 ? 'Ebene' : 'Ebenen'}` : `${gpu.kontexte}/${gpu.max} Kontexte (je Canvas${gpu.gemeinsamAus ? ` – ${gpu.gemeinsamAus}` : ''})`}${gpu.verluste ? ` · ${gpu.verluste}× Kontext verloren` : ''}`];
             })()] : []),
             [`Lange Frames (> ${RenderKern.LONG_FRAME_MS} ms)`, String(kern.longFrames)],
             ...kern.tasks.slice(0, 8).map(task => [
