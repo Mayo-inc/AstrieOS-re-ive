@@ -258,6 +258,8 @@ const Nutzerspeicher = {
         settings.materialYouEnabled = Boolean(enabled);
         this.speichern(settings);
         this.syncMaterialYou();
+        // Alle Anzeigen (Einstellungen, Orbit-Panel, Menü) melden sich hier an – egal, wo umgeschaltet wurde
+        window.dispatchEvent(new CustomEvent('astrie-material-you', { detail: { enabled: settings.materialYouEnabled } }));
         return settings.materialYouEnabled;
     },
 
@@ -266,6 +268,7 @@ const Nutzerspeicher = {
         settings.materialYouSource = source === 'cover' ? 'cover' : 'wallpaper';
         this.speichern(settings);
         this.syncMaterialYou();
+        window.dispatchEvent(new CustomEvent('astrie-material-you', { detail: { source: settings.materialYouSource } }));
         return settings.materialYouSource;
     },
 

@@ -327,6 +327,7 @@ const EinstellungenHintergrund = {
                 renderSource();
             });
             renderSource();
+            window.addEventListener('astrie-material-you', renderSource);
         }
         const button = document.getElementById('Materialyou-toggle');
         if (!button || button.dataset.bound) return;
@@ -343,6 +344,9 @@ const EinstellungenHintergrund = {
             Nutzerspeicher.setMaterialYouEnabled(!Nutzerspeicher.laden().materialYouEnabled);
             render();
         });
+        // Auch umgeschaltet über Orbit-Panel, Menü oder Kern → Anzeige nachziehen
+        window.addEventListener('astrie-material-you', render);
+        window.addEventListener('astrie-account-changed', render);
         render();
     },
 

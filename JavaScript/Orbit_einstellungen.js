@@ -1,16 +1,17 @@
-/* Orbit – Einstellungen im Orbit-Stil.
+/* Einstellungen – das Layout für beide Desktops (Re-ive! und Orbit). Aussehen: ui/Ui_css/Einstellungen.css.
  *
  * Baut die vorhandene Einstellungen-Seite (ui/Einstellungen.html) um, ohne ihre Logik anzufassen:
  * Die echten Elemente werden nur in Seiten (<section class="Os-seite">) verschoben – IDs, Klicks und Regler
- * bleiben, wie sie sind. Im klassischen Desktop sind die Seiten `display: contents`, dort ändert sich nichts.
+ * bleiben, wie sie sind. Große Abschnitte werden an ihren Gruppen-Titeln in eigene Seiten geteilt (TEILEN).
  *
  * Eigene Elemente sind Custom-Tags (<os-text> …), weil andere Skripte in diesen Knöpfen das erste <span> suchen.
  *
- * In Orbit: Fenster mit Seitenleiste (Suche, Seiten, Konto, Erfolge), Schalter statt „an/aus“-Text,
- * Auswahlgruppen als Chips, Material-You-Vorschau oben in „Display“, Suche über alle Seiten.
- * Dazu kommt jede Einstellung in den Kern (Gruppe „Einstellungen“): Schalter direkt umschalten,
+ * Aufbau: Seitenleiste (Suche, Seiten, Konto, Erfolge), Schalter statt „an/aus“-Text, Auswahlgruppen als Chips.
+ * Erste Seite ist die Übersicht: Schnellschalter, Kacheln mit den aktuellen Werten jeder Seite, zuletzt geändert.
+ * Die Suche geht über alle Seiten und zeigt die echten Zeilen – Schalter und Regler funktionieren direkt im Treffer.
+ * In Orbit kommt jede Einstellung zusätzlich in den Kern (Gruppe „Einstellungen“): Schalter direkt umschalten,
  * Regler mit ← → direkt im Kern ändern, alles andere springt an die richtige Stelle.
- * Erweitert window.Orbit (Orbit.js muss vorher geladen sein). */
+ * Hängt an window.Orbit (Orbit.js muss vorher geladen sein), gilt aber auch im klassischen Desktop. */
 (() => {
     const Orbit = window.Orbit;
     if (!Orbit) return;
@@ -25,20 +26,65 @@
     const ICON = (ordner, name) => `/Res/Bild/Icon/${ordner}/${name}_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg`;
     const ton = name => { if (typeof Sound !== 'undefined') Sound.play(name); };
 
+    const nie = () => false;
+    // Reihenfolge = Seitenleiste und Suchtreffer. `finden` erkennt den Anfang einer Seite im alten HTML;
+    // Seiten mit `nie` entstehen erst durch TEILEN. `farbe` ist die Kachel der Übersicht.
     const SEITEN = [
-        { id: 'allgemein', name: 'Allgemein', icon: ICON('Topbar', 'settings'), info: 'Updates, Sprache, Uhr und Benachrichtigungen.',
+        { id: 'uebersicht', name: 'Übersicht', icon: ICON('EInstellungen', 'dashboard'), info: 'Alles auf einen Blick – tippe auf einen Bereich oder suche links.',
+          finden: nie },
+        { id: 'allgemein', name: 'Allgemein', icon: ICON('Topbar', 'settings'), info: 'Updates, Änderungsprotokoll, Sprache und Uhr.', farbe: ['#a0a3b8', '#5c5f78'],
           finden: n => n.id === 'Settings_main' },
-        { id: 'display', name: 'Display', icon: ICON('EInstellungen', 'monitor'), info: 'Material You, Grafik und dein Desktop – Änderungen siehst du sofort.',
+        { id: 'benachrichtigungen', name: 'Benachrichtigungen', icon: ICON('Topbar', 'notifications'), info: 'Meldungen, Nicht stören und wie Erfolge auftauchen.', farbe: ['#ff9d8a', '#d9503a'],
+          finden: nie },
+        { id: 'display', name: 'Display', icon: ICON('EInstellungen', 'monitor'), info: 'Web-Render, Grafikqualität, Animationen und Bildrate.', farbe: ['#5fb8ff', '#2f6fe0'],
           finden: n => n.id === 'Settings_display' },
-        { id: 'osu', name: 'osu! misc', icon: ICON('Topbar', 'music_note_2'), info: 'Beatmap-Effekte, Kiai-Time, Hit-Circles und Skins.', abzeichen: 'Experiment',
-          finden: n => n.tagName === 'P' && /osu! misc/i.test(n.textContent) },
-        { id: 'audio', name: 'Audio', icon: ICON('EInstellungen', 'volume_up'), info: 'Lautstärken, Untertitel, Crossfade und Visualizer.',
+        { id: 'materialyou', name: 'Material You', icon: ICON('EInstellungen', 'palette'), info: 'Farben für Leisten, Fenster und Orbit – aus deinem Hintergrund oder dem Cover.', farbe: ['#e0a0ff', '#9b55d8'],
+          finden: nie },
+        { id: 'desktop', name: 'Desktop', icon: ICON('EInstellungen', 'desktop_windows'), info: 'Desktop-Manager, Menü-Stil, Hintergrund und Orbit.', farbe: ['#8b6cf0', '#5d3fc4'],
+          finden: nie },
+        { id: 'audio', name: 'Audio', icon: ICON('EInstellungen', 'volume_up'), info: 'Lautstärken und Untertitel.', farbe: ['#ff7eb6', '#d23f86'],
           finden: n => n.id === 'Settings_audio' },
-        { id: 'modding', name: 'Modding', icon: ICON('Topbar', 'handyman'), info: 'Was Mods dürfen – und deine installierten Mods.',
+        { id: 'musik', name: 'Musik & Visualizer', icon: ICON('Topbar', 'music_note_2'), info: 'Crossfade, Musik im Hintergrund und der Visualizer.', farbe: ['#f0c0ff', '#b46ee0'],
+          finden: nie },
+        { id: 'osu', name: 'osu!', icon: '/Res/Bild/Icon/Window/file_osu.svg', info: 'Beatmap-Effekte, Kiai-Time, Hit-Circles und Skins.', abzeichen: 'Experiment', farbe: ['#ff9ecb', '#c2407f'],
+          finden: n => n.tagName === 'P' && /osu! misc/i.test(n.textContent) },
+        { id: 'modding', name: 'Modding', icon: ICON('Topbar', 'handyman'), info: 'Was Mods dürfen – und deine installierten Mods.', farbe: ['#6fe0b0', '#2fa57a'],
           finden: n => n.classList?.contains('Einstellungen-header') && /modding/i.test(n.textContent) },
-        { id: 'debug', name: 'Debug', icon: ICON('EInstellungen', 'bug_report'), info: 'Werkzeuge zum Mithelfen, Versionen und die gefährliche Zone.',
+        { id: 'daten', name: 'Konto & Daten', icon: ICON('EInstellungen', 'account_box'), info: 'Sicherung als .astrie-Datei exportieren und importieren.', farbe: ['#ffb86b', '#e0782f'],
+          finden: nie },
+        { id: 'debug', name: 'Debug', icon: ICON('EInstellungen', 'bug_report'), info: 'Werkzeuge zum Mithelfen, Versionen und die gefährliche Zone.', farbe: ['#7ad7e8', '#3a8fb0'],
           finden: n => n.id === 'Settings_debug' }
     ];
+    // Gruppen, die aus einer großen Seite eine eigene werden: [von, Gruppen-Titel, nach]
+    const TEILEN = [
+        ['allgemein', /^daten$/i, 'daten'],
+        ['allgemein', /^benachrichtigungen$/i, 'benachrichtigungen'],
+        ['display', /^material you$/i, 'materialyou'],
+        ['display', /^desktop$/i, 'desktop'],
+        ['audio', /^musikplayer$/i, 'musik']
+    ];
+    // Was die Kacheln der Übersicht zeigen: [Selektor in der Zeile, Kurzname (leer = nur der Wert)]
+    const ZUSAMMENFASSUNG = {
+        allgemein: [['#Nutzersprache', ''], ['#Nutzerzeitzone', '']],
+        benachrichtigungen: [['#Bn-schalter-musik', 'Jetzt läuft'], ['#Bn-schalter-stille', 'Nicht stören'], ['#Bn-schalter-erfolg', 'Erfolge']],
+        display: [['#data-render-main', ''], ['[data-render-quality-label]', ''], ['#Animationen-stufe', 'Animationen']],
+        materialyou: [['#Materialyou', ''], ['#Materialyou-color', 'Quelle'], ['#Palette-name', '']],
+        desktop: [['#Orbit-schalter', ''], ['#Menue-stil', 'Menü']],
+        audio: [['#Volume', 'Gesamt'], ['#Volume-effekt', 'Effekte'], ['#Untertitel-modus', 'Untertitel']],
+        musik: [['[data-crossfade-toggle]', 'Crossfade'], ['[data-visualizer-toggle]', 'Visualizer']],
+        osu: [['[data-osu-setting="enabled"]', 'osu!'], ['[data-osu-setting="starFountains"]', 'Sternfontänen']],
+        modding: [['#Modding-lights', 'Blitzlicht'], ['#Modding-spook', 'Jumpscare']],
+        daten: [],
+        debug: []
+    };
+    // Schnellschalter oben in der Übersicht (klicken die echte Zeile)
+    const SCHNELL = [
+        ['#Bn-schalter-stille', 'Nicht stören', ICON('Topbar', 'notifications')],
+        ['#Materialyou-toggle', 'Material You', ICON('EInstellungen', 'palette')],
+        ['[data-visualizer-toggle]', 'Visualizer', ICON('Topbar', 'music_note_2')],
+        ['[data-osu-setting="enabled"]', 'osu! Funktion', '/Res/Bild/Icon/Window/file_osu.svg']
+    ];
+    const ZULETZT = 'einstellungenZuletzt';
     // Kurze Erklärungen für Zeilen ohne eigenen Tooltip
     const INFO = [
         ['[data-render-quality]', 'Automatisch passt sich an die FPS an.'],
@@ -71,7 +117,7 @@
     ];
 
     Object.assign(Orbit, {
-        osSeiteAktiv: 'allgemein',
+        osSeiteAktiv: 'uebersicht',
 
         // ------------------------------------------------------------------ Aufbau (einmal, gilt für beide Desktops)
 
@@ -102,6 +148,32 @@
                 if (seite) seite.append(node);
             });
 
+            // 1b) Große Seiten an ihren Gruppen-Titeln teilen, Übersicht vorn, alles in SEITEN-Reihenfolge
+            const gruppenTitel = node => node.tagName === 'P' && !node.className;
+            TEILEN.forEach(([von, titel, nach]) => {
+                const quelle = this.osSeiten[von];
+                const start = quelle && [...quelle.children].find(n => gruppenTitel(n) && titel.test(n.textContent.trim()));
+                const def = SEITEN.find(s => s.id === nach);
+                if (!start || !def || this.osSeiten[nach]) return;
+                const neu = el('section', 'Os-seite');
+                neu.dataset.seite = nach;
+                const kopf = el('div', 'Os-titel');
+                kopf.append(el('h2', '', def.name), el('p', '', def.info));
+                neu.append(kopf);
+                let node = start;
+                while (node) {
+                    const naechster = node.nextElementSibling;
+                    neu.append(node);
+                    if (!naechster || gruppenTitel(naechster)) break;
+                    node = naechster;
+                }
+                start.classList.add('Os-alt-titel'); // der Seitentitel ersetzt ihn
+                this.osSeiten[nach] = neu;
+            });
+            this.osSeiten.uebersicht = this._osUebersichtBauen();
+            SEITEN.forEach(def => { if (this.osSeiten[def.id]) scroll.append(this.osSeiten[def.id]); });
+            this._osZuletztBinden(scroll);
+
             // 2) Gruppen-Titel, Chip-Gruppen, Zeilen
             Object.entries(this.osSeiten).forEach(([id, abschnitt]) => {
                 let gruppe = '';
@@ -129,7 +201,7 @@
                     links.classList.toggle('Os-leer-links', !sichtbar.length);
                 });
             });
-            this.osSeiten.display?.querySelector('.Os-titel')?.after(this._osHeldBauen());
+            this.osSeiten.materialyou?.querySelector('.Os-titel')?.after(this._osHeldBauen());
 
             // 3) Kopf und Seitenleiste (nur in Orbit sichtbar)
             const kopf = el('div', 'Os-kopf');
@@ -143,14 +215,14 @@
             this.osLeer.append(el('b', '', 'Nichts gefunden (｡•́︿•̀｡)'), el('span', '', 'Im Kern (Strg + Leertaste) findest du noch mehr – Apps, Musik und Befehle.'));
             scroll.append(this.osLeer);
 
-            // Öffnen in Orbit: Suche leeren, Seite zeigen, Vorschau auffrischen
+            // Beim Öffnen: Suche leeren, Seite zeigen, Übersicht/Vorschau auffrischen
             new MutationObserver(() => {
                 const offen = root.classList.contains('Open');
-                if (offen && !this._osWarOffen && this.aktiv) this._osGeoeffnet();
+                if (offen && !this._osWarOffen) this._osGeoeffnet();
                 this._osWarOffen = offen;
             }).observe(root, { attributes: true, attributeFilter: ['class'] });
             root.addEventListener('keydown', event => {
-                if (!this.aktiv || !root.classList.contains('Open')) return;
+                if (!root.classList.contains('Open')) return;
                 if (event.key === '/' && !event.target.closest('input, textarea, select')) {
                     event.preventDefault();
                     this.osSuche.focus();
@@ -315,6 +387,143 @@
             this.osHeldInfo.textContent = an ? `Palette „${palette}“ – Leisten, Fenster und Orbit tragen diese Farben.` : 'Schalte es unten ein, dann färbt sich alles passend zu deinem Hintergrund.';
         },
 
+        // ------------------------------------------------------------------ Übersicht (Startseite)
+
+        _osUebersichtBauen() {
+            const seite = el('section', 'Os-seite Os-uebersicht');
+            seite.dataset.seite = 'uebersicht';
+            const def = SEITEN[0];
+            const titel = el('div', 'Os-titel');
+            titel.append(el('h2', '', def.name), el('p', '', def.info));
+            this.osSchnell = el('div', 'Os-schnell');
+            this.osKacheln = el('div', 'Os-kacheln');
+            this.osZuletztListe = el('div', 'Os-zuletzt');
+            this.osZuletztTitel = el('p', 'Os-gruppe-titel Os-zuletzt-titel', 'Zuletzt geändert');
+            seite.append(titel, this.osSchnell, this.osKacheln, this.osZuletztTitel, this.osZuletztListe);
+            return seite;
+        },
+
+        _osZeileZu(selektor) {
+            const ziel = this.osScroll?.querySelector(selektor);
+            return ziel?.closest('[data-os-art]') || null;
+        },
+
+        _osWert(zeile, selektor) {
+            if (!zeile) return '';
+            if (zeile.dataset.osArt === 'schalter') return zeile.dataset.osAn === 'true' ? 'an' : 'aus';
+            const ziel = zeile.querySelector(selektor);
+            const span = ziel?.tagName === 'SPAN' ? ziel : zeile.querySelector(':scope > p > span');
+            return (span?.textContent || zeile.querySelector('select')?.selectedOptions?.[0]?.textContent || '').replace(/\s+/g, ' ').trim();
+        },
+
+        _osUebersichtAuffrischen() {
+            if (!this.osKacheln) return;
+            // Schnellschalter
+            this.osSchnell.replaceChildren(...SCHNELL.map(([selektor, name, icon]) => {
+                const zeile = this._osZeileZu(selektor);
+                const knopf = el('button', 'Os-schnell-knopf');
+                knopf.type = 'button';
+                const bild = el('img');
+                bild.src = icon;
+                bild.alt = '';
+                knopf.append(bild, el('span', '', name));
+                knopf.setAttribute('aria-pressed', String(zeile?.dataset.osAn === 'true'));
+                knopf.disabled = !zeile || zeile.disabled;
+                knopf.addEventListener('click', () => {
+                    zeile?.click();
+                    window.setTimeout(() => knopf.setAttribute('aria-pressed', String(zeile?.dataset.osAn === 'true')), 60);
+                });
+                return knopf;
+            }));
+            // Kacheln mit den aktuellen Werten
+            this.osKacheln.replaceChildren(...SEITEN.filter(def => def.id !== 'uebersicht' && this.osSeiten[def.id]).map(def => {
+                const kachel = el('button', 'Os-kachel');
+                kachel.type = 'button';
+                const blase = el('span', 'Os-blase');
+                if (def.farbe) blase.style.background = `linear-gradient(135deg, ${def.farbe[0]}, ${def.farbe[1]})`;
+                const bild = el('img');
+                bild.src = def.icon;
+                bild.alt = '';
+                blase.append(bild);
+                const werte = (ZUSAMMENFASSUNG[def.id] || []).map(([selektor, kurz]) => {
+                    const wert = this._osWert(this._osZeileZu(selektor), selektor);
+                    return wert ? (kurz ? `${kurz} ${wert}` : wert) : '';
+                }).filter(Boolean);
+                const kopf = el('span', 'Os-kachel-kopf');
+                kopf.append(blase);
+                if (def.abzeichen) kopf.append(el('em', '', def.abzeichen));
+                kachel.append(kopf, el('b', '', def.name), el('small', '', werte.length ? werte.join(' · ') : def.info));
+                kachel.addEventListener('click', () => this._osSeite(def.id));
+                return kachel;
+            }));
+            // Zuletzt geändert
+            const liste = this._osZuletzt().slice(0, 5);
+            this.osZuletztTitel.hidden = !liste.length;
+            this.osZuletztListe.replaceChildren(...liste.map(eintrag => {
+                let zeile = [...(this.osScroll?.querySelectorAll('[data-os-art]') || [])]
+                    .find(z => z.dataset.osLabel === eintrag.label && z.dataset.osSeite === eintrag.seite);
+                let wert = zeile ? this._osWert(zeile, ':scope > p > span') : '';
+                if (!zeile) {
+                    // Auswahl als Chips (Web-Render, FPS-Limit, Palette): zum Titel springen, gewählten Chip zeigen
+                    const kopf = [...(this.osSeiten[eintrag.seite]?.querySelectorAll('.Os-chips-titel') || [])]
+                        .find(k => k.querySelector('b')?.textContent === eintrag.label);
+                    zeile = kopf || null;
+                    wert = kopf?.nextElementSibling?.querySelector('[aria-pressed="true"]')?.textContent.replace(/\s+/g, ' ').trim() || '';
+                }
+                const def = SEITEN.find(s => s.id === eintrag.seite);
+                const knopf = el('button', 'Os-zuletzt-knopf');
+                knopf.type = 'button';
+                const bild = el('img');
+                bild.src = def?.icon || ICON('Topbar', 'settings');
+                bild.alt = '';
+                const text = el('span');
+                text.append(el('b', '', eintrag.label), el('small', '', wert ? `${def?.name || 'Einstellungen'} · ${wert}` : def?.name || 'Einstellungen'));
+                knopf.append(bild, text, el('em', '', this._osWann(eintrag.zeit)));
+                knopf.disabled = !zeile;
+                knopf.addEventListener('click', () => zeile && this.einstellungZeigen(zeile));
+                return knopf;
+            }));
+        },
+
+        _osWann(zeit) {
+            const min = Math.round((Date.now() - zeit) / 60000);
+            if (min < 1) return 'gerade eben';
+            if (min < 60) return `vor ${min} Min.`;
+            const std = Math.round(min / 60);
+            return std < 24 ? `vor ${std} Std.` : `vor ${Math.round(std / 24)} T.`;
+        },
+
+        _osZuletzt() {
+            const liste = window.Nutzerspeicher?.getSetting?.(ZULETZT, []);
+            return Array.isArray(liste) ? liste.filter(e => e && e.label) : [];
+        },
+
+        // Jede Änderung merken (Klick auf Schalter/Wahl, Regler und Auswahllisten) – für „Zuletzt geändert“
+        _osZuletztBinden(scroll) {
+            const merken = zeile => {
+                const label = zeile?.dataset.osLabel;
+                if (!label || zeile.dataset.osArt === 'aktion' || zeile.dataset.osArt === 'eigen') return;
+                const liste = this._osZuletzt().filter(e => !(e.label === label && e.seite === zeile.dataset.osSeite));
+                liste.unshift({ label, seite: zeile.dataset.osSeite, zeit: Date.now() });
+                window.Nutzerspeicher?.setSetting?.(ZULETZT, liste.slice(0, 8));
+            };
+            scroll.addEventListener('click', event => {
+                const zeile = event.target.closest('[data-os-art]');
+                if (zeile && !event.target.closest('input, select')) merken(zeile);
+                const chip = event.target.closest('.Os-chips .Placeholder-f-btn');
+                if (chip) {
+                    const titel = chip.closest('.Os-chips')?.previousElementSibling?.querySelector('b')?.textContent;
+                    const seite = chip.closest('.Os-seite')?.dataset.seite;
+                    if (titel) {
+                        const liste = this._osZuletzt().filter(e => !(e.label === titel && e.seite === seite));
+                        liste.unshift({ label: titel, seite, zeit: Date.now() });
+                        window.Nutzerspeicher?.setSetting?.(ZULETZT, liste.slice(0, 8));
+                    }
+                }
+            });
+            scroll.addEventListener('change', event => merken(event.target.closest('[data-os-art]')));
+        },
+
         // ------------------------------------------------------------------ Seiten, Öffnen, Suche
 
         _osGeoeffnet() {
@@ -338,8 +547,9 @@
                 this.osSuche.value = '';
                 this._osSuchen('');
             }
-            if (this.osScroll && this.aktiv) this.osScroll.scrollTop = 0;
-            if (id === 'display') this._osHeldAuffrischen();
+            if (this.osScroll) this.osScroll.scrollTop = 0;
+            if (id === 'materialyou') this._osHeldAuffrischen();
+            if (id === 'uebersicht') this._osUebersichtAuffrischen();
             if (!leise) ton('default-select');
         },
 
@@ -487,7 +697,7 @@
     // Material You geändert → Vorschau auffrischen
     let heldTimer = 0;
     new MutationObserver(() => {
-        if (Orbit.osSeiteAktiv !== 'display' || !Orbit.osRoot?.classList.contains('Open')) return;
+        if (Orbit.osSeiteAktiv !== 'materialyou' || !Orbit.osRoot?.classList.contains('Open')) return;
         window.clearTimeout(heldTimer);
         heldTimer = window.setTimeout(() => Orbit._osHeldAuffrischen(), 250);
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });

@@ -5,7 +5,7 @@
     --debug-border: rgb(210 218 255 / 12%);
     --debug-text: #f3f4ff;
     --debug-muted: #a1a8bd;
-    --debug-accent: #b8a4ff;
+    --debug-accent: var(--astrie-akzent, #b8a4ff);
     --debug-mono: "Jetbrains-mono", ui-monospace, monospace;
     position: fixed;
     z-index: 6000000;
@@ -35,7 +35,7 @@
 .Debug-tabs button { position: relative; display: flex; flex: 0 0 auto; align-items: center; gap: 8px; padding: 12px 14px; border: 0; color: var(--debug-muted); background: none; cursor: pointer; }
 .Debug-tabs button:hover, .Debug-tabs button.is-active { color: var(--debug-text); }
 .Debug-tabs button.is-active::after { position: absolute; right: 10px; bottom: -1px; left: 10px; height: 2px; border-radius: 2px; background: var(--debug-accent); content: ""; }
-.Debug-tabs button span { padding: 1px 6px; border-radius: 8px; color: var(--debug-accent); background: rgb(184 164 255 / 14%); font: 10px var(--debug-mono); }
+.Debug-tabs button span { padding: 1px 6px; border-radius: 8px; color: var(--debug-accent); background: color-mix(in srgb, var(--debug-accent) 14%, transparent); font: 10px var(--debug-mono); }
 .Debug-panel { padding-top: 24px; }
 .Debug-panel[hidden] { display: none; }
 .Debug-section-heading, .Debug-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
@@ -53,7 +53,7 @@
 .Debug-overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .Debug-card { padding: 16px; }
 .Debug-card-heading h3 { margin: 0; font-size: 15px; }
-.Debug-card-symbol { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; color: var(--debug-accent); background: rgb(184 164 255 / 12%); font-size: 17px; }
+.Debug-card-symbol { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 10px; color: var(--debug-accent); background: color-mix(in srgb, var(--debug-accent) 12%, transparent); font-size: 17px; }
 .Debug-details { margin: 12px 0 0; }
 .Debug-detail-row { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-top: 1px solid var(--debug-border); }
 .Debug-detail-row dt { color: var(--debug-muted); }
@@ -82,7 +82,7 @@
 .Debug-search input::placeholder { color: #777f91; }
 .Debug-file-list { max-height: 450px; overflow: auto; margin-top: 8px; }
 .Debug-file-button { display: block; width: 100%; overflow: hidden; padding: 7px 8px; border: 0; border-radius: 7px; color: var(--debug-muted); background: transparent; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; font: 10px var(--debug-mono); }
-.Debug-file-button:hover, .Debug-file-button.is-active { color: var(--debug-text); background: rgb(184 164 255 / 12%); }
+.Debug-file-button:hover, .Debug-file-button.is-active { color: var(--debug-text); background: color-mix(in srgb, var(--debug-accent) 12%, transparent); }
 .Debug-code-view { min-width: 0; overflow: hidden; }
 .Debug-code-title { display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 7px 11px; border-bottom: 1px solid var(--debug-border); }
 .Debug-code-title strong { overflow: hidden; color: var(--debug-text); font: 10px var(--debug-mono); text-overflow: ellipsis; white-space: nowrap; }
