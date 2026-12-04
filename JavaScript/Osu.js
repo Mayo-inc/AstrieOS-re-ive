@@ -1164,7 +1164,8 @@ const Osu = {
         const fx = this.fx;
         const canvas = this._ensureLayer();
         const context = fx.context;
-        const dpr = window.devicePixelRatio || 1;
+        // Vollbild-Ebene: Pixeldichte nach Grafikqualität gedeckelt (4K mit dpr 2 = 8 Mio. Pixel pro Frame)
+        const dpr = window.AstrieRender?.effektDpr?.() || window.devicePixelRatio || 1;
         const width = Math.round(window.innerWidth * dpr);
         const height = Math.round(window.innerHeight * dpr);
         if (canvas.width !== width || canvas.height !== height) {

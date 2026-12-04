@@ -9,9 +9,18 @@
 //   - Erlaubnisse stehen in mod.json, werden beim Installieren bestätigt und zusätzlich von den
 //     Modding-Schaltern in den Einstellungen (Flashing lights, Jumpscare, …) global an/aus geschaltet.
 //   - Hängt eine Mod, wird ihr Worker nach WATCHDOG_MS beendet. Nach MAX_ABSTUERZE bleibt sie aus.
-// Beschreibung für Mod-Autoren: MODDING.md im selben Ordner.
+//   - Grenzen gelten pro Mod UND für alle Mods zusammen (GLOBAL_LIMITS) – zehn Mods dürfen nicht zehnmal
+//     so oft blitzen wie eine (Blitzlicht: höchstens 3 pro Sekunde, egal wie viele Mods laufen).
+//
+// Viele Mods (Modpacks):
+//   - Start über eine Warteschlange (_pumpe): höchstens START_PARALLEL gleichzeitig, C# (große Laufzeit) einzeln.
+//   - mod.json „braucht“ / „konflikte“: Eine Mod startet erst, wenn alles, was sie braucht, läuft;
+//     stoppt eine gebrauchte Mod, warten die abhängigen wieder.
+//   - Mods reden über astrie.mods.senden(kanal, daten) miteinander (Ereignis „nachricht“).
+//   - Ein Modpack (.zip mit modpack.json) installiert mehrere Mods auf einmal, mit einer Bestätigung.
+// Beschreibung für Mod-Autoren: MODDING.md, Aufbau und Mitmachen: README.md (beide im selben Ordner).
 const AstrieMods = {
-    API_VERSION: 1,
+    API_VERSION: 2, // 2: braucht/konflikte, Modpacks, astrie.mods.*
     DB_NAME: 'astrieos_mods',
     DB_VERSION: 1,
     WORKER_URL: '/JavaScript/Astrie%20framework/Mod_worker.js',
@@ -43,6 +52,8 @@ const AstrieMods = {
         'astrie-background-changed': { name: 'hintergrund', felder: ['type'] },
         'astrie-account-changed': { name: 'konto', felder: [] }
     },
+    // Dazu kommen Ereignisse aus dem Kern selbst: „mod.gestartet“, „mod.gestoppt“ ({ id, name }) und
+    // „nachricht“ ({ von, kanal, daten }) von anderen Mods.
 
     GRENZEN: {
         paketBytes: 20 * 1024 * 1024,
@@ -51,8 +62,23 @@ const AstrieMods = {
         dllBytes: 16 * 1024 * 1024,     // C#: alle DLLs zusammen
         speicherWertBytes: 64 * 1024,
         speicherGesamtBytes: 1024 * 1024,
-        logZeilen: 200
+        logZeilen: 200,
+        modpackBytes: 100 * 1024 * 1024, // ganzes Modpack
+        modpackMods: 30,
+        nachrichtBytes: 32 * 1024
     },
+    // Zusätzlich zu den Grenzen pro Mod: für alle Mods zusammen. [anzahl, zeitfensterMs], alle müssen passen.
+    GLOBAL_LIMITS: {
+        'effekt.blitz': [[3, 1000], [8, 10000]],   // Schutz vor zu viel Blitzlicht (≤ 3 Blitze pro Sekunde)
+        'effekt.jumpscare': [[1, 30000]],
+        'toast': [[8, 10000]],
+        'benachrichtigen': [[5, 10000]],
+        'audio.abspielen': [[16, 2000]],
+        'hintergrund.setzen': [[3, 5000]],
+        'untertitel.zeigen': [[12, 5000]]
+    },
+    START_PARALLEL: 2,          // so viele Mods starten gleichzeitig
+    START_TIMEOUT_MS: 30000,    // danach gibt eine startende Mod ihren Platz in der Warteschlange frei
     WATCHDOG_MS: 6000,
     PING_MS: 2000,
     MAX_ABSTUERZE: 3,
@@ -60,7 +86,12 @@ const AstrieMods = {
     mods: new Map(),        // id → Eintrag (siehe _eintrag)
     widgets: new Map(),     // Mod-ID → Map(Schlüssel → geprüfte Widget-Daten), angezeigt vom lebendigen Desktop (Orbit)
     MAX_WIDGETS: 3,         // pro Mod
+    MAX_WIDGETS_GESAMT: 12, // alle Mods zusammen
     _db: null,
+    _globalLimits: new Map(),  // Methode → Zeitstempel aller Mods
+    _startend: new Map(),      // Mod-ID → Timer (zählt gegen START_PARALLEL)
+    _hintergrundStapel: [],    // Mod-IDs, die den Hintergrund gesetzt haben (letzte = sichtbar)
+    _pumpeGeplant: false,
     _bereit: null,
     _pingTimer: null,
 
@@ -103,12 +134,15 @@ const AstrieMods = {
             limits: new Map(),
             letztesPong: 0,
             abstuerze: 0,
-            hintergrundGesetzt: false
+            halt: '',             // Grund, nicht von selbst neu zu starten: startfehler | abstuerze | ersetzt | entfernt
+            naechsterStart: 0,    // nach einem Absturz: frühestens dann wieder starten
+            startZeit: 0,
+            hintergrundUrl: ''
         };
     },
 
     alleStarten() {
-        this.mods.forEach(eintrag => { if (eintrag.paket.aktiv && !eintrag.worker) this._starten(eintrag); });
+        this._pumpe();
     },
 
     // ------------------------------------------------------------------ Installieren
@@ -120,17 +154,33 @@ const AstrieMods = {
 
     // Nimmt eine .zip/.astriemod-Datei. Gibt die Mod-ID zurück oder null (abgebrochen).
     // optionen.quelle = { plattform: 'github' | 'gitlab', repo, tag, url } bei Installation aus der Modding Bibliothek.
+    // Ein Modpack (.zip mit modpack.json) installiert mehrere Mods und gibt die Modpack-ID zurück.
     async installieren(datei, optionen = {}) {
         await this.init();
-        if (datei.size > this.GRENZEN.paketBytes) throw new Error('Das Mod-Paket ist größer als 20 MB.');
-        let eintraege = (await this._zipLesen(datei)).filter(e => !e.name.endsWith('/') && !/(^|\/)(__MACOSX|\.DS_Store)/.test(e.name));
-        if (eintraege.length > this.GRENZEN.dateien) throw new Error(`Das Mod-Paket hat mehr als ${this.GRENZEN.dateien} Dateien.`);
+        if (datei.size > this.GRENZEN.modpackBytes) throw new Error('Das Paket ist größer als 100 MB.');
+        const eintraege = (await this._zipLesen(datei)).filter(e => !e.name.endsWith('/') && !/(^|\/)(__MACOSX|\.DS_Store)/.test(e.name));
 
+        const packEintrag = eintraege.find(e => /(^|\/)modpack\.json$/i.test(e.name) && e.name.split('/').length <= 2);
+        if (packEintrag) return this._modpackInstallieren(eintraege, packEintrag, optionen);
+
+        if (datei.size > this.GRENZEN.paketBytes) throw new Error('Das Mod-Paket ist größer als 20 MB.');
+        const { manifest, dateien } = await this._modAusEintraegen(eintraege);
+        const vorher = this.mods.get(manifest.id);
+        const ok = await this._bestaetigen(manifest, vorher?.paket.manifest);
+        if (!ok) return null;
+        await this._paketSpeichern(manifest, dateien, { quelle: this._quelle(optionen.quelle) });
+        this._renderAlle();
+        return manifest.id;
+    },
+
+    /** ZIP-Einträge einer Mod (evtl. in einem Oberordner) → geprüftes Manifest + Dateien. */
+    async _modAusEintraegen(eintraege, wo = 'Im Paket') {
+        if (eintraege.length > this.GRENZEN.dateien) throw new Error(`${wo}: mehr als ${this.GRENZEN.dateien} Dateien.`);
         // ZIP eines Ordners: gemeinsamen Oberordner abschneiden.
         const manifestEintrag = eintraege.find(e => /(^|\/)mod\.json$/i.test(e.name) && e.name.split('/').length <= 2);
-        if (!manifestEintrag) throw new Error('Im Paket fehlt die Datei mod.json.');
+        if (!manifestEintrag) throw new Error(`${wo} fehlt die Datei mod.json.`);
         const praefix = manifestEintrag.name.slice(0, manifestEintrag.name.length - 'mod.json'.length);
-        eintraege = eintraege.filter(e => e.name.startsWith(praefix)).map(e => ({ ...e, name: e.name.slice(praefix.length) }));
+        const eigene = eintraege.filter(e => e.name.startsWith(praefix)).map(e => ({ ...e, name: e.name.slice(praefix.length) }));
 
         let roh;
         try {
@@ -139,28 +189,140 @@ const AstrieMods = {
             throw new Error(`mod.json ist kein gültiges JSON (${error.message}).`);
         }
         const dateien = {};
-        eintraege.forEach(e => { if (this._sichererPfad(e.name)) dateien[e.name] = e.blob; });
-        const manifest = this._pruefeManifest(roh, dateien);
+        let summe = 0;
+        eigene.forEach(e => {
+            if (!this._sichererPfad(e.name)) return;
+            dateien[e.name] = e.blob;
+            summe += e.blob.size;
+        });
+        if (summe > this.GRENZEN.paketBytes) throw new Error(`${wo}: Die Mod ist größer als 20 MB.`);
+        return { manifest: this._pruefeManifest(roh, dateien), dateien };
+    },
 
+    /** Speichert (installiert oder aktualisiert) eine geprüfte Mod und reiht sie zum Start ein. */
+    async _paketSpeichern(manifest, dateien, { quelle = null, modpack = null } = {}) {
         const vorher = this.mods.get(manifest.id);
-        const ok = await this._bestaetigen(manifest, vorher?.paket.manifest);
-        if (!ok) return null;
-
-        if (vorher) await this._stoppen(vorher, 'Wird aktualisiert');
+        if (vorher) {
+            vorher.halt = 'ersetzt';
+            await this._stoppen(vorher, 'Wird aktualisiert');
+        }
         const paket = {
             id: manifest.id, manifest, dateien,
             aktiv: vorher ? vorher.paket.aktiv : true,
             reihenfolge: vorher ? vorher.paket.reihenfolge : this.mods.size,
-            quelle: this._quelle(optionen.quelle),
+            quelle,
+            modpack: modpack || (vorher && !quelle ? vorher.paket.modpack || null : null),
             installiertAm: vorher?.paket.installiertAm || Date.now(),
             aktualisiertAm: Date.now()
         };
         await this._schreiben('pakete', paket);
         const eintrag = this._eintrag(paket);
         this.mods.set(paket.id, eintrag); // Update behält seinen Platz in der Map
-        if (paket.aktiv) this._starten(eintrag);
+        this._starten(eintrag);
+        return eintrag;
+    },
+
+    // ------------------------------------------------------------------ Modpacks
+
+    /** Liste der installierten Modpacks: [{ id, name, version, autor, mods: [Mod-IDs] }] */
+    modpacks() {
+        const packs = new Map();
+        this.mods.forEach(eintrag => {
+            const pack = eintrag.paket.modpack;
+            if (!pack) return;
+            if (!packs.has(pack.id)) packs.set(pack.id, { ...pack, mods: [] });
+            packs.get(pack.id).mods.push(eintrag.id);
+        });
+        return [...packs.values()];
+    },
+
+    async _modpackInstallieren(eintraege, packEintrag, optionen) {
+        let roh;
+        try {
+            roh = JSON.parse(await packEintrag.blob.text());
+        } catch (error) {
+            throw new Error(`modpack.json ist kein gültiges JSON (${error.message}).`);
+        }
+        const praefix = packEintrag.name.slice(0, packEintrag.name.length - 'modpack.json'.length);
+        const innen = eintraege.filter(e => e.name.startsWith(praefix)).map(e => ({ ...e, name: e.name.slice(praefix.length) }));
+        const text = (wert, max) => typeof wert === 'string' ? wert.trim().slice(0, max) : '';
+        const pack = {
+            id: text(roh?.id, 64).toLowerCase(),
+            name: text(roh?.name, 60),
+            version: text(roh?.version, 20) || '0.0.0',
+            autor: text(roh?.autor, 60) || 'Unbekannt'
+        };
+        const beschreibung = text(roh?.beschreibung, 300);
+        if (!/^[a-z0-9][a-z0-9._-]{1,63}$/.test(pack.id)) throw new Error('modpack.json: „id“ fehlt oder enthält ungültige Zeichen.');
+        if (!pack.name) throw new Error('modpack.json: „name“ fehlt.');
+
+        // Mods: Ordner („meine-mod“) oder eingebettete Zips („meine-mod.zip“). Ohne Liste: alle Ordner mit mod.json.
+        let liste = Array.isArray(roh.mods) ? roh.mods.map(m => text(m, 200).replace(/^\.?\//, '').replace(/\/$/, '')).filter(Boolean)
+            : [...new Set(innen.filter(e => /^[^/]+\/mod\.json$/i.test(e.name)).map(e => e.name.split('/')[0]))].sort();
+        liste = [...new Set(liste)];
+        if (!liste.length) throw new Error('modpack.json: „mods“ ist leer – welche Mods gehören dazu?');
+        if (liste.length > this.GRENZEN.modpackMods) throw new Error(`Ein Modpack darf höchstens ${this.GRENZEN.modpackMods} Mods enthalten.`);
+
+        const teile = [];
+        for (const pfad of liste) {
+            if (!this._sichererPfad(pfad)) throw new Error(`modpack.json: ungültiger Pfad „${pfad}“.`);
+            let teilEintraege;
+            if (/\.(zip|astriemod)$/i.test(pfad)) {
+                const zip = innen.find(e => e.name === pfad);
+                if (!zip) throw new Error(`Modpack: „${pfad}“ fehlt im Paket.`);
+                teilEintraege = (await this._zipLesen(zip.blob)).filter(e => !e.name.endsWith('/') && !/(^|\/)(__MACOSX|\.DS_Store)/.test(e.name));
+            } else {
+                teilEintraege = innen.filter(e => e.name.startsWith(`${pfad}/`)).map(e => ({ ...e, name: e.name.slice(pfad.length + 1) }));
+                if (!teilEintraege.length) throw new Error(`Modpack: Ordner „${pfad}“ fehlt im Paket.`);
+            }
+            teile.push(await this._modAusEintraegen(teilEintraege, `In „${pfad}“`));
+        }
+        const ids = teile.map(t => t.manifest.id);
+        const doppelt = ids.find((id, i) => ids.indexOf(id) !== i);
+        if (doppelt) throw new Error(`Modpack: „${doppelt}“ ist zweimal enthalten.`);
+
+        if (!await this._modpackBestaetigen(pack, beschreibung, teile)) return null;
+        const quelle = this._quelle(optionen.quelle);
+        for (const { manifest, dateien } of teile) {
+            await this._paketSpeichern(manifest, dateien, { quelle, modpack: pack });
+        }
+        // Reihenfolge wie im Modpack (neue Mods stehen schon in dieser Reihenfolge am Ende)
         this._renderAlle();
-        return paket.id;
+        return pack.id;
+    },
+
+    async _modpackBestaetigen(pack, beschreibung, teile) {
+        const zeilen = teile.map(({ manifest }) => {
+            const alt = this.mods.get(manifest.id)?.paket.manifest;
+            const stand = alt ? (alt.version === manifest.version ? ' (schon installiert)' : ` (Update von ${alt.version})`) : '';
+            return `• ${manifest.name} ${manifest.version} · ${this.SPRACHEN[manifest.sprache]}${stand}`;
+        });
+        const wer = new Map();
+        teile.forEach(({ manifest }) => manifest.erlaubnisse.forEach(e => {
+            if (!wer.has(e)) wer.set(e, []);
+            wer.get(e).push(manifest.name);
+        }));
+        const erlaubnisse = wer.size
+            ? [...wer].map(([e, namen]) => `• ${this.ERLAUBNISSE[e].name} (${namen.join(', ')})`).join('\n')
+            : '• keine besonderen Erlaubnisse';
+        const nachricht = `Modpack „${pack.name}“ ${pack.version} von ${pack.autor} installieren?\n\n`
+            + `${beschreibung ? beschreibung + '\n\n' : ''}Enthält ${teile.length} Mods:\n${zeilen.join('\n')}\n\nDie Mods möchten:\n${erlaubnisse}`;
+        if (window.Popup?.confirm) {
+            return window.Popup.confirm(nachricht, { title: 'Modpack installieren', confirmLabel: 'Alle installieren' });
+        }
+        return window.confirm(nachricht);
+    },
+
+    /** Alle Mods eines Modpacks entfernen (inkl. ihrer gespeicherten Daten). */
+    async modpackEntfernen(packId) {
+        const ids = this.liste().filter(e => e.paket.modpack?.id === packId).map(e => e.id);
+        for (const id of ids) await this.entfernen(id);
+        return ids.length;
+    },
+
+    /** Anzeigename nach installieren(): Mod- oder Modpack-Name. */
+    installiertName(id) {
+        return this.mods.get(id)?.paket.manifest.name || this.modpacks().find(p => p.id === id)?.name || id;
     },
 
     _quelle(quelle) {
@@ -201,10 +363,26 @@ const AstrieMods = {
         const erlaubnisse = Array.isArray(roh.erlaubnisse) ? [...new Set(roh.erlaubnisse.map(String))] : [];
         const unbekannt = erlaubnisse.filter(e => !this.ERLAUBNISSE[e]);
         if (unbekannt.length) fehler(`Unbekannte Erlaubnis: ${unbekannt.join(', ')}.`);
+        // Abhängigkeiten: { "andere.mod": "1.2.0" } (Mindestversion, "" = egal) oder ["andere.mod"]
+        const gueltigeId = wert => /^[a-z0-9][a-z0-9._-]{1,63}$/.test(wert);
+        const braucht = {};
+        const rohBraucht = Array.isArray(roh.braucht) ? Object.fromEntries(roh.braucht.map(x => [x, ''])) : (roh.braucht && typeof roh.braucht === 'object' ? roh.braucht : {});
+        Object.entries(rohBraucht).slice(0, 16).forEach(([andere, min]) => {
+            andere = String(andere).toLowerCase();
+            if (!gueltigeId(andere)) fehler(`„braucht“: „${andere}“ ist keine gültige Mod-ID.`);
+            if (andere === id) fehler('„braucht“: Eine Mod kann sich nicht selbst brauchen.');
+            min = String(min ?? '').trim().replace(/^>=\s*/, '').slice(0, 20);
+            if (min && !/^\d+(\.\d+){0,3}/.test(min)) fehler(`„braucht“: „${min}“ ist keine Version (z. B. "1.2.0").`);
+            braucht[andere] = min;
+        });
+        const konflikte = (Array.isArray(roh.konflikte) ? roh.konflikte : []).slice(0, 16).map(x => String(x).toLowerCase());
+        konflikte.forEach(andere => { if (!gueltigeId(andere) || andere === id) fehler(`„konflikte“: „${andere}“ ist keine gültige Mod-ID.`); });
+        const doppelt = konflikte.find(andere => braucht[andere] !== undefined);
+        if (doppelt) fehler(`„${doppelt}“ steht in „braucht“ und in „konflikte“.`);
         // Cover ist optional; fehlt die Datei, wird es einfach nicht angezeigt.
         const cover = text(roh.cover, 200).replace(/^\.?\//, '');
         return {
-            id, name, sprache, einstieg, api, erlaubnisse,
+            id, name, sprache, einstieg, api, erlaubnisse, braucht, konflikte,
             cover: cover && dateien[cover] && this._mime(cover).startsWith('image/') ? cover : '',
             version: text(roh.version, 20) || '0.0.0',
             autor: text(roh.autor, 60) || 'Unbekannt',
@@ -221,7 +399,12 @@ const AstrieMods = {
             : `„${manifest.name}“ ${manifest.version} von ${manifest.autor} installieren?`;
         const hinweis = this.LAUFFAEHIG.has(manifest.sprache) ? ''
             : `\n\n${this.SPRACHEN[manifest.sprache]} wird noch nicht unterstützt. Die Mod startet, sobald AstrieOS die Sprache kann.`;
-        const nachricht = `${kopf}\n\n${manifest.beschreibung ? manifest.beschreibung + '\n\n' : ''}Die Mod möchte:\n${erlaubnisse}${hinweis}`;
+        const fehlt = Object.entries(manifest.braucht || {}).filter(([id, min]) => {
+            const da = this.mods.get(id)?.paket.manifest;
+            return !da || (min && this._versionVergleich(da.version, min) < 0);
+        }).map(([id, min]) => `${id}${min ? ` ab ${min}` : ''}`);
+        const braucht = fehlt.length ? `\n\nBraucht noch: ${fehlt.join(', ')} – startet erst, wenn das installiert ist.` : '';
+        const nachricht = `${kopf}\n\n${manifest.beschreibung ? manifest.beschreibung + '\n\n' : ''}Die Mod möchte:\n${erlaubnisse}${hinweis}${braucht}`;
         if (window.Popup?.confirm) {
             return window.Popup.confirm(nachricht, { title: alt ? 'Mod aktualisieren' : 'Mod installieren', confirmLabel: alt ? 'Aktualisieren' : 'Installieren' });
         }
@@ -288,6 +471,7 @@ const AstrieMods = {
         await this._schreiben('pakete', eintrag.paket);
         if (aktiv) {
             eintrag.abstuerze = 0;
+            eintrag.halt = '';
             this._starten(eintrag);
         } else {
             await this._stoppen(eintrag, 'Aus');
@@ -326,14 +510,17 @@ const AstrieMods = {
     async neuStarten(id) {
         const eintrag = this.mods.get(id);
         if (!eintrag) return;
+        eintrag.halt = 'neustart';
         await this._stoppen(eintrag, 'Startet neu');
         eintrag.abstuerze = 0;
+        eintrag.halt = '';
         if (eintrag.paket.aktiv) this._starten(eintrag);
     },
 
     async entfernen(id) {
         const eintrag = this.mods.get(id);
         if (!eintrag) return;
+        eintrag.halt = 'entfernt';
         await this._stoppen(eintrag, 'Entfernt');
         eintrag.urls.forEach(url => URL.revokeObjectURL(url));
         this.mods.delete(id);
@@ -342,6 +529,7 @@ const AstrieMods = {
         await this._speicherLeeren(id);
         window.DebugMenu?.unregisterModule?.(`mod:${id}`);
         this._renderAlle();
+        this._pumpePlanen(); // Mods, die diese gebraucht haben, zeigen jetzt „nicht installiert“
     },
 
     async alleEntfernen() {
@@ -353,24 +541,147 @@ const AstrieMods = {
 
     // Für „Alle Daten löschen“: Worker beenden und Datenbank schließen.
     schliessen() {
-        this.mods.forEach(eintrag => this._beenden(eintrag));
+        this.mods.forEach(eintrag => { eintrag.halt = 'entfernt'; this._beenden(eintrag); });
         this._db?.close();
         this._db = null;
     },
 
     // ------------------------------------------------------------------ Worker
 
+    // Starten läuft immer über die Warteschlange.
     _starten(eintrag) {
         if (eintrag.worker) return;
+        eintrag.halt = eintrag.halt === 'ersetzt' || eintrag.halt === 'entfernt' ? eintrag.halt : '';
+        this._pumpe();
+    },
+
+    _pumpePlanen() {
+        if (this._pumpeGeplant) return;
+        this._pumpeGeplant = true;
+        queueMicrotask(() => { this._pumpeGeplant = false; this._pumpe(); });
+    },
+
+    /**
+     * Warteschlange: geht alle aktiven, nicht laufenden Mods in Ladereihenfolge durch und startet, was darf –
+     * höchstens START_PARALLEL gleichzeitig, C# nur einzeln, Abhängigkeiten zuerst.
+     */
+    _pumpe() {
+        const jetzt = performance.now();
+        let spaeter = Infinity;
+        for (const eintrag of this.mods.values()) {
+            if (!eintrag.paket.aktiv || eintrag.worker || eintrag.halt) continue;
+            const { manifest } = eintrag.paket;
+            if (!this.LAUFFAEHIG.has(manifest.sprache)) {
+                this._setStatusLeise(eintrag, 'wartet', `Wartet auf ${this.SPRACHEN[manifest.sprache]}-Unterstützung`);
+                continue;
+            }
+            if (eintrag.abstuerze >= this.MAX_ABSTUERZE) {
+                this._setStatusLeise(eintrag, 'fehler', 'Zu oft abgestürzt – neu starten zum Wiederholen');
+                continue;
+            }
+            if (eintrag.naechsterStart > jetzt) {
+                spaeter = Math.min(spaeter, eintrag.naechsterStart - jetzt);
+                continue;
+            }
+            const sperre = this._sperre(eintrag);
+            if (sperre) {
+                this._setStatusLeise(eintrag, sperre.fehler ? 'fehler' : 'wartet', sperre.text);
+                continue;
+            }
+            const csStartet = [...this._startend.keys()].some(id => this.mods.get(id)?.paket.manifest.sprache === 'cs');
+            if (this._startend.size >= this.START_PARALLEL || (manifest.sprache === 'cs' && csStartet)) {
+                this._setStatusLeise(eintrag, 'wartet', 'In der Warteschlange …');
+                continue;
+            }
+            this._workerStarten(eintrag);
+        }
+        if (spaeter < Infinity) {
+            window.clearTimeout(this._pumpeTimer);
+            this._pumpeTimer = window.setTimeout(() => this._pumpe(), spaeter + 20);
+        }
+    },
+
+    _startFertig(eintrag) {
+        const timer = this._startend.get(eintrag.id);
+        if (timer === undefined) return;
+        window.clearTimeout(timer);
+        this._startend.delete(eintrag.id);
+        this._pumpePlanen();
+    },
+
+    /** Warum darf die Mod (noch) nicht starten? → { text, fehler } oder null. */
+    _sperre(eintrag) {
         const { manifest } = eintrag.paket;
-        if (!this.LAUFFAEHIG.has(manifest.sprache)) {
-            this._setStatus(eintrag, 'wartet', `Wartet auf ${this.SPRACHEN[manifest.sprache]}-Unterstützung`);
-            return;
+        const name = id => this.mods.get(id)?.paket.manifest.name || id;
+        if (this._imKreis(eintrag.id)) return { text: 'Abhängigkeiten im Kreis – die Mods brauchen sich gegenseitig', fehler: true };
+        for (const [id, min] of Object.entries(manifest.braucht || {})) {
+            const andere = this.mods.get(id);
+            if (!andere) return { text: `Braucht „${id}“${min ? ` ab ${min}` : ''} – nicht installiert`, fehler: true };
+            const version = andere.paket.manifest.version;
+            if (min && this._versionVergleich(version, min) < 0) return { text: `Braucht „${name(id)}“ ab ${min} (installiert: ${version})`, fehler: true };
+            if (!andere.paket.aktiv) return { text: `Braucht „${name(id)}“ – ist ausgeschaltet`, fehler: false };
+            if (andere.zustand === 'fehler') return { text: `Braucht „${name(id)}“ – läuft nicht (Fehler)`, fehler: true };
+            if (andere.zustand !== 'laeuft') return { text: `Wartet auf „${name(id)}“ …`, fehler: false };
         }
-        if (eintrag.abstuerze >= this.MAX_ABSTUERZE) {
-            this._setStatus(eintrag, 'fehler', 'Zu oft abgestürzt – neu starten zum Wiederholen');
-            return;
+        // Konflikt: Wer zuerst läuft (bzw. weiter oben steht), gewinnt – die andere bleibt aus.
+        const reihe = [...this.mods.keys()];
+        for (const andere of this.mods.values()) {
+            if (andere === eintrag || !andere.paket.aktiv) continue;
+            const streit = manifest.konflikte?.includes(andere.id) || andere.paket.manifest.konflikte?.includes(eintrag.id);
+            if (streit && (andere.worker || reihe.indexOf(andere.id) < reihe.indexOf(eintrag.id))) {
+                return { text: `Verträgt sich nicht mit „${andere.paket.manifest.name}“ – eine von beiden ausschalten`, fehler: true };
+            }
         }
+        return null;
+    },
+
+    _imKreis(startId) {
+        const besucht = new Set();
+        const tief = id => {
+            const braucht = Object.keys(this.mods.get(id)?.paket.manifest.braucht || {});
+            for (const weiter of braucht) {
+                if (weiter === startId) return true;
+                if (besucht.has(weiter)) continue;
+                besucht.add(weiter);
+                if (tief(weiter)) return true;
+            }
+            return false;
+        };
+        return tief(startId);
+    },
+
+    /** „1.10.0“ vs „1.9“ → 1 / 0 / -1 (nur Zahlen, fehlende Stellen = 0). */
+    _versionVergleich(a, b) {
+        const teile = v => String(v).split(/[.+-]/).slice(0, 4).map(x => parseInt(x, 10) || 0);
+        const x = teile(a);
+        const y = teile(b);
+        for (let i = 0; i < 4; i++) {
+            if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) ? 1 : -1;
+        }
+        return 0;
+    },
+
+    /** Mods, die `id` brauchen und laufen, anhalten – sie starten von selbst wieder, wenn `id` zurück ist. */
+    _abhaengigeAnhalten(id) {
+        this.mods.forEach(andere => {
+            if (!andere.worker || andere.paket.manifest.braucht?.[id] === undefined) return;
+            const name = this.mods.get(id)?.paket.manifest.name || id;
+            this._log(andere, 'warn', `Angehalten: „${name}“ läuft nicht mehr.`);
+            this._stoppen(andere, `Wartet auf „${name}“ …`);
+        });
+    },
+
+    /** Kern-Ereignis an alle Mods (außer `ausser`), die es abonniert haben. */
+    _anMods(name, daten, ausser = null) {
+        this.mods.forEach(eintrag => {
+            if (eintrag !== ausser && eintrag.worker && eintrag.abos.has(name)) {
+                eintrag.worker.postMessage({ typ: 'ereignis', name, daten });
+            }
+        });
+    },
+
+    _workerStarten(eintrag) {
+        const { manifest } = eintrag.paket;
         let worker;
         try {
             worker = new Worker(this.WORKER_URL, { name: `mod:${manifest.id}` });
@@ -381,6 +692,8 @@ const AstrieMods = {
         eintrag.worker = worker;
         eintrag.abos.clear();
         eintrag.letztesPong = performance.now();
+        eintrag.startZeit = performance.now();
+        this._startend.set(eintrag.id, window.setTimeout(() => this._startFertig(eintrag), this.START_TIMEOUT_MS));
         worker.onmessage = event => this._nachricht(eintrag, worker, event.data || {});
         worker.onerror = event => {
             event.preventDefault?.();
@@ -441,15 +754,32 @@ const AstrieMods = {
     },
 
     _beenden(eintrag) {
+        const lief = Boolean(eintrag.worker) && eintrag.zustand === 'laeuft';
         if (this.widgets.delete(eintrag.id)) this._widgetsGeaendert();
         eintrag.worker?.terminate();
         eintrag.worker = null;
         eintrag.beimStopp = null;
         eintrag.abos.clear();
-        if (eintrag.hintergrundGesetzt) {
-            eintrag.hintergrundGesetzt = false;
-            window.Nutzerspeicher?._restoreSavedBackground?.().catch(() => {});
+        this._startFertig(eintrag);
+        this._hintergrundFreigeben(eintrag);
+        if (lief) {
+            this._anMods('mod.gestoppt', { id: eintrag.id, name: eintrag.paket.manifest.name });
+            this._abhaengigeAnhalten(eintrag.id);
         }
+        this._pumpePlanen();
+    },
+
+    /** Hintergrund einer Mod weg: War ihrer sichtbar, kommt der der vorigen Mod zurück – sonst der eigene. */
+    _hintergrundFreigeben(eintrag) {
+        const stapel = this._hintergrundStapel;
+        const index = stapel.indexOf(eintrag.id);
+        eintrag.hintergrundUrl = '';
+        if (index < 0) return;
+        stapel.splice(index, 1);
+        if (index !== stapel.length) return; // war nicht oben → sichtbar bleibt, was oben liegt
+        const vorige = this.mods.get(stapel.at(-1));
+        if (vorige?.hintergrundUrl && window.Nutzerspeicher?.ladeHintergrund) Nutzerspeicher.ladeHintergrund(vorige.hintergrundUrl, 'static');
+        else window.Nutzerspeicher?._restoreSavedBackground?.().catch(() => {});
     },
 
     _absturz(eintrag, grund) {
@@ -459,11 +789,14 @@ const AstrieMods = {
         this._log(eintrag, 'fehler', `Beendet (${eintrag.abstuerze}. Absturz): ${grund}`);
         const name = eintrag.paket.manifest.name;
         const bleibtAus = eintrag.abstuerze >= this.MAX_ABSTUERZE;
+        if (bleibtAus) eintrag.halt = 'abstuerze';
+        else eintrag.naechsterStart = performance.now() + 1500 * eintrag.abstuerze; // die Warteschlange wartet so lange
         this._setStatus(eintrag, 'fehler', `Abgestürzt: ${grund}${bleibtAus ? ` – ${eintrag.abstuerze}× abgestürzt, bleibt aus bis „Neu starten“` : ''}`);
-        window.Popup?.toast?.(`„${name}“ wurde beendet: ${grund}`, { title: 'Mod abgestürzt', type: 'error' });
-        if (eintrag.paket.aktiv && eintrag.abstuerze < this.MAX_ABSTUERZE) {
-            window.setTimeout(() => { if (!eintrag.worker && eintrag.paket.aktiv && this.mods.get(eintrag.id) === eintrag) this._starten(eintrag); }, 1500 * eintrag.abstuerze);
+        // Stürzen viele Mods auf einmal ab (Modpack), nicht jede einzeln melden
+        if (this._globalErlaubt('__absturz', [[3, 10000]])) {
+            window.Popup?.toast?.(`„${name}“ wurde beendet: ${grund}`, { title: 'Mod abgestürzt', type: 'error' });
         }
+        this._pumpePlanen();
     },
 
     // Ein Timer für alle Mods: „ping“ senden, wer zu lange nicht antwortet, wird beendet.
@@ -494,10 +827,15 @@ const AstrieMods = {
             case 'pong':
                 eintrag.letztesPong = performance.now();
                 break;
-            case 'bereit':
+            case 'bereit': {
                 eintrag.letztesPong = performance.now();
-                this._setStatus(eintrag, 'laeuft', 'Läuft');
+                const sekunden = (performance.now() - eintrag.startZeit) / 1000;
+                this._setStatus(eintrag, 'laeuft', sekunden >= 0.05 ? `Läuft (Start ${sekunden.toLocaleString('de-DE', { maximumFractionDigits: 1 })} s)` : 'Läuft');
+                this._startFertig(eintrag);
+                this._pumpePlanen(); // wer auf diese Mod gewartet hat, darf jetzt
+                this._anMods('mod.gestartet', { id: eintrag.id, name: eintrag.paket.manifest.name }, eintrag);
                 break;
+            }
             case 'log':
                 this._log(eintrag, ['info', 'warn', 'fehler'].includes(msg.stufe) ? msg.stufe : 'info', String(msg.text ?? ''));
                 break;
@@ -506,6 +844,7 @@ const AstrieMods = {
                 if (msg.stack) console.debug(`[Mod ${eintrag.id}]`, msg.stack);
                 break;
             case 'startfehler':
+                eintrag.halt = 'startfehler'; // nicht von selbst wiederholen – „Neu starten“ in der Karte
                 this._beenden(eintrag);
                 this._setStatus(eintrag, 'fehler', eintrag.logs.at(-1)?.text || 'Start fehlgeschlagen');
                 break;
@@ -529,7 +868,12 @@ const AstrieMods = {
         try {
             if (!api) throw new Error(`Unbekannte Funktion astrie.${methode}`);
             if (api.erlaubnis) this._pruefeErlaubnis(eintrag, api.erlaubnis);
+            const global = this.GLOBAL_LIMITS[methode];
+            if (global && !this._globalFrei(global, methode)) {
+                throw new Error(`astrie.${methode}: Alle Mods zusammen dürfen das gerade nicht öfter (${global.map(([n, ms]) => `${n}× pro ${ms / 1000} s`).join(', ')}).`);
+            }
             if (api.limit) this._pruefeLimit(eintrag, methode, api.limit);
+            if (global) this._globalErlaubt(methode, global);
             const wert = await api.run.call(this, eintrag, ...(Array.isArray(args) ? args : []));
             antwort({ ok: true, wert: wert === undefined ? null : wert });
         } catch (error) {
@@ -574,6 +918,22 @@ const AstrieMods = {
         if (liste.length >= anzahl) throw new Error(`astrie.${methode}: höchstens ${anzahl}× pro ${fenster / 1000} s.`);
         liste.push(jetzt);
         eintrag.limits.set(methode, liste);
+    },
+
+    /** Passt noch ein Aufruf in alle Fenster von `grenzen`? (ohne zu zählen) */
+    _globalFrei(grenzen, schluessel) {
+        const jetzt = performance.now();
+        const groesstes = Math.max(...grenzen.map(([, ms]) => ms));
+        const liste = (this._globalLimits.get(schluessel) || []).filter(t => jetzt - t < groesstes);
+        this._globalLimits.set(schluessel, liste);
+        return grenzen.every(([anzahl, ms]) => liste.filter(t => jetzt - t < ms).length < anzahl);
+    },
+
+    /** Prüfen und zählen (true = erlaubt). */
+    _globalErlaubt(schluessel, grenzen) {
+        if (!this._globalFrei(grenzen, schluessel)) return false;
+        this._globalLimits.get(schluessel).push(performance.now());
+        return true;
     },
 
     // ------------------------------------------------------------------ API (was Mods aufrufen können)
@@ -647,9 +1007,13 @@ const AstrieMods = {
             run(eintrag, pfad) {
                 const url = this._dateiUrl(eintrag, this._text(pfad, 200), 'image/');
                 if (!window.Nutzerspeicher?.ladeHintergrund) throw new Error('Hintergrund ist gerade nicht verfügbar.');
-                // Nur für diese Sitzung: Beim Ausschalten der Mod kommt der eigene Hintergrund zurück.
+                // Nur für diese Sitzung: Beim Ausschalten der Mod kommt der vorige Hintergrund zurück
+                // (der einer anderen Mod, sonst der eigene). Die zuletzt setzende Mod liegt oben.
                 Nutzerspeicher.ladeHintergrund(url, 'static');
-                eintrag.hintergrundGesetzt = true;
+                eintrag.hintergrundUrl = url;
+                const stapel = this._hintergrundStapel;
+                if (stapel.includes(eintrag.id)) stapel.splice(stapel.indexOf(eintrag.id), 1);
+                stapel.push(eintrag.id);
             }
         },
         'effekt.blitz': {
@@ -737,6 +1101,8 @@ const AstrieMods = {
                 const key = this._text(schluessel, 24) || 'haupt';
                 const eigene = this.widgets.get(eintrag.id) || new Map();
                 if (!eigene.has(key) && eigene.size >= this.MAX_WIDGETS) throw new Error(`Höchstens ${this.MAX_WIDGETS} Widgets pro Mod.`);
+                const gesamt = [...this.widgets.values()].reduce((summe, m) => summe + m.size, 0);
+                if (!eigene.has(key) && gesamt >= this.MAX_WIDGETS_GESAMT) throw new Error(`Auf dem Desktop ist kein Platz mehr (alle Mods zusammen höchstens ${this.MAX_WIDGETS_GESAMT} Widgets).`);
                 eigene.set(key, this._widgetDaten(eintrag, inhalt));
                 this.widgets.set(eintrag.id, eigene);
                 this._widgetsGeaendert();
@@ -756,11 +1122,41 @@ const AstrieMods = {
                 this._widgetsGeaendert();
             }
         },
+        // Mods untereinander: wer ist da, und Nachrichten auf einem Kanal (Ereignis „nachricht“ beim Empfänger).
+        'mods.liste': {
+            run() {
+                return this.liste().map(e => ({
+                    id: e.id, name: e.paket.manifest.name, version: e.paket.manifest.version,
+                    laeuft: e.zustand === 'laeuft', modpack: e.paket.modpack?.id || null
+                }));
+            }
+        },
+        'mods.senden': {
+            limit: [30, 1000],
+            run(eintrag, kanal, daten, an) {
+                kanal = this._text(kanal, 40);
+                if (!/^[a-z0-9][a-z0-9._:-]{0,39}$/i.test(kanal)) throw new Error('Kanal: 1–40 Zeichen aus a–z, 0–9, . _ : -');
+                let json;
+                try { json = JSON.stringify(daten ?? null); } catch { throw new Error('Nachricht muss als JSON übertragbar sein.'); }
+                if (json.length > this.GRENZEN.nachrichtBytes) throw new Error('Nachricht ist größer als 32 KB.');
+                const ziel = an == null || an === '' ? null : this._text(an, 64);
+                const nachricht = { von: eintrag.id, kanal, daten: JSON.parse(json) };
+                let zugestellt = 0;
+                this.mods.forEach(andere => {
+                    if (andere === eintrag || !andere.worker || !andere.abos.has('nachricht')) return;
+                    if (ziel && andere.id !== ziel) return;
+                    andere.worker.postMessage({ typ: 'ereignis', name: 'nachricht', daten: nachricht });
+                    zugestellt += 1;
+                });
+                return zugestellt;
+            }
+        },
         'system.info': {
             run() {
                 return {
                     astrieVersion: document.querySelector('meta[name="astrieos-version"]')?.content || null,
                     apiVersion: this.API_VERSION,
+                    mods: [...this.mods.values()].filter(e => e.zustand === 'laeuft').length,
                     sprache: navigator.language,
                     renderModus: window.AstrieRender?.mode || 'normal',
                     erlaubnisse: this.schalter()
@@ -886,6 +1282,12 @@ const AstrieMods = {
         this._renderAlle();
     },
 
+    /** Wie _setStatus, zeichnet aber nur neu, wenn sich etwas geändert hat (Warteschlange läuft oft). */
+    _setStatusLeise(eintrag, zustand, status) {
+        if (eintrag.zustand === zustand && eintrag.status === status) return;
+        this._setStatus(eintrag, zustand, status);
+    },
+
     // ------------------------------------------------------------------ Datenbank
 
     _oeffnen() {
@@ -959,7 +1361,7 @@ const AstrieMods = {
                 if (!datei) return;
                 try {
                     const id = await this.installieren(datei);
-                    if (id) window.Popup?.toast?.(`„${this.mods.get(id)?.paket.manifest.name}“ ist installiert.`, { title: 'Mod installiert', type: 'success' });
+                    if (id) window.Popup?.toast?.(`„${this.installiertName(id)}“ ist installiert.`, { title: this.mods.has(id) ? 'Mod installiert' : 'Modpack installiert', type: 'success' });
                 } catch (error) {
                     console.warn('[Mods] Installation fehlgeschlagen:', error);
                     window.Popup?.alert?.(error.message, { title: 'Mod konnte nicht installiert werden', type: 'error' });
@@ -1020,7 +1422,8 @@ const AstrieMods = {
         const titel = document.createElement('strong');
         titel.textContent = manifest.name;
         const meta = document.createElement('small');
-        meta.textContent = `${manifest.version} · ${this.SPRACHEN[manifest.sprache]} · ${manifest.autor}`;
+        const pack = eintrag.paket.modpack;
+        meta.textContent = `${manifest.version} · ${this.SPRACHEN[manifest.sprache]} · ${manifest.autor}${pack ? ` · Modpack „${pack.name}“` : ''}`;
         const status = document.createElement('span');
         status.className = 'Mod-status';
         status.textContent = eintrag.status;
@@ -1044,6 +1447,15 @@ const AstrieMods = {
                 : window.confirm(`„${manifest.name}“ entfernen?`);
             if (ok) this.entfernen(eintrag.id);
         }, true);
+        if (pack) {
+            knopf('Ganzes Modpack entfernen', async () => {
+                const anzahl = this.modpacks().find(p => p.id === pack.id)?.mods.length || 0;
+                const ok = window.Popup?.confirm
+                    ? await window.Popup.confirm(`Modpack „${pack.name}“ mit ${anzahl} Mods und allen gespeicherten Daten entfernen?`, { title: 'Modpack entfernen', confirmLabel: 'Alle entfernen', danger: true, type: 'warning' })
+                    : window.confirm(`Modpack „${pack.name}“ entfernen?`);
+                if (ok) this.modpackEntfernen(pack.id);
+            }, true);
+        }
 
         const erlaubnisse = document.createElement('p');
         erlaubnisse.className = 'Mod-erlaubnisse';

@@ -7,6 +7,10 @@ Einstellungen unter **Modding → Mod installieren**. Beispiele (Quelle + fertig
 - `Res/Mods/hallo-java/` → `Res/Mods/hallo-java.zip`: Java (Gradle-Vorlage mit SDK)
 - `Res/Mods/hallo-cs/` → `Res/Mods/hallo-cs.zip`: C# (.NET-Vorlage mit SDK)
 - `Res/Mods/hallo-welt/` → `Res/Mods/hallo-welt.zip`: JavaScript
+- `Res/Mods/beispiel-modpack/` → `Res/Mods/beispiel-modpack.zip`: **Modpack** mit zwei Mods, die miteinander reden
+  (Kiai-Zähler in JavaScript, Widget-Anzeige in Lua, die den Zähler braucht)
+
+Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](README.md).
 
 ## mod.json
 
@@ -20,7 +24,9 @@ Einstellungen unter **Modding → Mod installieren**. Beispiele (Quelle + fertig
     "sprache": "js",
     "einstieg": "main.js",
     "erlaubnisse": ["audio"],
-    "api": 1
+    "braucht": { "andere.mod": "1.2.0" },
+    "konflikte": ["streit.mod"],
+    "api": 2
 }
 ```
 
@@ -31,7 +37,9 @@ Einstellungen unter **Modding → Mod installieren**. Beispiele (Quelle + fertig
 | `sprache` | ja | `lua` (Lua 5.4), `java` (über TeaVM), `cs` (C#, .NET 10), `js` (JavaScript) – siehe unten |
 | `einstieg` | ja | Datei, mit der die Mod startet |
 | `erlaubnisse` | nein | Siehe unten. Ohne Erlaubnis gibt es nur Log, Toast, Benachrichtigung und Speicher. |
-| `api` | nein | API-Version, die die Mod braucht (aktuell 1) |
+| `api` | nein | API-Version, die die Mod braucht (aktuell 2; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2) |
+| `braucht` | nein | Andere Mods, ohne die diese nicht läuft: `{ "id": "Mindestversion" }` (`""` = egal) oder `["id", …]`. Höchstens 16. |
+| `konflikte` | nein | Mods, mit denen diese nicht zusammen laufen kann: `["id", …]`. Höchstens 16. |
 | `cover` | nein | Bild im Paket, z. B. `cover.png` (16:9, etwa 1280×720). Erscheint in der Modding Bibliothek und im Mod Loader. |
 
 ## Veröffentlichen (Modding Bibliothek)
@@ -53,6 +61,97 @@ Neue Repos tauchen nach ein paar Minuten auf, wenn GitHub/GitLab sie in ihren Su
 
 Im **Mod Loader** (Taskleiste) lassen sich installierte Mods an- und ausschalten, verschieben und löschen.
 Die Reihenfolge zählt: Mods weiter oben starten zuerst und bekommen Ereignisse (`kiai`, `fenster.*`, …) zuerst.
+
+## Viele Mods & Modpacks
+
+### Abhängigkeiten (`braucht`) und Konflikte (`konflikte`)
+
+- Eine Mod mit `braucht` startet erst, wenn **jede** gebrauchte Mod installiert, eingeschaltet, in der
+  passenden Version da ist und **läuft**. Bis dahin steht in der Mod-Karte, worauf sie wartet.
+- Stoppt eine gebrauchte Mod (ausgeschaltet, abgestürzt, Update), werden die Mods, die sie brauchen,
+  angehalten und starten von selbst wieder, sobald sie zurück ist.
+- „Läuft“ heißt: Der Code der anderen Mod wurde ausgeführt. Ihr `astrie.on('start')` beginnt gleichzeitig
+  mit deinem. Brauchst du Daten von ihr, frag per Nachricht nach (siehe unten), statt dich auf die
+  Reihenfolge zu verlassen.
+- Abhängigkeiten im Kreis (A braucht B, B braucht A) starten nie und werden als Fehler angezeigt.
+- Bei einem Konflikt läuft nur die Mod, die zuerst läuft bzw. im Mod Loader weiter oben steht.
+  Die andere bleibt aus, mit Hinweis.
+
+### Mods untereinander (`astrie.mods`)
+
+Keine Erlaubnis nötig. Nachrichten sind JSON (bis 32 KB), höchstens 30 pro Sekunde und Mod.
+
+```js
+await astrie.mods.liste();                         // → [{ id, name, version, laeuft, modpack }]
+await astrie.mods.senden('punkte', { wert: 3 });   // an alle Mods mit 'nachricht'-Abo → Anzahl Empfänger
+await astrie.mods.senden('punkte', { wert: 3 }, 'andere.mod'); // nur an eine Mod
+astrie.on('nachricht', ({ von, kanal, daten }) => {});         // von = ID der sendenden Mod
+astrie.on('mod.gestartet', ({ id, name }) => {});
+astrie.on('mod.gestoppt', ({ id, name }) => {});
+```
+
+Lua: `astrie.mods.senden('punkte', { wert = 3 })`, Java: `Astrie.Mods.senden("punkte", Map.of("wert", 3))`,
+C#: `await Mods.Senden("punkte", new { wert = 3 })`.
+
+Bewährtes Muster für „Daten von einer anderen Mod“: Die Mod mit den Daten schickt jede Änderung auf einem
+Kanal (`zaehler`) und antwortet auf eine Frage (`zaehler.frage`) nur der fragenden Mod (`senden(…, von)`).
+Neue Mods fragen beim Start einmal nach. So macht es `Res/Mods/beispiel-modpack`.
+
+### Modpacks
+
+Ein Modpack ist eine `.zip` mit einer `modpack.json` im obersten Ordner und den Mods darin, als Ordner
+(je mit eigener `mod.json`) oder als eingebettete `.zip`:
+
+```
+mein-modpack.zip
+├── modpack.json
+├── kern/          (mod.json, main.js)
+├── anzeige/       (mod.json, main.lua)
+└── extra.zip      (eine fertige Mod-Zip geht auch)
+```
+
+```json
+{
+    "id": "deinname.mein-modpack",
+    "name": "Mein Modpack",
+    "version": "1.0.0",
+    "autor": "Dein Name",
+    "beschreibung": "Wird beim Installieren angezeigt.",
+    "mods": ["kern", "anzeige", "extra.zip"]
+}
+```
+
+- Installiert wird wie eine Mod (**Modding → Mod installieren**), mit **einer** Bestätigung für alle Mods
+  und alle Erlaubnisse (mit Namen, welche Mod was will).
+- `mods` gibt die Reihenfolge im Mod Loader vor. Ohne `mods` werden alle Ordner mit `mod.json` genommen.
+- Jede Mod bleibt eine eigene Mod (eigener Worker, eigener Speicher, eigene Erlaubnisse) und ist im
+  Mod Loader mit „Modpack …“ markiert. In der Mod-Karte gibt es **Ganzes Modpack entfernen**.
+- Grenzen: höchstens 30 Mods und 100 MB pro Modpack, jede Mod einzeln wie unten bei „Grenzen“.
+
+### Start
+
+Mods starten über eine Warteschlange: höchstens **zwei gleichzeitig**, C#-Mods (große Laufzeit) einzeln,
+gebrauchte Mods zuerst. In der Karte steht danach, wie lange der Start gedauert hat.
+
+### Grenzen für alle Mods zusammen
+
+Neben den Grenzen pro Mod gibt es welche für **alle Mods zusammen**, damit zehn Mods nicht zehnmal so viel
+dürfen wie eine:
+
+| Funktion | Alle Mods zusammen |
+|---|---|
+| `effekt.blitz` | 3 pro Sekunde und 8 pro 10 s (Schutz für lichtempfindliche Menschen) |
+| `effekt.jumpscare` | 1 pro 30 s |
+| `toast` | 8 pro 10 s |
+| `benachrichtigen` | 5 pro 10 s |
+| `audio.abspielen` | 16 pro 2 s |
+| `hintergrund.setzen` | 3 pro 5 s |
+| `untertitel.zeigen` | 12 pro 5 s |
+| Widgets | 12 auf dem Desktop (3 pro Mod) |
+
+Ist die gemeinsame Grenze voll, wirft der Aufruf einen Fehler wie bei der Grenze pro Mod. Setzen mehrere
+Mods den Hintergrund, ist der der zuletzt setzenden Mod zu sehen; wird sie ausgeschaltet, kommt der der
+vorigen Mod zurück.
 
 ## Erlaubnisse
 
@@ -102,7 +201,11 @@ await astrie.effekt.jumpscare('buh.png', 'schrei.mp3');      // max. 1 / 30 s (j
 await astrie.untertitel.zeigen('Text', 3000, 'Astrie');      // Sprecher optional, sonst Mod-Name (untertitel)
 await astrie.dateien.liste();                                // → [{ id, name, ordner, art, typ, groesse }] (dateien)
 await astrie.dateien.lesen(id);                              // Textdateien bis 1 MB (dateien)
-await astrie.system.info();                                  // { astrieVersion, apiVersion, sprache, renderModus, erlaubnisse }
+await astrie.system.info();                                  // { astrieVersion, apiVersion, mods, sprache, renderModus, erlaubnisse }
+await astrie.mods.liste();                                   // andere Mods – siehe „Viele Mods & Modpacks“
+await astrie.mods.senden('kanal', { … }, 'ziel.mod');        // Nachricht an andere Mods (Ziel optional)
+astrie.on('nachricht', ({ von, kanal, daten }) => {});       // Nachricht von einer anderen Mod
+astrie.on('mod.gestartet', ({ id, name }) => {});            // eine andere Mod läuft jetzt (auch 'mod.gestoppt')
 await astrie.widget.zeigen({ titel: 'Zähler', zahl: 42 });   // Karte auf dem Desktop, max. 3 pro Mod (widget)
 await astrie.widget.entfernen();                             // alle Widgets dieser Mod (oder einen Schlüssel)
 astrie.on('widget.knopf', ({ widget, knopf }) => {});        // Klick auf einen Knopf im eigenen Widget
@@ -279,3 +382,4 @@ Nach 3 Abstürzen bleibt sie aus, bis du in der Mod-Karte auf **Neu starten** kl
 ## Grenzen
 
 Paket bis 20 MB und 500 Dateien, Textdateien zusammen bis 2 MB, DLLs (C#) zusammen bis 16 MB.
+Modpack bis 100 MB und 30 Mods.

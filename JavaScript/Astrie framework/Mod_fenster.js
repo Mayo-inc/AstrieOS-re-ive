@@ -104,7 +104,8 @@
             coverBild(cover, mods.coverUrl(eintrag.id), manifest.name);
 
             const info = neu('div', 'Modl-info');
-            const herkunft = quelle ? ` · ${quelle.plattform === 'github' ? 'GitHub' : 'GitLab'}` : '';
+            const herkunft = (quelle ? ` · ${quelle.plattform === 'github' ? 'GitHub' : 'GitLab'}` : '')
+                + (eintrag.paket.modpack ? ` · Modpack „${eintrag.paket.modpack.name}“` : '');
             info.append(
                 neu('strong', '', manifest.name),
                 neu('small', '', `${manifest.version} · ${mods.SPRACHEN[manifest.sprache]} · ${manifest.autor}${herkunft}`),

@@ -287,6 +287,30 @@ public final class Astrie {
         }
     }
 
+    /**
+     * Andere Mods (z. B. im selben Modpack). Empfangen: Astrie.on("nachricht", d -> d.text("kanal", "")),
+     * dazu die Ereignisse "mod.gestartet" und "mod.gestoppt".
+     */
+    public static final class Mods {
+        private Mods() {
+        }
+
+        /** [{ id, name, version, laeuft, modpack }] */
+        public static Wert liste() {
+            return rufen("mods.liste");
+        }
+
+        /** An alle Mods, die "nachricht" abonniert haben. Gibt zurück, wie viele sie bekommen haben. */
+        public static int senden(String kanal, Object daten) {
+            return (int) rufen("mods.senden", kanal, daten).zahl(0);
+        }
+
+        /** Nur an die Mod mit der ID {@code an}. */
+        public static int senden(String kanal, Object daten, String an) {
+            return (int) rufen("mods.senden", kanal, daten, an).zahl(0);
+        }
+    }
+
     /** { astrieVersion, apiVersion, sprache, renderModus, erlaubnisse } */
     public static Wert systemInfo() {
         return rufen("system.info");

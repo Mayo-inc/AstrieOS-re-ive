@@ -1,0 +1,10 @@
+{
+    "id": "astrie.beispiel.kiai-zaehler",
+    "name": "Kiai-Zähler",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Zählt, wie oft eine Kiai-Time angefangen hat, und schickt den Stand an andere Mods (Kanal „zaehler“).",
+    "sprache": "js",
+    "einstieg": "main.js",
+    "api": 2
+}

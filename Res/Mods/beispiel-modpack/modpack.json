@@ -1,0 +1,8 @@
+{
+    "id": "astrie.beispiel-modpack",
+    "name": "Beispiel-Modpack",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Zwei Mods, die zusammenarbeiten: ein Kiai-Zähler (JavaScript) und ein Desktop-Widget, das ihn anzeigt (Lua).",
+    "mods": ["kiai-zaehler", "zaehler-anzeige"]
+}

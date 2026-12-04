@@ -98,7 +98,7 @@
     // ------------------------------------------------------------------ API für Mods
 
     const astrie = Object.freeze({
-        apiVersion: 1,
+        apiVersion: 2,
         get mod() { return manifest ? Object.freeze({ id: manifest.id, name: manifest.name, version: manifest.version }) : null; },
 
         log: (...teile) => log('info', teile),
@@ -164,6 +164,11 @@
         widget: Object.freeze({
             zeigen: (inhalt, schluessel) => aufruf('widget.zeigen', inhalt, schluessel),
             entfernen: schluessel => aufruf('widget.entfernen', schluessel)
+        }),
+        // Andere Mods: astrie.on('nachricht', ({ von, kanal, daten }) => …), astrie.on('mod.gestartet' | 'mod.gestoppt', …)
+        mods: Object.freeze({
+            liste: () => aufruf('mods.liste'),
+            senden: (kanal, daten, an) => aufruf('mods.senden', kanal, daten, an)
         })
     });
 
@@ -421,7 +426,7 @@ end
 
 local handler, timer = {}, {}
 astrie = {
-  apiVersion = 1,
+  apiVersion = 2,
   mod = B.mod(),
   log = function(...) B.log('info', text(...)) end,
   warn = function(...) B.log('warn', text(...)) end,
@@ -467,6 +472,10 @@ astrie = {
   widget = {
     zeigen = function(inhalt, schluessel) return ruf('widget.zeigen', inhalt, schluessel) end,
     entfernen = function(schluessel) return ruf('widget.entfernen', schluessel) end,
+  },
+  mods = {
+    liste = function() return ruf('mods.liste') end,
+    senden = function(kanal, daten, an) return ruf('mods.senden', kanal, daten, an) end,
   },
 }
 print = astrie.log

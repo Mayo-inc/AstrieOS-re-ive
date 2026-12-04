@@ -258,6 +258,12 @@ const DebugMenu = {
                 ? `${RenderQualitaet.describe()}${RenderQualitaet.downgrades ? ` · ${RenderQualitaet.downgrades}× gesenkt` : ''}`
                 : '—'],
             ['Frame-Arbeit', `${kern.averageWork.toFixed(2)} ms Ø · ${share.toFixed(0)} % vom Frame`],
+            ...(window.AstrieRender?.status ? [(() => {
+                const gpu = AstrieRender.status();
+                return ['GPU (Astrie framework)', gpu.grund
+                    ? `Aus: ${gpu.grund}`
+                    : `${gpu.gpu ? 'An' : 'Normale'} · ${gpu.kontexte}/${gpu.max} Kontexte${gpu.verluste ? ` · ${gpu.verluste}× Kontext verloren` : ''}`];
+            })()] : []),
             [`Lange Frames (> ${RenderKern.LONG_FRAME_MS} ms)`, String(kern.longFrames)],
             ...kern.tasks.slice(0, 8).map(task => [
                 task.name,

@@ -1,0 +1,12 @@
+{
+    "id": "astrie.beispiel.zaehler-anzeige",
+    "name": "Zähler-Anzeige",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Zeigt den Stand des Kiai-Zählers als Widget auf dem Orbit-Desktop.",
+    "sprache": "lua",
+    "einstieg": "main.lua",
+    "erlaubnisse": ["widget"],
+    "braucht": { "astrie.beispiel.kiai-zaehler": "1.0.0" },
+    "api": 2
+}

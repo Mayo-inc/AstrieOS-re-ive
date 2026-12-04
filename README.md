@@ -13,4 +13,12 @@ AstrieOS-re-ive ist ein "verbessert" joke Web-basiert mit Normale JavaScript abe
 <br>
 klicke sie [hier!](https://astrieos-landing.netlify.app/) zu mehr Erfahrung!
 <br>
+<br>
+<strong>Mithelfen?</strong>
+<br>
+Wie das Astrie framework (Rendern, Mods, Modpacks) aufgebaut ist und wie du mitbauen kannst: [JavaScript/Astrie framework/README.md](JavaScript/Astrie%20framework/README.md)
+<br>
+Lizenz: [MIT](LICENSE)
+<br>
+<br>
 <p align=center>Mayo-inc 2026</p>

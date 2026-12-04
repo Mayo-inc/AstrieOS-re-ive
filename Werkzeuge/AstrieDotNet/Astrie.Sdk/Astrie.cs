@@ -240,6 +240,20 @@ public static class Astrie
         public static Task Entfernen(string? schluessel = null) => Rufen("widget.entfernen", schluessel);
     }
 
+    /// <summary>
+    /// Andere Mods (z. B. im selben Modpack). Empfangen: <c>Astrie.On("nachricht", d => …)</c> mit
+    /// <c>d["von"]</c>, <c>d["kanal"]</c>, <c>d["daten"]</c>; dazu "mod.gestartet" und "mod.gestoppt".
+    /// </summary>
+    public static class Mods
+    {
+        /// <summary>[{ id, name, version, laeuft, modpack }]</summary>
+        public static Task<Wert> Liste() => Rufen("mods.liste");
+
+        /// <summary>An alle Mods mit „nachricht“-Abo (oder nur an <paramref name="an"/>). Ergebnis: Anzahl Empfänger.</summary>
+        public static async Task<int> Senden(string kanal, object? daten, string? an = null)
+            => (int)(await Rufen("mods.senden", kanal, daten, an)).Zahl(0);
+    }
+
     // ------------------------------------------------------------------ Hilfen
 
     internal static async Task<Wert> Rufen(string methode, params object?[] args)

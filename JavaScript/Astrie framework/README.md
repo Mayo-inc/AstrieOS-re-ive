@@ -1,0 +1,180 @@
+# Astrie framework
+
+Das **Astrie framework** ist die eigene Engine-Schicht von AstrieOS. Es ist **kein eigener Browser**,
+sondern eine Schicht über dem Browser. Sie macht drei Dinge:
+
+1. **Rendern auf der GPU**: Effekte, die sonst das 2D-Canvas und das DOM quälen, laufen über WebGL2.
+2. **Messen**: Ob AstrieOS wirklich flüssig ist und schnell lädt, wird gemessen statt geraten.
+3. **Mods**: Code von anderen läuft abgeschottet, in **JavaScript, Lua, Java und C#**, einzeln oder als
+   ganzes **Modpack**.
+
+Alles ist normales JavaScript ohne Build-Schritt, Framework oder Bundler. Ausnahmen sind die
+mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
+
+> Du willst nur eine Mod schreiben? Dann reicht **[MODDING.md](MODDING.md)**.
+> Diese Datei ist für alle, die am Framework selbst mitbauen wollen.
+
+---
+
+## Die Teile
+
+| Datei | Was sie macht |
+|---|---|
+| `../Render_kern.js` | Ein gemeinsamer Frame-Takt für alle Animationen (Lesen → Aufgaben → Schreiben). Schläft, wenn nichts zu tun ist. |
+| `Main_render.js` | GPU-Ebene (WebGL2): Kiai-Sterne mit Instancing in einem Draw-Call, Blitz und Randglühen als Shader, Visualizer-Balken, osu!-Gameplay (Kreise, Slider, Skins als Textur-Atlas). Einstellung **Display → Web-Render**. Ohne WebGL2 fällt alles still auf „Normale“ zurück. Verwaltet die WebGL-Kontexte (siehe unten). |
+| `Messung.js` | Ladezeit (Navigation- und Paint-Timing, Marke `astrie-bereit`), Ziele (FPS, Ruckler, JS-Zeit pro Frame) und Render-Vergleich „Normale“ gegen „Astrie framework“. Zu sehen im **Debug-Menü → Leistung**. |
+| `Mod_kern.js` | Der Mod-Host im Hauptfenster: installieren (auch Modpacks), Warteschlange beim Start, Abhängigkeiten, Erlaubnisse, Grenzen, Watchdog und die ganze `astrie.*`-API. |
+| `Mod_worker.js` | Hier läuft genau **eine** Mod, in einem eigenen Web Worker. Sperrt Netzwerk und Speicher und enthält die Laufzeiten (JS, Lua, Java/TeaVM, C#/.NET). |
+| `Mod_fenster.js` | Die Fenster **Mod Loader** (an/aus, Reihenfolge, löschen) und **Modding Bibliothek** (Mods von GitHub/GitLab über das Topic `astrieos-mod`). |
+| `MODDING.md` | Anleitung und API für Mod-Autoren. |
+| `../../Res/Laufzeit/` | Lua (wasmoon) und .NET (gebaut mit `Werkzeuge/AstrieDotNet/bauen.sh`). |
+| `../../Res/Mods/` | Beispiel-Mods und -Vorlagen für jede Sprache plus `beispiel-modpack`. |
+
+## Wie eine Mod läuft
+
+```
+ Hauptfenster (AstrieOS)                                   Web Worker (eine Mod)
+┌──────────────────────────────────────┐                ┌───────────────────────────────┐
+│ Mod_kern.js                          │                │ Mod_worker.js                 │
+│  ├ Warteschlange (_pumpe)            │  start + Code  │  ├ Laufzeit laden (Lua/.NET)  │
+│  │   max. 2 gleichzeitig, C# einzeln ├───────────────►│  ├ sperren(): kein fetch,     │
+│  │   „braucht“ zuerst                │                │  │   kein IndexedDB, …        │
+│  ├ API-Tabelle (astrie.*)            │◄───────────────┤  └ Mod-Code ruft astrie.*     │
+│  │   1. Erlaubnis in mod.json?       │    aufruf      │                               │
+│  │   2. Schalter in Einstellungen?   │                │                               │
+│  │   3. Grenze für ALLE Mods frei?   │    antwort     │                               │
+│  │   4. Grenze für DIESE Mod frei?   ├───────────────►│                               │
+│  │   5. Eingaben prüfen → ausführen  │                │                               │
+│  ├ Ereignisse (kiai, fenster.*, …)   ├───────────────►│  astrie.on(…)                 │
+│  └ Watchdog: ping alle 2 s,          │  ping / pong   │                               │
+│      6 s keine Antwort → beenden     │◄──────────────►│                               │
+└──────────────────────────────────────┘                └───────────────────────────────┘
+```
+
+Eine Mod sieht **nie** die Seite, das DOM oder Daten von AstrieOS. Sie bekommt nur, was die API ausdrücklich
+herausgibt, und zwar immer als einfache Werte (Text, Zahlen, JSON), nie als Objekte oder HTML.
+
+## Für viele Mods gebaut (Modpacks)
+
+Damit 20 Mods genauso sicher sind wie eine:
+
+- **Grenzen pro Mod und für alle zusammen** (`GLOBAL_LIMITS`): Blitzlicht zum Beispiel höchstens 3-mal pro Sekunde,
+  egal wie viele Mods blitzen wollen. Widgets: 3 pro Mod, 12 insgesamt.
+- **Start-Warteschlange**: höchstens `START_PARALLEL` (2) Mods starten gleichzeitig, C#-Mods einzeln. So gibt
+  es beim Laden von AstrieOS keine Lastspitze.
+- **Abhängigkeiten** (`braucht`, `konflikte` in der mod.json): Starten in der richtigen Reihenfolge, Warten,
+  wenn etwas fehlt, Anhalten und Neustarten, wenn eine gebrauchte Mod wegfällt. Kreise werden erkannt.
+- **Mods reden miteinander** über `astrie.mods.senden(kanal, daten)`, auch über Sprachgrenzen hinweg
+  (das Beispiel-Modpack hat einen JS-Zähler und eine Lua-Anzeige).
+- **Gemeinsame Dinge sind geordnet**: Setzen mehrere Mods den Hintergrund, zeigt AstrieOS den der letzten.
+  Geht sie aus, kommt der vorige zurück. Bei vielen Abstürzen erscheinen höchstens 3 Meldungen pro 10 s.
+- **Modpacks** (`modpack.json`): installieren mehrere Mods mit einer Bestätigung und lassen sich zusammen entfernen.
+
+## Rendern: worauf die GPU-Ebene achtet
+
+- **Kontext-Budget**: Jede Ebene (Visualizer-Canvas, Kiai-Sterne, osu!-Gameplay) ist ein eigener WebGL2-Kontext,
+  und Browser erlauben nur wenige (Chrome 16, danach verliert der älteste seinen). AstrieRender hält höchstens
+  `MAX_KONTEXTE` (12), gibt die Kontexte entfernter Canvases sofort frei und lässt darüber hinaus in 2D zeichnen.
+- **Kontextverlust** (Treiber-Reset, Speicher voll): Die Ebene bekommt beim nächsten Zeichnen ein frisches
+  Canvas. Erst bei 3 Verlusten in 30 s läuft die Sitzung auf „Normale“, mit Grund im Debug-Menü.
+- **Pro Frame ein frischer Puffer** (Buffer-Orphaning): kein Warten darauf, dass die GPU den letzten Frame
+  gelesen hat.
+- **Vollbild-Effekte** haben eine Pixeldichte nach Grafikqualität (`effektDpr`: Schön 2, Ausgewogen 1,5,
+  Leistung 1). Ein 4K-Bildschirm mit doppelter Pixeldichte müsste sonst 8 Mio. Pixel pro Frame füllen.
+- Shader lesen Texturen **außerhalb** von Verzweigungen (Mipmaps sind in Verzweigungen undefiniert).
+- Zustand ansehen: **Debug-Menü → Render-Kern → GPU (Astrie framework)**, also Kontexte, Verluste und Grund.
+
+## Mitmachen
+
+**Ja, am Astrie framework kann jeder mitbauen.** Ideen, Bug-Meldungen, Doku und Code sind willkommen.
+
+### Loslegen
+
+```sh
+git clone git@github.com:Mayo-inc/AstrieOS-re-ive.git
+cd AstrieOS-re-ive
+python3 -m http.server 8080       # oder ein anderer statischer Server, gebaut wird nichts
+# → http://localhost:8080
+```
+
+- Die Downloads der **Modding Bibliothek** laufen über einen Netlify-Proxy (`netlify.toml`). Lokal geht das nur
+  mit `netlify dev`, alles andere funktioniert auch so.
+- Zum Ausprobieren von Mods: **Einstellungen → Modding → Mod installieren**, z. B. mit `Res/Mods/hallo-lua.zip`
+  oder `Res/Mods/beispiel-modpack.zip`.
+- Leistung messen: **Debug-Menü → Leistung** (Ladezeit und Render-Test).
+
+### Wie der Code geschrieben ist
+
+- **Normales JavaScript**, keine Frameworks, kein Bundler. Jedes Modul ist ein Objekt auf `window`
+  (`window.AstrieMods`, `window.AstrieRender` …).
+- **Deutsche Namen** für Variablen, Funktionen und Kommentare (`installieren`, `erlaubnisse`, `_pumpe`).
+  Kommentare erklären **warum**, nicht was.
+- **Fremde Texte nie als HTML.** Alles, was von Mods, Nutzern oder aus dem Netz kommt, geht über `textContent`,
+  niemals über `innerHTML`.
+- Eingaben von Mods werden **immer** gekürzt und geprüft (`_text`, `_zahl`, `CSS.supports` …), bevor sie
+  irgendwo landen.
+- Schwere Dinge (Lua, .NET, Skripte von Fenstern) laden **erst, wenn sie gebraucht werden**.
+
+### Eine neue API-Funktion für Mods
+
+1. In `Mod_kern.js` → `API` eintragen: `run(eintrag, …)`, dazu
+   - `erlaubnis`, wenn sie etwas sieht, hört oder liest, was dem Nutzer gehört (neue Erlaubnis: `ERLAUBNISSE`
+     plus Schalter in `ui/Einstellungen.html`),
+   - `limit: [anzahl, ms]` für die einzelne Mod und, wenn man es sieht oder hört, einen Eintrag in `GLOBAL_LIMITS`.
+2. In **allen vier Sprachen** anbieten:
+   - JavaScript: Objekt `astrie` in `Mod_worker.js`
+   - Lua: `PRELUDE` in `Mod_worker.js`
+   - Java: `Res/Mods/hallo-java/src/main/java/astrie/Astrie.java`
+   - C#: `Werkzeuge/AstrieDotNet/Astrie.Sdk/Astrie.cs`, danach `Werkzeuge/AstrieDotNet/bauen.sh` laufen lassen
+3. In `MODDING.md` beschreiben. Kann eine Mod damit etwas, das ältere AstrieOS-Versionen nicht können,
+   `API_VERSION` erhöhen (Mods schreiben dann `"api": <neu>` in ihre mod.json).
+
+### Eine neue Sprache
+
+In `Mod_worker.js` einen Eintrag in `LAUFZEITEN` mit `vorbereiten()` und `ausfuehren(code, pfad, binaer)` anlegen:
+
+- `vorbereiten()` läuft **vor** `sperren()` und darf die Engine laden, z. B. als WebAssembly aus `Res/Laufzeit/<Sprache>/`
+  (mit README und Lizenz der Engine).
+- `ausfuehren()` läuft **danach**. Ab hier gibt es kein Netzwerk mehr.
+- Im Kern: `SPRACHEN` und `LAUFFAEHIG` ergänzen, Vorlage unter `Res/Mods/hallo-<sprache>/` anlegen.
+- Endlosschleifen müssen den Worker blockieren dürfen. Der Watchdog beendet ihn dann, die Sprache braucht
+  dafür nichts Eigenes.
+
+### Testen, bevor du einen Pull Request schickst
+
+- Alle Beispiel-Mods und `beispiel-modpack.zip` installieren. Sie müssen „Läuft“ zeigen, das Modpack-Widget
+  zählt beim Kiai mit.
+- Eine Mod mit Endlosschleife (`while (true) {}`) muss nach etwa 6 s beendet werden und darf nach 3 Abstürzen
+  nicht mehr starten.
+- Einen Erlaubnis-Schalter in den Einstellungen ausschalten: Der Aufruf muss mit einer verständlichen Meldung
+  fehlschlagen.
+- Wenn du am Rendern etwas änderst: Render-Test im Debug-Menü mit „Normale“ und „Astrie framework“.
+- In Firefox **und** einem Chromium-Browser ausprobieren. In der Konsole dürfen keine Fehler stehen.
+
+### Pull Requests
+
+- Klein halten: eine Sache pro PR, mit kurzer Beschreibung, **was** und **warum**.
+- Neue Funktionen kommen in den aktuellen Changelog in `changelogs/`.
+- Bei Sicherheitsfragen, also allem, was die Abschottung der Mods betrifft, bitte zuerst ein Issue öffnen statt
+  eines öffentlichen PRs mit Beispiel-Angriff.
+
+### Wo Hilfe gerade besonders gut passt
+
+- **Laufzeiten teilen**: Jede Lua- und jede C#-Mod lädt ihre Engine im eigenen Worker. Ein einmal
+  kompiliertes `WebAssembly.Module` an alle Worker weiterzugeben, würde Start und Speicher bei großen Modpacks
+  deutlich verbessern.
+- **Modpacks in der Modding Bibliothek**: finden über ein Topic wie `astrieos-modpack` mit `modpack.json`,
+  fehlende Abhängigkeiten gleich mit installieren.
+- **Modpack exportieren**: die installierten Mods im Mod Loader als `modpack.zip` speichern.
+- **Mehr Ereignisse** für Mods: Songwechsel, Beats und Takt (wie beim Orbit-Kern), Sternbild-Wechsel.
+- **Messung pro Mod**: Wie viel CPU-Zeit und Speicher braucht jede Mod? Anzeige im Mod Loader.
+- **Ein WebGL-Kontext für alles**: statt einem pro Canvas einen gemeinsamen (OffscreenCanvas, Ergebnis per
+  `transferToImageBitmap` in die Canvases). Damit wäre das Kontext-Budget ganz weg.
+- **GPU-Zeit messen** mit `EXT_disjoint_timer_query_webgl2`, damit der Render-Test nicht nur JS-Zeit sieht.
+- **GPU-Ebene**: weitere Effekte auf WebGL2, später vielleicht WebGPU.
+
+### Lizenz
+
+AstrieOS re-ive und das Astrie framework stehen unter der **MIT-Lizenz** (siehe [`LICENSE`](../../LICENSE)).
+Wer einen Beitrag schickt, stellt ihn unter dieselbe Lizenz. Die mitgelieferten Laufzeiten behalten ihre
+eigenen Lizenzen (wasmoon: MIT, .NET: MIT, siehe `Res/Laufzeit/*/`).

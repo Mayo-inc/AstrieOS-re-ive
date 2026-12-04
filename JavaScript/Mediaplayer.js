@@ -942,9 +942,10 @@ const Mediaplayer = {
         }
         const layer = AstrieRender.gameplayLayer(canvas);
         if (!layer) {
-            canvas.remove();
+            container.querySelector('canvas.Mediaplayer-gameplay-gpu')?.remove();
             return false;
         }
+        canvas = layer.canvas; // nach einem Kontextverlust ein frisches Canvas an derselben Stelle
         // Reste vom DOM-Weg wegräumen (z. B. nach dem Umschalten mitten im Song).
         if (this.gameplayElements.size || this.gameplaySliderPaths.size || this.gameplaySliderBalls.size) {
             this.gameplayElements.forEach(element => element.remove());

@@ -13,12 +13,24 @@
 //
 // Einstellungen › Display › „Web-Render“: „Normale“ (2D-Canvas wie bisher) oder „Astrie framework“ (GPU).
 // Ohne WebGL2 fällt alles still auf „Normale“ zurück.
+//
+// Kontexte: Jede Ebene ist ein eigener WebGL2-Kontext, und Browser erlauben nur wenige gleichzeitig (Chrome 16,
+// danach verliert der älteste seinen Kontext). Darum zählt AstrieRender alle Ebenen (_ebenen): höchstens
+// MAX_KONTEXTE, Ebenen von entfernten Canvases werden sofort freigegeben, darüber hinaus zeichnet ein Canvas
+// in 2D. Verliert eine Ebene ihren Kontext (Treiber-Reset, Speicher), bekommt sie beim nächsten Zeichnen ein
+// frisches Canvas. Erst nach VERLUST_GRENZE Verlusten in kurzer Zeit schaltet die Sitzung auf „Normale“.
 const AstrieRender = {
     MODES: ['normal', 'astrie'],
     LABELS: { normal: 'Normale', astrie: 'Astrie framework' },
 
     mode: 'normal',
+    MAX_KONTEXTE: 12,              // unter Chromes Grenze von 16 – Platz für Videos, Browser-App & Co.
+    VERLUST_GRENZE: [3, 30000],    // so viele Kontextverluste in so vielen ms → GPU für diese Sitzung aus
     _supported: null,
+    _ebenen: new Set(),            // alle lebenden GPU-Ebenen
+    _verluste: [],
+    _verlusteGesamt: 0,
+    _ohneGpuGrund: '',
     _barLayers: new WeakMap(),
     _colors: new Map(),
 
@@ -43,6 +55,89 @@ const AstrieRender = {
         }
         window.dispatchEvent(new CustomEvent('astrie-render-change', { detail: { mode: this.mode, gpu: this.useGpu() } }));
         this._renderControls();
+    },
+
+    /** Für Debug-Menü und Messung: Wie geht es der GPU-Ebene? */
+    status() {
+        this._aufraeumen();
+        return {
+            gpu: this.useGpu(),
+            kontexte: this._ebenen.size,
+            max: this.MAX_KONTEXTE,
+            verluste: this._verlusteGesamt,
+            grund: this._ohneGpuGrund
+        };
+    },
+
+    /** Pixeldichte für Vollbild-Effekte: so scharf wie der Bildschirm, aber gedeckelt nach Grafikqualität. */
+    effektDpr() {
+        const bildschirm = window.devicePixelRatio || 1;
+        const deckel = window.RenderQualitaet?.profile?.().effektDpr ?? 2;
+        return Math.max(0.5, Math.min(bildschirm, deckel));
+    },
+
+    // ------------------------------------------------------------------ Ebenen & Kontexte
+
+    /**
+     * Legt eine GPU-Ebene an, wenn das Kontext-Budget es erlaubt.
+     * → { layer } oder { layer: null, grund: 'budget' | 'kontext' | 'fehler' }
+     *   kontext = Canvas gab keinen WebGL2-Kontext (hat schon 2D, oder der Browser hat keinen mehr).
+     */
+    _ebeneAnlegen(Klasse, canvas) {
+        this._aufraeumen();
+        if (this._ebenen.size >= this.MAX_KONTEXTE) return { layer: null, grund: 'budget' };
+        let layer;
+        try {
+            layer = new Klasse(canvas);
+        } catch (error) {
+            console.warn('[AstrieRender] GPU-Ebene konnte nicht gebaut werden:', error);
+            return { layer: null, grund: layer?.gl?.isContextLost?.() ? 'kontext' : 'fehler' };
+        }
+        if (!layer.gl) return { layer: null, grund: 'kontext' };
+        this._ebenen.add(layer);
+        canvas.addEventListener('webglcontextlost', event => {
+            event.preventDefault();
+            layer.lost = true;
+            this._ebenen.delete(layer);
+            if (!layer.freigegeben) this._verlust();
+        });
+        return { layer };
+    },
+
+    /** Ebenen, deren Canvas nicht mehr auf der Seite ist, geben ihren Kontext sofort zurück (nicht erst beim GC). */
+    _aufraeumen() {
+        this._ebenen.forEach(layer => { if (layer.lost || !layer.canvas.isConnected) this._freigeben(layer); });
+    },
+
+    _freigeben(layer) {
+        this._ebenen.delete(layer);
+        if (layer.freigegeben) return;
+        layer.freigegeben = true;
+        layer.lost = true;
+        try { if (!layer.gl?.isContextLost()) layer.gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { /* egal */ }
+    },
+
+    _verlust() {
+        const [anzahl, fenster] = this.VERLUST_GRENZE;
+        const jetzt = performance.now();
+        this._verlusteGesamt += 1;
+        this._verluste = this._verluste.filter(t => jetzt - t < fenster);
+        this._verluste.push(jetzt);
+        console.warn(`[AstrieRender] WebGL-Kontext verloren (${this._verlusteGesamt}. Mal) – die Ebene startet neu.`);
+        if (this._verluste.length >= anzahl) this._ohneGpu('fehler', `${anzahl}× Kontext verloren in ${fenster / 1000} s`);
+    },
+
+    /** Keine Ebene bekommen: Nur wenn WebGL2 wirklich fehlt oder kaputt ist, für die Sitzung auf 2D. */
+    _ohneGpu(grund, text = '') {
+        if (grund === 'budget') return;
+        // „kontext“ mit lebenden Ebenen = Browser hat gerade keinen mehr frei, nicht „kein WebGL2“
+        if (grund === 'kontext' && this._ebenen.size) return;
+        if (this._supported === false) return;
+        this._supported = false;
+        this._ohneGpuGrund = text || (grund === 'kontext' ? 'kein WebGL2-Kontext' : 'GPU-Fehler');
+        console.warn(`[AstrieRender] Web-Render läuft bis zum Neuladen auf „Normale“: ${this._ohneGpuGrund}`);
+        this._renderControls();
+        window.dispatchEvent(new CustomEvent('astrie-render-change', { detail: { mode: this.mode, gpu: false, grund: this._ohneGpuGrund } }));
     },
 
     // GPU nur, wenn gewählt und WebGL2 da ist.
@@ -80,18 +175,20 @@ const AstrieRender = {
         if (gpu) {
             const known = this._barLayers.get(canvas);
             if (known && !known.lost) return { canvas, layer: known };
+            // Verlorener Kontext: Ein Canvas bekommt nie wieder einen neuen → frische Kopie.
             let target = known ? this._swapCanvas(canvas) : canvas;
-            let layer = this._createBarLayer(target);
-            if (!layer && target === canvas) {
+            let { layer, grund } = this._ebeneAnlegen(AstrieBarLayer, target);
+            if (!layer && grund === 'kontext' && target === canvas) {
+                // Canvas hatte schon einen 2D-Kontext → frische Kopie probieren
                 target = this._swapCanvas(canvas);
-                layer = this._createBarLayer(target);
+                ({ layer, grund } = this._ebeneAnlegen(AstrieBarLayer, target));
             }
             if (layer) {
                 this._barLayers.set(target, layer);
                 return { canvas: target, layer };
             }
-            this._supported = false;
-            this._renderControls();
+            this._ohneGpu(grund);
+            canvas = target;
         }
         const context = canvas.getContext('2d');
         if (context) return { canvas, context };
@@ -100,20 +197,17 @@ const AstrieRender = {
     },
 
     // GPU-Zeichner fürs osu!-Gameplay (oder null ohne WebGL2). Das Canvas ist nur dafür da, nie 2D.
+    // Achtung: Nach einem Kontextverlust ist layer.canvas ein frisches Canvas an derselben Stelle.
     gameplayLayer(canvas) {
         const known = this._barLayers.get(canvas);
         if (known instanceof AstrieGameplayLayer && !known.lost) return known;
-        try {
-            const layer = new AstrieGameplayLayer(canvas);
-            if (layer.gl) {
-                this._barLayers.set(canvas, layer);
-                return layer;
-            }
-        } catch (error) {
-            console.warn('[AstrieRender] Gameplay-GPU nicht verfügbar:', error);
+        const target = known ? this._swapCanvas(canvas) : canvas;
+        const { layer, grund } = this._ebeneAnlegen(AstrieGameplayLayer, target);
+        if (layer) {
+            this._barLayers.set(target, layer);
+            return layer;
         }
-        this._supported = false;
-        this._renderControls();
+        this._ohneGpu(grund);
         return null;
     },
 
@@ -166,18 +260,10 @@ const AstrieRender = {
     _swapCanvas(canvas) {
         const fresh = canvas.cloneNode(false);
         canvas.replaceWith(fresh);
+        const alt = this._barLayers.get(canvas);
+        if (alt) this._freigeben(alt);
         this._barLayers.delete(canvas);
         return fresh;
-    },
-
-    _createBarLayer(canvas) {
-        try {
-            const layer = new AstrieBarLayer(canvas);
-            return layer.gl ? layer : null;
-        } catch (error) {
-            console.warn('[AstrieRender] Visualizer-GPU nicht verfügbar:', error);
-            return null;
-        }
     },
 
     // CSS-Farbe (Hex, rgb(), Name …) → [r, g, b, a] in 0–1; der Browser übernimmt das Parsen.
@@ -202,16 +288,11 @@ const AstrieRender = {
     },
 
     // Zeichenebene für Sprites (Sterne, Schweife) + Bildschirm-Leuchten. null, wenn WebGL2 fehlt.
+    // Der Aufrufer legt nach einem Verlust (layer.lost) selbst ein neues Canvas an (Osu._ensureLayer).
     createSpriteLayer(canvas) {
-        try {
-            const layer = new AstrieSpriteLayer(canvas);
-            return layer.gl ? layer : null;
-        } catch (error) {
-            console.warn('[AstrieRender] GPU-Ebene nicht verfügbar, nutze 2D:', error);
-            this._supported = false;
-            this._renderControls();
-            return null;
-        }
+        const { layer, grund } = this._ebeneAnlegen(AstrieSpriteLayer, canvas);
+        if (!layer) this._ohneGpu(grund);
+        return layer;
     }
 };
 
@@ -240,11 +321,7 @@ class AstrieSpriteLayer {
         this.lost = false;
         const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
         this.gl = gl;
-        if (!gl) return;
-        canvas.addEventListener('webglcontextlost', event => {
-            event.preventDefault();
-            this.lost = true;
-        });
+        if (!gl || gl.isContextLost()) { this.gl = null; return; }
 
         this.spriteProgram = this._program(`#version 300 es
             layout(location = 0) in vec2 a_corner;
@@ -273,7 +350,9 @@ class AstrieSpriteLayer {
             uniform vec3 u_trail;
             out vec4 color;
             void main() {
-                vec4 base = v_kind == 0 ? texture(u_texture, v_uv)
+                // Immer lesen: Mipmap-Zugriffe in Verzweigungen sind in GLSL undefiniert (Pixel-Flackern an Kanten).
+                vec4 tex = texture(u_texture, v_uv);
+                vec4 base = v_kind == 0 ? tex
                     : v_kind == 1 ? vec4(u_trail, 1.0)
                     : vec4(1.0, 0.949, 0.659, 1.0);
                 color = base * v_alpha;
@@ -392,9 +471,7 @@ class AstrieSpriteLayer {
             this.capacity *= 2;
             const grown = new Float32Array(this.capacity * AstrieSpriteLayer.FLOATS);
             grown.set(this.data);
-            this.data = grown;
-            this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.instances);
-            this.gl.bufferData(this.gl.ARRAY_BUFFER, this.data.byteLength, this.gl.DYNAMIC_DRAW);
+            this.data = grown; // der GPU-Puffer wächst in end() mit
         }
         const o = this.count * AstrieSpriteLayer.FLOATS;
         const d = this.data;
@@ -429,6 +506,8 @@ class AstrieSpriteLayer {
         gl.bindTexture(gl.TEXTURE_2D, this.texture);
         gl.uniform1i(this.uniforms.texture, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
+        // Neuer Speicher statt Überschreiben: Die GPU darf noch am letzten Frame lesen, ohne dass wir warten.
+        gl.bufferData(gl.ARRAY_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, this.count * AstrieSpriteLayer.FLOATS);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.count);
         gl.bindVertexArray(null);
@@ -446,11 +525,7 @@ class AstrieBarLayer {
         this.lost = false;
         const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
         this.gl = gl;
-        if (!gl) return;
-        canvas.addEventListener('webglcontextlost', event => {
-            event.preventDefault();
-            this.lost = true;
-        });
+        if (!gl || gl.isContextLost()) { this.gl = null; return; }
         this.program = astrieProgram(gl, `#version 300 es
             layout(location = 0) in vec2 a_corner;
             layout(location = 1) in float a_height;
@@ -518,6 +593,7 @@ class AstrieBarLayer {
         gl.vertexAttribDivisor(1, 1);
         gl.bindVertexArray(null);
         this.stops = new Float32Array(16);
+        this.matrix = new Float32Array(9);
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
@@ -545,13 +621,13 @@ class AstrieBarLayer {
         gl.bindVertexArray(this.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.heights);
         const heights = frame.heights instanceof Float32Array ? frame.heights : Float32Array.from(frame.heights);
-        if (this.capacity < frame.count) {
-            this.capacity = Math.max(64, frame.count);
-            gl.bufferData(gl.ARRAY_BUFFER, this.capacity * 4, gl.DYNAMIC_DRAW);
-        }
+        this.capacity = Math.max(this.capacity, 64, frame.count);
+        gl.bufferData(gl.ARRAY_BUFFER, this.capacity * 4, gl.DYNAMIC_DRAW); // verwaisen, siehe Sprite-Ebene
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, heights, 0, frame.count);
         const [a, b, c, d, e, f] = frame.transform || [1, 0, 0, 1, 0, 0];
-        gl.uniformMatrix3fv(this.uniforms.transform, false, [a, b, 0, c, d, 0, e, f, 1]);
+        const m = this.matrix;
+        m[0] = a; m[1] = b; m[2] = 0; m[3] = c; m[4] = d; m[5] = 0; m[6] = e; m[7] = f; m[8] = 1;
+        gl.uniformMatrix3fv(this.uniforms.transform, false, m);
         gl.uniform2f(this.uniforms.canvas, frame.width, frame.height);
         gl.uniform4f(this.uniforms.bar, frame.barWidth, frame.gap, frame.thickness, frame.length);
         gl.uniform1f(this.uniforms.count, frame.count);
@@ -600,6 +676,7 @@ class AstrieGameplayLayer {
     // x, y, Breite, Höhe, r, g, b, a, u0, v0, u1, v1, Art, Parameter, Tiefe
     static FLOATS = 15;
     static KIND = { image: 0, disc: 1, ring: 2, stamp: 3 };
+    static ATTRIBUTE = [[1, 4, 0], [2, 4, 16], [3, 4, 32], [4, 3, 48]]; // Ort, Floats, Byte-Versatz
 
     constructor(canvas) {
         this.canvas = canvas;
@@ -607,11 +684,7 @@ class AstrieGameplayLayer {
         this.atlasKey = null;
         const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: true, stencil: false });
         this.gl = gl;
-        if (!gl) return;
-        canvas.addEventListener('webglcontextlost', event => {
-            event.preventDefault();
-            this.lost = true;
-        });
+        if (!gl || gl.isContextLost()) { this.gl = null; return; }
         this.program = astrieProgram(gl, `#version 300 es
             layout(location = 0) in vec2 a_corner;
             layout(location = 1) in vec4 a_rect;
@@ -645,8 +718,9 @@ class AstrieGameplayLayer {
             void main() {
                 float d = length(v_local);
                 float aa = max(fwidth(d), 0.001);
+                vec4 tex = texture(u_atlas, v_uv); // außerhalb der Verzweigung, siehe Sprite-Shader
                 if (v_kind == 0) {
-                    color = texture(u_atlas, v_uv) * v_color.a;
+                    color = tex * v_color.a;
                 } else if (v_kind == 3) {
                     if (d > 1.0) discard;
                     color = vec4(v_color.rgb * v_color.a, v_color.a);
@@ -676,7 +750,7 @@ class AstrieGameplayLayer {
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
         const stride = AstrieGameplayLayer.FLOATS * 4;
-        [[1, 4, 0], [2, 4, 16], [3, 4, 32], [4, 3, 48]].forEach(([location, size, offset]) => {
+        AstrieGameplayLayer.ATTRIBUTE.forEach(([location, size, offset]) => {
             gl.enableVertexAttribArray(location);
             gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset);
             gl.vertexAttribDivisor(location, 1);
@@ -764,20 +838,27 @@ class AstrieGameplayLayer {
         gl.uniform1i(this.uniforms.atlas, 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
         const floats = AstrieGameplayLayer.FLOATS;
-        const total = (this.stamps.count + this.sprites.count) * floats * 4;
-        if (this.bufferBytes < total) {
-            this.bufferBytes = total * 2;
-            gl.bufferData(gl.ARRAY_BUFFER, this.bufferBytes, gl.DYNAMIC_DRAW);
-        }
-        const draw = (instances, writeDepth) => {
-            if (!instances.count) return;
-            gl.bufferSubData(gl.ARRAY_BUFFER, 0, instances.data, 0, instances.count * floats);
+        const stride = floats * 4;
+        const bahnen = this.stamps.count;
+        const oben = this.sprites.count;
+        const total = (bahnen + oben) * stride;
+        if (this.bufferBytes < total) this.bufferBytes = total * 2;
+        // Ein frischer Puffer pro Frame mit beiden Listen hintereinander. Vorher wurde zweimal an dieselbe Stelle
+        // geschrieben – der zweite Upload musste warten, bis die GPU den ersten Draw gelesen hatte.
+        gl.bufferData(gl.ARRAY_BUFFER, this.bufferBytes, gl.DYNAMIC_DRAW);
+        if (bahnen) gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.stamps.data, 0, bahnen * floats);
+        if (oben) gl.bufferSubData(gl.ARRAY_BUFFER, bahnen * stride, this.sprites.data, 0, oben * floats);
+        const draw = (anzahl, basis, writeDepth) => {
+            if (!anzahl) return;
+            AstrieGameplayLayer.ATTRIBUTE.forEach(([location, size, offset]) => {
+                gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, basis + offset);
+            });
             gl.depthMask(writeDepth);
-            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, instances.count);
+            gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, anzahl);
         };
         // Erst die Slider-Bahnen (schreiben Tiefe), dann Kreise/Bilder darüber (lesen sie nur).
-        draw(this.stamps, true);
-        draw(this.sprites, false);
+        draw(bahnen, 0, true);
+        draw(oben, bahnen * stride, false);
         gl.depthMask(true);
         gl.bindVertexArray(null);
     }

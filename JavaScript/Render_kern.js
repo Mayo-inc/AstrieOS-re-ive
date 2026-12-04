@@ -249,9 +249,10 @@ const RenderQualitaet = {
     LABELS: { auto: 'Automatisch', schoen: 'Schön', ausgewogen: 'Ausgewogen', leistung: 'Leistung' },
     // Wie stark Effekte pro Stufe ausfallen (von Visualizer, Kiai-Effekten usw. gelesen).
     PROFILE: {
-        schoen: { parallax: true, visualizerMaxBars: 256, particles: 1 },
-        ausgewogen: { parallax: true, visualizerMaxBars: 128, particles: 0.6 },
-        leistung: { parallax: false, visualizerMaxBars: 64, particles: 0.3 }
+        // effektDpr: höchste Pixeldichte für Vollbild-Effekte (Kiai-Sterne, Blitz) – siehe AstrieRender.effektDpr()
+        schoen: { parallax: true, visualizerMaxBars: 256, particles: 1, effektDpr: 2 },
+        ausgewogen: { parallax: true, visualizerMaxBars: 128, particles: 0.6, effektDpr: 1.5 },
+        leistung: { parallax: false, visualizerMaxBars: 64, particles: 0.3, effektDpr: 1 }
     },
     WINDOW: 90,
     WARMUP_MS: 4000,

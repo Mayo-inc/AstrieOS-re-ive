@@ -97,6 +97,18 @@
         <member name="M:AstrieOS.Astrie.Widget.Entfernen(System.String)">
             <summary>Ohne Schlüssel: alle Widgets dieser Mod entfernen.</summary>
         </member>
+        <member name="T:AstrieOS.Astrie.Mods">
+            <summary>
+            Andere Mods (z. B. im selben Modpack). Empfangen: <c>Astrie.On("nachricht", d => …)</c> mit
+            <c>d["von"]</c>, <c>d["kanal"]</c>, <c>d["daten"]</c>; dazu "mod.gestartet" und "mod.gestoppt".
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Mods.Liste">
+            <summary>[{ id, name, version, laeuft, modpack }]</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Mods.Senden(System.String,System.Object,System.String)">
+            <summary>An alle Mods mit „nachricht“-Abo (oder nur an <paramref name="an"/>). Ergebnis: Anzahl Empfänger.</summary>
+        </member>
         <member name="T:AstrieOS.AstrieFehler">
             <summary>AstrieOS hat einen Aufruf abgelehnt (fehlende Erlaubnis, Limit, ungültiger Wert …).</summary>
         </member>
