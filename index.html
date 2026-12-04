@@ -20,11 +20,19 @@
     </head>
     <body>
         
-        <!-- Laden-overlay -->
-        <div class="Ladenoverlay">
+        <!-- Laden-overlay: drei Stile (Klassisch+, Orbit, Boot-Log), gewählt gleich hier unten vor dem ersten Bild -->
+        <div class="Ladenoverlay" data-stil="klassisch">
+            <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+                <symbol id="astrie-framework-zeichen" viewBox="0 0 24 24">
+                    <ellipse cx="12" cy="12" rx="11" ry="4.2" fill="none" stroke="currentColor" stroke-width="1.4" transform="rotate(-24 12 12)" opacity=".75"/>
+                    <path d="M12 4.5 L13.7 10.3 L19.5 12 L13.7 13.7 L12 19.5 L10.3 13.7 L4.5 12 L10.3 10.3 Z" fill="currentColor"/>
+                </symbol>
+            </svg>
+
+            <!-- Klassisch+ -->
             <div class="Ladencontent">
                 <div class="Ladenheader">
-                    <img class="Ladenlogo" src="/Res/Bild/Logo/re-ive-logo.svg">
+                    <img class="Ladenlogo" src="/Res/Bild/Logo/re-ive-logo.svg" alt="AstrieOS re-ive!">
                 </div>
                 <div class="Ladenlinie"></div>
                 <div class="Ladeninfo">
@@ -35,12 +43,60 @@
                     </div>
                     <div class="Ladentext">
                         <p class="tiptext">Dec-12-2026 - in-dev! [Web client]</p>
-                        <p class="tiptext">Powerd by Netlify!</p>
-                        <div class="Laden-passion"><p>Lusstiges os-web und joke Projekt allem Zeiten! ദ്ദി(•̀ ᗜ <) </p><img src="/Res/Bild/Icon/favorite_24dp_FEC8C8_FILL1_wght400_GRAD0_opsz24.svg"></div>
+                        <p class="tiptext">Gehostet bei Netlify!</p>
+                        <div class="Laden-passion"><p>Lusstiges os-web und joke Projekt allem Zeiten! ദ്ദി(•̀ ᗜ <) </p><img src="/Res/Bild/Icon/favorite_24dp_FEC8C8_FILL1_wght400_GRAD0_opsz24.svg" alt=""></div>
                     </div>
                 </div>
             </div>
+            <div class="Laden-powered"><svg aria-hidden="true"><use href="#astrie-framework-zeichen"/></svg><span>powered by</span><b>Astrie framework</b></div>
+            <div class="Laden-balken"></div>
+
+            <!-- Orbit -->
+            <div class="Laden-orbit" aria-hidden="true">
+                <div class="Laden-orbit-mitte">
+                    <svg viewBox="0 0 210 210">
+                        <g transform="rotate(-18 105 105)">
+                            <ellipse class="Laden-orbit-bahn" cx="105" cy="105" rx="98" ry="40"/>
+                            <ellipse class="Laden-orbit-bogen" cx="105" cy="105" rx="98" ry="40" pathLength="100" stroke-dasharray="0 100"/>
+                        </g>
+                    </svg>
+                    <div class="Laden-orbit-kern"></div>
+                    <div class="Laden-orbit-mond"></div>
+                </div>
+                <div class="Laden-orbit-name">AstrieOS</div>
+                <div class="Laden-orbit-zustand"><span data-laden-datei>Sternbilder werden ausgerichtet</span> … <span data-laden-prozent>0 %</span></div>
+                <div class="Laden-orbit-powered">running on <b>Astrie framework</b></div>
+            </div>
+
+            <!-- Boot-Log (selten, zufällig) -->
+            <div class="Laden-bootlog" aria-hidden="true">
+                <div class="Laden-bootlog-kopf">
+                    <pre class="Laden-bootlog-banner">  ✦  A S T R I E O S  !*
+ ─────────────────────────</pre>
+                    <div class="Laden-bootlog-version"><span data-laden-version>re-ive!</span> · in-dev<br>Astrie framework 2</div>
+                </div>
+                <div class="Laden-bootlog-zeilen"></div>
+                <div class="Laden-bootlog-fuss">
+                    <div>running by <b>Astrie framework</b> <svg aria-hidden="true"><use href="#astrie-framework-zeichen"/></svg></div>
+                    <div class="Laden-bootlog-bloecke"></div>
+                </div>
+            </div>
         </div>
+        <script>
+            // Ladebildschirm-Stil vor dem ersten Bild: Orbit-Desktop → Orbit, sonst Klassisch+.
+            // Ganz selten (5 %) bootet AstrieOS stattdessen im Boot-Log. Testen: ?ladebildschirm=klassisch|orbit|bootlog
+            (() => {
+                const overlay = document.querySelector('.Ladenoverlay');
+                let stil = 'klassisch';
+                try {
+                    if (JSON.parse(localStorage.getItem('astrieos_user_settings') || '{}').desktopManager === 'orbit') stil = 'orbit';
+                } catch {}
+                if (Math.random() < 0.05) stil = 'bootlog';
+                const wahl = new URLSearchParams(location.search).get('ladebildschirm');
+                if (['klassisch', 'orbit', 'bootlog'].includes(wahl)) stil = wahl;
+                overlay.dataset.stil = stil;
+            })();
+        </script>
 
         <!-- Desktop-hintergrund -->
         <div class="Desktop-hintergrund">
