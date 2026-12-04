@@ -276,6 +276,7 @@ const Dateinmanager = {
             return window.Sicherung.importieren(new File([entry.blob], entry.name, { type: entry.mime || 'application/zip' }));
         }
         const type = this.fileType(entry);
+        window.Menue?.zuletztMerken?.(entry, type);
         if (type === 'audio' || type === 'video' || type === 'osu') {
             const label = { audio: 'Audiofenster', video: 'Videofenster', osu: 'osu!-Fenster' }[type];
             const app = await window.Popup?.choose?.(
@@ -291,6 +292,17 @@ const Dateinmanager = {
             return this.openPreview(entry, type);
         }
         return this.openPreview(entry, type);
+    },
+
+    /** Für „Zuletzt geöffnet“ im Menü: Datei des aktiven Kontos per ID öffnen. false = gibt es nicht mehr. */
+    async oeffneNachId(id) {
+        const alle = (await this.allEntries()).filter(item => item.accountId === this.accountId());
+        const entry = alle.find(item => item.id === id && item.kind === 'file' && !item.trashedAt && item.blob);
+        if (!entry) return false;
+        // Ohne offenes Datein-Fenster kennt siblingFiles den Ordner noch nicht (.gltf-Texturen, .osu-Audio …)
+        if (!this.root?.isConnected) this.entries = alle;
+        await this.openFile(entry);
+        return true;
     },
 
     async openInMediaplayer(entry) {
