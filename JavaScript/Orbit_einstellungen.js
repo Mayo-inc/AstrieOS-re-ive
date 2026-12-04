@@ -251,7 +251,8 @@
                 img.alt = '';
                 knopf.append(img, el('span', '', name), el('em', '', '↗'));
                 knopf.addEventListener('click', () => {
-                    window.placeholder_setting?.();
+                    // Als Fenster bleiben die Einstellungen offen – das neue Fenster kachelt sich daneben
+                    if (!this.alsFenster?.('einstellungen')) window.placeholder_setting?.();
                     window.setTimeout(los, 60);
                 });
                 nav.append(knopf);
@@ -403,7 +404,7 @@
         einstellungZeigen(zeile) {
             const root = this.osRoot;
             if (!root || !zeile) return;
-            if (!root.classList.contains('Open')) window.placeholder_setting?.();
+            if (!this.fensterOeffnen?.('einstellungen') && !root.classList.contains('Open')) window.placeholder_setting?.();
             this._osSeite(zeile.dataset.osSeite || zeile.closest('.Os-seite')?.dataset.seite, { leise: true });
             window.setTimeout(() => {
                 zeile.scrollIntoView({ block: 'center', behavior: 'smooth' });

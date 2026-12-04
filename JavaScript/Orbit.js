@@ -17,8 +17,8 @@
           offen: () => Boolean(document.querySelector('.Mediaplayer-placeholder.Open')), starten: () => window.mediaplayer_user?.() },
         { id: 'datein', name: 'Datein', icon: ICON('folder'), worte: 'dateien files ordner', fenster: 'datein', starten: () => window.openDateinWindow?.() },
         { id: 'browser', name: 'Browser', icon: ICON('globe'), worte: 'internet web surfen', fenster: 'browser', starten: () => window.openBrowser?.() },
-        { id: 'einstellungen', name: 'Einstellungen', icon: ICON('settings'), worte: 'settings optionen konfig',
-          offen: () => Boolean(document.querySelector('.Einstellungen-placeholder.Open')), starten: () => window.placeholder_setting?.() },
+        { id: 'einstellungen', name: 'Einstellungen', icon: ICON('settings'), worte: 'settings optionen konfig', fenster: 'einstellungen', // Fenster: Orbit_fenster.js
+          starten: () => window.placeholder_setting?.() },
         { id: 'erfolgen', name: 'Erfolge', icon: ICON('trophy'), worte: 'fortschritten achievements trophäen', fenster: 'erfolgen', starten: () => window.openwindow_trophy?.() },
         { id: 'mod-bibliothek', name: 'Modding Bibliothek', icon: ICON('local_library'), worte: 'mods bibliothek', fenster: 'mod-bibliothek', starten: () => window.openModBibliothek?.() },
         { id: 'mod-loader', name: 'Mod Loader', icon: ICON('handyman'), worte: 'mods laden', fenster: 'mod-loader', starten: () => window.openModLoader?.() }

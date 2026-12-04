@@ -1003,7 +1003,7 @@ body.is-orbit .Os-tipp kbd { padding: 1px 6px; border-radius: 5px; background: r
 body.is-orbit .Einstellungen-placeholder .Einstellungen-scroll { grid-column: 2; grid-row: 2; height: auto; min-height: 0; margin: 0; padding: 26px 34px 48px; overflow-y: auto; border: 0; border-radius: 0; background: none; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
 body.is-orbit .Os-nav { scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
 /* Solange die Einstellungen offen sind, liegt das Wasserzeichen dahinter (das in-dev-Schild an der Leiste bleibt) */
-body.is-orbit:has(.Einstellungen-placeholder.Open) .Early-access { z-index: 4999999; }
+body.is-orbit:has(.Einstellungen-placeholder.Open:not(.Of-im-fenster)) .Early-access { z-index: 4999999; }
 body.is-orbit .Einstellungen-placeholder .Materialyou-live-interval { display: grid; gap: 8px; }
 body.is-orbit .Os-seite { display: none; }
 body.is-orbit .Os-seite.an, body.is-orbit .Os-sucht .Os-seite.Os-fund { display: block; }
@@ -1332,11 +1332,69 @@ body.is-orbit:has(.On.Open) .Early-access { z-index: 4999999; }
     .On-fenster { transition: opacity .15s; transform: none; }
 }
 
+/* ------------------------------------------------------------------ Einstellungen & Nutzercenter als Fenster (Orbit_fenster.js)
+ * Das Overlay-Element liegt im Fensterkörper: kein Vollbild, kein Abdunkeln, kein eigenes ×. Schmale Kacheln
+ * (Tiling) bekommen das einspaltige Layout über Container-Queries statt über die Fensterbreite. */
+.Of-fenster > .Window-body { overflow: hidden; container-type: inline-size; }
+:is(.Einstellungen-placeholder, .On).Of-im-fenster {
+    position: relative; inset: auto; z-index: auto; width: 100%; height: 100%; min-height: 0;
+    align-items: stretch; justify-content: stretch; opacity: 1; pointer-events: auto;
+    background: none; backdrop-filter: none;
+}
+.Einstellungen-placeholder.Of-im-fenster > .Placeholder-close, .On.Of-im-fenster .On-zu { display: none; }
+body.is-orbit .Einstellungen-placeholder.Of-im-fenster > .PLaceholder-content {
+    grid-template-rows: 0 minmax(0, 1fr); width: 100%; height: 100%; margin: 0;
+    border: 0; border-radius: 0; box-shadow: none; transform: none; transition: none;
+}
+/* Titel steht schon in der Fensterleiste – der Kopf bleibt (0 px) im Raster, damit Leiste und Inhalt ihre Zeilen behalten */
+body.is-orbit .Einstellungen-placeholder.Of-im-fenster .Os-kopf { visibility: hidden; overflow: hidden; min-height: 0; padding: 0; border: 0; }
+.On.Of-im-fenster .On-fenster { flex: 1; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; opacity: 1; transform: none; transition: none; }
+@container (max-width: 860px) {
+    body.is-orbit .Einstellungen-placeholder.Of-im-fenster > .PLaceholder-content { grid-template-columns: 1fr; grid-template-rows: 0 auto minmax(0, 1fr); }
+    body.is-orbit .Of-im-fenster .Os-nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--orbit-rand); }
+    body.is-orbit .Of-im-fenster .Os-suche { flex: 1 0 100%; }
+    body.is-orbit .Of-im-fenster :is(.Os-tipp, .Os-nav hr) { display: none; }
+    body.is-orbit .Einstellungen-placeholder.Of-im-fenster .Einstellungen-scroll { grid-column: 1; grid-row: 3; padding: 18px; }
+    body.is-orbit .Of-im-fenster .Os-held { flex-direction: column; align-items: stretch; }
+    body.is-orbit .Of-im-fenster .Os-vorschau { width: 100%; }
+}
+@container (max-width: 1100px) {
+    .On.Of-im-fenster .On-uebersicht { grid-template-columns: 1fr 1fr; }
+    .On.Of-im-fenster .On-spalte { grid-column: 1 / -1; grid-row: auto; }
+    .On.Of-im-fenster.bearbeiten .On-profil { grid-template-columns: 1fr; }
+    .On.Of-im-fenster .On-rechts { display: none; }
+}
+/* Schmale Kachel: kleinerer Kopf, alles einspaltig */
+@container (max-width: 640px) {
+    .On.Of-im-fenster .On-uebersicht { grid-template-columns: 1fr; }
+    .On.Of-im-fenster :is(.On-zeit, .On-rekorde, .On-erfolge, .On-spalte) { grid-column: 1 / -1; }
+    .On.Of-im-fenster .On-zahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .On.Of-im-fenster .On-woche div { width: auto; }
+    .On.Of-im-fenster .On-banner { height: 120px; }
+    .On.Of-im-fenster .On-banner-hinweis { top: 70px; right: 16px; }
+    .On.Of-im-fenster .On-banner-hinweis span { display: none; }
+    .On.Of-im-fenster .On-avatar { left: 20px; top: 64px; width: 100px; height: 100px; padding: 4px; }
+    .On.Of-im-fenster .On-status { right: 6px; bottom: 6px; width: 18px; height: 18px; border-width: 4px; }
+    .On.Of-im-fenster .On-kopfzeile { left: 134px; right: 18px; top: 126px; }
+    .On.Of-im-fenster .On-name h1 { font-size: 26px; }
+    .On.Of-im-fenster .On-chips { display: none; }
+    .On.Of-im-fenster .On-reiter { left: 18px; right: 18px; top: 180px; }
+    .On.Of-im-fenster .On-reiter button { padding: 10px 11px 12px; }
+    .On.Of-im-fenster .On-inhalt { top: 226px; padding: 14px 18px 20px; }
+}
+
 /* ------------------------------------------------------------------ Kern im Takt (JavaScript/Orbit_takt.js)
  * --takt (0…1) kommt jedes Bild aus dem Beat der Map bzw. dem Bass. `scale` addiert sich zu transform (Hover bleibt). */
 .Orbit-kern.im-takt { scale: calc(1 + var(--takt, 0) * 0.09); transition: transform .2s cubic-bezier(.2, .9, .3, 1.4); }
 .Orbit-kern.im-takt::before { animation: none; scale: calc(0.78 + var(--takt, 0) * 0.4); }
-.Orbit-kern.im-takt.takt-kiai { box-shadow: 0 0 calc(22px + var(--takt, 0) * 26px) color-mix(in srgb, var(--orbit-akzent) 85%, transparent), inset 0 0 8px rgb(255 255 255 / 0.5); }
+/* Kiai: --takt-blitz (0…1) ist der weiße Blitz beim Kiai-Start und auf jedem Beat – weich, kein Stroboskop */
+.Orbit-kern.im-takt.takt-kiai {
+    box-shadow: 0 0 calc(22px + var(--takt, 0) * 26px) color-mix(in srgb, var(--orbit-akzent) 85%, transparent),
+                0 0 calc(var(--takt-blitz, 0) * 28px) rgb(255 255 255 / calc(var(--takt-blitz, 0) * 0.85)),
+                inset 0 0 calc(8px + var(--takt-blitz, 0) * 12px) rgb(255 255 255 / calc(0.5 + var(--takt-blitz, 0) * 0.5));
+    filter: brightness(calc(1 + var(--takt-blitz, 0) * 0.45));
+}
+.Og-kern.im-takt.takt-kiai { filter: brightness(calc(1 + var(--takt-blitz, 0) * 0.35)) drop-shadow(0 0 calc(var(--takt-blitz, 0) * 22px) rgb(255 255 255 / calc(var(--takt-blitz, 0) * 0.7))); }
 .Og-kern.im-takt { scale: calc(1 + var(--takt, 0) * 0.06); }
 .Og-kern.im-takt.takt-kiai { scale: calc(1 + var(--takt, 0) * 0.09); }
 .Orbit-takt-ring {

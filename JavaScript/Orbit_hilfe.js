@@ -29,7 +29,7 @@
         'Du liest das immer noch? Wow. Die meisten haben spätestens bei „Pinky promise“ aufgehört. (⊙_⊙)',
         'Okay, letzte Zeile, ganz ehrlich: Danke fürs Ausprobieren! Ideen oder Bugs? Ab damit ins Repo. ദ്ദി(•̀ ᗜ <)'
     ];
-    const LAEUFT = ['Orbit-Leiste & Kern', 'Sternbilder & Tiling', 'Lebendiger Desktop', 'Mediaplayer-Bühne', 'Gretter mit Planeten', 'Schnell-Panel & Wecker', 'Fenster mit Schwung werfen', 'Einstellungen im Orbit-Stil', 'Nutzercenter mit Kontofarbe', 'Export & Import', 'Mod-Widgets', 'Erfolge als Vollbild-Stern', 'Kern im Takt der Beatmap', 'Animationen: Ruhig bis Verspielt', 'Einführungstour'];
+    const LAEUFT = ['Orbit-Leiste & Kern', 'Sternbilder & Tiling', 'Lebendiger Desktop', 'Mediaplayer-Bühne', 'Gretter mit Planeten', 'Schnell-Panel & Wecker', 'Fenster mit Schwung werfen', 'Einstellungen im Orbit-Stil', 'Nutzercenter mit Kontofarbe', 'Einstellungen & Nutzercenter als Fenster', 'Export & Import', 'Mod-Widgets', 'Erfolge als Vollbild-Stern', 'Kern im Takt der Beatmap (mit Kiai-Blitz)', 'Animationen: Ruhig bis Verspielt', 'Einführungstour'];
     const KOMMT = ['Deine Ideen! (ദ്ദി˙ᗜ˙)'];
 
     Object.assign(Orbit, {

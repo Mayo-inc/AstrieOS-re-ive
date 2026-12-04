@@ -86,32 +86,60 @@
         // ------------------------------------------------------------------ Öffnen / Schließen
 
         nutzercenterUmschalten(ansicht) {
+            // Als Fenster (Orbit_fenster.js): klein → zurückholen, hinten → nach vorn, vorne → schließen
+            if (this.ncOffen && this.alsFenster?.('nutzercenter')) {
+                const manager = window.WindowManager;
+                const win = manager.windows.nutzercenter;
+                if (ansicht || win.minimized || manager._activeId !== 'nutzercenter') return this.nutzercenterOeffnen(ansicht);
+                return this.nutzercenterSchliessen();
+            }
             this.ncOffen && !ansicht ? this.nutzercenterSchliessen() : this.nutzercenterOeffnen(ansicht);
         },
 
-        nutzercenterOeffnen(ansicht = 'uebersicht') {
+        nutzercenterOeffnen(ansicht) {
             if (!this.aktiv) return;
             if (!this.nc) this._ncBauen();
             if (this.offen) this.kernSchliessen?.();
+            // Schon als Fenster offen: nur nach vorn holen – ungespeicherte Eingaben bleiben
+            if (this.ncOffen && this.alsFenster?.('nutzercenter')) {
+                this.fensterOeffnen('nutzercenter');
+                if (ansicht && ansicht !== this.ncAnsicht) this._ncAnsicht(ansicht, { leise: true });
+                this._aktualisieren?.();
+                return;
+            }
             const warOffen = this.ncOffen;
             this.ncOffen = true;
             this.nc.hidden = false;
-            this._ncAnsicht(ansicht, { leise: true });
+            this._ncAnsicht(ansicht || 'uebersicht', { leise: true });
             this._ncEntwurfLaden();
             this._ncRendern();
-            requestAnimationFrame(() => this.nc.classList.add('Open'));
-            if (!warOffen) ton('menu-open');
+            const fenster = Boolean(this.fensterOeffnen?.('nutzercenter'));
+            if (!fenster) {
+                requestAnimationFrame(() => this.nc.classList.add('Open'));
+                if (!warOffen) ton('menu-open');
+            }
             this._aktualisieren?.();
-            window.setTimeout(() => this.nc.querySelector('.On-zu')?.focus({ preventScroll: true }), 60);
+            window.setTimeout(() => this.nc.querySelector(fenster ? '.On-pille' : '.On-zu')?.focus({ preventScroll: true }), 60);
         },
 
         nutzercenterSchliessen() {
             if (!this.ncOffen) return;
+            if (this.alsFenster?.('nutzercenter')) return this.fensterSchliessen('nutzercenter'); // → _ncZu
             this.ncOffen = false;
             this.nc.classList.remove('Open');
             ton('menu-close');
             this._ncHaltenAbbrechen?.();
             window.setTimeout(() => { if (!this.ncOffen) this.nc.hidden = true; }, 240);
+            this._aktualisieren?.();
+        },
+
+        /** Das Fenster wurde geschlossen (Orbit_fenster.js) – nur noch aufräumen, Ton kam vom Fenster. */
+        _ncZu() {
+            if (!this.nc) return;
+            this.ncOffen = false;
+            this.nc.classList.remove('Open');
+            this.nc.hidden = true;
+            this._ncHaltenAbbrechen?.();
             this._aktualisieren?.();
         },
 
@@ -210,7 +238,7 @@
             this.ncForm = nc.querySelector('.On-form');
 
             nc.addEventListener('click', event => {
-                if (event.target === nc) return this.nutzercenterSchliessen();
+                if (event.target === nc && !this.alsFenster?.('nutzercenter')) return this.nutzercenterSchliessen();
                 const knopf = event.target.closest('[data-aktion], [data-reiter], [data-farbe], [data-wert], [data-konto]');
                 if (!knopf || !nc.contains(knopf)) return;
                 if (knopf.dataset.reiter) return this._ncAnsicht(knopf.dataset.reiter);
@@ -226,7 +254,9 @@
                     case 'profil': return this._ncAnsicht('profil');
                     case 'wechseln': return this._ncSperren();
                     case 'sperren': return this._ncSperren(ns()?.getAktiveKontoId?.());
-                    case 'erfolge': this.nutzercenterSchliessen(); return window.openwindow_trophy?.();
+                    case 'erfolge':
+                        if (!this.alsFenster?.('nutzercenter')) this.nutzercenterSchliessen(); // als Fenster: beide nebeneinander
+                        return window.openwindow_trophy?.();
                     case 'neu': return this._ncNeuesKonto();
                     case 'dauerhaft': return this._ncDauerhaft();
                     case 'exportieren': return window.Sicherung?.exportieren?.();
@@ -242,7 +272,7 @@
                 }
             });
             nc.addEventListener('keydown', event => {
-                if (event.key === 'Escape') {
+                if (event.key === 'Escape' && !this.alsFenster?.('nutzercenter')) {
                     event.preventDefault();
                     event.stopPropagation();
                     this.nutzercenterSchliessen();

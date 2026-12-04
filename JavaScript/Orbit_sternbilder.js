@@ -1,7 +1,7 @@
 /* Orbit – Sternbilder (Arbeitsflächen) und Tiling (Fenster ordnen sich selbst an).
  *
  * Jedes Fenster gehört zu genau einem Sternbild. Nur die Fenster des aktiven Sternbilds sind zu sehen;
- * Mediaplayer, Einstellungen und Meldungen gehören überall dazu.
+ * Mediaplayer und Meldungen gehören überall dazu (Einstellungen und Nutzercenter sind in Orbit normale Fenster).
  * Wechseln: Klick in der Leiste, Strg + Alt + ←/→ oder 1–9, Kern („web“ …).
  * Verschieben: Fenster an der Titelleiste auf ein Sternbild in der Leiste ziehen, oder in der Übersicht
  * (Klick auf das aktive Sternbild / Strg + Alt + ↑) von Karte zu Karte ziehen.

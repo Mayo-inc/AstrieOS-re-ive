@@ -4,6 +4,8 @@
  *
  *  - Beatmap (osu!): exakt im BPM der Map – Takt aus den Timing-Points (Osu.timelineFor),
  *    der erste Schlag im Takt ist stärker, im Kiai pulsiert alles kräftiger.
+ *    Kiai-Blitz: zu Beginn der Kiai-Time und dann auf jedem Beat ein kurzes, weiches Weiß auf Kern und Ring
+ *    (Stärke folgt dem Kiai-Blitzlicht-Regler in osu! misc, 0 % = aus).
  *  - Normale Musik: Bass-Schläge aus dem Analyser des Mediaplayers.
  * Einstellung „orbitTakt“ (Display → Desktop, Standard an). Aus bei Animationen „Ruhig“,
  * „Bewegung reduzieren“, verstecktem Tab oder Pause. Der Ring fällt im Leistungs-Modus weg.
@@ -17,6 +19,7 @@
         ziele: new Map(), // Element → { canvas, ctx, groesse }
         uhr: { ct: -1, perf: 0 },
         bass: { schnitt: 0, puls: 0, zuletzt: 0 },
+        blitz: { wert: 0, beat: null, kiai: false, zeit: 0 },
         werte: new Float32Array(BALKEN),
         daten: null,
 
@@ -109,6 +112,7 @@
             z?.canvas?.remove();
             el.classList.remove('im-takt', 'takt-kiai');
             el.style.removeProperty('--takt');
+            el.style.removeProperty('--takt-blitz');
             this.ziele.delete(el);
         },
 
@@ -133,7 +137,7 @@
                     const meter = p.meter || 4;
                     const erster = ((n % meter) + meter) % meter === 0;
                     const abfall = Math.exp(-phase * (p.beatLength < 330 ? 7 : 5));
-                    return { puls: abfall * (erster ? 1 : 0.62), kiai: Boolean(p.kiai) };
+                    return { puls: abfall * (erster ? 1 : 0.62), kiai: Boolean(p.kiai), beat: n, erster };
                 }
             }
             // Ohne Beatmap: Bass-Schläge erkennen (Energie deutlich über dem gleitenden Schnitt)
@@ -171,8 +175,9 @@
             const track = mp.tracks[mp.currentIndex];
             const ms = this._zeit(mp.audio, jetzt);
             const spektrum = this._spektrum();
-            const { puls, kiai } = this._puls(track, ms, spektrum);
+            const { puls, kiai, beat = null, erster = false } = this._puls(track, ms, spektrum);
             const wert = Math.max(0, Math.min(1, puls * (kiai ? 1.35 : 1)));
+            const blitz = this._blitz(kiai, beat, erster, jetzt);
 
             // Ring-Balken: logarithmisch über ~40 Hz … 11 kHz, weich fallend, gespiegelt (links = rechts)
             if (spektrum) {
@@ -193,13 +198,31 @@
 
             this.ziele.forEach((z, el) => {
                 el.style.setProperty('--takt', wert.toFixed(3));
+                el.style.setProperty('--takt-blitz', blitz.toFixed(3));
                 el.classList.toggle('takt-kiai', kiai);
-                if (z.ctx) this._ring(z, el, wert, kiai, jetzt);
+                if (z.ctx) this._ring(z, el, wert, kiai, jetzt, blitz);
             });
             requestAnimationFrame(t => this._bild(t));
         },
 
-        _ring(z, el, wert, kiai, jetzt) {
+        /** 0…1: weißer Kiai-Blitz – voll beim Kiai-Start, danach auf jedem Beat (Taktanfang stärker), schnell abklingend. */
+        _blitz(kiai, beat, erster, jetzt) {
+            const b = this.blitz;
+            const dt = Math.min(200, Math.max(0, jetzt - (b.zeit || jetzt)));
+            b.zeit = jetzt;
+            b.wert *= Math.exp(-dt / 150);
+            if (kiai && !b.kiai) b.wert = 1;
+            else if (kiai && beat !== null && beat !== b.beat) b.wert = Math.max(b.wert, erster ? 0.55 : 0.3);
+            b.kiai = kiai;
+            b.beat = beat;
+            if (!kiai && b.wert < 0.01) b.wert = 0;
+            // Regler „Kiai-Blitzlicht“ (Standard 40 %) skaliert mit, 0 % schaltet den Blitz ab
+            const regler = window.Osu?.kiaiFlash?.();
+            const staerke = Number.isFinite(regler) ? Math.min(1.5, regler / 40) : 1;
+            return Math.min(1, b.wert * staerke);
+        },
+
+        _ring(z, el, wert, kiai, jetzt, blitz = 0) {
             const dpr = Math.min(2, window.devicePixelRatio || 1);
             const kern = el.offsetWidth || 46;
             const groesse = Math.round(kern * 2.3);
@@ -225,8 +248,7 @@
             const breite = Math.max(1.5 * dpr, (2 * Math.PI * r0 / BALKEN) * 0.5);
             ctx.lineCap = 'round';
             ctx.lineWidth = breite;
-            ctx.strokeStyle = z.farbe;
-            ctx.globalAlpha = kiai ? 0.85 : 0.6;
+            ctx.beginPath();
             for (let i = 0; i < BALKEN; i++) {
                 const v = this.werte[i];
                 if (v < 0.02) continue;
@@ -234,9 +256,21 @@
                 const l = Math.max(1, v * laenge);
                 const c = Math.cos(winkel);
                 const sn = Math.sin(winkel);
-                ctx.beginPath();
                 ctx.moveTo(c * r0, sn * r0);
                 ctx.lineTo(c * (r0 + l), sn * (r0 + l));
+            }
+            ctx.strokeStyle = z.farbe;
+            ctx.globalAlpha = kiai ? 0.85 : 0.6;
+            ctx.stroke();
+            if (blitz > 0.02) {
+                // Kiai-Blitz: dieselben Balken weiß drüber, dazu ein feiner weißer Kreis am Kern
+                ctx.strokeStyle = '#fff';
+                ctx.globalAlpha = blitz * 0.75;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.lineWidth = 2 * dpr;
+                ctx.globalAlpha = blitz * 0.6;
+                ctx.arc(0, 0, r0 - 1 * dpr, 0, Math.PI * 2);
                 ctx.stroke();
             }
             ctx.globalAlpha = 1;
