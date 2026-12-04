@@ -1,0 +1,181 @@
+/* TV-Modus und Controller (JavaScript/TV_modus.js, JavaScript/Controller.js).
+ * --tv-faktor: 1 = 150 % (Einstellung „Größe im TV-Modus“, 125–200 %). Akzent: Material You oder Lila.
+ * Ebenen: Startseite 400000 (über Taskleiste/Topbar, unter Fenstern ab 500000), Schnellmenü 9500000,
+ * „Controller verbunden“ 12000000 (über Gretter und Popups). */
+:root { --tv-faktor: 1; --tv-akzent: var(--astrie-akzent, #d6a6ff); }
+
+/* ------------------------------------------------------------------ Fokusring (nur solange der Controller benutzt wird) */
+.controller-aktiv .Ct-fokus {
+    outline: 3px solid var(--tv-akzent) !important;
+    outline-offset: 3px !important;
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--tv-akzent) 28%, transparent), 0 0 26px color-mix(in srgb, var(--tv-akzent) 45%, transparent) !important;
+}
+.controller-aktiv.tv-modus .Ct-fokus { outline-width: 4px !important; }
+.controller-aktiv, .controller-aktiv * { cursor: none; }
+
+/* ------------------------------------------------------------------ Tasten-Symbole */
+.Tv-taste {
+    display: inline-grid; place-items: center; min-width: 1.9em; height: 1.9em; padding: 0 .35em; border-radius: 99px;
+    background: rgb(255 255 255 / 0.22); color: #fff; font-weight: 700; font-size: .82em; line-height: 1; box-sizing: border-box;
+}
+.Tv-taste-xbox.Tv-t-a { background: #3fae5a; } .Tv-taste-xbox.Tv-t-b { background: #d9483b; }
+.Tv-taste-xbox.Tv-t-x { background: #3b7ad9; } .Tv-taste-xbox.Tv-t-y { background: #d9b23b; color: #222; }
+.Tv-taste-playstation.Tv-t-a { background: #2f6fe0; } .Tv-taste-playstation.Tv-t-b { background: #d9483b; }
+.Tv-taste-playstation.Tv-t-x { background: #d45aa8; } .Tv-taste-playstation.Tv-t-y { background: #2fa57a; }
+.Tv-taste.Tv-t-start, .Tv-taste.Tv-t-lb, .Tv-taste.Tv-t-rb { border-radius: .5em; font-size: .7em; }
+.Tv-hinweise { display: flex; align-items: center; justify-content: flex-end; gap: calc(26px * var(--tv-faktor)); font-size: calc(18px * var(--tv-faktor)); }
+.Tv-hinweis { display: inline-flex; align-items: center; gap: .5em; }
+.Tv-hinweise-links { margin-right: auto; color: rgb(255 255 255 / 0.6); font-size: .85em; }
+
+.Tv-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 99px; background: rgb(255 255 255 / 0.14); font-size: calc(15px * var(--tv-faktor)); font-weight: 400; white-space: nowrap; }
+.Tv-chip img { width: 1.3em; height: 1.3em; }
+.Tv-chip small { opacity: .7; }
+
+/* ------------------------------------------------------------------ Controller verbunden */
+.Tv-verbunden { position: fixed; inset: 0; z-index: 12000000; display: grid; place-items: center; background: rgb(8 6 14 / 0.55); backdrop-filter: blur(10px); opacity: 0; transition: opacity .25s ease; font-family: Google-sans, sans-serif; color: #fff; }
+.Tv-verbunden.ist-offen { opacity: 1; }
+.Tv-verbunden-box {
+    display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: min(460px, 90vw); padding: 34px 40px 28px; border-radius: 28px; text-align: center;
+    background: rgb(26 20 38 / 0.94); border: 1px solid color-mix(in srgb, var(--tv-akzent) 40%, transparent);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.6), 0 0 60px color-mix(in srgb, var(--tv-akzent) 25%, transparent);
+    transform: translateY(14px) scale(.96); transition: transform .35s cubic-bezier(.2, .9, .3, 1.2);
+}
+.Tv-verbunden.ist-offen .Tv-verbunden-box { transform: none; }
+.Tv-verbunden-icon { display: grid; place-items: center; width: 84px; height: 84px; margin-bottom: 6px; border-radius: 26px; background: linear-gradient(135deg, var(--tv-akzent), #6a4c86); box-shadow: 0 10px 30px rgb(0 0 0 / 0.4); animation: Tv-wackeln .9s cubic-bezier(.3, 1.6, .5, 1) .15s both; }
+.Tv-verbunden-icon.Tv-art-xbox { background: linear-gradient(135deg, #5cd17a, #1f7a3a); }
+.Tv-verbunden-icon.Tv-art-playstation { background: linear-gradient(135deg, #5f9bff, #1e3fa8); }
+.Tv-verbunden-icon.Tv-art-nintendo { background: linear-gradient(135deg, #ff6b6b, #c0262f); }
+.Tv-verbunden-icon img { width: 48px; height: 48px; }
+@keyframes Tv-wackeln { 0% { transform: scale(.6) rotate(-14deg); } 60% { transform: scale(1.08) rotate(6deg); } 100% { transform: none; } }
+.Tv-verbunden-titel { color: rgb(255 255 255 / 0.65); font-size: 14px; letter-spacing: .12em; text-transform: uppercase; }
+.Tv-verbunden-name { font-size: 28px; font-weight: 600; max-width: 520px; overflow-wrap: anywhere; }
+.Tv-verbunden-unter { color: rgb(255 255 255 / 0.7); font-size: 15px; }
+.Tv-verbunden-balken { width: 100%; height: 5px; margin: 8px 0 6px; border-radius: 99px; background: rgb(255 255 255 / 0.15); overflow: hidden; }
+.Tv-verbunden-balken i { display: block; height: 100%; background: var(--tv-akzent); transform-origin: left; animation: Tv-balken var(--dauer, 2.6s) linear both; }
+@keyframes Tv-balken { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.Tv-verbunden .Tv-hinweise { justify-content: center; margin-top: 6px; font-size: 16px; }
+
+/* ------------------------------------------------------------------ Startseite */
+.Tv-start {
+    position: fixed; inset: 0; z-index: 400000; overflow: hidden; color: #fff; font-family: Google-sans, sans-serif;
+    opacity: 0; transition: opacity .3s ease;
+}
+.Tv-start.ist-offen { opacity: 1; }
+.Tv-hg { position: absolute; inset: -40px; background: var(--tv-hintergrund, url('/Res/Bild/Hintergrund/dylan-taylor-833xr3nsO64-unsplash.jpg')) center / cover; filter: blur(28px) brightness(.42) saturate(1.2); }
+.Tv-hg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 20%, color-mix(in srgb, var(--tv-akzent) 18%, transparent), transparent 60%); }
+.Tv-kopf { position: absolute; left: 4.4vw; right: 4.4vw; top: calc(32px * var(--tv-faktor)); display: flex; align-items: center; gap: calc(16px * var(--tv-faktor)); }
+.Tv-pfp { width: calc(58px * var(--tv-faktor)); height: calc(58px * var(--tv-faktor)); border-radius: calc(16px * var(--tv-faktor)); background: #fff; object-fit: cover; }
+.Tv-name { display: flex; flex-direction: column; }
+.Tv-name b { font-size: calc(24px * var(--tv-faktor)); font-weight: 600; }
+.Tv-name small { color: rgb(255 255 255 / 0.7); font-size: calc(15px * var(--tv-faktor)); }
+.Tv-kopf-rechts { margin-left: auto; display: flex; align-items: center; gap: calc(22px * var(--tv-faktor)); }
+.Tv-glocke { position: relative; display: grid; } .Tv-glocke img { width: calc(30px * var(--tv-faktor)); height: calc(30px * var(--tv-faktor)); }
+.Tv-glocke em { position: absolute; right: -8px; top: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; background: var(--tv-akzent); color: #1b1030; font-size: 11px; font-style: normal; font-weight: 700; display: grid; place-items: center; }
+.Tv-uhr { font-size: calc(28px * var(--tv-faktor)); font-weight: 500; font-variant-numeric: tabular-nums; }
+.Tv-inhalt { position: absolute; left: 0; right: 0; top: calc(130px * var(--tv-faktor)); bottom: calc(76px * var(--tv-faktor)); overflow-y: auto; scrollbar-width: none; padding-bottom: 20px; }
+.Tv-titel { margin: calc(18px * var(--tv-faktor)) 4.4vw calc(8px * var(--tv-faktor)); font-size: calc(20px * var(--tv-faktor)); font-weight: 500; color: rgb(255 255 255 / 0.72); letter-spacing: .03em; }
+.Tv-reihe { display: flex; align-items: center; gap: calc(22px * var(--tv-faktor)); padding: calc(26px * var(--tv-faktor)) 4.4vw; overflow-x: auto; scrollbar-width: none; scroll-padding: 0 4.4vw; }
+.Tv-reihe::-webkit-scrollbar { display: none; }
+.Tv-kachel {
+    flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(14px * var(--tv-faktor));
+    width: calc(176px * var(--tv-faktor)); height: calc(176px * var(--tv-faktor)); border: 3px solid transparent; border-radius: calc(28px * var(--tv-faktor));
+    color: #fff; font: inherit; font-size: calc(18px * var(--tv-faktor)); font-weight: 500; cursor: pointer; box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
+    transition: transform .22s cubic-bezier(.3, 1.5, .5, 1), box-shadow .2s ease, border-color .2s ease;
+}
+.Tv-kachel img { width: calc(52px * var(--tv-faktor)); height: calc(52px * var(--tv-faktor)); }
+.Tv-kachel span { max-width: 90%; text-align: center; line-height: 1.2; }
+.Tv-kachel.Ct-fokus, .Tv-kachel:hover { transform: scale(1.12); border-color: #fff; outline: none !important; box-shadow: 0 0 0 8px rgb(255 255 255 / 0.2), 0 0 60px color-mix(in srgb, var(--tv-akzent) 70%, transparent), 0 18px 40px rgb(0 0 0 / 0.6) !important; }
+.Tv-kachel.b1 { background: linear-gradient(135deg, #8b6cf0, #5d3fc4); } .Tv-kachel.b2 { background: linear-gradient(135deg, #ffb86b, #e0782f); }
+.Tv-kachel.b3 { background: linear-gradient(135deg, #5fb8ff, #2f6fe0); } .Tv-kachel.b4 { background: linear-gradient(135deg, #ff7eb6, #d23f86); }
+.Tv-kachel.b5 { background: linear-gradient(135deg, #ffd66b, #d9a326); } .Tv-kachel.b6 { background: linear-gradient(135deg, #6fe0b0, #2fa57a); }
+.Tv-kachel.b7 { background: linear-gradient(135deg, #a0a3b8, #5c5f78); } .Tv-kachel.b8 { background: linear-gradient(135deg, #e0a0ff, #9b55d8); }
+.Tv-kachel.b9 { background: linear-gradient(135deg, #7ad7e8, #3a8fb0); }
+.Tv-kachel-desktop { background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.25); }
+.Tv-karte {
+    position: relative; flex: 0 0 auto; display: flex; align-items: flex-end; width: calc(300px * var(--tv-faktor)); height: calc(168px * var(--tv-faktor));
+    padding: 0; overflow: hidden; border: 3px solid transparent; border-radius: calc(22px * var(--tv-faktor)); color: #fff; font: inherit; text-align: left; cursor: pointer;
+    background: radial-gradient(circle at 50% 35%, #3b2a7a, #14111f) center / cover; box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
+    transition: transform .22s cubic-bezier(.3, 1.5, .5, 1), border-color .2s ease;
+}
+.Tv-karte-musik { background-image: linear-gradient(135deg, #ff9ecb, #7a5cff); }
+.Tv-karte.Ct-fokus, .Tv-karte:hover { transform: scale(1.08); border-color: #fff; outline: none !important; }
+.Tv-karte-icon { position: absolute; left: 50%; top: 38%; width: calc(64px * var(--tv-faktor)); height: calc(64px * var(--tv-faktor)); transform: translate(-50%, -50%); filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.5)); }
+.Tv-karte-text { position: relative; display: flex; flex-direction: column; width: 100%; padding: calc(30px * var(--tv-faktor)) calc(16px * var(--tv-faktor)) calc(12px * var(--tv-faktor)); background: linear-gradient(transparent, rgb(0 0 0 / 0.8)); }
+.Tv-karte-text b { font-size: calc(18px * var(--tv-faktor)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Tv-karte-text small { color: rgb(255 255 255 / 0.72); font-size: calc(14px * var(--tv-faktor)); }
+.Tv-start > .Tv-hinweise { position: absolute; left: 0; right: 0; bottom: 0; height: calc(70px * var(--tv-faktor)); padding: 0 4.4vw; background: linear-gradient(transparent, rgb(0 0 0 / 0.65)); }
+
+/* Im TV-Modus ist die Startseite der Desktop: Orbit-Leiste und in-dev-Schild treten zurück */
+.tv-modus :is(.Orbit-leiste, .Early-access, .Fensterleiste) { visibility: hidden; }
+.Tv-titel[hidden], .Tv-reihe[hidden] { display: none; }
+.Tv-karte-fenster { width: calc(240px * var(--tv-faktor)); height: calc(140px * var(--tv-faktor)); background: rgb(255 255 255 / 0.09); }
+.Tv-karte-fenster .Tv-karte-icon { top: 36%; width: calc(48px * var(--tv-faktor)); height: calc(48px * var(--tv-faktor)); }
+
+/* ------------------------------------------------------------------ Schnellmenü */
+.Tv-schnell-huelle { position: fixed; inset: 0; z-index: 9500000; font-family: Google-sans, sans-serif; color: #fff; pointer-events: none; }
+.Tv-schnell-huelle.ist-offen { pointer-events: auto; }
+.Tv-schnell-hg { position: absolute; inset: 0; background: rgb(0 0 0 / 0.45); opacity: 0; transition: opacity .25s ease; }
+.Tv-schnell-huelle.ist-offen .Tv-schnell-hg { opacity: 1; }
+.Tv-schnell {
+    position: absolute; right: 0; top: 0; bottom: 0; width: min(calc(460px * var(--tv-faktor)), 92vw); box-sizing: border-box;
+    display: flex; flex-direction: column; gap: calc(16px * var(--tv-faktor)); padding: calc(30px * var(--tv-faktor)) calc(30px * var(--tv-faktor)) calc(20px * var(--tv-faktor));
+    overflow-y: auto; scrollbar-width: none; background: rgb(21 17 30 / 0.96); border-left: 1px solid rgb(255 255 255 / 0.12); box-shadow: -20px 0 60px rgb(0 0 0 / 0.55);
+    font-size: calc(18px * var(--tv-faktor)); transform: translateX(104%); transition: transform .3s cubic-bezier(.2, .9, .3, 1);
+}
+.Tv-schnell.ist-offen { transform: none; }
+.Tv-schnell-kopf { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.Tv-schnell-kopf > img { width: 1.6em; height: 1.6em; }
+.Tv-schnell-kopf h2 { margin: 0; flex: 1; font-size: 1.5em; font-weight: 600; }
+.Tv-player { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 20px; background: linear-gradient(120deg, color-mix(in srgb, var(--tv-akzent) 45%, #2f2350), #2f2350); }
+.Tv-player.ist-leer { justify-content: center; padding: 18px; background: rgb(255 255 255 / 0.06); color: rgb(255 255 255 / 0.65); }
+.Tv-cover { flex: 0 0 auto; width: 4.4em; height: 4.4em; border-radius: 14px; background: linear-gradient(135deg, #ff9ecb, #7a5cff) center / cover; }
+.Tv-player-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.Tv-player-text b { font-size: 1.15em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Tv-player-text small { color: rgb(255 255 255 / 0.75); font-size: .85em; }
+.Tv-fortschritt { height: 6px; margin-top: 10px; border-radius: 6px; background: rgb(255 255 255 / 0.25); overflow: hidden; }
+.Tv-fortschritt i { display: block; height: 100%; background: #fff; }
+.Tv-rund { flex: 0 0 auto; width: 2.6em; height: 2.6em; border: 0; border-radius: 50%; background: rgb(255 255 255 / 0.18); color: #fff; font: inherit; font-size: 1em; cursor: pointer; }
+.Tv-laut { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 18px; background: rgb(255 255 255 / 0.07); }
+.Tv-laut img { width: 1.5em; height: 1.5em; }
+.Tv-laut input { flex: 1; min-width: 0; accent-color: var(--tv-akzent); height: 1.2em; cursor: pointer; }
+.Tv-laut-wert { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.Tv-schnell-kacheln { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.Tv-schalter { display: flex; align-items: center; gap: 10px; padding: 15px; border: 0; border-radius: 16px; background: rgb(255 255 255 / 0.08); color: #fff; font: inherit; font-size: .92em; text-align: left; cursor: pointer; }
+.Tv-schalter img { width: 1.4em; height: 1.4em; }
+.Tv-schalter[aria-pressed="true"] { background: color-mix(in srgb, var(--tv-akzent) 26%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tv-akzent) 70%, transparent); }
+.Tv-leistung { display: flex; justify-content: space-between; padding: 12px 18px; border-radius: 16px; background: rgb(255 255 255 / 0.05); }
+.Tv-leistung span { display: flex; flex-direction: column; align-items: center; }
+.Tv-leistung small { color: rgb(255 255 255 / 0.6); font-size: .75em; }
+.Tv-schnell-aktionen { display: flex; flex-wrap: wrap; gap: 10px; }
+.Tv-aktion { flex: 1 1 40%; padding: 14px; border: 1px solid rgb(255 255 255 / 0.15); border-radius: 14px; background: rgb(255 255 255 / 0.06); color: #fff; font: inherit; font-size: .9em; cursor: pointer; }
+.Tv-aktion:hover, .Tv-schalter:hover { background: rgb(255 255 255 / 0.14); }
+.Tv-schnell .Tv-hinweise { margin-top: auto; padding-top: 10px; font-size: .9em; }
+
+/* ------------------------------------------------------------------ Lesbarkeit im TV-Modus: Einstellungen und Popups größer */
+.tv-modus .Os-nav-knopf { height: calc(50px * var(--tv-faktor)); font-size: calc(17px * var(--tv-faktor)); }
+.tv-modus .Os-nav-knopf img { width: calc(24px * var(--tv-faktor)); height: calc(24px * var(--tv-faktor)); }
+.tv-modus .Einstellungen-placeholder > .PLaceholder-content { grid-template-columns: calc(290px * var(--tv-faktor)) minmax(0, 1fr); }
+.tv-modus .Os-titel h2 { font-size: calc(34px * var(--tv-faktor)); }
+.tv-modus .Os-titel p, .tv-modus .Os-text small { font-size: calc(14px * var(--tv-faktor)); }
+.tv-modus .Os-text b { font-size: calc(18px * var(--tv-faktor)); }
+.tv-modus .Einstellungen-placeholder .Placeholder-btn { min-height: calc(68px * var(--tv-faktor)); }
+.tv-modus .Os-schalter { transform: scale(calc(1.25 * var(--tv-faktor))); margin-right: 6px; }
+.tv-modus .Os-wert { font-size: calc(15px * var(--tv-faktor)); }
+.tv-modus .Os-kachel b { font-size: calc(18px * var(--tv-faktor)); } .tv-modus .Os-kachel small { font-size: calc(14px * var(--tv-faktor)); }
+.tv-modus .Os-schnell-knopf { font-size: calc(16px * var(--tv-faktor)); padding: calc(16px * var(--tv-faktor)); }
+.tv-modus .popup-dialog { zoom: calc(1.2 * var(--tv-faktor)); }
+
+/* ------------------------------------------------------------------ Hoher Kontrast (gilt immer, nicht nur im TV-Modus) */
+.tv-kontrast :is(.Os-text small, .Os-titel p, .Os-kachel small, .Tv-name small, .Tv-karte-text small, .popup-message, .Mn-zeile small) { color: #fff !important; }
+.tv-kontrast .Einstellungen-placeholder .Einstellungen-links, .tv-kontrast .Os-kachel, .tv-kontrast .Os-zuletzt { border-color: rgb(255 255 255 / 0.45) !important; background: rgb(0 0 0 / 0.55) !important; }
+.tv-kontrast .Einstellungen-placeholder > .PLaceholder-content, .tv-kontrast .popup-dialog, .tv-kontrast .Tv-schnell { background: #0c0a12 !important; border-color: rgb(255 255 255 / 0.5) !important; }
+.tv-kontrast .Os-wert { background: rgb(255 255 255 / 0.2); color: #fff; }
+.tv-kontrast .Tv-hg { filter: blur(28px) brightness(.25); }
+.tv-kontrast.controller-aktiv .Ct-fokus { outline-color: #fff !important; outline-width: 5px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    .Tv-start, .Tv-kachel, .Tv-karte, .Tv-schnell, .Tv-verbunden, .Tv-verbunden-box { transition: none; }
+    .Tv-verbunden-icon { animation: none; }
+}
+:root.anim-ruhig :is(.Tv-start, .Tv-kachel, .Tv-karte, .Tv-schnell, .Tv-verbunden, .Tv-verbunden-box) { transition: none; }
+:root.anim-ruhig .Tv-verbunden-icon { animation: none; }

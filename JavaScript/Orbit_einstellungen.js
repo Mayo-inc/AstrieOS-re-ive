@@ -52,6 +52,8 @@
           finden: n => n.classList?.contains('Einstellungen-header') && /modding/i.test(n.textContent) },
         { id: 'daten', name: 'Konto & Daten', icon: ICON('EInstellungen', 'account_box'), info: 'Sicherung als .astrie-Datei exportieren und importieren.', farbe: ['#ffb86b', '#e0782f'],
           finden: nie },
+        { id: 'tv', name: 'Controller & TV', icon: ICON('EInstellungen', 'sports_esports'), info: 'TV-Modus, verbundene Controller und Lesbarkeit auf großen Bildschirmen.', farbe: ['#b6e36b', '#6ea52f'],
+          finden: n => n.id === 'Settings_tv' },
         { id: 'debug', name: 'Debug', icon: ICON('EInstellungen', 'bug_report'), info: 'Werkzeuge zum Mithelfen, Versionen und die gefährliche Zone.', farbe: ['#7ad7e8', '#3a8fb0'],
           finden: n => n.id === 'Settings_debug' }
     ];
@@ -74,6 +76,7 @@
         musik: [['[data-crossfade-toggle]', 'Crossfade'], ['[data-visualizer-toggle]', 'Visualizer']],
         osu: [['[data-osu-setting="enabled"]', 'osu!'], ['[data-osu-setting="starFountains"]', 'Sternfontänen']],
         modding: [['#Modding-lights', 'Blitzlicht'], ['#Modding-spook', 'Jumpscare']],
+        tv: [['#Tv-modus', 'TV-Modus'], ['#Tv-controller', '']],
         daten: [],
         debug: []
     };

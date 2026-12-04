@@ -320,6 +320,22 @@
                 </div>
                 <div class="Mod-liste" data-mod-liste></div>
                 <div class="Einstellungen-linie"></div>
+                <div id="Settings_tv" class="Einstellungen-header"><img class="Einstellungen-icon-header" src="/Res/Bild/Icon/EInstellungen/sports_esports_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><h2>Controller &amp; TV</h2></div>
+                <p>Controller</p>
+                <div class="Einstellungen-links">
+                    <div class="Placeholder-btn" title="USB oder Bluetooth – der Name des Controllers erscheint, sobald du eine Taste drückst"><p>Verbundene Controller: <span id="Tv-controller">keiner</span></p></div>
+                    <div class="Placeholder-btn" title="Automatisch: startet, wenn ein Controller verbunden wird. An: immer. Aus: nie (Steuern mit dem Controller geht trotzdem)."><p>TV-Modus: <span id="Tv-modus">Automatisch</span></p></div>
+                    <button class="Placeholder-btn" type="button" data-tv-starten title="Große Startseite, Fokus zum Steuern mit dem Controller, Schnellmenü"><p>TV-Modus jetzt starten</p></button>
+                </div>
+                <p>Lesbarkeit</p>
+                <div class="Einstellungen-links">
+                    <div class="Placeholder-btn" title="Wie groß Schrift und Kacheln im TV-Modus sind – für großen Abstand zum Bildschirm">
+                        <p>Größe im TV-Modus: <span id="Tv-groesse-wert">150 %</span></p>
+                        <input id="Tv-groesse" type="range" min="125" max="200" step="5" value="150" aria-label="Größe im TV-Modus">
+                    </div>
+                    <div class="Placeholder-btn" title="Dickere Ränder, kräftigere Schrift, kein durchscheinendes Glas"><p>Hoher Kontrast: <span id="Tv-kontrast">aus</span></p></div>
+                </div>
+                <div class="Einstellungen-linie"></div>
                 <div id="Settings_debug" class="Einstellungen-header"><img class="Einstellungen-icon-header" src="/Res/Bild/Icon/EInstellungen/bug_report_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><h2>Debug</h2></div>
                 <p>Nutzbar tools</p>
                 <div class="Einstellungen-links">
