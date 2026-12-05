@@ -44,6 +44,8 @@ const Controller = {
         vendor = vendor.toLowerCase().padStart(4, '0');
         product = product.toLowerCase().padStart(4, '0');
         let name = text.replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i, '').replace(/\s*\((?:STANDARD GAMEPAD|Vendor)[^)]*\)\s*/gi, '').replace(/\s+/g, ' ').trim();
+        // Linux/Firefox hängt oft den vollen Herstellernamen davor („Sony Interactive Entertainment Wireless Controller“)
+        name = name.replace(/^(Sony (Interactive|Computer) Entertainment|Microsoft( Corporation)?|Nintendo Co\.?,? Ltd\.?|Valve Software|Logitech,? Inc\.?)\s+/i, '').trim();
         const [hersteller, art] = this.HERSTELLER[vendor] || ['', /xbox|xinput/i.test(text) ? 'xbox' : /dualsense|dualshock|playstation|wireless controller/i.test(text) && vendor === '054c' ? 'playstation' : 'standard'];
         const modell = this.MODELLE[`${vendor}-${product}`];
         // Generische Namen („Wireless Controller“, „Gamepad“) durch das bekannte Modell ersetzen
@@ -216,13 +218,21 @@ const Controller = {
     bewegen(richtung) {
         const { el: root } = this.ebene();
         const aktuell = this._aktuell(root);
-        // Regler und Auswahllisten: ◀ ▶ ändern den Wert
+        // Regler, Auswahllisten und Auswahl-Zeilen der Einstellungen: ◀ ▶ ändern den Wert
         if (aktuell && (richtung === 'links' || richtung === 'rechts')) {
             if (aktuell.matches('input[type="range"]')) return this._regler(aktuell, richtung === 'rechts' ? 1 : -1);
             if (aktuell.matches('select')) return this._auswahl(aktuell, richtung === 'rechts' ? 1 : -1);
+            if (aktuell.matches('[data-os-art="wahl"]') && !aktuell.disabled) return this._wahl(aktuell, richtung === 'rechts' ? 1 : -1);
+            // Im TV-Modus zeigen Chip-Gruppen (Web-Render, FPS-Limit, Palette) nur den gewählten Chip als ◀ Wert ▶
+            if (window.TVModus?.aktiv && aktuell.matches('.Os-chips .Placeholder-f-btn')) return this._chip(aktuell, richtung === 'rechts' ? 1 : -1);
         }
         const kandidaten = this._fokussierbar(root).filter(el => el !== aktuell);
         if (!kandidaten.length) return;
+        // TV-Einstellungen: ▶ aus der Bereichsliste springt in die erste Zeile des Bereichs
+        if (window.TVModus?.aktiv && richtung === 'rechts' && aktuell?.matches('.Os-nav-knopf')) {
+            const erstes = kandidaten.find(el => el.closest('.Os-seite.an'));
+            if (erstes) return this.fokussieren(erstes);
+        }
         if (!aktuell) return this.fokussieren(this._erstes(root, kandidaten));
         const a = aktuell.getBoundingClientRect();
         const ax = a.left + a.width / 2;
@@ -256,6 +266,39 @@ const Controller = {
                 const b = y.getBoundingClientRect();
                 return (a.top - b.top) * 2 + (a.left - b.left);
             })[0];
+    },
+
+    // Auswahl-Zeilen schalten beim Klick nur vorwärts. Wo die Liste bekannt ist, geht ◀ auch rückwärts.
+    RUECKWAERTS: [
+        ['#Animationen-stufe', () => window.Animationen && [Animationen.STUFEN, Animationen.stufe(), v => Animationen.setzen(v)]],
+        ['#Menue-stil', () => window.Menue && [Menue.STILE, Menue.stil(), v => Menue.setzen(v)]],
+        ['#Tv-modus', () => window.TVModus && [TVModus.MODI, TVModus.modus(), v => TVModus.modusSetzen(v)]],
+        ['[data-render-quality-label]', () => window.RenderQualitaet && [RenderQualitaet.MODES, RenderQualitaet.mode, v => RenderQualitaet.setMode(v)]]
+    ],
+
+    _wahl(zeile, richtung) {
+        if (richtung < 0) {
+            const eintrag = this.RUECKWAERTS.find(([selektor]) => zeile.matches(selektor) || zeile.querySelector(selektor));
+            const daten = eintrag?.[1]();
+            if (daten) {
+                const [liste, jetzt, setzen] = daten;
+                const i = liste.indexOf(jetzt);
+                setzen(liste[(i - 1 + liste.length) % liste.length]);
+                try { window.Sound?.play?.('default-select'); } catch { /* egal */ }
+                return;
+            }
+        }
+        zeile.click(); // vorwärts (bei zwei Werten ist das auch rückwärts)
+    },
+
+    _chip(chip, richtung) {
+        const liste = [...chip.parentElement.querySelectorAll('.Placeholder-f-btn')].filter(c => !c.disabled && !c.hidden);
+        const jetzt = liste.findIndex(c => c.getAttribute('aria-pressed') === 'true');
+        const naechster = liste[((jetzt < 0 ? liste.indexOf(chip) : jetzt) + richtung + liste.length) % liste.length];
+        if (!naechster) return;
+        naechster.click();
+        // Der alte Chip wird unsichtbar – Fokus wandert mit, sobald der neue gezeigt wird
+        requestAnimationFrame(() => this.fokussieren(naechster.getClientRects().length ? naechster : chip));
     },
 
     _regler(input, richtung) {
@@ -295,8 +338,12 @@ const Controller = {
             case 'menue': window.Menue?.schliessen?.(); break;
             case 'schnellmenue': window.TVModus?.schnellmenueZu?.(); break;
             case 'einstellungen': {
-                const suche = window.Orbit?.osSuche;
-                if (suche?.value) { suche.value = ''; window.Orbit._osSuchen(''); }
+                const O = window.Orbit;
+                const suche = O?.osSuche;
+                const nav = O?.osNavKnoepfe?.[O.osSeiteAktiv];
+                const imInhalt = this._fokus?.closest?.('.Einstellungen-scroll');
+                if (suche?.value) { suche.value = ''; O._osSuchen(''); }
+                else if (imInhalt && nav) { this.fokussieren(nav); return; } // erst zurück in die Bereichsliste
                 else window.placeholder_setting?.();
                 break;
             }

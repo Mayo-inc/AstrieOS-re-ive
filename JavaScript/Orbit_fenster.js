@@ -48,6 +48,7 @@
             const def = FENSTER[id];
             const manager = wm();
             if (!def || !this.aktiv || !manager) return false;
+            if (window.TVModus?.aktiv) return false; // TV-Modus: Vollbild-Ansicht statt Fenster
             if (manager.windows[id]) {
                 manager.windows[id].minimized ? manager.restoreWindow(id) : manager.focusWindow(id);
                 return true;
@@ -124,7 +125,7 @@
     if (typeof klassisch === 'function') {
         window.placeholder_setting = function (...args) {
             if (Orbit.aktiv && Orbit.fensterUmschalten('einstellungen')) return;
-            if (Orbit.aktiv && wm() && !wm().template) {
+            if (Orbit.aktiv && wm() && !wm().template && !window.TVModus?.aktiv) {
                 // Vorlage lädt noch: kurz warten, dann gleich als Fenster
                 vorlageLaden().then(vorlage => {
                     if (!(vorlage && Orbit.fensterOeffnen('einstellungen'))) klassisch.apply(this, args);

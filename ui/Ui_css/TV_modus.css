@@ -151,18 +151,143 @@
 .Tv-aktion:hover, .Tv-schalter:hover { background: rgb(255 255 255 / 0.14); }
 .Tv-schnell .Tv-hinweise { margin-top: auto; padding-top: 10px; font-size: .9em; }
 
-/* ------------------------------------------------------------------ Lesbarkeit im TV-Modus: Einstellungen und Popups größer */
-.tv-modus .Os-nav-knopf { height: calc(50px * var(--tv-faktor)); font-size: calc(17px * var(--tv-faktor)); }
-.tv-modus .Os-nav-knopf img { width: calc(24px * var(--tv-faktor)); height: calc(24px * var(--tv-faktor)); }
-.tv-modus .Einstellungen-placeholder > .PLaceholder-content { grid-template-columns: calc(290px * var(--tv-faktor)) minmax(0, 1fr); }
-.tv-modus .Os-titel h2 { font-size: calc(34px * var(--tv-faktor)); }
-.tv-modus .Os-titel p, .tv-modus .Os-text small { font-size: calc(14px * var(--tv-faktor)); }
-.tv-modus .Os-text b { font-size: calc(18px * var(--tv-faktor)); }
-.tv-modus .Einstellungen-placeholder .Placeholder-btn { min-height: calc(68px * var(--tv-faktor)); }
-.tv-modus .Os-schalter { transform: scale(calc(1.25 * var(--tv-faktor))); margin-right: 6px; }
-.tv-modus .Os-wert { font-size: calc(15px * var(--tv-faktor)); }
-.tv-modus .Os-kachel b { font-size: calc(18px * var(--tv-faktor)); } .tv-modus .Os-kachel small { font-size: calc(14px * var(--tv-faktor)); }
-.tv-modus .Os-schnell-knopf { font-size: calc(16px * var(--tv-faktor)); padding: calc(16px * var(--tv-faktor)); }
+/* ------------------------------------------------------------------ Einstellungen im TV-Modus
+ * Vollbild statt Fenster: links große Bereiche, rechts große Zeilen als einzelne Karten, ◀ Wert ▶ bei Auswahl,
+ * unten die Tastenhilfe (.Os-tv-leiste). „html.tv-modus body“ schlägt die Grundregeln aus Einstellungen.css. */
+html.tv-modus body .Einstellungen-placeholder { align-items: stretch; }
+html.tv-modus body .Einstellungen-placeholder > .Placeholder-close { display: none; }
+html.tv-modus body .Einstellungen-placeholder > .PLaceholder-content {
+    position: relative; isolation: isolate;
+    width: 100vw; height: 100vh; margin: 0; border: 0; border-radius: 0; transform: none; box-shadow: none;
+    grid-template-columns: calc(330px * var(--tv-faktor)) minmax(0, 1fr);
+    grid-template-rows: calc(122px * var(--tv-faktor)) minmax(0, 1fr) calc(76px * var(--tv-faktor));
+    column-gap: calc(28px * var(--tv-faktor));
+    padding: 0 4.1vw;
+    background: #0d0b12;
+}
+/* Hintergrund wie auf der TV-Startseite: das Hintergrundbild, stark weichgezeichnet */
+html.tv-modus body .Os-tv-hg { z-index: -1; }
+html.tv-modus body .Os-kopf { display: none; }
+html.tv-modus body .Os-tv-kopf { position: static; grid-column: 1 / -1; grid-row: 1; align-self: center; }
+html.tv-modus body .Os-nav {
+    grid-column: 1; grid-row: 2; gap: 6px; padding: 4px 6px 24px 0; border: 0;
+    scrollbar-width: none; scroll-padding: 24px 0;
+}
+html.tv-modus body .Einstellungen-placeholder .Einstellungen-scroll { grid-column: 2; grid-row: 2; }
+/* Suchen geht mit dem Controller schlecht → nur noch per Tastatur (/) */
+html.tv-modus body .Os-suche { display: none; }
+html.tv-modus body .Os-nav hr { width: 100%; margin: 10px 0; border: 0; border-top: 1px solid rgb(255 255 255 / 0.12); }
+html.tv-modus body .Os-nav-knopf {
+    flex-shrink: 0; height: calc(58px * var(--tv-faktor)); padding: 0 calc(18px * var(--tv-faktor)); gap: 16px; border-radius: 18px;
+    color: rgb(255 255 255 / 0.68); font-size: calc(22px * var(--tv-faktor)); font-weight: 400;
+}
+html.tv-modus body .Os-nav-knopf img { width: calc(28px * var(--tv-faktor)); height: calc(28px * var(--tv-faktor)); opacity: .8; }
+html.tv-modus body .Os-nav-knopf small { font-size: calc(13px * var(--tv-faktor)); }
+html.tv-modus body .Os-nav-knopf.an { background: rgb(255 255 255 / 0.11); box-shadow: none; color: #fff; font-weight: 400; }
+html.tv-modus body .Os-nav-knopf.Ct-fokus { outline: 3px solid #fff !important; outline-offset: 0 !important; background: rgb(255 255 255 / 0.16); color: #fff; }
+html.tv-modus body .Os-tipp { display: none; }
+/* Breiter Innenrand, damit das Leuchten der fokussierten Zeile nicht an den Kanten abgeschnitten wird */
+html.tv-modus body .Einstellungen-placeholder .Einstellungen-scroll {
+    margin: 0 -4.1vw 0 calc(-22px * var(--tv-faktor));
+    padding: 8px 4.1vw calc(40px * var(--tv-faktor)) calc(28px * var(--tv-faktor));
+    scroll-padding: 40px 0; scrollbar-width: none;
+}
+/* Kein Seitentitel, keine Gruppenüberschriften: der Bereich steht links hervorgehoben und unten in der Tastenhilfe */
+html.tv-modus body .Os-seite:not([data-seite="uebersicht"]) > :is(.Os-titel, .Os-gruppe-titel) { display: none; }
+html.tv-modus body .Os-seite[data-seite="uebersicht"] > .Os-titel { display: none; }
+html.tv-modus body .Os-gruppe-titel { margin-top: calc(28px * var(--tv-faktor)); font-size: calc(14px * var(--tv-faktor)); }
+
+/* Zeilen: jede eine eigene große Karte */
+html.tv-modus body .Einstellungen-placeholder .Einstellungen-links { gap: 10px; overflow: visible; border: 0; background: none; }
+html.tv-modus body .Einstellungen-placeholder .Placeholder-btn,
+html.tv-modus body .Einstellungen-placeholder .Einstellungen-scroll > .Os-seite > .Placeholder-btn {
+    min-height: calc(80px * var(--tv-faktor)); gap: calc(22px * var(--tv-faktor)); padding: calc(14px * var(--tv-faktor)) calc(26px * var(--tv-faktor));
+    border: 3px solid transparent !important; border-radius: calc(20px * var(--tv-faktor)); background: rgb(255 255 255 / 0.06);
+    transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+html.tv-modus body .Einstellungen-placeholder .Placeholder-btn.Ct-fokus,
+html.tv-modus body .Einstellungen-placeholder .Placeholder-btn:has(> :is(input, select).Ct-fokus) {
+    border-color: #fff !important; outline: none !important; background: rgb(255 255 255 / 0.13);
+    box-shadow: 0 0 40px color-mix(in srgb, var(--tv-akzent) 45%, transparent) !important; transform: scale(1.012);
+}
+html.tv-modus body .Einstellungen-placeholder .Placeholder-btn :is(input, select).Ct-fokus { outline: none !important; box-shadow: none !important; }
+html.tv-modus body .Os-text b { font-size: calc(23px * var(--tv-faktor)); font-weight: 500; }
+html.tv-modus body .Os-text small {
+    margin-top: 4px; font-size: calc(16px * var(--tv-faktor)); color: rgb(255 255 255 / 0.58);
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+html.tv-modus body .Os-schalter { width: calc(66px * var(--tv-faktor)); height: calc(38px * var(--tv-faktor)); }
+html.tv-modus body .Os-schalter::after { left: 5px; top: 5px; width: calc(38px * var(--tv-faktor) - 10px); height: calc(38px * var(--tv-faktor) - 10px); }
+html.tv-modus body [data-os-an="true"] > .Os-schalter::after { transform: translateX(calc(28px * var(--tv-faktor))); }
+html.tv-modus body .Os-wert { gap: calc(14px * var(--tv-faktor)); padding: 0; background: none; font-size: calc(21px * var(--tv-faktor)); color: #fff; }
+html.tv-modus body [data-os-art="wahl"] > .Os-wert::before { content: "◀"; font-size: .95em; color: rgb(255 255 255 / 0.55); }
+html.tv-modus body [data-os-art="wahl"] > .Os-wert::after { content: "▶"; font-size: .95em; color: rgb(255 255 255 / 0.55); }
+html.tv-modus body [data-os-art="wahl"].Ct-fokus > .Os-wert::before, html.tv-modus body [data-os-art="wahl"].Ct-fokus > .Os-wert::after { color: #fff; }
+html.tv-modus body [data-os-art="regler"] > .Os-wert { min-width: calc(76px * var(--tv-faktor)); font-size: calc(19px * var(--tv-faktor)); }
+html.tv-modus body .Einstellungen-placeholder [data-os-art="regler"] input[type="range"] { flex: 0 0 auto; width: min(100%, calc(320px * var(--tv-faktor))); height: 10px; }
+html.tv-modus body .Einstellungen-placeholder [data-os-art="regler"] input[type="range"]::-moz-range-progress { height: 10px; }
+html.tv-modus body .Einstellungen-placeholder [data-os-art="regler"] input[type="range"]::-moz-range-thumb { width: 28px; height: 28px; }
+html.tv-modus body .Einstellungen-placeholder [data-os-art="regler"] input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; }
+html.tv-modus body .Einstellungen-placeholder [data-os-art="auswahl"] select { font-size: calc(18px * var(--tv-faktor)); padding: 10px 14px; }
+html.tv-modus body .Os-pfeil { font-size: calc(28px * var(--tv-faktor)); }
+/* Chip-Gruppen (Web-Render, FPS-Limit, Palette) sehen aus wie eine Auswahl-Zeile: links Titel, rechts ◀ Wert ▶.
+ * Titel und Chips bleiben getrennte Elemente (Suche/Zuletzt brauchen das) – die Chips rutschen per negativem Rand in die Karte. */
+html.tv-modus body .Einstellungen-placeholder .Os-chips-titel {
+    --zeile: calc(84px * var(--tv-faktor));
+    box-sizing: border-box; height: var(--zeile); justify-content: center; gap: 4px;
+    margin: 0 0 calc(10px * var(--tv-faktor)); padding: 0 45% 0 calc(26px * var(--tv-faktor));
+    border: 3px solid transparent; border-radius: calc(20px * var(--tv-faktor)); background: rgb(255 255 255 / 0.06);
+    transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+html.tv-modus body .Os-chips-titel b { font-size: calc(23px * var(--tv-faktor)); font-weight: 500; }
+html.tv-modus body .Os-chips-titel small { overflow: hidden; font-size: calc(16px * var(--tv-faktor)); color: rgb(255 255 255 / 0.58); white-space: nowrap; text-overflow: ellipsis; }
+html.tv-modus body .Einstellungen-placeholder .Os-chips {
+    position: relative; z-index: 1; box-sizing: border-box;
+    height: calc(84px * var(--tv-faktor)); margin: calc(-94px * var(--tv-faktor)) 0 calc(10px * var(--tv-faktor)) auto;
+    width: 45%; flex-wrap: nowrap; justify-content: flex-end; align-items: center;
+    padding-right: calc(26px * var(--tv-faktor)); pointer-events: none;
+}
+html.tv-modus body .Einstellungen-placeholder .Os-chips .Placeholder-f-btn { display: none; }
+html.tv-modus body .Einstellungen-placeholder .Os-chips .Placeholder-f-btn[aria-pressed="true"],
+html.tv-modus body .Einstellungen-placeholder .Os-chips:not(:has([aria-pressed="true"])) .Placeholder-f-btn:first-child {
+    display: inline-flex; align-items: center; gap: calc(14px * var(--tv-faktor)); max-width: 100%;
+    padding: 0; border: 0 !important; background: none !important; color: #fff !important;
+    font-size: calc(21px * var(--tv-faktor)); font-weight: 400 !important; pointer-events: auto; outline: none !important; box-shadow: none !important;
+}
+html.tv-modus body .Einstellungen-placeholder .Os-chips .Placeholder-f-btn p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+html.tv-modus body .Einstellungen-placeholder .Os-chips .Placeholder-f-btn::before { content: "◀"; flex: none; font-size: .95em; color: rgb(255 255 255 / 0.55); }
+html.tv-modus body .Einstellungen-placeholder .Os-chips .Placeholder-f-btn::after { content: "▶"; flex: none; font-size: .95em; color: rgb(255 255 255 / 0.55); }
+html.tv-modus body .Einstellungen-placeholder .Os-chips .Placeholder-f-btn.Ct-fokus::before,
+html.tv-modus body .Einstellungen-placeholder .Os-chips .Placeholder-f-btn.Ct-fokus::after { color: #fff; }
+html.tv-modus body .Einstellungen-placeholder .Os-chips-titel:has(+ .Os-chips .Ct-fokus) {
+    border-color: #fff; background: rgb(255 255 255 / 0.13);
+    box-shadow: 0 0 40px color-mix(in srgb, var(--tv-akzent) 45%, transparent); transform: scale(1.012);
+}
+
+/* Übersicht */
+html.tv-modus body .Os-schnell { grid-template-columns: repeat(auto-fit, minmax(calc(230px * var(--tv-faktor)), 1fr)); gap: 14px; }
+html.tv-modus body .Os-schnell-knopf { gap: 14px; padding: calc(20px * var(--tv-faktor)); border: 3px solid transparent; border-radius: 20px; font-size: calc(19px * var(--tv-faktor)); }
+html.tv-modus body .Os-schnell-knopf img { width: calc(28px * var(--tv-faktor)); height: calc(28px * var(--tv-faktor)); }
+html.tv-modus body .Os-kacheln { grid-template-columns: repeat(auto-fill, minmax(calc(270px * var(--tv-faktor)), 1fr)); gap: 16px; }
+html.tv-modus body .Os-kachel { min-height: calc(160px * var(--tv-faktor)); padding: calc(20px * var(--tv-faktor)); border-width: 3px; border-radius: 22px; }
+html.tv-modus body .Os-blase { width: calc(52px * var(--tv-faktor)); height: calc(52px * var(--tv-faktor)); border-radius: 15px; }
+html.tv-modus body .Os-blase img { width: calc(28px * var(--tv-faktor)); height: calc(28px * var(--tv-faktor)); }
+html.tv-modus body .Os-kachel b { font-size: calc(21px * var(--tv-faktor)); }
+html.tv-modus body .Os-kachel small { font-size: calc(15px * var(--tv-faktor)); }
+html.tv-modus body :is(.Os-kachel, .Os-schnell-knopf, .Os-zuletzt-knopf).Ct-fokus { border-color: #fff; outline: none !important; transform: scale(1.03); }
+html.tv-modus body .Os-zuletzt-knopf { padding: calc(16px * var(--tv-faktor)) calc(24px * var(--tv-faktor)); }
+html.tv-modus body .Os-zuletzt-knopf b { font-size: calc(19px * var(--tv-faktor)); }
+html.tv-modus body .Os-zuletzt-knopf :is(small, em) { font-size: calc(15px * var(--tv-faktor)); }
+
+/* Tastenhilfe unten */
+.Os-tv-leiste { display: none; }
+html.tv-modus body .Os-tv-leiste {
+    display: flex; grid-column: 1 / -1; grid-row: 3; margin: 0 -4.1vw; padding: 0 4.1vw;
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.6));
+}
+html.tv-modus body .Os-tv-leiste .Tv-t-lb { padding: 0 .6em; width: auto; }
+
+/* Popups im TV-Modus größer */
 .tv-modus .popup-dialog { zoom: calc(1.2 * var(--tv-faktor)); }
 
 /* ------------------------------------------------------------------ Hoher Kontrast (gilt immer, nicht nur im TV-Modus) */

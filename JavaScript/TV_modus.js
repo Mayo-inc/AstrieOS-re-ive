@@ -38,6 +38,55 @@ const TVModus = {
         // 150 % = Grundgröße der TV-Oberfläche
         root.style.setProperty('--tv-faktor', String(this.groesse() / 150));
         this._einstellungZeigen();
+        this._einstellungenLeiste();
+    },
+
+    /** Einstellungen im TV-Modus wie im Entwurf: unscharfer Hintergrund, Kopf mit Konto/Controller/Uhr,
+     *  unten die Tastenhilfe mit dem Namen des Bereichs. Das große Layout selbst ist CSS (TV_modus.css). */
+    _einstellungenLeiste() {
+        const inhalt = document.querySelector('.Einstellungen-placeholder > .PLaceholder-content');
+        if (!inhalt) return;
+        inhalt.querySelectorAll(':scope > :is(.Os-tv-leiste, .Os-tv-kopf, .Os-tv-hg)').forEach(el => el.remove());
+        window.clearInterval(this._einstUhrTimer);
+        if (!this.aktiv) return;
+
+        const hg = this._el('div', 'Tv-hg Os-tv-hg');
+        hg.setAttribute('aria-hidden', 'true');
+
+        const konto = window.Menue?._konto?.() || { name: 'Gast!', bild: '/Res/Bild/Logo/AddText_07-03-07.27.32.png' };
+        const kopf = this._el('div', 'Tv-kopf Os-tv-kopf');
+        const name = this._el('div', 'Tv-name');
+        name.append(this._el('b', null, 'Einstellungen'), this._el('small', null, `${konto.name} · TV-Modus`));
+        const rechts = this._el('div', 'Tv-kopf-rechts');
+        const glocke = this._el('span', 'Tv-glocke');
+        glocke.append(this._img('/Res/Bild/Icon/Topbar/notifications_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg'));
+        const ungelesen = window.Benachrichtigungen?.ungelesen?.() || 0;
+        if (ungelesen) glocke.append(this._el('em', null, String(ungelesen)));
+        const uhr = this._el('span', 'Tv-uhr', this._uhr());
+        rechts.append(this._controllerChip(), glocke, uhr);
+        kopf.append(this._img(konto.bild, 'Tv-pfp'), name, rechts);
+        this._einstUhrTimer = window.setInterval(() => {
+            if (!uhr.isConnected) return window.clearInterval(this._einstUhrTimer);
+            uhr.textContent = this._uhr();
+        }, 15000);
+
+        // LB / RB als ein gemeinsames Symbol
+        const leiste = this._hinweise([['A', 'Ändern'], ['B', 'Zurück']], this._einstellungenBereich());
+        leiste.classList.add('Os-tv-leiste');
+        const bereich = this._el('span', 'Tv-hinweis');
+        const lbrb = this._taste('LB');
+        lbrb.textContent = `${window.Controller?.symbol?.('LB') || 'LB'} / ${window.Controller?.symbol?.('RB') || 'RB'}`;
+        bereich.append(lbrb, this._el('span', null, 'Bereich'));
+        leiste.querySelector('.Tv-hinweis')?.before(bereich);
+
+        inhalt.prepend(hg);
+        inhalt.append(kopf, leiste);
+    },
+
+    /** Name des offenen Bereichs (links in der Tastenhilfe). */
+    _einstellungenBereich() {
+        const id = window.Orbit?.osSeiteAktiv;
+        return window.Orbit?.osNavKnoepfe?.[id]?.querySelector('span')?.textContent || 'Einstellungen';
     },
 
     _einstellungZeigen() {
@@ -59,6 +108,13 @@ const TVModus = {
         if (knopf?.dataset.osLabel && knopf.dataset.osLabel !== text) knopf.dataset.osLabel = text;
     },
 
+    modusSetzen(modus) {
+        if (!this.MODI.includes(modus)) return;
+        this._ns()?.setSetting?.('tvModus', modus);
+        if (modus === 'an' && !this.aktiv) this.starten();
+        this.anwenden();
+    },
+
     _einstellungBinden() {
         const zeile = id => document.getElementById(id)?.closest('.Placeholder-btn');
         const klick = (el, fn) => {
@@ -72,9 +128,7 @@ const TVModus = {
         };
         klick(zeile('Tv-modus'), () => {
             const i = this.MODI.indexOf(this.modus());
-            this._ns()?.setSetting?.('tvModus', this.MODI[(i + 1) % this.MODI.length]);
-            if (this.modus() === 'an' && !this.aktiv) this.starten();
-            this.anwenden();
+            this.modusSetzen(this.MODI[(i + 1) % this.MODI.length]);
             this._ton('default-select');
         });
         klick(zeile('Tv-kontrast'), () => {
@@ -100,6 +154,8 @@ const TVModus = {
         if (this.aktiv) return this.startseiteZeigen();
         this.aktiv = true;
         this._letzterFokus = null;
+        // Einstellungen als Orbit-Fenster? Im TV-Modus gibt es die große Ansicht stattdessen
+        if (window.Orbit?.alsFenster?.('einstellungen')) window.Orbit.fensterSchliessen('einstellungen');
         this.anwenden();
         window.Menue?.schliessen?.(true);
         this.startseiteZeigen();
@@ -512,8 +568,18 @@ const TVModus = {
 
     init() {
         this.anwenden();
-        window.addEventListener('astrie-controller', event => this._controllerEreignis(event.detail || {}));
-        document.addEventListener('settings-template-ready', () => this._einstellungBinden());
+        window.addEventListener('astrie-controller', event => {
+            this._controllerEreignis(event.detail || {});
+            this._einstellungenLeiste(); // Tastensymbole passend zum neuen Controller
+        });
+        document.addEventListener('astrie-einstellungen-seite', () => {
+            const links = document.querySelector('.Os-tv-leiste > .Tv-hinweise-links');
+            if (links) links.textContent = this._einstellungenBereich();
+        });
+        document.addEventListener('settings-template-ready', () => {
+            this._einstellungBinden();
+            window.setTimeout(() => this._einstellungenLeiste(), 0);
+        });
         this._einstellungBinden();
         window.addEventListener('astrie-account-changed', () => this.anwenden());
         // „TV-Modus: An“ → gleich nach der Anmeldung

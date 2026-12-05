@@ -554,6 +554,7 @@
             if (id === 'materialyou') this._osHeldAuffrischen();
             if (id === 'uebersicht') this._osUebersichtAuffrischen();
             if (!leise) ton('default-select');
+            document.dispatchEvent(new CustomEvent('astrie-einstellungen-seite', { detail: { id } }));
         },
 
         _osSuchen(anfrage) {
