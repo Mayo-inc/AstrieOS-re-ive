@@ -289,7 +289,7 @@ public final class Astrie {
 
     /**
      * Erlaubnis „avatar“: ein Live2D-Modell (Cubism 3/4) über dem Desktop, wie VTube Studio.
-     * Ereignisse: "avatar.klick" (bereich), "avatar.tracking" (aktiv), "avatar.sichtbar" (sichtbar), "avatar.modell" (quelle).
+     * Ereignisse: "avatar.klick" (bereich), "avatar.tracking"/"avatar.mikrofon" (aktiv), "avatar.sichtbar" (sichtbar), "avatar.modell" (quelle).
      */
     public static final class Avatar {
         private Avatar() {
@@ -350,6 +350,11 @@ public final class Astrie {
         /** Face-Tracking über die Webcam (Erlaubnis „kamera“). Die Mod bekommt keine Kamerabilder. */
         public static boolean tracking(boolean an) {
             return rufen("avatar.tracking", an).wahr();
+        }
+
+        /** Lip-Sync über das Mikrofon (Erlaubnis „mikrofon“). Die Mod bekommt keinen Ton. */
+        public static boolean mikrofon(boolean an) {
+            return rufen("avatar.mikrofon", an).wahr();
         }
     }
 

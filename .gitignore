@@ -2,3 +2,5 @@
 .netlify
 .Test ui
 .vscode
+# Cubism-2-Laufzeit (proprietär, Live2D Inc.) – nie mitliefern, siehe Werkzeuge/Live2D/bauen.sh
+Res/Lib/live2d/live2d.min.js

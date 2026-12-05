@@ -170,7 +170,7 @@
             entfernen: schluessel => aufruf('widget.entfernen', schluessel)
         }),
         // Erlaubnis „avatar“ (+ „kamera“ fürs Face-Tracking): Live2D-Modell über dem Desktop.
-        // Ereignisse: avatar.klick ({ bereich }), avatar.tracking ({ aktiv }), avatar.sichtbar ({ sichtbar }), avatar.modell
+        // Ereignisse: avatar.klick ({ bereich }), avatar.tracking/avatar.mikrofon ({ aktiv }), avatar.sichtbar ({ sichtbar }), avatar.modell
         avatar: Object.freeze({
             laden: pfad => aufruf('avatar.laden', pfad),
             entfernen: () => aufruf('avatar.entfernen'),
@@ -182,7 +182,8 @@
             parameter: (werte, ms) => aufruf('avatar.parameter', werte, ms),
             sprechen: ms => aufruf('avatar.sprechen', ms),
             schauen: (x, y, ms) => aufruf('avatar.schauen', x, y, ms),
-            tracking: an => aufruf('avatar.tracking', an)
+            tracking: an => aufruf('avatar.tracking', an),
+            mikrofon: an => aufruf('avatar.mikrofon', an)
         }),
         // Erlaubnis „desktop“: Symbole auf dem Desktop. Klick → astrie.on('desktop.verknuepfung', ({ id }) => …)
         desktop: Object.freeze({
@@ -510,6 +511,7 @@ astrie = {
     sprechen = function(ms) return ruf('avatar.sprechen', ms) end,
     schauen = function(x, y, ms) return ruf('avatar.schauen', x, y, ms) end,
     tracking = function(an) return ruf('avatar.tracking', an) end,
+    mikrofon = function(an) return ruf('avatar.mikrofon', an) end,
   },
   desktop = {
     verknuepfung = function(inhalt) return ruf('desktop.verknuepfung', inhalt) end,

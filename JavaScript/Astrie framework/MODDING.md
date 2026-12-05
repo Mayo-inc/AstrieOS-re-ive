@@ -173,6 +173,7 @@ ausgeschaltet werden.
 | `controller` | Controller erlaubnis | Ereignis `controller.taste` – jeder Tastendruck am Controller ([MODDING-TV.md](MODDING-TV.md)) |
 | `avatar` | Avatar erlaubnis | `astrie.avatar.*` – ein Live2D-Modell über dem Desktop (siehe „Avatar“) |
 | `kamera` | Kamera erlaubnis | `astrie.avatar.tracking(true)` – Face-Tracking über die Webcam. Die Mod bekommt **nie** Kamerabilder. |
+| `mikrofon` | Mikrofon erlaubnis | `astrie.avatar.mikrofon(true)` – Lip-Sync: die Lautstärke bewegt den Mund. Die Mod bekommt **nie** Ton. |
 | `desktop` | Desktop erlaubnis | `astrie.desktop.*` – Verknüpfungen (Symbole) auf dem Desktop |
 
 ## API (`astrie`)
@@ -251,9 +252,23 @@ Java: `Astrie.Widget.zeigen(Map.of("titel", "…", "zahl", 42))`, C#: `Widget.Ze
 
 ## Avatar (Live2D, wie VTube Studio)
 
-Mit der Erlaubnis `avatar` zeigt eine Mod ein **Live2D-Modell** (Cubism 3/4, `.model3.json`) über dem Desktop.
+Mit der Erlaubnis `avatar` zeigt eine Mod ein **Live2D-Modell** über dem Desktop.
 Es gibt **einen** Avatar; er gehört der Mod, die ihn zuerst lädt, bis sie ihn entfernt oder stoppt.
-AstrieOS zeichnet ihn selbst (pixi.js + pixi-live2d-display + Live2D Cubism Core, lädt erst beim ersten Avatar).
+AstrieOS zeichnet ihn selbst (PixiJS 8 + untitled-pixi-live2d-engine + Live2D Cubism Core 6, lädt erst beim ersten Avatar).
+
+**Formate** (für Modelle aus dem Mod-Paket und für eigene Modelle der Person):
+
+| Was | Geht |
+|---|---|
+| Cubism 3.0 – 5.2 (`.model3.json` + `.moc3`) | ja |
+| Cubism 5.3 (moc3 v6, Cubism Editor 5.3) | ja – die neuen Blend-Modi und Offscreen-Effekte werden angenähert, reine Ausschneide-Effekte ausgeblendet |
+| nur `.moc3` ohne `.model3.json` | ja – Texturen, Physik, Pose, Ausdrücke und Bewegungen werden aus dem Ordner zusammengesucht |
+| VTube-Studio-Ordner (`.vtube.json`) | ja – nimmt das Modell, auf das `.vtube.json` zeigt |
+| Cubism 2 (`.model.json` + `.moc`, auch nur `.moc`) | nur mit der Cubism-2-Laufzeit `live2d.min.js`: AstrieOS darf sie nicht mitliefern (proprietär, seit 2019 nicht mehr verteilt). Wer sie hat, wählt sie in der Avatar-Leiste (Modell → „Cubism-2-Laufzeit hinzufügen…“, bleibt nur im Browser). Legt jemand ein Cubism-2-Modell ab, bietet AstrieOS das direkt an. |
+| ZIP, Ordner, lose Dateien, Drag & Drop | ja (eigene Modelle über die Avatar-Leiste) |
+
+Pfade werden tolerant aufgelöst: Groß-/Kleinschreibung, `\` statt `/`, `%20`, BOM in JSON, japanische Dateinamen
+(auch Shift-JIS-ZIPs aus Windows). Fehlen Pflichtdateien (`.moc3`, Texturen), sagt die Meldung, welche.
 
 Was die Person ohne Mod-Code kann: das Modell **ziehen**, mit dem **Mausrad** vergrößern, über die kleine Leiste
 ein **eigenes Modell** wählen (ZIP mit `.model3.json` – gewinnt danach immer gegen das der Mod), **ausblenden** und
@@ -261,9 +276,10 @@ mit der Erlaubnis `kamera` das **Face-Tracking** einschalten. Ohne Tracking folg
 Position und Größe merkt sich AstrieOS. Durchsichtige Stellen lassen Klicks zu den Fenstern dahinter durch.
 
 ```js
-const info = await astrie.avatar.laden('modell/figur.model3.json'); // Pfad im Paket; null = Modell der Person
-// info: { geladen, quelle: 'mod' | 'eigenes' | 'keins', name, bewegungen: { Idle: 9, TapBody: 1 },
-//         ausdruecke: ['f01', …], bereiche: ['Body', …], parameter: ['ParamAngleX', …], sichtbar, tracking }
+const info = await astrie.avatar.laden('modell/figur.model3.json'); // .model3.json/.model.json/.moc3/.moc; null = Modell der Person
+// info: { geladen, quelle: 'mod' | 'eigenes' | 'keins', name, cubism: '2' | '3.0' … '5.3', erzeugt,
+//         bewegungen: { Idle: 9, TapBody: 1 }, ausdruecke: ['f01', …], bereiche: ['Body', …],
+//         parameter: ['ParamAngleX', …], sichtbar, tracking, mikrofon }
 await astrie.avatar.bewegung('TapBody');           // Bewegung aus einer Gruppe (Index optional, sonst zufällig)
 await astrie.avatar.ausdruck('f01');               // Ausdruck; null = zurücksetzen
 await astrie.avatar.parameter({ ParamCheek: 1 }, 2000); // Parameter festhalten (ms; 0 = bis null), max. 60/s
@@ -272,11 +288,13 @@ await astrie.avatar.schauen(-0.7, 0.1, 1800);      // kurz in eine Richtung scha
 await astrie.avatar.position({ x: 0.7, y: 0.4, groesse: 0.5 }); // linke obere Ecke + Höhe als Anteil des Bildschirms
 await astrie.avatar.zeigen(false);                 // aus-/einblenden ohne neu zu laden
 await astrie.avatar.tracking(true);                // Webcam-Tracking an (Erlaubnis „kamera“)
+await astrie.avatar.mikrofon(true);                // Lip-Sync übers Mikrofon an (Erlaubnis „mikrofon“)
 await astrie.avatar.info();
 await astrie.avatar.entfernen();
 
 astrie.on('avatar.klick', ({ bereich }) => {});    // Klick aufs Modell; bereich = HitArea-Name oder 'koerper'
 astrie.on('avatar.tracking', ({ aktiv }) => {});   // Kamera an/aus (auch über die Leiste)
+astrie.on('avatar.mikrofon', ({ aktiv }) => {});   // Mikrofon an/aus (auch über die Leiste)
 astrie.on('avatar.sichtbar', ({ sichtbar }) => {}); // über die Leiste ausgeblendet
 astrie.on('avatar.modell', ({ quelle, name }) => {}); // Person hat ein Modell gewählt ('eigenes') oder entfernt ('mod')
 ```
@@ -285,14 +303,17 @@ astrie.on('avatar.modell', ({ quelle, name }) => {}); // Person hat ein Modell g
   Brauen und Mund gehen auf die Standard-Parameter (`ParamAngleX/Y/Z`, `ParamEyeLOpen`, `ParamMouthOpenY`, …).
   Gespiegelt wie ein Spiegel. Die erste Sekunde gilt als Ruhehaltung; der Knopf „Kalibrieren“ setzt sie neu.
   Kamerabilder verlassen das Fenster nicht – auch die Mod bekommt nur `avatar.tracking` ({ aktiv }).
-- Teile eines Modells (`*.model3.json`, `*.motion3.json`, `*.physics3.json`, …) zählen **nicht** zu den 2 MB Text
+- **Lip-Sync**: Web Audio misst die Lautstärke; der Rauschboden passt sich von selbst an (Lüfter halten den Mund
+  nicht offen). Der Mund geht auf die Parameter der Gruppe `LipSync` in der `.model3.json` (sonst `ParamMouthOpenY`).
+  Kamera, Mikrofon und `sprechen()` lassen sich kombinieren – der größte Wert gewinnt.
+- Teile eines Modells (`*.model3.json`, `*.motion3.json`, `*.physics3.json`, Cubism-2-JSON, `.vtube.json`, …) zählen **nicht** zu den 2 MB Text
   und gehen nicht in den Worker; `.moc3` und Texturen sind normale Dateien im Paket.
 - Achte auf die Lizenz des Modells, bevor du es in eine Mod packst. Ohne Modell im Paket (`laden(null)`) sieht die
   Person einen Hinweis „Modell wählen“.
 - Wird die Mod ausgeschaltet oder stürzt ab, verschwindet der Avatar, und die Kamera geht aus.
 
 C#: `await Avatar.Laden("modell/figur.model3.json")`, `Avatar.Bewegung("TapBody")`,
-`Avatar.Parameter(new Dictionary<string, double?> { ["ParamCheek"] = 1 }, 2000)`, `Avatar.Tracking(true)`.
+`Avatar.Parameter(new Dictionary<string, double?> { ["ParamCheek"] = 1 }, 2000)`, `Avatar.Tracking(true)`, `Avatar.Mikrofon(true)`.
 Java: `Astrie.Avatar.laden(…)`, `Astrie.Avatar.bewegung("TapBody")`. Lua: `astrie.avatar.laden(…)`.
 
 ## Desktop-Verknüpfungen

@@ -3078,8 +3078,10 @@ body.is-orbit .Astrie-dt-symbole {
 .Astrie-avatar-knopf svg { width: 18px; height: 18px; fill: #fff; }
 .Astrie-avatar-knopf:hover { background: rgb(255 255 255 / 0.12); }
 .Astrie-avatar-knopf:focus-visible { outline: 2px solid var(--astrie-akzent, #cfa8f5); }
-.Astrie-avatar-knopf.kamera.an { background: rgb(232 72 85 / 0.85); }
-.Astrie-avatar-kamera-an {
+.Astrie-avatar-knopf.kamera.an,
+.Astrie-avatar-knopf.mikro.an { background: rgb(232 72 85 / 0.85); }
+/* Rote Punkte „Kamera an“ / „Mikro an“ (beim Mikro wächst der Punkt mit dem Pegel) */
+.Astrie-avatar-an {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -3087,11 +3089,62 @@ body.is-orbit .Astrie-dt-symbole {
     font-size: 12px;
     white-space: nowrap;
 }
-.Astrie-avatar-kamera-an[hidden] { display: none; }
-.Astrie-avatar-kamera-an::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
-/* Kamera läuft: immer sichtbar machen, auch ohne Maus über dem Avatar */
-.Astrie-avatar.tracking .Astrie-avatar-leiste { opacity: 1; transform: none; pointer-events: auto; }
-.Astrie-avatar.tracking:not(.leiste-an) .Astrie-avatar-knopf:not(.kamera) { display: none; }
+.Astrie-avatar-an[hidden] { display: none; }
+.Astrie-avatar-an::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
+.Astrie-avatar-an.mikro::before { transform: scale(calc(1 + var(--pegel, 0) * 0.8)); transition: transform .08s; }
+/* Kamera oder Mikro läuft: immer sichtbar, auch ohne Maus über dem Avatar */
+.Astrie-avatar.tracking .Astrie-avatar-leiste,
+.Astrie-avatar.mikro .Astrie-avatar-leiste { opacity: 1; transform: none; pointer-events: auto; }
+.Astrie-avatar.tracking:not(.leiste-an) .Astrie-avatar-knopf:not(.kamera, .mikro),
+.Astrie-avatar.mikro:not(.leiste-an) .Astrie-avatar-knopf:not(.kamera, .mikro) { display: none; }
+.Astrie-avatar:not(.leiste-an) .Astrie-avatar-knopf.kamera:not(.an),
+.Astrie-avatar:not(.leiste-an) .Astrie-avatar-knopf.mikro:not(.an) { display: none; }
+
+/* Menü „Modell wählen“ */
+.Astrie-avatar-menue {
+    position: absolute;
+    display: grid;
+    min-width: 170px;
+    padding: 5px;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 12px;
+    background: rgb(18 13 26 / 0.92);
+    box-shadow: 0 14px 34px rgb(0 0 0 / 0.45);
+    backdrop-filter: blur(14px);
+    pointer-events: auto;
+}
+.Astrie-avatar-menue[hidden] { display: none; }
+.Astrie-avatar-menue button {
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+.Astrie-avatar-menue button:hover, .Astrie-avatar-menue button:focus-visible { background: rgb(255 255 255 / 0.12); outline: none; }
+
+/* Drag & Drop eines Modells */
+.Astrie-avatar-ablage {
+    position: absolute;
+    inset: 0;
+    display: none;
+    place-items: center;
+    border: 2px dashed var(--astrie-akzent, #cfa8f5);
+    border-radius: 18px;
+    background: rgb(18 13 26 / 0.6);
+    font-weight: 600;
+    backdrop-filter: blur(6px);
+}
+.Astrie-avatar.ablage-moeglich { pointer-events: auto; }
+.Astrie-avatar.ablage-moeglich .Astrie-avatar-ablage { display: grid; }
+.Astrie-avatar.ablage-ueber .Astrie-avatar-ablage { background: rgb(60 40 90 / 0.75); }
+.Astrie-avatar.laedt .Astrie-avatar-ablage { display: grid; }
+.Astrie-avatar.laedt .Astrie-avatar-ablage { font-size: 0; }
+.Astrie-avatar.laedt .Astrie-avatar-ablage::after { content: 'Modell wird geladen…'; font-size: 14px; }
 
 .Astrie-avatar-leer {
     position: absolute;
@@ -3111,8 +3164,8 @@ body.is-orbit .Astrie-dt-symbole {
 }
 .Astrie-avatar.ohne-modell .Astrie-avatar-leer { display: grid; }
 .Astrie-avatar-leer span { font-size: 12.5px; opacity: .75; }
+.Astrie-avatar-leer-knoepfe { display: flex; gap: 8px; margin-top: 6px; }
 .Astrie-avatar-leer button {
-    margin-top: 6px;
     padding: 7px 14px;
     border: 0;
     border-radius: 10px;

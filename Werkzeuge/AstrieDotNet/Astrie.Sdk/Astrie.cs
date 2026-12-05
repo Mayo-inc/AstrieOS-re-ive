@@ -247,15 +247,18 @@ public static class Astrie
     /// Erlaubnis „avatar“: ein Live2D-Modell (Cubism 3/4), das über dem Desktop schwebt – wie VTube Studio.
     /// Es gibt einen Avatar; er gehört der Mod, die ihn zuerst lädt. Die Person kann ihn ziehen, mit dem Mausrad
     /// vergrößern, ausblenden und ein eigenes Modell (.zip) wählen – das eigene Modell gewinnt dann immer.
-    /// Ereignisse: "avatar.klick" (daten["bereich"]), "avatar.tracking" (daten["aktiv"]),
+    /// Modelle: Cubism 3/4/5 (.model3.json, auch Editor 5.3), Cubism 2 (.model.json, falls AstrieOS die Laufzeit hat),
+    /// oder nur .moc3/.moc (Einstellungen werden aus dem Ordner erzeugt).
+    /// Ereignisse: "avatar.klick" (daten["bereich"]), "avatar.tracking" und "avatar.mikrofon" (daten["aktiv"]),
     /// "avatar.sichtbar" (daten["sichtbar"]), "avatar.modell" (daten["quelle"]: "eigenes" | "mod").
     /// </summary>
     public static class Avatar
     {
         /// <summary>
-        /// Modell laden: Pfad einer .model3.json im eigenen Paket (z. B. "modell/hiyori.model3.json"),
+        /// Modell laden: Pfad einer .model3.json / .model.json / .moc3 im eigenen Paket (z. B. "modell/hiyori.model3.json"),
         /// oder null = das Modell, das die Person selbst gewählt hat (sonst ein Hinweis „Modell wählen“).
-        /// Ergebnis: { geladen, quelle, name, bewegungen: { Gruppe: Anzahl }, ausdruecke, bereiche, parameter }.
+        /// Ergebnis: { geladen, quelle, name, cubism ("2", "3.0" … "5.3"), erzeugt, bewegungen: { Gruppe: Anzahl },
+        /// ausdruecke, bereiche, parameter, tracking, mikrofon }.
         /// </summary>
         public static Task<Wert> Laden(string? pfad = null) => Rufen("avatar.laden", pfad);
 
@@ -294,6 +297,12 @@ public static class Astrie
         /// Kamerabilder; AstrieOS gibt nur Kopfwinkel, Augen und Mund an das Modell.
         /// </summary>
         public static async Task<bool> Tracking(bool an) => (await Rufen("avatar.tracking", an)).Wahr();
+
+        /// <summary>
+        /// Lip-Sync über das Mikrofon an/aus (braucht zusätzlich die Erlaubnis „mikrofon“). Nur die Lautstärke bewegt
+        /// den Mund; die Mod bekommt keinen Ton. Ereignis "avatar.mikrofon" (daten["aktiv"]).
+        /// </summary>
+        public static async Task<bool> Mikrofon(bool an) => (await Rufen("avatar.mikrofon", an)).Wahr();
     }
 
     /// <summary>

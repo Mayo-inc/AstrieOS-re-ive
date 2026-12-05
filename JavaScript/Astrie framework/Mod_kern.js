@@ -20,7 +20,7 @@
 //   - Ein Modpack (.zip mit modpack.json) installiert mehrere Mods auf einmal, mit einer Bestätigung.
 // Beschreibung für Mod-Autoren: MODDING.md, Aufbau und Mitmachen: README.md (beide im selben Ordner).
 const AstrieMods = {
-    API_VERSION: 3, // 2: braucht/konflikte, Modpacks, astrie.mods.* · 3: astrie.avatar.* (Live2D), astrie.desktop.*
+    API_VERSION: 3, // 2: braucht/konflikte, Modpacks, astrie.mods.* · 3: astrie.avatar.* (Live2D, Tracking, Lip-Sync), astrie.desktop.*
     DB_NAME: 'astrieos_mods',
     DB_VERSION: 1,
     WORKER_URL: '/JavaScript/Astrie%20framework/Mod_worker.js',
@@ -42,6 +42,7 @@ const AstrieMods = {
         controller: { name: 'Controller-Tasten mitlesen', schalter: 'Modding-controller' },
         avatar: { name: 'Live2D-Avatar auf dem Bildschirm', schalter: 'Modding-avatar' },
         kamera: { name: 'Webcam für Face-Tracking des Avatars (Bilder bleiben in AstrieOS)', schalter: 'Modding-kamera' },
+        mikrofon: { name: 'Mikrofon für Lip-Sync des Avatars (nur die Lautstärke, kein Ton verlässt AstrieOS)', schalter: 'Modding-mikrofon' },
         desktop: { name: 'Verknüpfungen auf dem Desktop', schalter: 'Modding-desktop' }
     },
 
@@ -474,7 +475,7 @@ const AstrieMods = {
             const extraLaenge = view.getUint16(pos + 30, true);
             const kommentarLaenge = view.getUint16(pos + 32, true);
             let lokal = view.getUint32(pos + 42, true);
-            const name = new TextDecoder().decode(bytes.subarray(pos + 46, pos + 46 + nameLaenge));
+            const name = this._zipName(bytes.subarray(pos + 46, pos + 46 + nameLaenge), view.getUint16(pos + 8, true));
 
             // ZIP64-Extrafeld: enthält die Werte, die im normalen Eintrag 0xFFFFFFFF sind (in dieser Reihenfolge)
             let extra = pos + 46 + nameLaenge;
@@ -522,6 +523,18 @@ const AstrieMods = {
     },
 
     /** 4294967296 → „4 GB“, 20971520 → „20 MB“ */
+    /**
+     * Dateiname im ZIP: mit UTF-8-Kennzeichen (Bit 11) oder gültigem UTF-8 → UTF-8. Sonst ist es die Codepage des
+     * packenden Windows – bei Live2D-Modellen meist Shift-JIS (Japan), dann GBK, sonst Westeuropa.
+     */
+    _zipName(bytes, flags) {
+        if (flags & 0x800) return new TextDecoder().decode(bytes);
+        for (const kodierung of ['utf-8', 'shift_jis', 'gbk']) {
+            try { return new TextDecoder(kodierung, { fatal: true }).decode(bytes); } catch { /* nächste */ }
+        }
+        return new TextDecoder('windows-1252').decode(bytes);
+    },
+
     _groesseText(bytes) {
         const gb = bytes / 1024 ** 3;
         if (gb >= 1) return `${gb.toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB`;
@@ -550,7 +563,8 @@ const AstrieMods = {
 
     /** Teile eines Live2D-Modells (lädt nur der Avatar, nicht der Worker). */
     _istLive2d(pfad) {
-        return /\.(model3|motion3|physics3|exp3|pose3|cdi3|userdata3)\.json$/i.test(pfad);
+        // Cubism 3–5 (…3.json), Cubism 2 (.model/.physics/.pose/.exp.json), VTube Studio (.vtube.json)
+        return /\.(model3|motion3|physics3|exp3|pose3|cdi3|userdata3|model|physics|pose|exp|vtube)\.json$/i.test(pfad);
     },
 
     _istText(pfad) {
@@ -1003,6 +1017,7 @@ const AstrieMods = {
         // Ausgeschaltet wirkt sofort, nicht erst beim nächsten Aufruf der Mod
         const avatar = window.AstrieAvatar;
         if (!werte.kamera) avatar?.trackingUmschalten(false, 'einstellungen');
+        if (!werte.mikrofon) avatar?.mikrofonUmschalten(false, 'einstellungen');
         if (!werte.avatar && avatar?.besitzer) avatar.entfernen();
         if (key === 'desktop') this._verknuepfungenGeaendert();
     },
@@ -1278,11 +1293,16 @@ const AstrieMods = {
                 // Hat die Person in der Avatar-Leiste ein eigenes Modell gewählt, gewinnt das.
                 const eigenes = await avatar.eigenesModell();
                 const kern = this;
-                const besitzer = { id: eintrag.id, name: eintrag.paket.manifest.name, get kamera() { return kern.darf(eintrag, 'kamera'); } };
+                const besitzer = {
+                    id: eintrag.id, name: eintrag.paket.manifest.name,
+                    get kamera() { return kern.darf(eintrag, 'kamera'); },
+                    get mikrofon() { return kern.darf(eintrag, 'mikrofon'); }
+                };
                 if (eigenes) return avatar.laden(besitzer, eigenes.dateien, eigenes.einstieg, 'eigenes');
                 if (pfad == null || pfad === '') return avatar.laden(besitzer, [], null, 'keins');
                 const einstieg = this._text(pfad, 200).replace(/^\.?\//, '');
-                if (!/\.model3\.json$/i.test(einstieg)) throw new Error('astrie.avatar.laden erwartet den Pfad einer .model3.json (Live2D Cubism 3/4).');
+                // .model3.json (Cubism 3–5), .model.json (Cubism 2) oder nur .moc3/.moc (Einstellungen werden erzeugt)
+                if (!/\.(model3?\.json|moc3?)$/i.test(einstieg)) throw new Error('astrie.avatar.laden erwartet den Pfad einer .model3.json, .model.json, .moc3 oder .moc.');
                 if (!eintrag.paket.dateien[einstieg]) throw new Error(`Datei „${einstieg}“ ist nicht im Mod-Paket.`);
                 const dateien = Object.entries(eintrag.paket.dateien).map(([p, blob]) => ({ pfad: p, blob: blob.type ? blob : new Blob([blob], { type: this._mime(p) }) }));
                 return avatar.laden(besitzer, dateien, einstieg, 'mod');
@@ -1358,6 +1378,14 @@ const AstrieMods = {
                 const avatar = await this._avatar(eintrag);
                 if (x == null) avatar.schauen(null);
                 else avatar.schauen(this._zahl(x, -1, 1, 0), this._zahl(y, -1, 1, 0), this._zahl(ms, 100, 30000, 2000));
+            }
+        },
+        'avatar.mikrofon': {
+            erlaubnis: 'avatar',
+            limit: [4, 10000],
+            async run(eintrag, an) {
+                if (an !== false) this._pruefeErlaubnis(eintrag, 'mikrofon');
+                return (await this._avatar(eintrag)).mikrofonUmschalten(an !== false, 'mod');
             }
         },
         'avatar.tracking': {
