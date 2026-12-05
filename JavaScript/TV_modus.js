@@ -7,6 +7,8 @@
  *    B minimiert sie wieder und man ist zurück auf der Startseite.
  *  - Schnellmenü (≡ / Options / +): Jetzt läuft, Lautstärke, Schnellschalter, Leistung, TV-Modus beenden.
  *  - Lesbarkeit: Größe (125–200 %) und hoher Kontrast; im TV-Modus werden Einstellungen und Popups größer.
+ *  - Anpassen (Kachel auf der Startseite, TV_ansichten.js): Hintergrund, Unschärfe, Akzentfarbe, Kiai-Effekte,
+ *    welche Apps in welcher Reihenfolge auf der Startseite stehen und welche Reihen sie zeigt.
  * Einstellungen: Controller & TV (ui/Einstellungen.html). Aussehen: ui/Ui_css/TV_modus.css. */
 const TVModus = {
     MODI: ['auto', 'an', 'aus'],
@@ -31,12 +33,92 @@ const TVModus = {
     },
     kontrast() { return Boolean(this._ns()?.getSetting?.('tvKontrast', false)); },
 
+    /** Bildschirm-Skala: Die TV-Oberfläche ist für 1366 × 768 gebaut. Größere Bildschirme (1080p, 4K mit
+     *  Zoom 100 %) wachsen mit, sonst wirkt alles auf dem Fernseher winzig. Kleinere bleiben bei 1. */
+    skala() {
+        const s = Math.min(window.innerWidth / 1366, window.innerHeight / 768);
+        return Math.max(1, Math.min(3, Number.isFinite(s) ? s : 1));
+    },
+
+    /** --tv-faktor = Größe (150 % = 1) × Bildschirm-Skala. Alle TV-Maße rechnen damit. */
+    faktor() { return this.groesse() / 150 * this.skala(); },
+
+    _faktorSetzen() {
+        const wert = this.faktor().toFixed(4);
+        const root = document.documentElement;
+        if (root.style.getPropertyValue('--tv-faktor') !== wert) {
+            root.style.setProperty('--tv-faktor', wert);
+            window.TVBrowser?.anwenden?.();
+        }
+    },
+    einstellung(name, standard) {
+        const wert = this._ns()?.getSetting?.(name, standard);
+        return wert ?? standard;
+    },
+    setzen(name, wert) {
+        this._ns()?.setSetting?.(name, wert);
+        this.anwenden();
+        if (this.aktiv && this.start) this._startBauen();
+    },
+
+    // Anpassen: Werte und Namen (die Seite selbst baut TV_ansichten.js)
+    HINTERGRUENDE: { desktop: 'Desktop-Hintergrund', cover: 'Cover der Musik', astrie: 'Astrie', dunkel: 'Dunkel' },
+    UNSCHAERFE: { stark: ['Stark', 28], mittel: ['Mittel', 16], leicht: ['Leicht', 7], aus: ['Aus', 0] },
+    AKZENTE: { auto: ['Automatisch', null], lila: ['Lila', '#d6a6ff'], pink: ['Pink', '#ff8ec7'], blau: ['Blau', '#7cc4ff'], tuerkis: ['Türkis', '#6fe0c8'], gelb: ['Gelb', '#ffd66b'] },
+
+    /** Alle Apps der Startseite (mit osu!), sortiert und ohne versteckte – oder alle (fürs Anpassen). */
+    tvApps({ alle = false } = {}) {
+        const apps = (window.Menue?.apps?.() || []).filter(app => app.id !== 'debug');
+        const mpIndex = apps.findIndex(app => app.id === 'mediaplayer');
+        apps.splice(mpIndex + 1, 0, { id: 'osu', name: 'osu!', icon: '/Res/Bild/Icon/Window/file_osu.svg', farbe: 'b4', info: 'Beatmaps spielen – mit dem Controller', los: () => window.TVAnsichten?.oeffnen?.('osu') });
+        const cfg = this.einstellung('tvApps', {}) || {};
+        const ordnung = Array.isArray(cfg.ordnung) ? cfg.ordnung : [];
+        const aus = new Set(Array.isArray(cfg.aus) ? cfg.aus : []);
+        const rang = app => { const i = ordnung.indexOf(app.id); return i < 0 ? 1000 + apps.indexOf(app) : i; };
+        const sortiert = [...apps].sort((a, b) => rang(a) - rang(b));
+        return alle ? sortiert.map(app => ({ ...app, versteckt: aus.has(app.id) })) : sortiert.filter(app => !aus.has(app.id));
+    },
+
+    reihen() {
+        const r = this.einstellung('tvReihen', {}) || {};
+        return { offen: r.offen !== false, weiter: r.weiter !== false, mods: r.mods !== false };
+    },
+
+    _aussehen() {
+        const root = document.documentElement;
+        const akzent = this.AKZENTE[this.einstellung('tvAkzent', 'auto')]?.[1];
+        if (akzent) root.style.setProperty('--tv-akzent', akzent);
+        else root.style.removeProperty('--tv-akzent');
+        const unschaerfe = this.UNSCHAERFE[this.einstellung('tvUnschaerfe', 'stark')] || this.UNSCHAERFE.stark;
+        root.style.setProperty('--tv-unschaerfe', `${unschaerfe[1]}px`);
+        root.classList.toggle('tv-ohne-kiai', this.einstellung('tvKiai', true) === false);
+        this._hintergrundSetzen();
+    },
+
+    /** --tv-hintergrund: Desktop-Hintergrund (Standard), Cover der laufenden Musik, Astrie oder dunkel. */
+    _hintergrundSetzen() {
+        const root = document.documentElement;
+        const art = this.einstellung('tvHintergrund', 'desktop');
+        const desktop = () => {
+            const img = document.querySelector('.Desktop-wallpaper');
+            return img && img.style.display !== 'none' ? (img.currentSrc || img.src || '') : '';
+        };
+        let url = '';
+        if (art === 'cover') url = window.Mediaplayer?.coverArtUrl || desktop();
+        else if (art === 'astrie') url = '/Res/Bild/Hintergrund/Astrie-hintergrund-blau.png';
+        else if (art !== 'dunkel') url = desktop();
+        if (art === 'dunkel') root.style.setProperty('--tv-hintergrund', 'linear-gradient(160deg, #241a33, #0b0910)');
+        else if (url) root.style.setProperty('--tv-hintergrund', `url("${String(url).replace(/["\\\n\r]/g, '')}")`);
+        else root.style.removeProperty('--tv-hintergrund');
+    },
+
     anwenden() {
         const root = document.documentElement;
         root.classList.toggle('tv-modus', this.aktiv);
         root.classList.toggle('tv-kontrast', this.kontrast());
         // 150 % = Grundgröße der TV-Oberfläche
-        root.style.setProperty('--tv-faktor', String(this.groesse() / 150));
+        this._faktorSetzen();
+        this._aussehen();
         this._einstellungZeigen();
         this._einstellungenLeiste();
     },
@@ -198,7 +280,9 @@ const TVModus = {
     /** Tastensymbol im Stil des Controllers (A grün, ✕ blau …). */
     _taste(taste) {
         const art = window.Controller?.art?.() || 'xbox';
-        const span = this._el('span', `Tv-taste Tv-taste-${art} Tv-t-${taste.toLowerCase()}`, window.Controller?.symbol?.(taste) || taste);
+        // „LB/RB“, „LT/RT“: zwei Tasten in einem Symbol
+        const text = taste.split('/').map(t => window.Controller?.symbol?.(t) || t).join(' / ');
+        const span = this._el('span', `Tv-taste Tv-taste-${art} Tv-t-${taste.split('/')[0].toLowerCase()}`, text);
         span.setAttribute('aria-hidden', 'true');
         return span;
     },
@@ -232,6 +316,8 @@ const TVModus = {
         if (!this.aktiv) return this.starten();
         this.schnellmenueZu(true);
         window.Menue?.schliessen?.(true);
+        if (window.TVOsuSpiel?.aktiv) window.TVOsuSpiel.beenden(true);
+        window.TVAnsichten?.schliessen?.(true);
         // Offene Fenster gehen auf die Seite (Reihe „Geöffnet“) – die Startseite ist der „Desktop“ des TV-Modus
         const wm = window.WindowManager;
         Object.entries(wm?.windows || {}).forEach(([id, win]) => { if (!win.minimized) wm.minimizeWindow(id); });
@@ -262,7 +348,9 @@ const TVModus = {
         kopf.append(this._img(konto.bild, 'Tv-pfp'), name, rechts);
 
         // Apps
-        const apps = (window.Menue?.apps?.() || []).filter(app => app.id !== 'debug');
+        const apps = this.tvApps();
+        const alleApps = this.tvApps({ alle: true });
+        const reihen = this.reihen();
         const appReihe = this._el('div', 'Tv-reihe Tv-apps');
         apps.forEach((app, i) => {
             const k = this._el('button', `Tv-kachel ${app.farbe}${i === 0 ? ' Ct-start' : ''}`);
@@ -277,14 +365,19 @@ const TVModus = {
         desktop.append(this._img('/Res/Bild/Icon/EInstellungen/desktop_windows_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg'), this._el('span', null, 'Zum Desktop'));
         desktop.title = 'TV-Modus beenden';
         desktop.addEventListener('click', () => this.beenden());
-        appReihe.append(desktop);
+        const anpassen = this._el('button', `Tv-kachel Tv-kachel-desktop${apps.length ? '' : ' Ct-start'}`);
+        anpassen.type = 'button';
+        anpassen.append(this._img('/Res/Bild/Icon/EInstellungen/palette_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg'), this._el('span', null, 'Anpassen'));
+        anpassen.title = 'TV-Modus anpassen';
+        anpassen.addEventListener('click', () => window.TVAnsichten?.oeffnen?.('anpassen'));
+        appReihe.append(anpassen, desktop);
 
         // Weiterspielen: laufende Musik + zuletzt geöffnete Dateien
         const weiter = this._el('div', 'Tv-reihe Tv-weiter');
         const lied = window.Menue?._lied?.();
         if (lied) {
             const karte = this._karte(lied.titel, lied.kuenstler, lied.cover, 'Tv-karte-musik');
-            karte.addEventListener('click', () => this._appStarten(apps.find(app => app.id === 'mediaplayer')));
+            karte.addEventListener('click', () => this._appStarten(alleApps.find(app => app.id === 'mediaplayer')));
             weiter.append(karte);
         }
         (window.Menue?.zuletzt?.() || []).slice(0, 6).forEach(item => {
@@ -298,7 +391,14 @@ const TVModus = {
         this.offenTitel = this._el('h2', 'Tv-titel', 'Geöffnet');
         this.offenReihe = this._el('div', 'Tv-reihe Tv-offen');
         inhalt.append(this._el('h2', 'Tv-titel', 'Apps'), appReihe, this.offenTitel, this.offenReihe);
-        if (weiter.childElementCount) inhalt.append(this._el('h2', 'Tv-titel', 'Weiterspielen'), weiter);
+        this.offenAus = !reihen.offen;
+        if (reihen.weiter && weiter.childElementCount) inhalt.append(this._el('h2', 'Tv-titel', 'Weiterspielen'), weiter);
+        // Widgets von Mods (astrie.widget.zeigen) – dieselben Karten wie auf dem Orbit-Desktop
+        this.modsAus = !reihen.mods;
+        this.modTitel = this._el('h2', 'Tv-titel', 'Von deinen Mods');
+        this.modReihe = this._el('div', 'Tv-reihe Tv-mods');
+        inhalt.append(this.modTitel, this.modReihe);
+        this._modsZeigen();
         this._offenZeigen();
         root.append(kopf, inhalt, this._hinweise([['A', 'Öffnen'], ['START', 'Schnellmenü'], ['B', 'Zurück']], `TV-Modus · ${this.groesse()} %`));
         document.body.append(root);
@@ -312,12 +412,70 @@ const TVModus = {
         }, 15000);
     },
 
+    /** Reihe „Von deinen Mods“: Widgets der laufenden Mods; Knöpfe darin gehen an die Mod („widget.knopf“). */
+    _modsZeigen() {
+        if (!this.modReihe) return;
+        const widgets = this.modsAus ? [] : (window.AstrieMods?.alleWidgets?.() || []);
+        this.modTitel.hidden = !widgets.length;
+        this.modReihe.hidden = !widgets.length;
+        const fokus = this.modReihe.contains(document.activeElement) ? document.activeElement.dataset.tvMod : null;
+        this.modReihe.replaceChildren(...widgets.map(w => {
+            const karte = this._el('div', 'Tv-mod-karte');
+            if (w.farbe) karte.style.setProperty('--mod-farbe', w.farbe);
+            const kopf = this._el('div', 'Tv-mod-kopf');
+            if (w.bild) kopf.append(this._img(w.bild, 'Tv-mod-bild'));
+            const titel = this._el('div', 'Tv-mod-titel');
+            titel.append(this._el('b', null, w.titel));
+            if (w.mod && w.mod !== w.titel) titel.append(this._el('small', null, w.mod));
+            kopf.append(titel);
+            karte.append(kopf);
+            if (w.zahl != null) {
+                const zahl = this._el('div', 'Tv-mod-zahl', w.zahl);
+                if (w.einheit) zahl.append(this._el('small', null, ` ${w.einheit}`));
+                karte.append(zahl);
+            }
+            if (w.untertitel) karte.append(this._el('p', 'Tv-mod-unter', w.untertitel));
+            w.zeilen.slice(0, 3).forEach(z => {
+                const zeile = this._el('div', 'Tv-mod-zeile');
+                zeile.append(this._el('span', null, z.text), this._el('b', null, z.wert));
+                karte.append(zeile);
+            });
+            if (w.fortschritt != null) {
+                const balken = this._el('div', 'Tv-mod-balken');
+                const fuellung = this._el('i');
+                fuellung.style.width = `${Math.round(w.fortschritt * 100)}%`;
+                balken.append(fuellung);
+                karte.append(balken);
+            }
+            if (w.knoepfe.length) {
+                const knoepfe = this._el('div', 'Tv-mod-knoepfe');
+                w.knoepfe.forEach(k => {
+                    const b = this._el('button', 'Tv-mod-knopf', k.text);
+                    b.type = 'button';
+                    b.dataset.tvMod = `${w.modId}|${w.schluessel}|${k.id}`;
+                    b.addEventListener('click', () => window.AstrieMods?.widgetKnopf?.(w.modId, w.schluessel, k.id));
+                    knoepfe.append(b);
+                });
+                karte.append(knoepfe);
+            } else {
+                // Ohne Knöpfe: die Karte selbst ist fokussierbar (sonst käme man nie hin)
+                karte.tabIndex = 0;
+                karte.dataset.tvMod = `${w.modId}|${w.schluessel}`;
+            }
+            return karte;
+        }));
+        if (fokus) {
+            const ziel = this.modReihe.querySelector(`[data-tv-mod="${CSS.escape(fokus)}"]`);
+            if (ziel) window.Controller?.fokussieren?.(ziel);
+        }
+    },
+
     _offenZeigen() {
         if (!this.offenReihe) return;
         const wm = window.WindowManager;
         const fenster = Object.values(wm?.windows || {});
-        this.offenTitel.hidden = !fenster.length;
-        this.offenReihe.hidden = !fenster.length;
+        this.offenTitel.hidden = !fenster.length || this.offenAus;
+        this.offenReihe.hidden = !fenster.length || this.offenAus;
         const vorher = this.offenReihe.contains(this._letzterFokus) ? this._letzterFokus.dataset.fenster : null;
         this.offenReihe.replaceChildren(...fenster.map(win => {
             const karte = this._karte(win.title || win.id, win.minimized ? 'minimiert' : 'offen', '', 'Tv-karte-fenster', win.icon || '/Res/Bild/Icon/Window/file_generic.svg');
@@ -344,8 +502,13 @@ const TVModus = {
         return karte;
     },
 
+    /** Diese Apps haben im TV-Modus eine eigene große Ansicht (JavaScript/TV_ansichten.js). */
+    TV_ANSICHT: { mediaplayer: ['mediaplayer'], datein: ['datein'], erfolge: ['erfolge'], modbibliothek: ['mods'], modloader: ['mods', { tab: 'installiert' }], osu: ['osu'] },
+
     _appStarten(app) {
         if (!app) return;
+        const ansicht = this.TV_ANSICHT[app.id];
+        if (ansicht && window.TVAnsichten) return window.TVAnsichten.oeffnen(...ansicht);
         try { app.los(); } catch (error) { console.error(`[TV-Modus] ${app.name} konnte nicht geöffnet werden:`, error); }
         // Fokus in das neue Fenster/Panel, sobald es da ist
         window.setTimeout(() => {
@@ -455,6 +618,9 @@ const TVModus = {
             b.addEventListener('click', fn);
             return b;
         };
+        aktionen.append(aktion('Geöffnete Apps', () => { this.schnellmenueZu(true); window.TVAnsichten?.oeffnen?.('wechsler'); }),
+            aktion('Ein / Aus', () => { this.schnellmenueZu(true); window.TVAnsichten?.oeffnen?.('einaus'); }),
+            aktion('Anpassen', () => { this.schnellmenueZu(true); window.TVAnsichten?.oeffnen?.('anpassen'); }));
         if (this.aktiv) {
             aktionen.append(aktion('Startseite', () => this.startseiteZeigen()), aktion('TV-Modus beenden', () => this.beenden()));
         } else {
@@ -582,12 +748,23 @@ const TVModus = {
         });
         this._einstellungBinden();
         window.addEventListener('astrie-account-changed', () => this.anwenden());
+        let groesseTimer = 0;
+        window.addEventListener('resize', () => { window.clearTimeout(groesseTimer); groesseTimer = window.setTimeout(() => this._faktorSetzen(), 120); });
+        window.addEventListener('astrie-background-changed', () => window.setTimeout(() => this._hintergrundSetzen(), 50));
+        window.addEventListener('astrie-cover-art', () => { if (this.einstellung('tvHintergrund', 'desktop') === 'cover') this._hintergrundSetzen(); });
         // „TV-Modus: An“ → gleich nach der Anmeldung
         window.addEventListener('astrie-session-started', () => { if (this.modus() === 'an') this.starten({ leise: true }); });
         // Alle Fenster zu/minimiert → zurück auf die Startseite fokussieren
         window.addEventListener('astrie-window-minimized', () => this._fokusZurueck());
         window.addEventListener('astrie-window-closed', () => window.setTimeout(() => this._fokusZurueck(), 200));
-        window.addEventListener('astrie-window-opened', () => this._offenZeigen());
+        window.addEventListener('astrie-mod-widgets', () => this._modsZeigen());
+        window.addEventListener('astrie-window-opened', event => {
+            this._offenZeigen();
+            // Im TV-Modus füllen Fenster den Bildschirm
+            const id = event.detail?.id;
+            const wm = window.WindowManager;
+            if (this.aktiv && id) window.setTimeout(() => { if (wm?.windows?.[id] && wm.windows[id].state !== 'maximized') wm.maximizeWindow(id); }, 0);
+        });
     },
 
     /** Merkt sich die zuletzt gewählte Kachel der Startseite (für die Rückkehr mit B). */

@@ -12,7 +12,11 @@
  *   B (○)                        zurück: Popup, Menü, Einstellungen … schließen, Fenster minimieren
  *   LB / RB                      in den Einstellungen den Bereich wechseln
  *   ≡ (Start/Options/+)          Schnellmenü
- *   Ansicht/Home                 TV-Startseite
+ *   rechter Stick                scrollen
+ *   Home (PS/Xbox)               TV-Startseite · zweimal: App-Wechsler · halten: Ein/Aus
+ *   Ansicht (Share/⧉)            App-Wechsler
+ * Eigene Ebenen (TV-Ansichten, Bildschirmtastatur) melden sich mit Controller.ebeneAnmelden() an und
+ * können Tasten selbst behandeln (taste) und „zurück“ selbst erledigen (zurueck).
  * Ebenen: Gesteuert wird immer die oberste offene Ebene (Popup vor Menü vor Einstellungen vor Fenster …). */
 const Controller = {
     TASTEN: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'ANSICHT', 'START', 'LS', 'RS', 'HOCH', 'RUNTER', 'LINKS', 'RECHTS', 'HOME'],
@@ -29,6 +33,15 @@ const Controller = {
     },
 
     pads: new Map(),      // index → { id, name, hersteller, art, vorher: boolean[] }
+    HOME_HALTEN_MS: 650,
+    HOME_DOPPELT_MS: 400,
+    _eigene: [],          // angemeldete Ebenen: { art, el(), z, taste?(name), zurueck?() }
+    fensterTasten: {},    // Fenster-ID → { taste?(name), zurueck?() } (z. B. der Browser)
+    _home: null,          // { seit, gehalten }
+    _homeTimer: 0,
+    _stickZeit: 0,
+    analog: null,         // (gamepad, dt) → true: Sticks/Steuerkreuz gehören gerade jemand anderem (osu!-Cursor)
+    _letzteSchleife: 0,
     _frame: 0,
     _richtung: null,      // { name, seit, naechste }
     _fokus: null,
@@ -83,10 +96,10 @@ const Controller = {
     symbol(taste) {
         const art = this.art();
         const tabelle = {
-            xbox: { A: 'A', B: 'B', X: 'X', Y: 'Y', START: '≡', ANSICHT: '⧉', LB: 'LB', RB: 'RB' },
-            playstation: { A: '✕', B: '○', X: '□', Y: '△', START: 'Options', ANSICHT: 'Share', LB: 'L1', RB: 'R1' },
-            nintendo: { A: 'B', B: 'A', X: 'Y', Y: 'X', START: '+', ANSICHT: '−', LB: 'L', RB: 'R' },
-            standard: { A: 'A', B: 'B', X: 'X', Y: 'Y', START: 'Start', ANSICHT: 'Select', LB: 'LB', RB: 'RB' }
+            xbox: { A: 'A', B: 'B', X: 'X', Y: 'Y', START: '≡', ANSICHT: '⧉', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', HOME: 'Xbox' },
+            playstation: { A: '✕', B: '○', X: '□', Y: '△', START: 'Options', ANSICHT: 'Share', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', HOME: 'PS' },
+            nintendo: { A: 'B', B: 'A', X: 'Y', Y: 'X', START: '+', ANSICHT: '−', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', HOME: 'Home' },
+            standard: { A: 'A', B: 'B', X: 'X', Y: 'Y', START: 'Start', ANSICHT: 'Select', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', HOME: 'Home' }
         };
         return (tabelle[art] || tabelle.standard)[taste] || taste;
     },
@@ -102,11 +115,14 @@ const Controller = {
         if (!this.pads.size) return;
         const liste = navigator.getGamepads?.() || [];
         let richtung = null;
+        const dt = Math.min(50, jetzt - (this._letzteSchleife || jetzt)) || 16;
+        this._letzteSchleife = jetzt;
         for (const gamepad of liste) {
             if (!gamepad || !this.pads.has(gamepad.index)) continue;
             const pad = this.pads.get(gamepad.index);
             gamepad.buttons.forEach((knopf, i) => {
                 const gedrueckt = knopf.pressed || knopf.value > 0.6;
+                if (i === 16) { this._homeTaste(gedrueckt, pad.vorher[i], jetzt); pad.vorher[i] = gedrueckt; return; }
                 if (gedrueckt && !pad.vorher[i]) {
                     this._letzterIndex = gamepad.index;
                     const name = this.TASTEN[i]; // Standard-Belegung (fast alle Controller melden „standard“)
@@ -114,6 +130,7 @@ const Controller = {
                 }
                 pad.vorher[i] = gedrueckt;
             });
+            if (this.analog?.(gamepad, dt)) continue;
             const b = gamepad.buttons;
             const [x = 0, y = 0] = gamepad.axes;
             if (b[12]?.pressed || y < -this.STICK_SCHWELLE) richtung = 'hoch';
@@ -121,12 +138,15 @@ const Controller = {
             else if (b[14]?.pressed || x < -this.STICK_SCHWELLE) richtung = 'links';
             else if (b[15]?.pressed || x > this.STICK_SCHWELLE) richtung = 'rechts';
             if (richtung) this._letzterIndex = gamepad.index;
+            const [, , rx = 0, ry = 0] = gamepad.axes;
+            if (Math.abs(rx) > 0.22 || Math.abs(ry) > 0.22) this._stick(rx, ry, jetzt);
         }
         // Richtung: sofort, dann nach kurzer Pause wiederholen, solange gehalten
         if (richtung) {
             if (this._richtung?.name !== richtung) {
                 this._richtung = { name: richtung, naechste: jetzt + this.WIEDERHOLEN_NACH };
                 this._benutzt();
+                window.dispatchEvent(new CustomEvent('astrie-controller-taste', { detail: { taste: richtung.toUpperCase() } }));
                 this.bewegen(richtung);
             } else if (jetzt >= this._richtung.naechste) {
                 this._richtung.naechste = jetzt + this.WIEDERHOLEN_ALLE;
@@ -138,6 +158,61 @@ const Controller = {
         this._frame = requestAnimationFrame(t => this._schleife(t));
     },
 
+    /** Home: einmal = Startseite, zweimal = App-Wechsler, gehalten = Ein/Aus. */
+    _homeTaste(gedrueckt, vorher, jetzt) {
+        if (gedrueckt && !vorher) {
+            this._home = { seit: jetzt, gehalten: false };
+        } else if (gedrueckt && this._home && !this._home.gehalten && jetzt - this._home.seit >= this.HOME_HALTEN_MS) {
+            this._home.gehalten = true;
+            window.clearTimeout(this._homeTimer);
+            this._homeTimer = 0;
+            this._taste('HOME_HALTEN');
+        } else if (!gedrueckt && vorher && this._home) {
+            const gehalten = this._home.gehalten;
+            this._home = null;
+            if (gehalten) return;
+            if (this._homeTimer) {
+                window.clearTimeout(this._homeTimer);
+                this._homeTimer = 0;
+                this._taste('HOME_DOPPELT');
+            } else {
+                this._homeTimer = window.setTimeout(() => { this._homeTimer = 0; this._taste('HOME'); }, this.HOME_DOPPELT_MS);
+            }
+        }
+    },
+
+    /** Rechter Stick: scrollen (oder was die oberste Ebene damit macht). */
+    _stick(x, y, jetzt) {
+        const dt = Math.min(50, jetzt - (this._stickZeit || jetzt)) || 16;
+        this._stickZeit = jetzt;
+        window.setTimeout(() => { if (performance.now() - this._stickZeit > 120) this._stickZeit = 0; }, 150);
+        const oben = this.ebene();
+        if (oben.def?.stick?.(x, y, dt)) return;
+        const kurve = v => Math.sign(v) * Math.max(0, Math.abs(v) - 0.22) / 0.78;
+        const dy = kurve(y) * dt * 1.6;
+        const dx = kurve(x) * dt * 1.6;
+        const ziel = this._scrollbar(this._fokus?.isConnected && oben.el.contains(this._fokus) ? this._fokus : null, oben.el);
+        if (ziel) ziel.scrollBy({ left: dx, top: dy, behavior: 'instant' });
+    },
+
+    _scrollbar(start, root) {
+        const kann = el => {
+            if (!el || el === document.documentElement) return false;
+            const stil = getComputedStyle(el);
+            return /(auto|scroll)/.test(stil.overflowY + stil.overflowX) && (el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2);
+        };
+        for (let el = start; el && el !== document.body; el = el.parentElement) if (kann(el)) return el;
+        if (!root) return null;
+        if (kann(root)) return root;
+        return [...root.querySelectorAll('*')].find(kann) || null;
+    },
+
+    /** Eigene Ebene anmelden (TV-Ansichten, Bildschirmtastatur …). */
+    ebeneAnmelden(def) {
+        this._eigene = this._eigene.filter(d => d.art !== def.art);
+        this._eigene.push(def);
+    },
+
     _benutzt() {
         document.documentElement.classList.add('controller-aktiv');
     },
@@ -146,11 +221,19 @@ const Controller = {
         this._benutzt();
         // Zuerst darf der TV-Modus (Startseite, Schnellmenü, Verbunden-Karte) die Taste haben
         if (window.TVModus?.taste?.(name)) return;
+        const oben = this.ebene();
+        const fensterTasten = oben.art === 'fenster' ? this.fensterTasten[window.WindowManager?._activeId] : null;
+        if (oben.def?.taste?.(name) || fensterTasten?.taste?.(name)) {
+            window.dispatchEvent(new CustomEvent('astrie-controller-taste', { detail: { taste: name } }));
+            return;
+        }
         if (name === 'A') this.aktivieren();
         else if (name === 'B') this.zurueck();
         else if (name === 'LB' || name === 'RB') this._bereich(name === 'RB' ? 1 : -1);
         else if (name === 'START') window.TVModus?.schnellmenueUmschalten?.();
-        else if (name === 'ANSICHT' || name === 'HOME') window.TVModus?.startseiteZeigen?.();
+        else if (name === 'HOME') window.TVModus?.startseiteZeigen?.();
+        else if (name === 'ANSICHT' || name === 'HOME_DOPPELT') window.TVAnsichten ? window.TVAnsichten.oeffnen('wechsler') : window.TVModus?.startseiteZeigen?.();
+        else if (name === 'HOME_HALTEN') window.TVAnsichten ? window.TVAnsichten.oeffnen('einaus') : window.TVModus?.startseiteZeigen?.();
         window.dispatchEvent(new CustomEvent('astrie-controller-taste', { detail: { taste: name } }));
     },
 
@@ -160,7 +243,8 @@ const Controller = {
     ebene() {
         const sichtbar = el => el && el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
         const kandidaten = [];
-        const dazu = (art, el, z = null) => { if (sichtbar(el)) kandidaten.push({ art, el, z: z ?? (parseInt(getComputedStyle(el).zIndex, 10) || 0) }); };
+        const dazu = (art, el, z = null, def = null) => { if (sichtbar(el)) kandidaten.push({ art, el, def, z: z ?? (parseInt(getComputedStyle(el).zIndex, 10) || 0) }); };
+        this._eigene.forEach(def => dazu(def.art, def.el?.(), def.z ?? null, def));
         if (window.Popup?.isOpen) dazu('popup', window.Popup.dialog, 11000000);
         dazu('verbunden', document.querySelector('.Tv-verbunden.ist-offen'), 12000000);
         dazu('menue', document.querySelector('.Mn.ist-offen'));
@@ -205,6 +289,8 @@ const Controller = {
         try { el.focus({ preventScroll: true, focusVisible: true }); } catch { el.focus?.(); }
         el.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: window.Animationen?.ruhig?.() ? 'auto' : 'smooth' });
         window.TVModus?.fokusGeaendert?.(el);
+        // Eigenes Ereignis: focusin kommt nicht immer (z. B. wenn das Browserfenster selbst gerade keinen Fokus hat)
+        el.dispatchEvent(new CustomEvent('astrie-fokus', { bubbles: true }));
     },
 
     _aktuell(root) {
@@ -220,6 +306,8 @@ const Controller = {
         const aktuell = this._aktuell(root);
         // Regler, Auswahllisten und Auswahl-Zeilen der Einstellungen: ◀ ▶ ändern den Wert
         if (aktuell && (richtung === 'links' || richtung === 'rechts')) {
+            // Eigene Auswahl-Zeilen (z. B. TV-Anpassen) legen ihren Schritt selbst fest
+            if (typeof aktuell.tvSchritt === 'function') return aktuell.tvSchritt(richtung === 'rechts' ? 1 : -1);
             if (aktuell.matches('input[type="range"]')) return this._regler(aktuell, richtung === 'rechts' ? 1 : -1);
             if (aktuell.matches('select')) return this._auswahl(aktuell, richtung === 'rechts' ? 1 : -1);
             if (aktuell.matches('[data-os-art="wahl"]') && !aktuell.disabled) return this._wahl(aktuell, richtung === 'rechts' ? 1 : -1);
@@ -325,13 +413,25 @@ const Controller = {
         if (aktuell.matches('input[type="range"]')) return;
         if (aktuell.matches('select')) return this._auswahl(aktuell, 1);
         if (aktuell.matches('input[type="checkbox"], input[type="radio"]')) return aktuell.click();
-        if (aktuell.matches('input, textarea')) return aktuell.focus();
+        if (aktuell.matches('input, textarea')) {
+            if (window.TVTastatur && !aktuell.readOnly && !aktuell.matches('[type="number"], [type="color"], [type="file"], [type="date"], [type="time"]')) return window.TVTastatur.oeffnen(aktuell);
+            return aktuell.focus();
+        }
         aktuell.click();
     },
 
     zurueck() {
-        const { art } = this.ebene();
+        const { art, def } = this.ebene();
         const wm = window.WindowManager;
+        if (def?.zurueck) {
+            def.zurueck();
+            window.setTimeout(() => {
+                const { el, art: neu } = this.ebene();
+                if (neu !== 'tv' && !this._aktuell(el)) this.bewegen('runter'); // die Startseite stellt ihre Kachel selbst wieder her
+            }, 220);
+            return;
+        }
+        if (art === 'fenster' && this.fensterTasten[wm?._activeId]?.zurueck?.()) return;
         switch (art) {
             case 'popup': window.Popup?._dismiss?.(); break;
             case 'verbunden': window.TVModus?.verbundenZu?.(true); break;

@@ -38,7 +38,8 @@ const AstrieMods = {
         audio: { name: 'Töne abspielen', schalter: 'Modding-audio' },
         dateien: { name: 'Deine Dateien lesen', schalter: 'Modding-folder' },
         untertitel: { name: 'Untertitel anzeigen', schalter: 'Modding-subtitle' },
-        widget: { name: 'Widgets auf dem Desktop', schalter: 'Modding-widget' }
+        widget: { name: 'Widgets auf dem Desktop', schalter: 'Modding-widget' },
+        controller: { name: 'Controller-Tasten mitlesen', schalter: 'Modding-controller' }
     },
 
     // AstrieOS-Ereignis → Name für Mods (+ welche Felder weitergegeben werden).
@@ -50,7 +51,12 @@ const AstrieMods = {
         'astrie-window-minimized': { name: 'fenster.minimiert', felder: ['id'] },
         'astrie-inactive-change': { name: 'inaktiv', felder: ['inactive'] },
         'astrie-background-changed': { name: 'hintergrund', felder: ['type'] },
-        'astrie-account-changed': { name: 'konto', felder: [] }
+        'astrie-account-changed': { name: 'konto', felder: [] },
+        // Big Screen (TV-Modus, JavaScript/TV_modus.js) – siehe MODDING-TV.md
+        'astrie-tv-modus': { name: 'tv', felder: ['aktiv'] },
+        'astrie-controller': { name: 'controller', felder: ['ereignis', 'name', 'art'] },
+        // Jeder Tastendruck – nur mit Erlaubnis „controller“ (sonst ließe sich z. B. die Bildschirmtastatur mitlesen)
+        'astrie-controller-taste': { name: 'controller.taste', felder: ['taste'], erlaubnis: 'controller' }
     },
     // Dazu kommen Ereignisse aus dem Kern selbst: „mod.gestartet“, „mod.gestoppt“ ({ id, name }) und
     // „nachricht“ ({ von, kanal, daten }) von anderen Mods.
@@ -1151,6 +1157,20 @@ const AstrieMods = {
                 return zugestellt;
             }
         },
+        'tv.info': {
+            run() {
+                const tv = window.TVModus;
+                const C = window.Controller;
+                return {
+                    aktiv: Boolean(tv?.aktiv),
+                    groesse: tv?.groesse?.() ?? 150,
+                    skala: Math.round((tv?.skala?.() ?? 1) * 100) / 100,
+                    ansicht: window.TVAnsichten?.id || (tv?.aktiv ? 'startseite' : null),
+                    controller: C?.namen?.() || [],
+                    art: C?.pads?.size ? C.art() : null
+                };
+            }
+        },
         'system.info': {
             run() {
                 return {
@@ -1260,6 +1280,7 @@ const AstrieMods = {
             });
         }
         this.mods.forEach(eintrag => {
+            if (info.erlaubnis && !this.darf(eintrag, info.erlaubnis)) return;
             if (eintrag.worker && eintrag.abos.has(info.name)) {
                 eintrag.worker.postMessage({ typ: 'ereignis', name: info.name, daten });
             }

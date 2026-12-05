@@ -9,6 +9,9 @@ Einstellungen unter **Modding → Mod installieren**. Beispiele (Quelle + fertig
 - `Res/Mods/hallo-welt/` → `Res/Mods/hallo-welt.zip`: JavaScript
 - `Res/Mods/beispiel-modpack/` → `Res/Mods/beispiel-modpack.zip`: **Modpack** mit zwei Mods, die miteinander reden
   (Kiai-Zähler in JavaScript, Widget-Anzeige in Lua, die den Zähler braucht)
+- `Res/Mods/tv-begleiter/` → `Res/Mods/tv-begleiter.zip`: **Big Screen** – TV-Modus, Controller, Widget auf der TV-Startseite
+
+Mods für den TV-Modus (Fernseher + Controller): **[MODDING-TV.md](MODDING-TV.md)**.
 
 Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](README.md).
 
@@ -166,7 +169,8 @@ ausgeschaltet werden.
 | `audio` | Audio erlaubnis | `astrie.audio.abspielen` |
 | `dateien` | Datein erlaubnis | `astrie.dateien.*` (nur lesen, ohne 🔐 private Dateien) |
 | `untertitel` | Untertitel erlaubnis | `astrie.untertitel.zeigen` |
-| `widget` | Widget erlaubnis | `astrie.widget.*` – Karten auf dem lebendigen Desktop (Orbit) |
+| `widget` | Widget erlaubnis | `astrie.widget.*` – Karten auf dem lebendigen Desktop (Orbit) und der TV-Startseite |
+| `controller` | Controller erlaubnis | Ereignis `controller.taste` – jeder Tastendruck am Controller ([MODDING-TV.md](MODDING-TV.md)) |
 
 ## API (`astrie`)
 
@@ -187,6 +191,9 @@ astrie.on('fenster.minimiert', ({ id }) => {});
 astrie.on('inaktiv', ({ inactive }) => {});                  // Tab/Fenster verlassen
 astrie.on('hintergrund', ({ type }) => {});
 astrie.on('konto', () => {});                                // Konto gewechselt
+astrie.on('tv', ({ aktiv }) => {});                          // TV-Modus an/aus – siehe MODDING-TV.md
+astrie.on('controller', ({ ereignis, name, art }) => {});    // Controller verbunden/getrennt
+astrie.on('controller.taste', ({ taste }) => {});            // jede Taste (controller)
 
 await astrie.toast('Hallo', 'success');                      // info | success | warning | error – max. 5 / 10 s
 await astrie.benachrichtigen('Titel', 'Text');               // max. 3 / 10 s
@@ -202,6 +209,7 @@ await astrie.untertitel.zeigen('Text', 3000, 'Astrie');      // Sprecher optiona
 await astrie.dateien.liste();                                // → [{ id, name, ordner, art, typ, groesse }] (dateien)
 await astrie.dateien.lesen(id);                              // Textdateien bis 1 MB (dateien)
 await astrie.system.info();                                  // { astrieVersion, apiVersion, mods, sprache, renderModus, erlaubnisse }
+await astrie.tv.info();                                      // { aktiv, groesse, skala, ansicht, controller, art }
 await astrie.mods.liste();                                   // andere Mods – siehe „Viele Mods & Modpacks“
 await astrie.mods.senden('kanal', { … }, 'ziel.mod');        // Nachricht an andere Mods (Ziel optional)
 astrie.on('nachricht', ({ von, kanal, daten }) => {});       // Nachricht von einer anderen Mod
@@ -214,7 +222,7 @@ astrie.on('widget.knopf', ({ widget, knopf }) => {});        // Klick auf einen 
 ## Widgets
 
 Mit der Erlaubnis `widget` legt eine Mod bis zu **drei Karten** auf den lebendigen Desktop von Orbit
-(sichtbar, wenn kein Fenster offen ist). Ein Widget ist nur **Inhalt** – AstrieOS zeichnet es im eigenen
+(sichtbar, wenn kein Fenster offen ist) und im TV-Modus in die Reihe „Von deinen Mods“ auf der Startseite. Ein Widget ist nur **Inhalt** – AstrieOS zeichnet es im eigenen
 Stil, HTML oder CSS der Mod gibt es nicht. Ruf `zeigen` einfach erneut auf, um es zu aktualisieren
 (max. 20× pro 10 s). Wird die Mod ausgeschaltet oder stürzt ab, verschwinden ihre Widgets.
 

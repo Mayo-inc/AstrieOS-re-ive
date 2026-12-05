@@ -22,7 +22,7 @@
 .Tv-taste-xbox.Tv-t-x { background: #3b7ad9; } .Tv-taste-xbox.Tv-t-y { background: #d9b23b; color: #222; }
 .Tv-taste-playstation.Tv-t-a { background: #2f6fe0; } .Tv-taste-playstation.Tv-t-b { background: #d9483b; }
 .Tv-taste-playstation.Tv-t-x { background: #d45aa8; } .Tv-taste-playstation.Tv-t-y { background: #2fa57a; }
-.Tv-taste.Tv-t-start, .Tv-taste.Tv-t-lb, .Tv-taste.Tv-t-rb { border-radius: .5em; font-size: .7em; }
+.Tv-taste.Tv-t-start, .Tv-taste.Tv-t-lb, .Tv-taste.Tv-t-rb, .Tv-taste.Tv-t-lt, .Tv-taste.Tv-t-rt, .Tv-taste.Tv-t-ansicht { border-radius: .5em; font-size: .7em; }
 .Tv-hinweise { display: flex; align-items: center; justify-content: flex-end; gap: calc(26px * var(--tv-faktor)); font-size: calc(18px * var(--tv-faktor)); }
 .Tv-hinweis { display: inline-flex; align-items: center; gap: .5em; }
 .Tv-hinweise-links { margin-right: auto; color: rgb(255 255 255 / 0.6); font-size: .85em; }
@@ -61,7 +61,7 @@
     opacity: 0; transition: opacity .3s ease;
 }
 .Tv-start.ist-offen { opacity: 1; }
-.Tv-hg { position: absolute; inset: -40px; background: var(--tv-hintergrund, url('/Res/Bild/Hintergrund/dylan-taylor-833xr3nsO64-unsplash.jpg')) center / cover; filter: blur(28px) brightness(.42) saturate(1.2); }
+.Tv-hg { position: absolute; inset: -40px; background: var(--tv-hintergrund, url('/Res/Bild/Hintergrund/dylan-taylor-833xr3nsO64-unsplash.jpg')) center / cover; filter: blur(var(--tv-unschaerfe, 28px)) brightness(.42) saturate(1.2); transition: filter .3s ease; }
 .Tv-hg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 30% 20%, color-mix(in srgb, var(--tv-akzent) 18%, transparent), transparent 60%); }
 .Tv-kopf { position: absolute; left: 4.4vw; right: 4.4vw; top: calc(32px * var(--tv-faktor)); display: flex; align-items: center; gap: calc(16px * var(--tv-faktor)); }
 .Tv-pfp { width: calc(58px * var(--tv-faktor)); height: calc(58px * var(--tv-faktor)); border-radius: calc(16px * var(--tv-faktor)); background: #fff; object-fit: cover; }

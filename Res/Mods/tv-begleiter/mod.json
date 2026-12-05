@@ -1,0 +1,11 @@
+{
+    "id": "astrie.tv-begleiter",
+    "name": "TV-Begleiter",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Beispiel-Mod für den Big-Screen-Modus: begrüßt dich im TV-Modus, zeigt deinen Controller und zählt Tastendrücke als Widget auf der TV-Startseite. Mit Konami-Code.",
+    "sprache": "js",
+    "einstieg": "main.js",
+    "erlaubnisse": ["widget", "controller", "audio"],
+    "api": 2
+}

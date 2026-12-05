@@ -171,6 +171,9 @@ public static class Astrie
     /// <summary>{ astrieVersion, apiVersion, sprache, renderModus, erlaubnisse }</summary>
     public static Task<Wert> SystemInfo() => Rufen("system.info");
 
+    /// <summary>Big Screen: { aktiv, groesse, skala, ansicht, controller, art } – siehe MODDING-TV.md</summary>
+    public static Task<Wert> TvInfo() => Rufen("tv.info");
+
     // ------------------------------------------------------------------ Bereiche
 
     /// <summary>Eigener Speicher der Mod (JSON, max. 64 KB pro Wert, 1 MB pro Mod).</summary>

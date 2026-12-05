@@ -11,7 +11,7 @@ sondern eine Schicht über dem Browser. Sie macht drei Dinge:
 Alles ist normales JavaScript ohne Build-Schritt, Framework oder Bundler. Ausnahmen sind die
 mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 
-> Du willst nur eine Mod schreiben? Dann reicht **[MODDING.md](MODDING.md)**.
+> Du willst nur eine Mod schreiben? Dann reicht **[MODDING.md](MODDING.md)** (für den TV-Modus: **[MODDING-TV.md](MODDING-TV.md)**).
 > Diese Datei ist für alle, die am Framework selbst mitbauen wollen.
 
 ---
@@ -28,6 +28,7 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 | `Mod_worker.js` | Hier läuft genau **eine** Mod, in einem eigenen Web Worker. Sperrt Netzwerk und Speicher und enthält die Laufzeiten (JS, Lua, Java/TeaVM, C#/.NET). |
 | `Mod_fenster.js` | Die Fenster **Mod Loader** (an/aus, Reihenfolge, löschen) und **Modding Bibliothek** (Mods von GitHub/GitLab über das Topic `astrieos-mod`). |
 | `MODDING.md` | Anleitung und API für Mod-Autoren. |
+| `MODDING-TV.md` | Big Screen: wie der TV-Modus funktioniert und was Mods dort können (Ereignisse `tv`, `controller`, `controller.taste`, `astrie.tv.info()`, Widgets auf der TV-Startseite). |
 | `../../Res/Laufzeit/` | Lua (wasmoon) und .NET (gebaut mit `Werkzeuge/AstrieDotNet/bauen.sh`). |
 | `../../Res/Mods/` | Beispiel-Mods und -Vorlagen für jede Sprache plus `beispiel-modpack`. |
 
