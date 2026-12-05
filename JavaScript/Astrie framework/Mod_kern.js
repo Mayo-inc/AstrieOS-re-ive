@@ -20,7 +20,7 @@
 //   - Ein Modpack (.zip mit modpack.json) installiert mehrere Mods auf einmal, mit einer Bestätigung.
 // Beschreibung für Mod-Autoren: MODDING.md, Aufbau und Mitmachen: README.md (beide im selben Ordner).
 const AstrieMods = {
-    API_VERSION: 2, // 2: braucht/konflikte, Modpacks, astrie.mods.*
+    API_VERSION: 3, // 2: braucht/konflikte, Modpacks, astrie.mods.* · 3: astrie.avatar.* (Live2D), astrie.desktop.*
     DB_NAME: 'astrieos_mods',
     DB_VERSION: 1,
     WORKER_URL: '/JavaScript/Astrie%20framework/Mod_worker.js',
@@ -39,7 +39,10 @@ const AstrieMods = {
         dateien: { name: 'Deine Dateien lesen', schalter: 'Modding-folder' },
         untertitel: { name: 'Untertitel anzeigen', schalter: 'Modding-subtitle' },
         widget: { name: 'Widgets auf dem Desktop', schalter: 'Modding-widget' },
-        controller: { name: 'Controller-Tasten mitlesen', schalter: 'Modding-controller' }
+        controller: { name: 'Controller-Tasten mitlesen', schalter: 'Modding-controller' },
+        avatar: { name: 'Live2D-Avatar auf dem Bildschirm', schalter: 'Modding-avatar' },
+        kamera: { name: 'Webcam für Face-Tracking des Avatars (Bilder bleiben in AstrieOS)', schalter: 'Modding-kamera' },
+        desktop: { name: 'Verknüpfungen auf dem Desktop', schalter: 'Modding-desktop' }
     },
 
     // AstrieOS-Ereignis → Name für Mods (+ welche Felder weitergegeben werden).
@@ -81,7 +84,8 @@ const AstrieMods = {
         'benachrichtigen': [[5, 10000]],
         'audio.abspielen': [[16, 2000]],
         'hintergrund.setzen': [[3, 5000]],
-        'untertitel.zeigen': [[12, 5000]]
+        'untertitel.zeigen': [[12, 5000]],
+        'desktop.verknuepfung': [[20, 10000]]
     },
     START_PARALLEL: 2,          // so viele Mods starten gleichzeitig
     START_TIMEOUT_MS: 30000,    // danach gibt eine startende Mod ihren Platz in der Warteschlange frei
@@ -93,6 +97,10 @@ const AstrieMods = {
     widgets: new Map(),     // Mod-ID → Map(Schlüssel → geprüfte Widget-Daten), angezeigt vom lebendigen Desktop (Orbit)
     MAX_WIDGETS: 3,         // pro Mod
     MAX_WIDGETS_GESAMT: 12, // alle Mods zusammen
+    verknuepfungen: new Map(),  // Mod-ID → Map(id → { name, bild }), angezeigt von Mod_desktop.js
+    MAX_VERKNUEPFUNGEN: 4,      // pro Mod
+    MAX_VERKNUEPFUNGEN_GESAMT: 16,
+    AVATAR_URL: '/JavaScript/Astrie%20framework/Avatar.js',
     _db: null,
     _globalLimits: new Map(),  // Methode → Zeitstempel aller Mods
     _startend: new Map(),      // Mod-ID → Timer (zählt gegen START_PARALLEL)
@@ -540,6 +548,11 @@ const AstrieMods = {
         }[endung] || 'application/octet-stream';
     },
 
+    /** Teile eines Live2D-Modells (lädt nur der Avatar, nicht der Worker). */
+    _istLive2d(pfad) {
+        return /\.(model3|motion3|physics3|exp3|pose3|cdi3|userdata3)\.json$/i.test(pfad);
+    },
+
     _istText(pfad) {
         return /\.(js|lua|json|txt|md|csv|ini|cfg|java|cs|xml|toml|yaml|yml)$/i.test(pfad);
     },
@@ -754,6 +767,14 @@ const AstrieMods = {
     },
 
     /** Kern-Ereignis an alle Mods (außer `ausser`), die es abonniert haben. */
+    /** Ereignis an genau eine Mod (nur wenn sie es abonniert hat). */
+    _anEine(modId, name, daten) {
+        const eintrag = this.mods.get(modId);
+        if (!eintrag?.worker || !eintrag.abos.has(name)) return false;
+        eintrag.worker.postMessage({ typ: 'ereignis', name, daten });
+        return true;
+    },
+
     _anMods(name, daten, ausser = null) {
         this.mods.forEach(eintrag => {
             if (eintrag !== ausser && eintrag.worker && eintrag.abos.has(name)) {
@@ -794,7 +815,7 @@ const AstrieMods = {
         const dateien = {};
         let summe = 0;
         for (const [pfad, blob] of Object.entries(paket.dateien)) {
-            if (!this._istText(pfad)) continue;
+            if (!this._istText(pfad) || this._istLive2d(pfad)) continue;
             summe += blob.size;
             if (summe > this.GRENZEN.textBytes) throw new Error('Die Textdateien der Mod sind zusammen größer als 2 MB.');
             dateien[pfad] = await blob.text();
@@ -838,6 +859,8 @@ const AstrieMods = {
     _beenden(eintrag) {
         const lief = Boolean(eintrag.worker) && eintrag.zustand === 'laeuft';
         if (this.widgets.delete(eintrag.id)) this._widgetsGeaendert();
+        if (this.verknuepfungen.delete(eintrag.id)) this._verknuepfungenGeaendert();
+        if (window.AstrieAvatar?.besitzer?.id === eintrag.id) AstrieAvatar.entfernen(eintrag.id);
         eintrag.worker?.terminate();
         eintrag.worker = null;
         eintrag.beimStopp = null;
@@ -977,6 +1000,11 @@ const AstrieMods = {
         werte[key] = Boolean(an);
         window.Nutzerspeicher?.setSetting?.(this.EINSTELLUNG, werte);
         this._renderSchalter();
+        // Ausgeschaltet wirkt sofort, nicht erst beim nächsten Aufruf der Mod
+        const avatar = window.AstrieAvatar;
+        if (!werte.kamera) avatar?.trackingUmschalten(false, 'einstellungen');
+        if (!werte.avatar && avatar?.besitzer) avatar.entfernen();
+        if (key === 'desktop') this._verknuepfungenGeaendert();
     },
 
     darf(eintrag, erlaubnis) {
@@ -1204,6 +1232,142 @@ const AstrieMods = {
                 this._widgetsGeaendert();
             }
         },
+        // Desktop-Verknüpfungen: Symbol auf dem Desktop, Klick → Ereignis „desktop.verknuepfung“ ({ id }).
+        'desktop.verknuepfung': {
+            erlaubnis: 'desktop',
+            limit: [10, 10000],
+            run(eintrag, roh) {
+                if (!roh || typeof roh !== 'object') throw new Error('astrie.desktop.verknuepfung({ id, name, bild }) erwartet ein Objekt.');
+                const id = this._text(roh.id, 24) || 'haupt';
+                if (!/^[a-z0-9][a-z0-9._-]{0,23}$/i.test(id)) throw new Error('Verknüpfung: „id“ 1–24 Zeichen aus a–z, 0–9, . _ -');
+                const eigene = this.verknuepfungen.get(eintrag.id) || new Map();
+                if (!eigene.has(id) && eigene.size >= this.MAX_VERKNUEPFUNGEN) throw new Error(`Höchstens ${this.MAX_VERKNUEPFUNGEN} Verknüpfungen pro Mod.`);
+                const gesamt = [...this.verknuepfungen.values()].reduce((summe, m) => summe + m.size, 0);
+                if (!eigene.has(id) && gesamt >= this.MAX_VERKNUEPFUNGEN_GESAMT) throw new Error(`Auf dem Desktop ist kein Platz mehr (alle Mods zusammen höchstens ${this.MAX_VERKNUEPFUNGEN_GESAMT} Verknüpfungen).`);
+                const farbe = this._text(roh.farbe, 40);
+                eigene.set(id, {
+                    name: this._text(roh.name, 32) || eintrag.paket.manifest.name,
+                    beschreibung: this._text(roh.beschreibung, 120),
+                    bild: roh.bild ? this._dateiUrl(eintrag, this._text(roh.bild, 200), 'image/') : this.coverUrl(eintrag.id) || null,
+                    farbe: farbe && CSS.supports('color', farbe) && !/url\(|var\(/i.test(farbe) ? farbe : null,
+                    mod: eintrag.paket.manifest.name
+                });
+                this.verknuepfungen.set(eintrag.id, eigene);
+                this._verknuepfungenGeaendert();
+            }
+        },
+        'desktop.entfernen': {
+            run(eintrag, id) {
+                const eigene = this.verknuepfungen.get(eintrag.id);
+                if (!eigene) return;
+                if (id == null) this.verknuepfungen.delete(eintrag.id);
+                else {
+                    eigene.delete(this._text(id, 24));
+                    if (!eigene.size) this.verknuepfungen.delete(eintrag.id);
+                }
+                this._verknuepfungenGeaendert();
+            }
+        },
+        // Avatar (Live2D, JavaScript/Astrie framework/Avatar.js). Es gibt einen Avatar; er gehört der Mod, die ihn
+        // zuerst lädt, bis sie ihn entfernt oder stoppt.
+        'avatar.laden': {
+            erlaubnis: 'avatar',
+            limit: [4, 10000],
+            async run(eintrag, pfad) {
+                const avatar = await this._avatar(eintrag, true);
+                // Hat die Person in der Avatar-Leiste ein eigenes Modell gewählt, gewinnt das.
+                const eigenes = await avatar.eigenesModell();
+                const kern = this;
+                const besitzer = { id: eintrag.id, name: eintrag.paket.manifest.name, get kamera() { return kern.darf(eintrag, 'kamera'); } };
+                if (eigenes) return avatar.laden(besitzer, eigenes.dateien, eigenes.einstieg, 'eigenes');
+                if (pfad == null || pfad === '') return avatar.laden(besitzer, [], null, 'keins');
+                const einstieg = this._text(pfad, 200).replace(/^\.?\//, '');
+                if (!/\.model3\.json$/i.test(einstieg)) throw new Error('astrie.avatar.laden erwartet den Pfad einer .model3.json (Live2D Cubism 3/4).');
+                if (!eintrag.paket.dateien[einstieg]) throw new Error(`Datei „${einstieg}“ ist nicht im Mod-Paket.`);
+                const dateien = Object.entries(eintrag.paket.dateien).map(([p, blob]) => ({ pfad: p, blob: blob.type ? blob : new Blob([blob], { type: this._mime(p) }) }));
+                return avatar.laden(besitzer, dateien, einstieg, 'mod');
+            }
+        },
+        'avatar.entfernen': {
+            async run(eintrag) {
+                const avatar = await this._avatar(eintrag, false);
+                avatar?.entfernen(eintrag.id);
+            }
+        },
+        'avatar.zeigen': {
+            erlaubnis: 'avatar',
+            limit: [10, 5000],
+            async run(eintrag, an) {
+                return (await this._avatar(eintrag)).zeigen(an !== false);
+            }
+        },
+        'avatar.info': {
+            erlaubnis: 'avatar',
+            async run(eintrag) {
+                const avatar = await this._avatar(eintrag, false);
+                return avatar?.besitzer?.id === eintrag.id ? avatar.info() : { geladen: false, quelle: 'keins', sichtbar: false, tracking: false, bewegungen: {}, ausdruecke: [], bereiche: [], parameter: [] };
+            }
+        },
+        'avatar.position': {
+            erlaubnis: 'avatar',
+            limit: [20, 10000],
+            async run(eintrag, wo) {
+                if (!wo || typeof wo !== 'object') throw new Error('astrie.avatar.position({ x, y, groesse }) erwartet ein Objekt.');
+                const zahl = wert => (wert == null || wert === '' ? NaN : Number(wert)); // fehlt = bleibt wie es ist
+                (await this._avatar(eintrag)).position({ x: zahl(wo.x), y: zahl(wo.y), groesse: zahl(wo.groesse) });
+            }
+        },
+        'avatar.bewegung': {
+            erlaubnis: 'avatar',
+            limit: [10, 5000],
+            async run(eintrag, gruppe, index) {
+                return Boolean(await (await this._avatar(eintrag)).bewegung(this._text(gruppe, 60), index == null ? null : Number(index)));
+            }
+        },
+        'avatar.ausdruck': {
+            erlaubnis: 'avatar',
+            limit: [10, 5000],
+            async run(eintrag, name) {
+                return Boolean(await (await this._avatar(eintrag)).ausdruck(name == null ? null : this._text(name, 60)));
+            }
+        },
+        'avatar.parameter': {
+            erlaubnis: 'avatar',
+            limit: [60, 1000],
+            async run(eintrag, werte, ms) {
+                if (!werte || typeof werte !== 'object' || Array.isArray(werte)) throw new Error('astrie.avatar.parameter({ ParamAngleX: 10, … }, ms) erwartet ein Objekt.');
+                const sauber = {};
+                Object.entries(werte).slice(0, 32).forEach(([id, wert]) => {
+                    if (!/^[A-Za-z0-9_]{1,64}$/.test(id)) throw new Error(`„${id}“ ist keine gültige Parameter-ID.`);
+                    sauber[id] = wert == null ? null : this._zahl(wert, -1000, 1000, 0);
+                });
+                (await this._avatar(eintrag)).parameter(sauber, this._zahl(ms, 0, 60000, 0));
+            }
+        },
+        'avatar.sprechen': {
+            erlaubnis: 'avatar',
+            limit: [10, 5000],
+            async run(eintrag, ms) {
+                (await this._avatar(eintrag)).sprechen(this._zahl(ms, 0, 15000, 1500));
+            }
+        },
+        'avatar.schauen': {
+            erlaubnis: 'avatar',
+            limit: [30, 1000],
+            async run(eintrag, x, y, ms) {
+                const avatar = await this._avatar(eintrag);
+                if (x == null) avatar.schauen(null);
+                else avatar.schauen(this._zahl(x, -1, 1, 0), this._zahl(y, -1, 1, 0), this._zahl(ms, 100, 30000, 2000));
+            }
+        },
+        'avatar.tracking': {
+            erlaubnis: 'avatar',
+            limit: [4, 10000],
+            async run(eintrag, an) {
+                if (an !== false) this._pruefeErlaubnis(eintrag, 'kamera');
+                return (await this._avatar(eintrag)).trackingUmschalten(an !== false, 'mod');
+            }
+        },
         // Mods untereinander: wer ist da, und Nachrichten auf einem Kanal (Ereignis „nachricht“ beim Empfänger).
         'mods.liste': {
             run() {
@@ -1259,6 +1423,57 @@ const AstrieMods = {
                 };
             }
         }
+    },
+
+    /**
+     * Avatar.js bei Bedarf laden. `uebernehmen` = die Mod darf den freien Avatar bekommen (avatar.laden);
+     * sonst muss er ihr schon gehören. `false` als zweites Argument: nicht laden, nur nachsehen.
+     */
+    async _avatar(eintrag, uebernehmen) {
+        if (uebernehmen === false && !window.AstrieAvatar) return null;
+        if (!window.AstrieAvatar) {
+            if (!this._avatarSkript) {
+                this._avatarSkript = new Promise((ok, fehler) => {
+                    const s = document.createElement('script');
+                    s.src = this.AVATAR_URL;
+                    s.onload = ok;
+                    s.onerror = () => { this._avatarSkript = null; fehler(new Error('Der Avatar ist gerade nicht verfügbar.')); };
+                    document.head.append(s);
+                });
+            }
+            await this._avatarSkript;
+        }
+        const avatar = window.AstrieAvatar;
+        const besitzer = avatar.besitzer;
+        if (besitzer && besitzer.id !== eintrag.id) {
+            if (uebernehmen === false) return null;
+            throw new Error(`Der Avatar gehört gerade der Mod „${besitzer.name}“.`);
+        }
+        if (!besitzer && !uebernehmen) {
+            if (uebernehmen === false) return null;
+            throw new Error('Es ist kein Avatar geladen – zuerst astrie.avatar.laden(…).');
+        }
+        return avatar;
+    },
+
+    /** Alle Desktop-Verknüpfungen: [{ modId, id, name, bild, … }] */
+    alleVerknuepfungen() {
+        const liste = [];
+        this.verknuepfungen.forEach((eigene, modId) => {
+            const eintrag = this.mods.get(modId);
+            if (!eintrag || !this.darf(eintrag, 'desktop')) return; // Schalter „Desktop erlaubnis“ aus
+            eigene.forEach((daten, id) => liste.push({ modId, id, ...daten }));
+        });
+        return liste;
+    },
+
+    _verknuepfungenGeaendert() {
+        window.dispatchEvent(new CustomEvent('astrie-mod-verknuepfungen'));
+    },
+
+    /** Klick auf eine Verknüpfung → Ereignis „desktop.verknuepfung“ an genau diese Mod. */
+    verknuepfungOeffnen(modId, id) {
+        return this._anEine(modId, 'desktop.verknuepfung', { id: String(id) });
     },
 
     /** 🔐 Privat im Dateimanager (auch über einen privaten Ordner) – sehen Mods nie. */

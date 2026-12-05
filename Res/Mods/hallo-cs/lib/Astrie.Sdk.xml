@@ -6,7 +6,7 @@
     <members>
         <member name="T:AstrieOS.Astrie">
             <summary>
-            Zugang zu AstrieOS für C#-Mods (API 1). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
+            Zugang zu AstrieOS für C#-Mods (API 3). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
             Fehlt eine Erlaubnis oder ist ein Limit erreicht, wirft der Aufruf eine <see cref="T:AstrieOS.AstrieFehler"/>.
             </summary>
             <example>
@@ -53,6 +53,9 @@
         <member name="M:AstrieOS.Astrie.SystemInfo">
             <summary>{ astrieVersion, apiVersion, sprache, renderModus, erlaubnisse }</summary>
         </member>
+        <member name="M:AstrieOS.Astrie.TvInfo">
+            <summary>Big Screen: { aktiv, groesse, skala, ansicht, controller, art } – siehe MODDING-TV.md</summary>
+        </member>
         <member name="T:AstrieOS.Astrie.Speicher">
             <summary>Eigener Speicher der Mod (JSON, max. 64 KB pro Wert, 1 MB pro Mod).</summary>
         </member>
@@ -96,6 +99,64 @@
         </member>
         <member name="M:AstrieOS.Astrie.Widget.Entfernen(System.String)">
             <summary>Ohne Schlüssel: alle Widgets dieser Mod entfernen.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Avatar">
+            <summary>
+            Erlaubnis „avatar“: ein Live2D-Modell (Cubism 3/4), das über dem Desktop schwebt – wie VTube Studio.
+            Es gibt einen Avatar; er gehört der Mod, die ihn zuerst lädt. Die Person kann ihn ziehen, mit dem Mausrad
+            vergrößern, ausblenden und ein eigenes Modell (.zip) wählen – das eigene Modell gewinnt dann immer.
+            Ereignisse: "avatar.klick" (daten["bereich"]), "avatar.tracking" (daten["aktiv"]),
+            "avatar.sichtbar" (daten["sichtbar"]), "avatar.modell" (daten["quelle"]: "eigenes" | "mod").
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Laden(System.String)">
+            <summary>
+            Modell laden: Pfad einer .model3.json im eigenen Paket (z. B. "modell/hiyori.model3.json"),
+            oder null = das Modell, das die Person selbst gewählt hat (sonst ein Hinweis „Modell wählen“).
+            Ergebnis: { geladen, quelle, name, bewegungen: { Gruppe: Anzahl }, ausdruecke, bereiche, parameter }.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Zeigen(System.Boolean)">
+            <summary>Ein- oder ausblenden, ohne das Modell neu zu laden.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Position(System.Nullable{System.Double},System.Nullable{System.Double},System.Nullable{System.Double})">
+            <summary>x/y = linke obere Ecke als Anteil des Bildschirms (0–1), groesse = Höhe als Anteil (0,15–1,2).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Bewegung(System.String,System.Nullable{System.Int32})">
+            <summary>Bewegung aus einer Gruppe der .model3.json (z. B. "TapBody"); ohne Index eine zufällige.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Ausdruck(System.String)">
+            <summary>Ausdruck (Name aus der .model3.json); null setzt zurück.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Parameter(System.Collections.Generic.IReadOnlyDictionary{System.String,System.Nullable{System.Double}},System.Int32)">
+            <summary>
+            Live2D-Parameter festhalten, z. B. <c>new Dictionary&lt;string, double?&gt; { ["ParamCheek"] = 1 }</c>.
+            ms = 0: bis zum Zurücksetzen (Wert null). Höchstens 60 Aufrufe pro Sekunde.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Sprechen(System.Int32)">
+            <summary>Mund bewegen, als würde der Avatar sprechen (passt zu Untertitel.Zeigen).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Schauen(System.Double,System.Double,System.Int32)">
+            <summary>Für ms Millisekunden in eine Richtung schauen (x/y von -1 bis 1, y = 1 ist oben). Sonst folgt er der Maus.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Tracking(System.Boolean)">
+            <summary>
+            Face-Tracking über die Webcam an/aus (braucht zusätzlich die Erlaubnis „kamera“). Die Mod bekommt keine
+            Kamerabilder; AstrieOS gibt nur Kopfwinkel, Augen und Mund an das Modell.
+            </summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Desktop">
+            <summary>
+            Erlaubnis „desktop“: Verknüpfungen (Symbole) auf dem Desktop, höchstens 4 pro Mod, nur solange die Mod läuft.
+            Klick → <c>Astrie.On("desktop.verknuepfung", daten => …)</c> mit daten["id"].
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Desktop.Verknuepfung(System.String,System.String,System.String,System.String,System.String)">
+            <summary>Gleiche id = aktualisieren. bild = Bild aus dem Paket (ohne: Cover der Mod oder Anfangsbuchstabe).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Desktop.Entfernen(System.String)">
+            <summary>Ohne id: alle Verknüpfungen dieser Mod entfernen.</summary>
         </member>
         <member name="T:AstrieOS.Astrie.Mods">
             <summary>

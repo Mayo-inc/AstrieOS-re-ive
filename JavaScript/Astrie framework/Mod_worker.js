@@ -169,6 +169,26 @@
             zeigen: (inhalt, schluessel) => aufruf('widget.zeigen', inhalt, schluessel),
             entfernen: schluessel => aufruf('widget.entfernen', schluessel)
         }),
+        // Erlaubnis „avatar“ (+ „kamera“ fürs Face-Tracking): Live2D-Modell über dem Desktop.
+        // Ereignisse: avatar.klick ({ bereich }), avatar.tracking ({ aktiv }), avatar.sichtbar ({ sichtbar }), avatar.modell
+        avatar: Object.freeze({
+            laden: pfad => aufruf('avatar.laden', pfad),
+            entfernen: () => aufruf('avatar.entfernen'),
+            zeigen: an => aufruf('avatar.zeigen', an),
+            info: () => aufruf('avatar.info'),
+            position: wo => aufruf('avatar.position', wo),
+            bewegung: (gruppe, index) => aufruf('avatar.bewegung', gruppe, index),
+            ausdruck: name => aufruf('avatar.ausdruck', name),
+            parameter: (werte, ms) => aufruf('avatar.parameter', werte, ms),
+            sprechen: ms => aufruf('avatar.sprechen', ms),
+            schauen: (x, y, ms) => aufruf('avatar.schauen', x, y, ms),
+            tracking: an => aufruf('avatar.tracking', an)
+        }),
+        // Erlaubnis „desktop“: Symbole auf dem Desktop. Klick → astrie.on('desktop.verknuepfung', ({ id }) => …)
+        desktop: Object.freeze({
+            verknuepfung: inhalt => aufruf('desktop.verknuepfung', inhalt),
+            entfernen: id => aufruf('desktop.entfernen', id)
+        }),
         // Andere Mods: astrie.on('nachricht', ({ von, kanal, daten }) => …), astrie.on('mod.gestartet' | 'mod.gestoppt', …)
         mods: Object.freeze({
             liste: () => aufruf('mods.liste'),
@@ -477,6 +497,23 @@ astrie = {
   widget = {
     zeigen = function(inhalt, schluessel) return ruf('widget.zeigen', inhalt, schluessel) end,
     entfernen = function(schluessel) return ruf('widget.entfernen', schluessel) end,
+  },
+  avatar = {
+    laden = function(pfad) return ruf('avatar.laden', pfad) end,
+    entfernen = function() return ruf('avatar.entfernen') end,
+    zeigen = function(an) return ruf('avatar.zeigen', an) end,
+    info = function() return ruf('avatar.info') end,
+    position = function(wo) return ruf('avatar.position', wo) end,
+    bewegung = function(gruppe, index) return ruf('avatar.bewegung', gruppe, index) end,
+    ausdruck = function(name) return ruf('avatar.ausdruck', name) end,
+    parameter = function(werte, ms) return ruf('avatar.parameter', werte, ms) end,
+    sprechen = function(ms) return ruf('avatar.sprechen', ms) end,
+    schauen = function(x, y, ms) return ruf('avatar.schauen', x, y, ms) end,
+    tracking = function(an) return ruf('avatar.tracking', an) end,
+  },
+  desktop = {
+    verknuepfung = function(inhalt) return ruf('desktop.verknuepfung', inhalt) end,
+    entfernen = function(id) return ruf('desktop.entfernen', id) end,
   },
   mods = {
     liste = function() return ruf('mods.liste') end,

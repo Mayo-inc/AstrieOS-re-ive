@@ -2957,3 +2957,171 @@ button.Placeholder-d-btn {
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+
+/* ------------------------------------------------------------------ Mods: Desktop-Verknüpfungen (Mod_desktop.js) */
+/* Hinter den Fenstern (ab z-index 500000), über dem Hintergrund und dem lebendigen Desktop von Orbit (15). */
+.Astrie-dt-symbole {
+    position: fixed;
+    top: 116px;
+    left: 14px;
+    z-index: 16;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 6px;
+    max-height: calc(100vh - 180px);
+    font-family: Google-sans, system-ui, sans-serif;
+}
+body.is-orbit .Astrie-dt-symbole {
+    top: 48px;
+    left: 50%;
+    flex-direction: row;
+    justify-content: center;
+    max-width: min(40vw, 520px);
+    max-height: none;
+    transform: translateX(-50%);
+}
+.Astrie-dt-symbol {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    width: 84px;
+    padding: 8px 4px 6px;
+    border: 1px solid transparent;
+    border-radius: 14px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+.Astrie-dt-symbol:hover { background: rgb(255 255 255 / 0.1); border-color: rgb(255 255 255 / 0.14); }
+.Astrie-dt-symbol:focus-visible { outline: 2px solid var(--astrie-akzent, #cfa8f5); outline-offset: 2px; }
+.Astrie-dt-bild {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    overflow: hidden;
+    border-radius: 14px;
+    background: var(--dt-farbe, rgb(28 20 40 / 0.72));
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.12);
+    font-size: 24px;
+    font-weight: 700;
+    backdrop-filter: blur(10px);
+}
+.Astrie-dt-bild img { width: 100%; height: 100%; object-fit: cover; }
+.Astrie-dt-name {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 12.5px;
+    line-height: 1.25;
+    text-align: center;
+    text-shadow: 0 1px 4px rgb(0 0 0 / 0.85);
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+
+/* ------------------------------------------------------------------ Mods: Avatar (Live2D, Avatar.js) */
+/* Über den Fenstern, unter der Orbit-Leiste (9000000). Für die Maus durchsichtig, außer über dem Modell. */
+.Astrie-avatar {
+    position: fixed;
+    z-index: 8900000;
+    display: none;
+    pointer-events: none;
+    font-family: Google-sans, system-ui, sans-serif;
+    color: #fff;
+}
+.Astrie-avatar.sichtbar { display: block; animation: Astrie-avatar-rein .35s ease-out; }
+@keyframes Astrie-avatar-rein { from { opacity: 0; transform: translateY(16px); } }
+.Astrie-avatar-canvas { display: block; width: 100%; height: 100%; }
+.Astrie-avatar.greifbar .Astrie-avatar-canvas,
+.Astrie-avatar.zieht .Astrie-avatar-canvas { pointer-events: auto; cursor: grab; }
+.Astrie-avatar.zieht .Astrie-avatar-canvas { cursor: grabbing; }
+.Astrie-avatar.ohne-modell .Astrie-avatar-canvas { display: none; }
+
+.Astrie-avatar-leiste {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 12px;
+    background: rgb(18 13 26 / 0.72);
+    box-shadow: 0 10px 30px rgb(0 0 0 / 0.4);
+    backdrop-filter: blur(14px);
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity .18s, transform .18s;
+}
+.Astrie-avatar.leiste-an .Astrie-avatar-leiste,
+.Astrie-avatar.ohne-modell .Astrie-avatar-leiste,
+.Astrie-avatar-leiste:focus-within { opacity: 1; transform: none; pointer-events: auto; }
+.Astrie-avatar-knopf {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+}
+.Astrie-avatar-knopf[hidden] { display: none; }
+.Astrie-avatar-knopf svg { width: 18px; height: 18px; fill: #fff; }
+.Astrie-avatar-knopf:hover { background: rgb(255 255 255 / 0.12); }
+.Astrie-avatar-knopf:focus-visible { outline: 2px solid var(--astrie-akzent, #cfa8f5); }
+.Astrie-avatar-knopf.kamera.an { background: rgb(232 72 85 / 0.85); }
+.Astrie-avatar-kamera-an {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 8px 0 6px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.Astrie-avatar-kamera-an[hidden] { display: none; }
+.Astrie-avatar-kamera-an::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
+/* Kamera läuft: immer sichtbar machen, auch ohne Maus über dem Avatar */
+.Astrie-avatar.tracking .Astrie-avatar-leiste { opacity: 1; transform: none; pointer-events: auto; }
+.Astrie-avatar.tracking:not(.leiste-an) .Astrie-avatar-knopf:not(.kamera) { display: none; }
+
+.Astrie-avatar-leer {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-content: center;
+    justify-items: center;
+    gap: 6px;
+    padding: 44px 16px 16px;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 18px;
+    background: rgb(18 13 26 / 0.78);
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.45);
+    text-align: center;
+    backdrop-filter: blur(14px);
+    pointer-events: auto;
+}
+.Astrie-avatar.ohne-modell .Astrie-avatar-leer { display: grid; }
+.Astrie-avatar-leer span { font-size: 12.5px; opacity: .75; }
+.Astrie-avatar-leer button {
+    margin-top: 6px;
+    padding: 7px 14px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--astrie-akzent, #cfa8f5);
+    color: #1b1226;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+    .Astrie-avatar.sichtbar { animation: none; }
+}

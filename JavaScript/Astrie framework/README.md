@@ -26,6 +26,8 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 | `Messung.js` | Ladezeit (Navigation- und Paint-Timing, Marke `astrie-bereit`), Ziele (FPS, Ruckler, JS-Zeit pro Frame) und Render-Vergleich „Normale“ gegen „Astrie framework“. Die Ziele richten sich nach der gemessenen Bildrate (`bildschirmMessen()`, gedeckelt durch das FPS-Limit): ≥ 95 % davon, Ruckler = Frame länger als 1,5 Bilder, JS ≤ halbes Bild-Budget (höchstens 4 ms). Zu sehen im **Debug-Menü → Leistung**. |
 | `Mod_kern.js` | Der Mod-Host im Hauptfenster: installieren (auch Modpacks), Warteschlange beim Start, Abhängigkeiten, Erlaubnisse, Grenzen, Watchdog und die ganze `astrie.*`-API. |
 | `Mod_worker.js` | Hier läuft genau **eine** Mod, in einem eigenen Web Worker. Sperrt Netzwerk und Speicher und enthält die Laufzeiten (JS, Lua, Java/TeaVM, C#/.NET). |
+| `Avatar.js` | **Avatar** für Mods (`astrie.avatar.*`): ein Live2D-Modell über dem Desktop wie bei VTube Studio – ziehen, Mausrad, eigenes Modell als ZIP, Face-Tracking per Webcam. pixi.js + pixi-live2d-display + Cubism Core (`Res/Lib/live2d/`) und MediaPipe (`Res/Lib/mediapipe/`) laden erst bei Bedarf, gebaut mit `Werkzeuge/Live2D/bauen.sh`. |
+| `Mod_desktop.js` | **Desktop-Verknüpfungen** von Mods (`astrie.desktop.*`): Symbole auf dem Desktop (Re-ive! links, Orbit oben mittig), Klick → Ereignis an die Mod. |
 | `Mod_fenster.js` | Die Fenster **Mod Loader** (an/aus, Reihenfolge, löschen) und **Modding Bibliothek** (Mods von GitHub/GitLab über das Topic `astrieos-mod`). |
 | `MODDING.md` | Anleitung und API für Mod-Autoren. |
 | `MODDING-TV.md` | Big Screen: wie der TV-Modus funktioniert und was Mods dort können (Ereignisse `tv`, `controller`, `controller.taste`, `astrie.tv.info()`, Widgets auf der TV-Startseite). |

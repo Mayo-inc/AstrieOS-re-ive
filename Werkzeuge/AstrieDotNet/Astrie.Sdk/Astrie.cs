@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace AstrieOS;
 
 /// <summary>
-/// Zugang zu AstrieOS für C#-Mods (API 1). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
+/// Zugang zu AstrieOS für C#-Mods (API 3). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
 /// Fehlt eine Erlaubnis oder ist ein Limit erreicht, wirft der Aufruf eine <see cref="AstrieFehler"/>.
 /// </summary>
 /// <example>
@@ -20,7 +20,7 @@ namespace AstrieOS;
 public static class Astrie
 {
     /// <summary>Version der AstrieOS-Mod-API, gegen die dieses SDK gebaut ist.</summary>
-    public const int ApiVersion = 1;
+    public const int ApiVersion = 3;
 
     internal static readonly JsonSerializerOptions JsonOptionen = new(JsonSerializerDefaults.Web);
 
@@ -241,6 +241,73 @@ public static class Astrie
 
         /// <summary>Ohne Schlüssel: alle Widgets dieser Mod entfernen.</summary>
         public static Task Entfernen(string? schluessel = null) => Rufen("widget.entfernen", schluessel);
+    }
+
+    /// <summary>
+    /// Erlaubnis „avatar“: ein Live2D-Modell (Cubism 3/4), das über dem Desktop schwebt – wie VTube Studio.
+    /// Es gibt einen Avatar; er gehört der Mod, die ihn zuerst lädt. Die Person kann ihn ziehen, mit dem Mausrad
+    /// vergrößern, ausblenden und ein eigenes Modell (.zip) wählen – das eigene Modell gewinnt dann immer.
+    /// Ereignisse: "avatar.klick" (daten["bereich"]), "avatar.tracking" (daten["aktiv"]),
+    /// "avatar.sichtbar" (daten["sichtbar"]), "avatar.modell" (daten["quelle"]: "eigenes" | "mod").
+    /// </summary>
+    public static class Avatar
+    {
+        /// <summary>
+        /// Modell laden: Pfad einer .model3.json im eigenen Paket (z. B. "modell/hiyori.model3.json"),
+        /// oder null = das Modell, das die Person selbst gewählt hat (sonst ein Hinweis „Modell wählen“).
+        /// Ergebnis: { geladen, quelle, name, bewegungen: { Gruppe: Anzahl }, ausdruecke, bereiche, parameter }.
+        /// </summary>
+        public static Task<Wert> Laden(string? pfad = null) => Rufen("avatar.laden", pfad);
+
+        public static Task Entfernen() => Rufen("avatar.entfernen");
+
+        /// <summary>Ein- oder ausblenden, ohne das Modell neu zu laden.</summary>
+        public static async Task<bool> Zeigen(bool an = true) => (await Rufen("avatar.zeigen", an)).Wahr();
+
+        public static Task<Wert> Info() => Rufen("avatar.info");
+
+        /// <summary>x/y = linke obere Ecke als Anteil des Bildschirms (0–1), groesse = Höhe als Anteil (0,15–1,2).</summary>
+        public static Task Position(double? x = null, double? y = null, double? groesse = null) =>
+            Rufen("avatar.position", new { x, y, groesse });
+
+        /// <summary>Bewegung aus einer Gruppe der .model3.json (z. B. "TapBody"); ohne Index eine zufällige.</summary>
+        public static async Task<bool> Bewegung(string gruppe, int? index = null) =>
+            (await Rufen("avatar.bewegung", gruppe, index)).Wahr();
+
+        /// <summary>Ausdruck (Name aus der .model3.json); null setzt zurück.</summary>
+        public static async Task<bool> Ausdruck(string? name) => (await Rufen("avatar.ausdruck", name)).Wahr();
+
+        /// <summary>
+        /// Live2D-Parameter festhalten, z. B. <c>new Dictionary&lt;string, double?&gt; { ["ParamCheek"] = 1 }</c>.
+        /// ms = 0: bis zum Zurücksetzen (Wert null). Höchstens 60 Aufrufe pro Sekunde.
+        /// </summary>
+        public static Task Parameter(IReadOnlyDictionary<string, double?> werte, int ms = 0) => Rufen("avatar.parameter", werte, ms);
+
+        /// <summary>Mund bewegen, als würde der Avatar sprechen (passt zu Untertitel.Zeigen).</summary>
+        public static Task Sprechen(int ms) => Rufen("avatar.sprechen", ms);
+
+        /// <summary>Für ms Millisekunden in eine Richtung schauen (x/y von -1 bis 1, y = 1 ist oben). Sonst folgt er der Maus.</summary>
+        public static Task Schauen(double x, double y, int ms = 2000) => Rufen("avatar.schauen", x, y, ms);
+
+        /// <summary>
+        /// Face-Tracking über die Webcam an/aus (braucht zusätzlich die Erlaubnis „kamera“). Die Mod bekommt keine
+        /// Kamerabilder; AstrieOS gibt nur Kopfwinkel, Augen und Mund an das Modell.
+        /// </summary>
+        public static async Task<bool> Tracking(bool an) => (await Rufen("avatar.tracking", an)).Wahr();
+    }
+
+    /// <summary>
+    /// Erlaubnis „desktop“: Verknüpfungen (Symbole) auf dem Desktop, höchstens 4 pro Mod, nur solange die Mod läuft.
+    /// Klick → <c>Astrie.On("desktop.verknuepfung", daten => …)</c> mit daten["id"].
+    /// </summary>
+    public static class Desktop
+    {
+        /// <summary>Gleiche id = aktualisieren. bild = Bild aus dem Paket (ohne: Cover der Mod oder Anfangsbuchstabe).</summary>
+        public static Task Verknuepfung(string id, string name, string? bild = null, string? beschreibung = null, string? farbe = null) =>
+            Rufen("desktop.verknuepfung", new { id, name, bild, beschreibung, farbe });
+
+        /// <summary>Ohne id: alle Verknüpfungen dieser Mod entfernen.</summary>
+        public static Task Entfernen(string? id = null) => Rufen("desktop.entfernen", id);
     }
 
     /// <summary>

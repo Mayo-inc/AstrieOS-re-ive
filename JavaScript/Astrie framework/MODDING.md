@@ -29,7 +29,7 @@ Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](R
     "erlaubnisse": ["audio"],
     "braucht": { "andere.mod": "1.2.0" },
     "konflikte": ["streit.mod"],
-    "api": 2
+    "api": 3
 }
 ```
 
@@ -40,7 +40,7 @@ Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](R
 | `sprache` | ja | `lua` (Lua 5.4), `java` (über TeaVM), `cs` (C#, .NET 10), `js` (JavaScript) – siehe unten |
 | `einstieg` | ja | Datei, mit der die Mod startet |
 | `erlaubnisse` | nein | Siehe unten. Ohne Erlaubnis gibt es nur Log, Toast, Benachrichtigung und Speicher. |
-| `api` | nein | API-Version, die die Mod braucht (aktuell 2; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2) |
+| `api` | nein | API-Version, die die Mod braucht (aktuell 3; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2, `astrie.avatar` und `astrie.desktop` ab 3) |
 | `braucht` | nein | Andere Mods, ohne die diese nicht läuft: `{ "id": "Mindestversion" }` (`""` = egal) oder `["id", …]`. Höchstens 16. |
 | `konflikte` | nein | Mods, mit denen diese nicht zusammen laufen kann: `["id", …]`. Höchstens 16. |
 | `cover` | nein | Bild im Paket, z. B. `cover.png` (16:9, etwa 1280×720). Erscheint in der Modding Bibliothek und im Mod Loader. |
@@ -171,6 +171,9 @@ ausgeschaltet werden.
 | `untertitel` | Untertitel erlaubnis | `astrie.untertitel.zeigen` |
 | `widget` | Widget erlaubnis | `astrie.widget.*` – Karten auf dem lebendigen Desktop (Orbit) und der TV-Startseite |
 | `controller` | Controller erlaubnis | Ereignis `controller.taste` – jeder Tastendruck am Controller ([MODDING-TV.md](MODDING-TV.md)) |
+| `avatar` | Avatar erlaubnis | `astrie.avatar.*` – ein Live2D-Modell über dem Desktop (siehe „Avatar“) |
+| `kamera` | Kamera erlaubnis | `astrie.avatar.tracking(true)` – Face-Tracking über die Webcam. Die Mod bekommt **nie** Kamerabilder. |
+| `desktop` | Desktop erlaubnis | `astrie.desktop.*` – Verknüpfungen (Symbole) auf dem Desktop |
 
 ## API (`astrie`)
 
@@ -217,6 +220,9 @@ astrie.on('mod.gestartet', ({ id, name }) => {});            // eine andere Mod 
 await astrie.widget.zeigen({ titel: 'Zähler', zahl: 42 });   // Karte auf dem Desktop, max. 3 pro Mod (widget)
 await astrie.widget.entfernen();                             // alle Widgets dieser Mod (oder einen Schlüssel)
 astrie.on('widget.knopf', ({ widget, knopf }) => {});        // Klick auf einen Knopf im eigenen Widget
+await astrie.avatar.laden('modell/figur.model3.json');       // Live2D-Avatar – siehe „Avatar“ (avatar)
+await astrie.desktop.verknuepfung({ id: 'start', name: 'Meine Mod', bild: 'icon.png' }); // Symbol auf dem Desktop (desktop)
+astrie.on('desktop.verknuepfung', ({ id }) => {});           // Klick auf ein eigenes Symbol
 ```
 
 ## Widgets
@@ -242,6 +248,73 @@ await astrie.widget.zeigen({
 Gibt `{ orbit: true }` zurück, wenn Orbit gerade aktiv ist. Im klassischen Desktop bleibt das Widget gespeichert
 und erscheint, sobald Orbit läuft. Beispiel: `Res/Mods/besucher-zaehler` (auch als .zip).
 Java: `Astrie.Widget.zeigen(Map.of("titel", "…", "zahl", 42))`, C#: `Widget.Zeigen(new { titel = "…", zahl = 42 })`.
+
+## Avatar (Live2D, wie VTube Studio)
+
+Mit der Erlaubnis `avatar` zeigt eine Mod ein **Live2D-Modell** (Cubism 3/4, `.model3.json`) über dem Desktop.
+Es gibt **einen** Avatar; er gehört der Mod, die ihn zuerst lädt, bis sie ihn entfernt oder stoppt.
+AstrieOS zeichnet ihn selbst (pixi.js + pixi-live2d-display + Live2D Cubism Core, lädt erst beim ersten Avatar).
+
+Was die Person ohne Mod-Code kann: das Modell **ziehen**, mit dem **Mausrad** vergrößern, über die kleine Leiste
+ein **eigenes Modell** wählen (ZIP mit `.model3.json` – gewinnt danach immer gegen das der Mod), **ausblenden** und
+mit der Erlaubnis `kamera` das **Face-Tracking** einschalten. Ohne Tracking folgt der Blick der Maus.
+Position und Größe merkt sich AstrieOS. Durchsichtige Stellen lassen Klicks zu den Fenstern dahinter durch.
+
+```js
+const info = await astrie.avatar.laden('modell/figur.model3.json'); // Pfad im Paket; null = Modell der Person
+// info: { geladen, quelle: 'mod' | 'eigenes' | 'keins', name, bewegungen: { Idle: 9, TapBody: 1 },
+//         ausdruecke: ['f01', …], bereiche: ['Body', …], parameter: ['ParamAngleX', …], sichtbar, tracking }
+await astrie.avatar.bewegung('TapBody');           // Bewegung aus einer Gruppe (Index optional, sonst zufällig)
+await astrie.avatar.ausdruck('f01');               // Ausdruck; null = zurücksetzen
+await astrie.avatar.parameter({ ParamCheek: 1 }, 2000); // Parameter festhalten (ms; 0 = bis null), max. 60/s
+await astrie.avatar.sprechen(1500);                // Mund bewegt sich wie beim Sprechen (passt zu Untertiteln)
+await astrie.avatar.schauen(-0.7, 0.1, 1800);      // kurz in eine Richtung schauen (x/y −1…1)
+await astrie.avatar.position({ x: 0.7, y: 0.4, groesse: 0.5 }); // linke obere Ecke + Höhe als Anteil des Bildschirms
+await astrie.avatar.zeigen(false);                 // aus-/einblenden ohne neu zu laden
+await astrie.avatar.tracking(true);                // Webcam-Tracking an (Erlaubnis „kamera“)
+await astrie.avatar.info();
+await astrie.avatar.entfernen();
+
+astrie.on('avatar.klick', ({ bereich }) => {});    // Klick aufs Modell; bereich = HitArea-Name oder 'koerper'
+astrie.on('avatar.tracking', ({ aktiv }) => {});   // Kamera an/aus (auch über die Leiste)
+astrie.on('avatar.sichtbar', ({ sichtbar }) => {}); // über die Leiste ausgeblendet
+astrie.on('avatar.modell', ({ quelle, name }) => {}); // Person hat ein Modell gewählt ('eigenes') oder entfernt ('mod')
+```
+
+- **Face-Tracking** (MediaPipe Face Landmarker, ~19 MB, lädt erst beim Einschalten): Kopfwinkel, Augen, Blick,
+  Brauen und Mund gehen auf die Standard-Parameter (`ParamAngleX/Y/Z`, `ParamEyeLOpen`, `ParamMouthOpenY`, …).
+  Gespiegelt wie ein Spiegel. Die erste Sekunde gilt als Ruhehaltung; der Knopf „Kalibrieren“ setzt sie neu.
+  Kamerabilder verlassen das Fenster nicht – auch die Mod bekommt nur `avatar.tracking` ({ aktiv }).
+- Teile eines Modells (`*.model3.json`, `*.motion3.json`, `*.physics3.json`, …) zählen **nicht** zu den 2 MB Text
+  und gehen nicht in den Worker; `.moc3` und Texturen sind normale Dateien im Paket.
+- Achte auf die Lizenz des Modells, bevor du es in eine Mod packst. Ohne Modell im Paket (`laden(null)`) sieht die
+  Person einen Hinweis „Modell wählen“.
+- Wird die Mod ausgeschaltet oder stürzt ab, verschwindet der Avatar, und die Kamera geht aus.
+
+C#: `await Avatar.Laden("modell/figur.model3.json")`, `Avatar.Bewegung("TapBody")`,
+`Avatar.Parameter(new Dictionary<string, double?> { ["ParamCheek"] = 1 }, 2000)`, `Avatar.Tracking(true)`.
+Java: `Astrie.Avatar.laden(…)`, `Astrie.Avatar.bewegung("TapBody")`. Lua: `astrie.avatar.laden(…)`.
+
+## Desktop-Verknüpfungen
+
+Mit der Erlaubnis `desktop` legt eine Mod bis zu **vier Symbole** auf den Desktop (alle Mods zusammen höchstens 16):
+im klassischen Re-ive!-Desktop links unter der Topbar, in Orbit oben in der Mitte. Ein Klick schickt der Mod das
+Ereignis `desktop.verknuepfung` – was passiert, entscheidet die Mod (z. B. Avatar ein-/ausblenden). Wie Widgets
+gibt es Verknüpfungen nur, solange die Mod läuft; gleiche `id` = aktualisieren.
+
+```js
+await astrie.desktop.verknuepfung({
+    id: 'avatar',                     // 1–24 Zeichen aus a–z 0–9 . _ -
+    name: 'Avatar',                   // bis 32 Zeichen (sonst der Mod-Name)
+    bild: 'assets/avatar.svg',        // Bild aus dem Paket (sonst das Cover der Mod oder der Anfangsbuchstabe)
+    beschreibung: 'Avatar ausblenden',// Tooltip, bis 120 Zeichen
+    farbe: '#6a4fd8'                  // Hintergrund des Symbols (optional)
+});
+astrie.on('desktop.verknuepfung', ({ id }) => {});
+await astrie.desktop.entfernen('avatar');   // ohne id: alle Symbole dieser Mod
+```
+
+C#: `Desktop.Verknuepfung("avatar", "Avatar", "assets/avatar.svg")`, Java: `Astrie.Desktop.verknuepfung("avatar", "Avatar", "assets/avatar.svg")`.
 
 ## Lua
 

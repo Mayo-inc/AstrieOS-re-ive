@@ -12,7 +12,7 @@ import org.teavm.jso.JSFunctor;
 import org.teavm.jso.JSObject;
 
 /**
- * Zugang zu AstrieOS für Java-Mods (API 1). Gegenstück zu {@code astrie} in JavaScript und Lua.
+ * Zugang zu AstrieOS für Java-Mods (API 3). Gegenstück zu {@code astrie} in JavaScript und Lua.
  *
  * <p>Alle Aufrufe warten von selbst auf das Ergebnis – kein Callback nötig. Fehlt eine Erlaubnis
  * oder ist ein Limit erreicht, wird eine {@link AstrieFehler} geworfen.
@@ -30,7 +30,7 @@ public final class Astrie {
     }
 
     /** Version der AstrieOS-Mod-API, gegen die dieses SDK gebaut ist. */
-    public static final int API_VERSION = 1;
+    public static final int API_VERSION = 3;
 
     // ------------------------------------------------------------------ Log
 
@@ -284,6 +284,98 @@ public final class Astrie {
 
         public static void entfernen(String schluessel) {
             rufen("widget.entfernen", schluessel);
+        }
+    }
+
+    /**
+     * Erlaubnis „avatar“: ein Live2D-Modell (Cubism 3/4) über dem Desktop, wie VTube Studio.
+     * Ereignisse: "avatar.klick" (bereich), "avatar.tracking" (aktiv), "avatar.sichtbar" (sichtbar), "avatar.modell" (quelle).
+     */
+    public static final class Avatar {
+        private Avatar() {
+        }
+
+        /** Pfad einer .model3.json im Paket, oder null = das Modell, das die Person selbst gewählt hat. */
+        public static Wert laden(String pfad) {
+            return rufen("avatar.laden", pfad);
+        }
+
+        public static void entfernen() {
+            rufen("avatar.entfernen");
+        }
+
+        public static boolean zeigen(boolean an) {
+            return rufen("avatar.zeigen", an).wahr();
+        }
+
+        public static Wert info() {
+            return rufen("avatar.info");
+        }
+
+        /** x/y = linke obere Ecke (0–1 vom Bildschirm), groesse = Höhe (0,15–1,2); null = unverändert. */
+        public static void position(Double x, Double y, Double groesse) {
+            java.util.Map<String, Object> wo = new java.util.HashMap<>();
+            wo.put("x", x);
+            wo.put("y", y);
+            wo.put("groesse", groesse);
+            rufen("avatar.position", wo);
+        }
+
+        public static boolean bewegung(String gruppe) {
+            return rufen("avatar.bewegung", gruppe, null).wahr();
+        }
+
+        public static boolean bewegung(String gruppe, int index) {
+            return rufen("avatar.bewegung", gruppe, index).wahr();
+        }
+
+        /** null setzt den Ausdruck zurück. */
+        public static boolean ausdruck(String name) {
+            return rufen("avatar.ausdruck", name).wahr();
+        }
+
+        /** Parameter-ID → Wert (null = zurücksetzen); ms = 0: bis zum Zurücksetzen. */
+        public static void parameter(java.util.Map<String, ?> werte, int ms) {
+            rufen("avatar.parameter", werte, ms);
+        }
+
+        public static void sprechen(int ms) {
+            rufen("avatar.sprechen", ms);
+        }
+
+        public static void schauen(double x, double y, int ms) {
+            rufen("avatar.schauen", x, y, ms);
+        }
+
+        /** Face-Tracking über die Webcam (Erlaubnis „kamera“). Die Mod bekommt keine Kamerabilder. */
+        public static boolean tracking(boolean an) {
+            return rufen("avatar.tracking", an).wahr();
+        }
+    }
+
+    /**
+     * Erlaubnis „desktop“: Verknüpfungen auf dem Desktop, höchstens 4 pro Mod.
+     * Klick: {@code Astrie.on("desktop.verknuepfung", daten -> daten.text("id", ""))}.
+     */
+    public static final class Desktop {
+        private Desktop() {
+        }
+
+        public static void verknuepfung(String id, String name, String bild) {
+            java.util.Map<String, Object> inhalt = new java.util.HashMap<>();
+            inhalt.put("id", id);
+            inhalt.put("name", name);
+            inhalt.put("bild", bild);
+            rufen("desktop.verknuepfung", inhalt);
+        }
+
+        /** Alle Verknüpfungen dieser Mod entfernen. */
+        public static void entfernen() {
+            rufen("desktop.entfernen");
+        }
+
+        public static void entfernen(String id) {
+            rufen("desktop.entfernen", id);
         }
     }
 
