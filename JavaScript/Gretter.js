@@ -33,7 +33,31 @@ const GretterManager = {
         this.renderAccounts();
         this.syncBackground();
         this.updateClock();
-        this.clockInterval = window.setInterval(() => this.updateClock(), 1000);
+        // Nach dem Anmelden bleibt der Anmeldebildschirm im DOM (für Sperren/Abmelden). Unsichtbar soll er
+        // nichts kosten: Uhr ruht, ein Video-Hintergrund pausiert (sonst dekodiert er weiter jedes Bild).
+        this.clockInterval = window.setInterval(() => { if (!this.ausgeblendet()) this.updateClock(); }, 1000);
+        new MutationObserver(() => this._sichtbarkeitAnwenden()).observe(root, { attributes: true, attributeFilter: ['class'] });
+        this._sichtbarkeitAnwenden();
+    },
+
+    ausgeblendet() {
+        return Boolean(this.root?.classList.contains('fertig'));
+    },
+
+    _sichtbarkeitAnwenden() {
+        const aus = this.ausgeblendet();
+        if (aus === this._warAus) return;
+        this._warAus = aus;
+        const video = this.root.querySelector('video.Gretter-bg');
+        if (aus) {
+            // Erst nach dem Ausblenden (Übergang 0,18 s) anhalten, damit es nicht sichtbar einfriert.
+            window.clearTimeout(this._videoPause);
+            this._videoPause = window.setTimeout(() => { if (this.ausgeblendet()) video?.pause(); }, 250);
+        } else {
+            window.clearTimeout(this._videoPause);
+            video?.play().catch(() => {});
+            this.updateClock();
+        }
     },
 
     waehleDesktop(id) {
@@ -117,14 +141,14 @@ const GretterManager = {
                 if (!video) {
                     video = document.createElement('video');
                     video.className = 'Gretter-bg Gretter-bg-video';
-                    video.autoplay = true;
+                    video.autoplay = !this.ausgeblendet();
                     video.loop = true;
                     video.muted = true;
                     video.playsInline = true;
                     holder.appendChild(video);
                 }
                 video.src = resolved;
-                video.play().catch(() => {});
+                if (!this.ausgeblendet()) video.play().catch(() => {});
                 holder.querySelector('img.Gretter-bg')?.remove();
             } else {
                 let image = holder.querySelector('img.Gretter-bg');

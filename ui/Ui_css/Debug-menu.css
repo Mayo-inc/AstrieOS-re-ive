@@ -40,6 +40,7 @@
 .Debug-panel[hidden] { display: none; }
 .Debug-section-heading, .Debug-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .Debug-section-heading { margin-bottom: 15px; }
+.Debug-knoepfe { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .Debug-section-heading h2 { font-size: 20px; }
 .Debug-refresh, .Debug-code-title button { padding: 7px 11px; border: 1px solid var(--debug-border); border-radius: 9px; color: var(--debug-text); background: var(--debug-surface-soft); cursor: pointer; }
 .Debug-refresh:hover, .Debug-code-title button:not(:disabled):hover { border-color: var(--debug-accent); }

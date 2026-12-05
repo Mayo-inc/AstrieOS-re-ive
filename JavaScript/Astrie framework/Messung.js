@@ -2,6 +2,7 @@
 //
 // - Ladezeit: Navigation Timing + Paint Timing + eigene Marke „astrie-bereit“ (Ladebildschirm weg).
 // - Ziele: was „flüssig“ und „schnell geladen“ für AstrieOS heißt, mit Häkchen.
+//   „Flüssig“ richtet sich nach dem Bildschirm: 60 Hz, 120 Hz, 144 Hz, 240 Hz … (oder dem FPS-Limit).
 // - Render-Test: Kiai-Sterne und Visualizer-Balken je 4 s mit „Normale“ und „Astrie framework“,
 //   gemessen werden Bildrate, ruckelnde Frames und JavaScript-Arbeit pro Frame.
 // Angezeigt wird alles im Debug-Menü unter „Leistung“.
@@ -9,14 +10,58 @@ const AstrieMessung = {
     ZIELE: {
         bereitWiederholtMs: 1000,  // Ladebildschirm weg, ab dem zweiten Besuch
         bereitErstbesuchMs: 3000,  // Ladebildschirm weg, erster Besuch
-        fps: 58,                   // Ø Bildrate während Effekten (60-Hz-Bildschirm)
-        ruckelnAnteil: 0.05,       // höchstens 5 % Frames über 25 ms
-        jsArbeitMs: 4              // Ø JavaScript-Arbeit pro Frame
+        fpsAnteil: 0.95,           // Ø Bildrate ≥ 95 % der Bildschirm-Bildrate (bzw. des FPS-Limits)
+        ruckelnAnteil: 0.05,       // höchstens 5 % Frames, die länger als 1,5 Bilder dauern (60 Hz: 25 ms)
+        ruckelnFaktor: 1.5,
+        jsArbeitAnteil: 0.5,       // Ø JavaScript-Arbeit pro Frame ≤ halbes Bild-Budget …
+        jsArbeitMs: 4              // … und nie mehr als 4 ms
     },
     TEST_MS: 4000,
 
     letzterTest: null,
     laeuft: false,
+    bildschirm: null,              // { hz, ms } – gemessen, siehe bildschirmMessen()
+
+    // ------------------------------------------------------------------ Bildschirm
+
+    // Bildrate des Bildschirms: eigene rAF-Schleife (nicht der Render-Kern, der ein FPS-Limit haben kann).
+    // Gezählt werden die schnellen Frames (20 %-Quantil), damit ein einzelner Hänger das Ergebnis nicht senkt.
+    bildschirmMessen(frames = 40) {
+        if (this._bildschirmLaeuft) return this._bildschirmLaeuft;
+        this._bildschirmLaeuft = new Promise(resolve => {
+            const abstaende = [];
+            let vorher = 0;
+            const schritt = time => {
+                if (vorher) abstaende.push(time - vorher);
+                vorher = time;
+                if (abstaende.length < frames && !document.hidden) return requestAnimationFrame(schritt);
+                this._bildschirmLaeuft = null;
+                if (abstaende.length < 10) return resolve(this.bildschirm);
+                const sortiert = abstaende.sort((a, b) => a - b);
+                const ms = Math.max(2, sortiert[Math.floor(sortiert.length * 0.2)]);
+                this.bildschirm = { hz: Math.round(1000 / ms), ms };
+                resolve(this.bildschirm);
+            };
+            requestAnimationFrame(schritt);
+        });
+        return this._bildschirmLaeuft;
+    },
+
+    // Wogegen gemessen wird: Bildschirm-Bildrate, gedeckelt durch ein gesetztes FPS-Limit.
+    zielBild() {
+        const hz = this.bildschirm?.hz || 60;
+        const limit = window.RenderKern?.fpsLimit || 0;
+        const fps = limit ? Math.min(limit, hz) : hz;
+        const ms = 1000 / fps;
+        return {
+            hz,
+            fps,
+            gemessen: Boolean(this.bildschirm),
+            fpsMin: fps * this.ZIELE.fpsAnteil,
+            ruckelnMs: ms * this.ZIELE.ruckelnFaktor,
+            jsMaxMs: Math.min(this.ZIELE.jsArbeitMs, ms * this.ZIELE.jsArbeitAnteil)
+        };
+    },
 
     // ------------------------------------------------------------------ Ladezeit
 
@@ -78,6 +123,8 @@ const AstrieMessung = {
         const ergebnisse = [];
         const modi = AstrieRender.supported() ? ['normal', 'astrie'] : ['normal'];
         try {
+            onFortschritt('Bildschirm messen …');
+            await this.bildschirmMessen();
             for (const szene of ['kiai', 'balken']) {
                 for (const modus of modi) {
                     onFortschritt(`${szene === 'kiai' ? 'Kiai-Sterne' : 'Visualizer-Balken'} · ${AstrieRender.LABELS[modus]} …`);
@@ -92,7 +139,7 @@ const AstrieMessung = {
             AstrieRender._renderControls();
             this.laeuft = false;
         }
-        this.letzterTest = { zeit: new Date(), ergebnisse };
+        this.letzterTest = { zeit: new Date(), ziel: this.zielBild(), ergebnisse };
         onFortschritt('Fertig');
         return this.letzterTest;
     },
@@ -123,13 +170,14 @@ const AstrieMessung = {
 
     _auswerten(abstaende, arbeit) {
         if (!abstaende.length) return { fps: 0, ruckeln: 1, jsArbeit: 0, p95: 0, frames: 0 };
+        const { ruckelnMs } = this.zielBild();
         const summe = abstaende.reduce((a, b) => a + b, 0);
         const sortiert = [...abstaende].sort((a, b) => a - b);
         return {
             frames: abstaende.length,
             fps: 1000 / (summe / abstaende.length),
             p95: sortiert[Math.floor(sortiert.length * 0.95)],
-            ruckeln: abstaende.filter(ms => ms > 25).length / abstaende.length,
+            ruckeln: abstaende.filter(ms => ms > ruckelnMs).length / abstaende.length,
             // lastWork ist die Arbeit des VORIGEN Frames inkl. aller Aufgaben – also auch des Effekts.
             jsArbeit: arbeit.reduce((a, b) => a + b, 0) / Math.max(1, arbeit.length)
         };
@@ -218,6 +266,14 @@ const AstrieMessung = {
             ok: lade.bereit == null ? null : lade.bereit < bereitZiel
         });
         const test = this.letzterTest?.ergebnisse || [];
+        // Ziel des letzten Tests (Bildschirm/Limit von damals), sonst das aktuelle.
+        const bild = this.letzterTest?.ziel || this.zielBild();
+        liste.push({
+            name: 'Bildschirm',
+            wert: bild.gemessen ? `${bild.hz} Hz` : 'noch nicht gemessen (60 Hz angenommen)',
+            ziel: window.RenderKern?.fpsLimit ? `${bild.fps} FPS (Limit)` : `${bild.fps} FPS`,
+            ok: bild.gemessen ? true : null
+        });
         const besterLauf = szene => {
             const laeufe = test.filter(lauf => lauf.szene === szene && lauf.fps);
             return laeufe.sort((a, b) => b.fps - a.fps)[0] || null;
@@ -226,9 +282,9 @@ const AstrieMessung = {
             const lauf = besterLauf(szene);
             liste.push({
                 name: `${name} flüssig`,
-                wert: lauf ? `${Math.round(lauf.fps)} FPS · ${Math.round(lauf.ruckeln * 100)} % Ruckler · ${AstrieRender.LABELS[lauf.modus]}` : 'Render-Test starten',
-                ziel: `≥ ${ziel.fps} FPS, ≤ ${ziel.ruckelnAnteil * 100} % Ruckler`,
-                ok: lauf ? lauf.fps >= ziel.fps && lauf.ruckeln <= ziel.ruckelnAnteil : null
+                wert: lauf ? `${Math.round(lauf.fps)} FPS · ${Math.round(lauf.ruckeln * 100)} % Ruckler · JS ${lauf.jsArbeit.toFixed(1)} ms · ${AstrieRender.LABELS[lauf.modus]}` : 'Render-Test starten',
+                ziel: `≥ ${Math.floor(bild.fpsMin)} FPS, ≤ ${ziel.ruckelnAnteil * 100} % Ruckler (> ${bild.ruckelnMs.toFixed(1)} ms), JS ≤ ${bild.jsMaxMs.toFixed(1)} ms`,
+                ok: lauf ? lauf.fps >= bild.fpsMin && lauf.ruckeln <= ziel.ruckelnAnteil && lauf.jsArbeit <= bild.jsMaxMs : null
             });
         });
         return liste;
@@ -236,3 +292,5 @@ const AstrieMessung = {
 };
 
 window.AstrieMessung = AstrieMessung;
+// Einmal nach dem Start (wenn der Browser Luft hat) die Bildrate messen, damit die Ziele stimmen.
+if (window.RenderKern?.nachStart) RenderKern.nachStart(() => AstrieMessung.bildschirmMessen(), 1500);

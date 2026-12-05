@@ -422,19 +422,43 @@ const Benachrichtigungen = {
         this._huelleSchliessen(huelle);
     },
 
+    /**
+     * Lücke schließen, ohne die Höhe zu animieren (das hieß: Layout für den ganzen Stapel in jedem Frame).
+     * Die Hülle verlässt sofort den Fluss (absolut an ihrer Stelle, ihre Karte fliegt dort zu Ende),
+     * und die Meldungen darunter gleiten per `translate` nach oben (FLIP) – das macht der Compositor allein.
+     */
     _huelleSchliessen(huelle) {
         if (!huelle?.isConnected || huelle.dataset.zu) return;
         huelle.dataset.zu = '1';
-        huelle.style.height = `${huelle.offsetHeight}px`;
-        void huelle.offsetHeight;
-        huelle.classList.add('is-zu');
-        const weg = () => {
-            const liste = huelle.parentElement;
+        const liste = huelle.parentElement;
+        const folgende = [];
+        for (let el = huelle.nextElementSibling; el; el = el.nextElementSibling) folgende.push(el);
+        const vorher = folgende.map(el => el.getBoundingClientRect().top);
+        const { offsetTop: top, offsetLeft: left, offsetWidth: breite, offsetHeight: hoehe } = huelle;
+        Object.assign(huelle.style, { position: 'absolute', top: `${top}px`, left: `${left}px`, width: `${breite}px`, height: `${hoehe}px`, margin: '0', pointerEvents: 'none' });
+        const reduziert = window.Wurfphysik?.reduziert?.() ?? false;
+        if (!reduziert) {
+            const nachher = folgende.map(el => el.getBoundingClientRect().top); // ein einziges Layout
+            const bewegt = [];
+            folgende.forEach((el, i) => {
+                const abstand = vorher[i] - nachher[i];
+                if (Math.abs(abstand) < 0.5) return;
+                el.style.transition = 'none';
+                el.style.translate = `0 ${abstand}px`;
+                bewegt.push(el);
+            });
+            if (bewegt.length) {
+                requestAnimationFrame(() => requestAnimationFrame(() => bewegt.forEach(el => {
+                    el.style.transition = 'translate .28s cubic-bezier(.3, 0, .2, 1)';
+                    el.style.translate = '';
+                })));
+                window.setTimeout(() => bewegt.forEach(el => { if (!el.style.translate) el.style.transition = ''; }), 400);
+            }
+        }
+        window.setTimeout(() => {
             huelle.remove();
             if (liste?.matches('[data-notification-list] .Bn-gruppe-liste') && !liste.children.length) this.render();
-        };
-        huelle.addEventListener('transitionend', event => { if (event.target === huelle && event.propertyName === 'height') weg(); });
-        window.setTimeout(weg, 400);
+        }, huelle.classList.contains('is-leer') ? 0 : 320);
     },
 
     _stapel() {
@@ -771,6 +795,10 @@ const Benachrichtigungen = {
             this.panelGebunden = true;
 
             panel.querySelector('[data-notification-clear]')?.addEventListener('click', () => this._alleWegwerfen());
+            // Falls das Panel auf anderem Weg aufgeht (nicht über panelUmschalten): aufgeschobene Liste nachholen.
+            new MutationObserver(() => {
+                if (this._listeVeraltet && panel.classList.contains('Open')) this.render();
+            }).observe(panel, { attributes: true, attributeFilter: ['class'] });
             panel.addEventListener('keydown', event => {
                 if (event.key === 'Escape') this.panelUmschalten(false);
             });
@@ -794,6 +822,13 @@ const Benachrichtigungen = {
         if (zaehler) zaehler.textContent = String(this.verlauf.length);
         if (leeren) leeren.disabled = !this.verlauf.length;
         if (!liste) return;
+        // Panel zu: Die Liste (bis zu 60 Karten) nicht bei jeder neuen Meldung neu bauen – das kostete
+        // 15–95 ms genau in dem Moment, in dem der Toast hereingleitet. Gebaut wird beim Öffnen.
+        if (!this.panelOffen() && liste.childElementCount) {
+            this._listeVeraltet = true;
+            return;
+        }
+        this._listeVeraltet = false;
 
         // Was gerade noch als „neu“ markiert ist, bleibt es bis zum Schließen des Panels.
         const neuVorher = new Set([...liste.querySelectorAll('.Bn-karte.is-neu')].map(k => k.dataset.id));

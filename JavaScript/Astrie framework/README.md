@@ -23,7 +23,7 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 | `../Render_kern.js` | Ein gemeinsamer Frame-Takt für alle Animationen (Lesen → Aufgaben → Schreiben). Schläft, wenn nichts zu tun ist. |
 | `Main_render.js` | GPU-Ebene (WebGL2): Kiai-Sterne mit Instancing in einem Draw-Call, Blitz und Randglühen als Shader, Visualizer-Balken, osu!-Gameplay (Kreise, Slider, Skins als Textur-Atlas). Einstellung **Display → Web-Render**. Ohne WebGL2 fällt alles still auf „Normale“ zurück. Verwaltet die WebGL-Kontexte (siehe unten). |
 | `Szene3d.js` | **3D-Ebene**: `AstrieSzene3d.erstellen(canvas)` → Szene mit Kamera, Licht und Modell-Laden (.glb, .gltf, .obj + .mtl, .stl). Das eigentliche 3D macht Three.js, das erst beim ersten Bedarf lädt (`Res/Lib/three/`, gebaut mit `Werkzeuge/Three/bauen.sh`). Benutzt vom 3D-Viewer im Dateimanager (`../Modell_viewer.js`). |
-| `Messung.js` | Ladezeit (Navigation- und Paint-Timing, Marke `astrie-bereit`), Ziele (FPS, Ruckler, JS-Zeit pro Frame) und Render-Vergleich „Normale“ gegen „Astrie framework“. Zu sehen im **Debug-Menü → Leistung**. |
+| `Messung.js` | Ladezeit (Navigation- und Paint-Timing, Marke `astrie-bereit`), Ziele (FPS, Ruckler, JS-Zeit pro Frame) und Render-Vergleich „Normale“ gegen „Astrie framework“. Die Ziele richten sich nach der gemessenen Bildrate (`bildschirmMessen()`, gedeckelt durch das FPS-Limit): ≥ 95 % davon, Ruckler = Frame länger als 1,5 Bilder, JS ≤ halbes Bild-Budget (höchstens 4 ms). Zu sehen im **Debug-Menü → Leistung**. |
 | `Mod_kern.js` | Der Mod-Host im Hauptfenster: installieren (auch Modpacks), Warteschlange beim Start, Abhängigkeiten, Erlaubnisse, Grenzen, Watchdog und die ganze `astrie.*`-API. |
 | `Mod_worker.js` | Hier läuft genau **eine** Mod, in einem eigenen Web Worker. Sperrt Netzwerk und Speicher und enthält die Laufzeiten (JS, Lua, Java/TeaVM, C#/.NET). |
 | `Mod_fenster.js` | Die Fenster **Mod Loader** (an/aus, Reihenfolge, löschen) und **Modding Bibliothek** (Mods von GitHub/GitLab über das Topic `astrieos-mod`). |
@@ -93,6 +93,16 @@ Damit 20 Mods genauso sicher sind wie eine:
 - **Vollbild-Effekte** haben eine Pixeldichte nach Grafikqualität (`effektDpr`: Schön 2, Ausgewogen 1,5,
   Leistung 1). Ein 4K-Bildschirm mit doppelter Pixeldichte müsste sonst 8 Mio. Pixel pro Frame füllen.
 - Shader lesen Texturen **außerhalb** von Verzweigungen (Mipmaps sind in Verzweigungen undefiniert).
+- **Mehr als 60 Hz**: Der Render-Kern hat keine feste Bildrate. Animationen rechnen deshalb immer mit `delta`
+  (Sekunden seit dem letzten Frame), nie „pro Frame“. Ein Abklingen um Faktor `k` pro 60-Hz-Frame wird zu
+  `Math.pow(k, delta * 60)`. Pro Frame entsteht kein neuer Müll (Partikel werden an Ort und Stelle aussortiert,
+  die Schreib-Listen des Kerns getauscht statt kopiert), denn bei 144 Hz läuft der GC sonst mehr als doppelt so oft.
+- **Vollbild-Licht über die Deckkraft**: Blitz und Randglühen (Kiai) sind CSS-Verläufe, deren `opacity` sich ändert,
+  in beiden Render-Modi. Die GPU-Ebene zeichnet nur, solange Sterne fliegen.
+- **Kein Layout pro Frame**: nie `offsetWidth`/`getBoundingClientRect` nach einem Stil-Schreiben im selben Frame
+  (Größen per `ResizeObserver` merken), keine `height`-Animationen für Listen (FLIP mit `translate`).
+- **Unsichtbar heißt aus**: Was ausgeblendet bleibt (z. B. der Anmeldebildschirm), bekommt `visibility: hidden`,
+  und Videos darin pausieren. `opacity: 0` allein lässt Unschärfe und Videos weiterlaufen.
 - **3D-Szenen** haben je einen eigenen Kontext (Three.js braucht ihn für sich). Sie zeichnen nur, wenn sich
   etwas bewegt (Kamera, Animation, Drehen), pausieren bei minimiertem Fenster, richten Pixeldichte,
   Kantenglättung und Schatten nach der Grafikqualität und geben beim Schließen den Kontext sofort zurück.

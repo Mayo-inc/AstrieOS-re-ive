@@ -1,6 +1,9 @@
 .Gretter-ui.fertig {
     opacity: 0;
     pointer-events: none;
+    /* Nach dem Ausblenden ganz aus dem Bild: Die Vollbild-Ebene mit Unschärfe liegt sonst unsichtbar über allem. */
+    visibility: hidden;
+    transition: opacity 0.18s ease, visibility 0s linear 0.18s;
 }
 
 .Gretter-ui {

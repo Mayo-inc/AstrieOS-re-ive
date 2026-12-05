@@ -163,17 +163,19 @@ const Wurfphysik = {
 
     // ------------------------------------------------------------------ Simulation
 
+    // Läuft im Render-Kern (gleicher Frame wie alle anderen Animationen, FPS-Limit gilt, Kosten im Debug-Menü).
     _starten() {
-        if (this.laeuft) return;
+        if (this.laeuft && (!window.RenderKern || RenderKern.isActive('wurfphysik'))) return;
         this.laeuft = true;
         this.letzteZeit = performance.now();
-        requestAnimationFrame(t => this._schritt(t));
+        if (window.RenderKern) RenderKern.run('wurfphysik', zeit => this._schritt(zeit), { priority: 25 });
+        else requestAnimationFrame(t => this._schritt(t));
     },
 
     _schritt(jetzt) {
         if (!this.koerper.length && !this.scherben.length) {
             this.laeuft = false;
-            return;
+            return false;
         }
         const dtGesamt = Math.min(0.05, Math.max(0, (jetzt - this.letzteZeit) / 1000));
         this.letzteZeit = jetzt;
@@ -192,8 +194,9 @@ const Wurfphysik = {
             this.koerper.forEach(k => this._raender(k, dt));
         }
 
-        for (const k of [...this.koerper]) {
-            if (k.zerbricht && !k.weg) this._zerbrechen(k);
+        for (let i = this.koerper.length - 1; i >= 0; i--) {
+            const k = this.koerper[i];
+            if (k?.zerbricht && !k.weg) this._zerbrechen(k);
         }
         const liegend = this.koerper.filter(k => k.liegt && !k.weg && k.quelle === 'benachrichtigung').length;
         if (liegend >= 3 && jetzt - this.letzterHaufen > 500) {
@@ -201,7 +204,9 @@ const Wurfphysik = {
             this._melden('haufen', { anzahl: liegend });
         }
 
-        for (const k of [...this.koerper]) {
+        // Rückwärts, weil _verschwinden() den Körper aus der Liste nimmt (kein Kopieren der Liste pro Frame).
+        for (let i = this.koerper.length - 1; i >= 0; i--) {
+            const k = this.koerper[i];
             if (k.weg) continue;
             k.lebenMs += dtGesamt * 1000;
             const ruhig = !k.gegriffen && k.liegt && Math.hypot(k.vx, k.vy) < 40 && Math.abs(k.omega) < 0.5;
@@ -209,7 +214,8 @@ const Wurfphysik = {
             if (k.ruheMs > this.RUHE_MS || (!k.gegriffen && k.lebenMs > this.MAX_LEBEN_MS)) this._verschwinden(k);
             this._zeichnen(k);
         }
-        requestAnimationFrame(t => this._schritt(t));
+        if (!window.RenderKern) requestAnimationFrame(t => this._schritt(t));
+        return true;
     },
 
     _ausdehnung(k) {
@@ -482,8 +488,12 @@ const Wurfphysik = {
         } catch { /* Ton ist nur Beiwerk. */ }
     },
 
+    // Nur schreiben, wenn sich etwas sichtbar geändert hat: Liegende Karten kosten so keinen Stil-Durchgang pro Frame.
     _zeichnen(k) {
-        k.el.style.transform = `translate3d(${k.x - k.w / 2}px, ${k.y - k.h / 2}px, 0) rotate(${k.winkel}rad)`;
+        const wert = `translate3d(${(k.x - k.w / 2).toFixed(1)}px, ${(k.y - k.h / 2).toFixed(1)}px, 0) rotate(${k.winkel.toFixed(4)}rad)`;
+        if (wert === k.gezeichnet) return;
+        k.gezeichnet = wert;
+        k.el.style.transform = wert;
     },
 
     _verschwinden(k) {

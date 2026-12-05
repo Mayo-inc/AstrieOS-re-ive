@@ -120,6 +120,12 @@ const DebugMenu = {
         root.querySelector('[data-debug-refresh]')?.addEventListener('click', () => this.refresh(root));
         root.querySelector('[data-debug-tab="leistung"]')?.addEventListener('click', () => this._renderLeistung(root));
         root.querySelector('[data-debug-rendertest]')?.addEventListener('click', () => this._runRenderTest(root));
+        root.querySelector('[data-debug-gpu-neu]')?.addEventListener('click', event => {
+            if (!window.AstrieRender?.uebergabeNeuTesten) return;
+            const moeglich = AstrieRender.uebergabeNeuTesten();
+            event.currentTarget.textContent = moeglich ? 'Wird beim nächsten Effekt gemessen' : 'Browser kann keinen gemeinsamen Kontext';
+            this._renderKern(root);
+        });
         root.querySelector('[data-debug-close]')?.addEventListener('click', () => this.close());
         root.addEventListener('click', (event) => { if (event.target === root) this.close(); });
         root.querySelector('[data-debug-search]')?.addEventListener('input', (event) => this._renderFileList(root, event.target.value));

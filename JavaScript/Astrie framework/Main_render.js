@@ -41,6 +41,10 @@ const AstrieRender = {
     UEBERGABE_MAX_MS: 1.5,         // Median der Bildübergabe; darüber ist „je Canvas“ schneller
     UEBERGABE_PROBEN: 30,
     UEBERGABE_SPEICHER: 'astrieos.gpu.uebergabe',
+    // Ob die Übergabe schnell ist, hängt nicht nur am Browser, sondern auch daran, ob er die GPU zum Zusammensetzen
+    // benutzt (Firefox: „WebRender“ oder „WebRender (Software)“). Das sieht JavaScript nicht, und die Browser-Version
+    // ändert sich dabei nicht. Darum gilt ein „langsam“ nur einen Tag, ein „schnell“ 30 Tage, dann wird neu gemessen.
+    UEBERGABE_GUELTIG_MS: { langsam: 24 * 3600 * 1000, schnell: 30 * 24 * 3600 * 1000 },
     _uebergabe: [],
     _gemeinsamAus: '',             // Grund, warum der gemeinsame Kontext für diesen Browser aus ist
     _verluste: [],
@@ -172,6 +176,8 @@ const AstrieRender = {
         try {
             const gemerkt = JSON.parse(localStorage.getItem(this.UEBERGABE_SPEICHER) || 'null');
             if (gemerkt?.ua !== navigator.userAgent) return; // anderer Browser oder neue Version → neu messen
+            const gueltig = this.UEBERGABE_GUELTIG_MS[gemerkt.langsam ? 'langsam' : 'schnell'];
+            if (!(Date.now() - (gemerkt.zeit || 0) < gueltig)) return; // abgelaufen → neu messen
             this._uebergabeEntschieden = true;
             if (gemerkt.langsam) this._gemeinsamAus = `Bildübergabe zu langsam (${Number(gemerkt.median).toFixed(1)} ms pro Bild)`;
         } catch { /* kein localStorage → einfach messen */ }
@@ -192,6 +198,21 @@ const AstrieRender = {
         } catch { /* nicht schlimm */ }
         console.info(`[AstrieRender] Bildübergabe: ${median.toFixed(2)} ms pro Bild → ${langsam ? 'je Canvas ein Kontext' : 'ein Kontext für alle'}`);
         if (langsam) this._gemeinsamAbschalten(`Bildübergabe zu langsam (${median.toFixed(1)} ms pro Bild)`);
+    },
+
+    /**
+     * Selbsttest von vorn (Debug-Menü → Leistung → „GPU neu prüfen“), z. B. nachdem im Browser die
+     * Hardware-Beschleunigung eingeschaltet wurde. Ebenen mit eigenem Kontext werden freigegeben und beim
+     * nächsten Bild im gemeinsamen Kontext neu angelegt, dort messen die ersten Übergaben wieder.
+     */
+    uebergabeNeuTesten() {
+        try { localStorage.removeItem(this.UEBERGABE_SPEICHER); } catch { /* egal */ }
+        this._uebergabeEntschieden = false;
+        this._uebergabe = [];
+        this._gemeinsamAus = '';
+        this._ebenen.forEach(ebene => { if (ebene.ziel instanceof AstrieZielEigen) this._freigeben(ebene); });
+        window.dispatchEvent(new CustomEvent('astrie-render-change', { detail: { mode: this.mode, gpu: this.useGpu(), gemeinsam: this._gemeinsamMoeglich() } }));
+        return this._gemeinsamMoeglich();
     },
 
     /** Alle Ebenen im gemeinsamen Kontext abmelden – die Aufrufer legen sie beim nächsten Bild je Canvas neu an. */

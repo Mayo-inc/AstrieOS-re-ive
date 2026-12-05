@@ -2545,6 +2545,17 @@ button.Placeholder-d-btn {
     background: linear-gradient(to left, var(--osu-flash-color, #fff), transparent);
 }
 
+/* Grafikqualität „Leistung“ (von Hand oder per Automatik bei Rucklern): Ohne GPU-Compositor
+ * (z. B. Firefox mit „WebRender (Software)“) kostet jede Vollbild-Ebene pro Frame viel CPU.
+ * Darum leuchtet der Blitz hier nur im unteren Drittel, und das Randglühen fällt weg. */
+:root.quality-leistung .Osu-kiai-blitz {
+    top: auto;
+    height: 38vh;
+    background: radial-gradient(ellipse 60% 100% at 50% 100%, var(--osu-flash-color, #fff), transparent);
+}
+
+:root.quality-leistung .Osu-kiai-rand { display: none; }
+
 .Osu-kiai-cover-flash {
     position: absolute;
     z-index: 3;

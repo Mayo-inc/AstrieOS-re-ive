@@ -1174,7 +1174,10 @@ const Osu = {
         this.fx.gpu = wantGpu ? AstrieRender.createSpriteLayer(canvas) : null;
         this.fx.context = this.fx.gpu ? null : canvas.getContext('2d');
         this.fx.schmutz = null;
-        if (this.fx.context) this.fx.licht = this._lichtAnlegen(canvas);
+        this.fx.gpuLeer = true;
+        // Blitz und Randglühen in BEIDEN Modi als CSS-Verläufe (nur Deckkraft, Compositor). Auf der GPU-Ebene
+        // hieß das sonst: Vollbild-Shader und Vollbild-Übergabe in jedem Frame, auch wenn gar kein Stern fliegt.
+        this.fx.licht = this._lichtAnlegen(canvas);
         if (!this.fx.star) {
             this.fx.star = new Image();
             this.fx.star.src = this.ASSETS.star;
@@ -1295,18 +1298,15 @@ const Osu = {
         const flash = fx.flash > 0.002 ? fx.flash : 0;
         const edgeLeft = fx.edges.left > 0.002 ? fx.edges.left : 0;
         const edgeRight = fx.edges.right > 0.002 ? fx.edges.right : 0;
-        if (gpu) {
-            gpu.glow(flash, edgeLeft, edgeRight, this._rgbUnit(fx.flashColor));
-        } else {
-            this._lichtSetzen({ blitz: flash, left: edgeLeft, right: edgeRight }, fx.flashColor);
-            context.globalCompositeOperation = 'lighter';
-        }
+        this._lichtSetzen({ blitz: flash, left: edgeLeft, right: edgeRight }, fx.flashColor);
+        if (!gpu) context.globalCompositeOperation = 'lighter';
         fx.flash = flash ? flash * Math.exp(-delta * 9) : 0;
         fx.edges.left = edgeLeft ? edgeLeft * Math.exp(-delta * 6) : 0;
         fx.edges.right = edgeRight ? edgeRight * Math.exp(-delta * 6) : 0;
 
-        const born = [];
-        fx.particles = fx.particles.filter(particle => {
+        const born = this._fxBorn || (this._fxBorn = []);
+        born.length = 0;
+        const update = particle => {
             particle.age += delta;
             if (particle.age >= particle.life) return false;
             particle.vy += gravity * (particle.gravity ?? 1) * delta;
@@ -1361,21 +1361,38 @@ const Osu = {
                 context.fillRect(-halb / 2, -halb / 2, halb, halb);
             }
             return particle.y < height + 60 * dpr;
-        });
-        if (born.length) fx.particles.push(...born);
-        if (gpu) gpu.end(this._rgbUnit(fx.flashColor));
-        else {
+        };
+        // An Ort und Stelle aussortieren statt filter(): kein neues Array mit ~2000 Einträgen pro Frame.
+        const particles = fx.particles;
+        let behalten = 0;
+        for (let i = 0; i < particles.length; i++) {
+            const particle = particles[i];
+            if (update(particle)) particles[behalten++] = particle;
+        }
+        particles.length = behalten;
+        for (let i = 0; i < born.length; i++) particles.push(born[i]);
+        born.length = 0;
+        if (gpu) {
+            // Keine Sterne: Ebene einmal leeren, danach nichts mehr zeichnen (der Blitz läuft über CSS).
+            if (gpu.count) {
+                gpu.end(this._rgbUnit(fx.flashColor));
+                fx.gpuLeer = false;
+            } else if (!fx.gpuLeer) {
+                gpu.clear();
+                fx.gpuLeer = true;
+            }
+        } else {
             context.setTransform(1, 0, 0, 1, 0, 0);
             context.globalAlpha = 1;
             context.globalCompositeOperation = 'source-over';
         }
 
         if (fx.particles.length || fx.spawners.length || fx.flash > 0 || fx.edges.left > 0 || fx.edges.right > 0) return true;
-        if (gpu) gpu.clear();
-        else {
-            this._leeren2d(context);
-            this._lichtSetzen({ blitz: 0, left: 0, right: 0 }, fx.flashColor);
-        }
+        if (gpu) {
+            if (!fx.gpuLeer) gpu.clear();
+            fx.gpuLeer = true;
+        } else this._leeren2d(context);
+        this._lichtSetzen({ blitz: 0, left: 0, right: 0 }, fx.flashColor);
         return false;
     },
 

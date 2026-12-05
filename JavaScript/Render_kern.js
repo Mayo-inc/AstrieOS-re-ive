@@ -20,6 +20,7 @@ const RenderKern = {
     _sorted: null,
     _measureQueue: [],
     _writeQueue: new Map(),
+    _writeSpare: new Map(),   // zweite Schreib-Liste: pro Frame werden die beiden getauscht statt kopiert
     _frame: 0,
     _timer: 0,
     _lastTime: 0,
@@ -195,9 +196,13 @@ const RenderKern = {
         }
 
         if (!hidden && this._writeQueue.size) {
-            const writes = [...this._writeQueue.values()];
-            this._writeQueue.clear();
+            // Tauschen statt kopieren: kein neues Array pro Frame (bei 144 Hz und mehr zählt jeder Müll für den GC).
+            // Was während der Schreib-Phase neu per once() kommt, landet in der anderen Liste → nächster Frame.
+            const writes = this._writeQueue;
+            this._writeQueue = this._writeSpare;
+            this._writeSpare = writes;
             writes.forEach(fn => this._call(fn, 'once'));
+            writes.clear();
         }
 
         // Inaktive, nie mehr gebrauchte Aufgaben nicht ewig mitschleppen.

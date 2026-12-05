@@ -88,9 +88,11 @@
             // Nicht mehr sichtbare Kerne aufräumen
             [...this.ziele.keys()].forEach(el => { if (!kerne.includes(el)) this._loesen(el); });
             kerne.forEach(el => { if (!this.ziele.has(el)) this._anbinden(el); });
-            if (kerne.length && !this.laeuft) {
+            if (kerne.length && !RenderKern.isActive('orbit-takt')) {
                 this.laeuft = true;
-                requestAnimationFrame(t => this._bild(t));
+                // Im Render-Kern statt eigener rAF-Schleife: gleicher Frame wie alle anderen, FPS-Limit gilt,
+                // und die Kosten tauchen im Debug-Menü auf.
+                RenderKern.run('orbit-takt', (zeit, delta) => this._bild(zeit, delta), { priority: 65 });
             }
         },
 
@@ -104,11 +106,22 @@
                 el.append(canvas);
             }
             el.classList.add('im-takt');
-            this.ziele.set(el, { canvas, ctx: canvas?.getContext('2d') || null, groesse: 0 });
+            // Größe des Kerns merken statt pro Frame offsetWidth zu lesen: Das stand direkt nach den
+            // style.setProperty-Schreibzugriffen und erzwang so jeden Frame ein komplettes Layout.
+            const z = { canvas, ctx: canvas?.getContext('2d') || null, groesse: 0, kern: el.offsetWidth || 46, beobachter: null };
+            if (typeof ResizeObserver === 'function') {
+                z.beobachter = new ResizeObserver(([eintrag]) => {
+                    const breite = eintrag?.borderBoxSize?.[0]?.inlineSize ?? eintrag?.contentRect?.width;
+                    if (breite) z.kern = breite;
+                });
+                z.beobachter.observe(el);
+            }
+            this.ziele.set(el, z);
         },
 
         _loesen(el) {
             const z = this.ziele.get(el);
+            z?.beobachter?.disconnect();
             z?.canvas?.remove();
             el.classList.remove('im-takt', 'takt-kiai');
             el.style.removeProperty('--takt');
@@ -126,7 +139,7 @@
         },
 
         /** 0…1: wie stark gerade geschlagen wird. */
-        _puls(track, ms, spektrum) {
+        _puls(track, ms, spektrum, frames = 1) {
             const timeline = track.beatmap && window.Osu?.timelineFor ? Osu.timelineFor(track.beatmap) : null;
             if (timeline?.length) {
                 const p = Osu._stateAt(timeline, ms);
@@ -146,13 +159,14 @@
             for (let i = 2; i < 24; i++) summe += spektrum[i];
             const energie = summe / 22 / 255;
             const b = this.bass;
-            b.schnitt = b.schnitt * 0.94 + energie * 0.06;
+            // Pro Frame 6 % bei 60 Hz – über `frames` auf jeder Bildrate gleich schnell.
+            b.schnitt += (energie - b.schnitt) * (1 - Math.pow(0.94, frames));
             const jetzt = performance.now();
             if (energie > b.schnitt * 1.18 + 0.03 && jetzt - b.zuletzt > 240) {
                 b.puls = Math.min(1, 0.55 + (energie - b.schnitt) * 3);
                 b.zuletzt = jetzt;
             } else {
-                b.puls *= 0.88;
+                b.puls *= Math.pow(0.88, frames);
             }
             return { puls: b.puls, kiai: false };
         },
@@ -165,17 +179,19 @@
             return this.daten;
         },
 
-        _bild(jetzt) {
+        _bild(jetzt, delta = 1 / 60) {
             if (!this._darf() || !this.ziele.size) {
                 this.laeuft = false;
-                this.pruefen();
-                return;
+                // Erst nach diesem Frame neu prüfen: ein Neustart innerhalb der Aufgabe würde vom Kern sofort beendet.
+                queueMicrotask(() => this.pruefen());
+                return false;
             }
+            const frames = delta * 60; // 1 bei 60 Hz, 0,42 bei 144 Hz
             const mp = window.Mediaplayer;
             const track = mp.tracks[mp.currentIndex];
             const ms = this._zeit(mp.audio, jetzt);
             const spektrum = this._spektrum();
-            const { puls, kiai, beat = null, erster = false } = this._puls(track, ms, spektrum);
+            const { puls, kiai, beat = null, erster = false } = this._puls(track, ms, spektrum, frames);
             const wert = Math.max(0, Math.min(1, puls * (kiai ? 1.35 : 1)));
             const blitz = this._blitz(kiai, beat, erster, jetzt);
 
@@ -190,7 +206,7 @@
                     for (let k = von; k < bis; k++) spitze = Math.max(spitze, spektrum[k]);
                     const ziel = Math.pow(spitze / 255, 1.6) * (0.85 + i / haelfte * 0.6);
                     const alt = this.werte[i];
-                    const neu = ziel > alt ? ziel : Math.max(ziel, alt - 0.035);
+                    const neu = ziel > alt ? ziel : Math.max(ziel, alt - 0.035 * frames);
                     this.werte[i] = neu;
                     this.werte[BALKEN - 1 - i] = neu;
                 }
@@ -202,7 +218,7 @@
                 el.classList.toggle('takt-kiai', kiai);
                 if (z.ctx) this._ring(z, el, wert, kiai, jetzt, blitz);
             });
-            requestAnimationFrame(t => this._bild(t));
+            return true;
         },
 
         /** 0…1: weißer Kiai-Blitz – voll beim Kiai-Start, danach auf jedem Beat (Taktanfang stärker), schnell abklingend. */
@@ -224,7 +240,7 @@
 
         _ring(z, el, wert, kiai, jetzt, blitz = 0) {
             const dpr = Math.min(2, window.devicePixelRatio || 1);
-            const kern = el.offsetWidth || 46;
+            const kern = z.kern || 46;
             const groesse = Math.round(kern * 2.3);
             if (z.groesse !== groesse * dpr) {
                 z.groesse = groesse * dpr;
@@ -283,7 +299,7 @@
             // Billig: einmal pro halbe Sekunde schauen, ob Musik läuft und ein Kern zu sehen ist.
             window.setInterval(() => {
                 const kerne = this._sichtbareKerne();
-                if (!this.laeuft || kerne.length !== this.ziele.size || kerne.some(k => !this.ziele.has(k))) this.pruefen();
+                if (!RenderKern.isActive('orbit-takt') || kerne.length !== this.ziele.size || kerne.some(k => !this.ziele.has(k))) this.pruefen();
             }, 500);
             document.addEventListener('play', () => this.pruefen(), true);
             document.addEventListener('visibilitychange', () => this.pruefen());

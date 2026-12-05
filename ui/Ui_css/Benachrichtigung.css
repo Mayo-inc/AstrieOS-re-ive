@@ -375,6 +375,10 @@
 }
 .Bn-scherbe :is(button, a) { pointer-events: none; }
 .Bn-scherbe .Bn-ablauf { display: none; }
+/* Jede Scherbe ist eine ganze Kopie der Karte: Das unscharfe Cover und das Equalizer-Wippen würden
+   sonst pro Scherbe einzeln gerechnet (bei 8–12 Scherben spürbar). */
+.Bn-scherbe::before { filter: none !important; }
+.Bn-scherbe .Bn-equalizer i { animation: none !important; }
 
 /* ------------------------------------------------------------------ Meldungen oben rechts */
 

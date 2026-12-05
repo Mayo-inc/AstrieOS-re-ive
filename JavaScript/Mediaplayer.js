@@ -2231,7 +2231,7 @@ const Mediaplayer = {
 
             // Autosens (wie bei cava): Empfindlichkeit sinkt, sobald Bars oben anschlagen, und steigt langsam wieder.
             if (config.autoSens && !paused) {
-                if (overshoot) state.sens *= 0.97;
+                if (overshoot) state.sens *= Math.pow(0.97, delta * 60); // 0,97 pro Frame bei 60 Hz, auf jeder Bildrate gleich schnell
                 else if (loudest > 0.05) state.sens *= 1 + 0.12 * delta;
                 state.sens = Math.max(0.15, Math.min(2.5, state.sens));
             } else if (!config.autoSens) {
