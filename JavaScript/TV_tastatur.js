@@ -38,6 +38,12 @@ const TVTastatur = {
     /** Tastatur für ein Eingabefeld öffnen. optionen.vorschlaege(text) → string[] */
     oeffnen(ziel, optionen = {}) {
         if (!ziel) return;
+        // Mit echter Tastatur: direkt ins Feld tippen (Esc holt den Fokus zurück in die Navigation)
+        if (window.Controller?._tastatur) {
+            ziel.focus();
+            ziel.select?.();
+            return;
+        }
         this.ziel = ziel;
         this.text = String(ziel.value ?? '');
         this.cursor = this.text.length;

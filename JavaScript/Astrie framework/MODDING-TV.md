@@ -50,6 +50,11 @@ Controller, zählt Tastendrücke als Widget auf der TV-Startseite und kennt den 
 | `LS` `RS` | Stick drücken | L3 R3 | | – |
 | rechter Stick | | | | Scrollen, im Mediaplayer Lautstärke |
 
+**Nur Tastatur?** Geht auch: Pfeile = Steuerkreuz, Enter/Leertaste = `A`, Esc/Rücktaste = `B`, Q/E = `LB`/`RB`,
+Bild↑/Bild↓ = `LT`/`RT`, X/Y = `X`/`Y`, M = `START`, H = `HOME`, W = App-Wechsler, P = Ein/Aus.
+Gilt nur im TV-Modus und nie beim Tippen in ein Textfeld (dort holt Esc den Fokus zurück).
+Die Tastenhilfe zeigt automatisch Tastatur-Tasten, sobald man die Tastatur benutzt.
+
 Die Namen in der ersten Spalte bekommt deine Mod (siehe `controller.taste`). Sie stehen für die **Position**
 auf dem Controller, nicht für die Beschriftung: `A` ist immer die untere Taste, auf PlayStation also ✕.
 
@@ -93,6 +98,8 @@ astrie.on('controller.taste', ({ taste }) => {});          // jede Taste – nur
 - Steuerkreuz/Stick kommen **einmal pro Druck** (`HOCH`, `RUNTER`, …), nicht bei jeder Wiederholung.
 - Deine Mod **hört nur mit**. Sie kann Tasten nicht abfangen oder umbelegen, AstrieOS reagiert immer selbst.
 - Funktioniert auch **ohne** TV-Modus, sobald ein Controller benutzt wird.
+- Im TV-Modus geht alles auch mit der **Tastatur** (Pfeile, Enter, Esc, Q/E …). Diese Tasten kommen mit
+  denselben Namen an (`HOCH`, `A`, `B`, `LB` …), deine Mod muss nichts extra tun.
 
 ### Zustand abfragen
 

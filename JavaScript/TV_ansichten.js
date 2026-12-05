@@ -252,8 +252,9 @@ const TVAnsichten = {
     /** Tabs-Leiste (LB/RB). */
     _tabs(ctx, liste, aktiv, wechseln) {
         const leiste = this._el('div', 'Tv-a-tabs');
-        const lb = this._el('span', 'Tv-taste Tv-t-lb', window.Controller?.symbol?.('LB') || 'LB');
-        const rb = this._el('span', 'Tv-taste Tv-t-rb', window.Controller?.symbol?.('RB') || 'RB');
+        // Über TVModus._taste: dann wechseln die Symbole mit (Controller ↔ Tastatur)
+        const lb = this._tv()?._taste?.('LB') || this._el('span', 'Tv-taste Tv-t-lb', 'LB');
+        const rb = this._tv()?._taste?.('RB') || this._el('span', 'Tv-taste Tv-t-rb', 'RB');
         leiste.append(lb);
         liste.forEach(([id, text]) => {
             const tab = this._knopf(`Tv-a-tab${id === aktiv ? ' ist-an' : ''}`, text, () => wechseln(id));

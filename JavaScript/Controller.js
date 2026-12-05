@@ -15,6 +15,9 @@
  *   rechter Stick                scrollen
  *   Home (PS/Xbox)               TV-Startseite · zweimal: App-Wechsler · halten: Ein/Aus
  *   Ansicht (Share/⧉)            App-Wechsler
+ * Tastatur (nur im TV-Modus und nie beim Tippen in ein Textfeld) – dieselben Tasten-Namen wie der Controller:
+ *   Pfeile = Steuerkreuz, Enter/Leertaste = A, Esc/Rücktaste = B, Q/E = LB/RB, Bild↑/Bild↓ = LT/RT,
+ *   X/Y = X/Y, M = Start, H = Home, W = Home zweimal, P = Home halten. Die Tastenhilfe zeigt dann Tastatur-Tasten.
  * Eigene Ebenen (TV-Ansichten, Bildschirmtastatur) melden sich mit Controller.ebeneAnmelden() an und
  * können Tasten selbst behandeln (taste) und „zurück“ selbst erledigen (zurueck).
  * Ebenen: Gesteuert wird immer die oberste offene Ebene (Popup vor Menü vor Einstellungen vor Fenster …). */
@@ -40,7 +43,14 @@ const Controller = {
     _home: null,          // { seit, gehalten }
     _homeTimer: 0,
     _stickZeit: 0,
-    analog: null,         // (gamepad, dt) → true: Sticks/Steuerkreuz gehören gerade jemand anderem (osu!-Cursor)
+    analog: null,
+    _tastatur: false,     // zuletzt mit der Tastatur gesteuert → Tastenhilfe zeigt Tastatur-Tasten
+    TASTATUR: {
+        ArrowUp: 'HOCH', ArrowDown: 'RUNTER', ArrowLeft: 'LINKS', ArrowRight: 'RECHTS',
+        Enter: 'A', ' ': 'A', Escape: 'B', Backspace: 'B',
+        q: 'LB', e: 'RB', PageUp: 'LT', PageDown: 'RT', x: 'X', y: 'Y',
+        m: 'START', h: 'HOME', w: 'HOME_DOPPELT', p: 'HOME_HALTEN'
+    },         // (gamepad, dt) → true: Sticks/Steuerkreuz gehören gerade jemand anderem (osu!-Cursor)
     _letzteSchleife: 0,
     _frame: 0,
     _richtung: null,      // { name, seit, naechste }
@@ -88,6 +98,7 @@ const Controller = {
 
     /** Art des zuletzt benutzten Controllers – bestimmt die Tasten-Symbole (A/B, ✕/○ …). */
     art() {
+        if (this._tastatur) return 'tastatur';
         const letzter = this.pads.get(this._letzterIndex) || [...this.pads.values()][0];
         return letzter?.art || 'xbox';
     },
@@ -99,7 +110,8 @@ const Controller = {
             xbox: { A: 'A', B: 'B', X: 'X', Y: 'Y', START: '≡', ANSICHT: '⧉', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', HOME: 'Xbox' },
             playstation: { A: '✕', B: '○', X: '□', Y: '△', START: 'Options', ANSICHT: 'Share', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', HOME: 'PS' },
             nintendo: { A: 'B', B: 'A', X: 'Y', Y: 'X', START: '+', ANSICHT: '−', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', HOME: 'Home' },
-            standard: { A: 'A', B: 'B', X: 'X', Y: 'Y', START: 'Start', ANSICHT: 'Select', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', HOME: 'Home' }
+            standard: { A: 'A', B: 'B', X: 'X', Y: 'Y', START: 'Start', ANSICHT: 'Select', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', HOME: 'Home' },
+            tastatur: { A: 'Enter', B: 'Esc', X: 'X', Y: 'Y', START: 'M', ANSICHT: 'W', LB: 'Q', RB: 'E', LT: 'Bild↑', RT: 'Bild↓', HOME: 'H' }
         };
         return (tabelle[art] || tabelle.standard)[taste] || taste;
     },
@@ -125,6 +137,7 @@ const Controller = {
                 if (i === 16) { this._homeTaste(gedrueckt, pad.vorher[i], jetzt); pad.vorher[i] = gedrueckt; return; }
                 if (gedrueckt && !pad.vorher[i]) {
                     this._letzterIndex = gamepad.index;
+                    this._eingabe(false);
                     const name = this.TASTEN[i]; // Standard-Belegung (fast alle Controller melden „standard“)
                     if (name && !['HOCH', 'RUNTER', 'LINKS', 'RECHTS'].includes(name)) this._taste(name);
                 }
@@ -137,7 +150,7 @@ const Controller = {
             else if (b[13]?.pressed || y > this.STICK_SCHWELLE) richtung = 'runter';
             else if (b[14]?.pressed || x < -this.STICK_SCHWELLE) richtung = 'links';
             else if (b[15]?.pressed || x > this.STICK_SCHWELLE) richtung = 'rechts';
-            if (richtung) this._letzterIndex = gamepad.index;
+            if (richtung) { this._letzterIndex = gamepad.index; this._eingabe(false); }
             const [, , rx = 0, ry = 0] = gamepad.axes;
             if (Math.abs(rx) > 0.22 || Math.abs(ry) > 0.22) this._stick(rx, ry, jetzt);
         }
@@ -156,6 +169,63 @@ const Controller = {
             this._richtung = null;
         }
         this._frame = requestAnimationFrame(t => this._schleife(t));
+    },
+
+    /** Controller oder Tastatur – wechselt die Art, zeigt die Tastenhilfe die passenden Symbole. */
+    _eingabe(tastatur) {
+        if (this._tastatur === tastatur) return;
+        this._tastatur = tastatur;
+        window.dispatchEvent(new CustomEvent('astrie-eingabe', { detail: { art: this.art() } }));
+    },
+
+    /** Darf die Tastatur gerade steuern? Nur im TV-Modus oder wenn eine TV-Ebene offen ist. */
+    _tastaturErlaubt() {
+        return Boolean(window.TVModus?.aktiv || window.TVAnsichten?.offen?.() || window.TVTastatur?.offen?.());
+    },
+
+    _tastaturDruck(event) {
+        if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || !this._tastaturErlaubt()) return;
+        const ziel = event.target instanceof Element ? event.target : null;
+        const schluck = () => { event.preventDefault(); event.stopPropagation(); };
+
+        // Bildschirmtastatur offen: die echte Tastatur tippt hinein
+        const ts = window.TVTastatur;
+        if (ts?.offen?.()) {
+            if (event.key === 'Backspace') { schluck(); ts.loeschen(); return; }
+            if (event.key === 'Enter') { schluck(); ts.los(); return; }
+            if (event.key === 'Escape') { schluck(); ts.schliessen(); return; }
+            if (event.key.length === 1) { schluck(); ts.tippen(event.key); return; }
+            // Pfeiltasten wandern weiter über die Tasten der Bildschirmtastatur
+        }
+
+        // In einem Textfeld gehört die Tastatur dem Feld – nur Esc holt den Fokus zurück in die Navigation
+        const tippt = ziel?.matches?.('textarea, [contenteditable=""], [contenteditable="true"], input:not([type="range"], [type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="color"], [type="file"])');
+        if (tippt) {
+            if (event.key === 'Escape') {
+                // Feld bleibt markiert, bekommt aber keinen echten Fokus mehr – sonst gehörten die Pfeile weiter dem Feld
+                schluck();
+                ziel.blur();
+                this._eingabe(true);
+                this._benutzt();
+                this._fokus?.classList.remove('Ct-fokus');
+                this._fokus = ziel;
+                ziel.classList.add('Ct-fokus');
+            }
+            return;
+        }
+
+        const name = this.TASTATUR[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+        if (!name) return;
+        schluck();
+        this._eingabe(true);
+        this._benutzt();
+        const richtung = { HOCH: 'hoch', RUNTER: 'runter', LINKS: 'links', RECHTS: 'rechts' }[name];
+        if (richtung) {
+            if (!event.repeat) window.dispatchEvent(new CustomEvent('astrie-controller-taste', { detail: { taste: name } }));
+            this.bewegen(richtung);
+            return;
+        }
+        if (!event.repeat) this._taste(name);
     },
 
     /** Home: einmal = Startseite, zweimal = App-Wechsler, gehalten = Ein/Aus. */
@@ -414,7 +484,7 @@ const Controller = {
         if (aktuell.matches('select')) return this._auswahl(aktuell, 1);
         if (aktuell.matches('input[type="checkbox"], input[type="radio"]')) return aktuell.click();
         if (aktuell.matches('input, textarea')) {
-            if (window.TVTastatur && !aktuell.readOnly && !aktuell.matches('[type="number"], [type="color"], [type="file"], [type="date"], [type="time"]')) return window.TVTastatur.oeffnen(aktuell);
+            if (window.TVTastatur && !this._tastatur && !aktuell.readOnly && !aktuell.matches('[type="number"], [type="color"], [type="file"], [type="date"], [type="time"]')) return window.TVTastatur.oeffnen(aktuell);
             return aktuell.focus();
         }
         aktuell.click();
@@ -427,7 +497,8 @@ const Controller = {
             def.zurueck();
             window.setTimeout(() => {
                 const { el, art: neu } = this.ebene();
-                if (neu !== 'tv' && !this._aktuell(el)) this.bewegen('runter'); // die Startseite stellt ihre Kachel selbst wieder her
+                if (neu === 'tv') return window.TVModus?._fokusZurueck?.(); // letzte Kachel der Startseite
+                if (!this._aktuell(el)) this.bewegen('runter');
             }, 220);
             return;
         }
@@ -457,7 +528,7 @@ const Controller = {
         }
         window.setTimeout(() => {
             const { el, art: neu } = this.ebene();
-            if (neu === 'tv') return; // die Startseite stellt ihre letzte Kachel selbst wieder her
+            if (neu === 'tv') return window.TVModus?._fokusZurueck?.(); // letzte Kachel der Startseite
             if (!this._aktuell(el)) this.bewegen('runter');
         }, 220);
     },
@@ -476,6 +547,8 @@ const Controller = {
     // ------------------------------------------------------------------ Start
 
     init() {
+        // Tastatur: Capture-Phase, damit Popups & Co. Enter/Esc nicht doppelt verarbeiten
+        window.addEventListener('keydown', event => this._tastaturDruck(event), true);
         if (!('getGamepads' in navigator)) return;
         window.addEventListener('gamepadconnected', event => this._verbunden(event.gamepad));
         window.addEventListener('gamepaddisconnected', event => this._getrennt(event.gamepad));

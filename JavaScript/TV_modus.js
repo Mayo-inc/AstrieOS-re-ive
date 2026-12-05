@@ -153,13 +153,8 @@ const TVModus = {
         }, 15000);
 
         // LB / RB als ein gemeinsames Symbol
-        const leiste = this._hinweise([['A', 'Ändern'], ['B', 'Zurück']], this._einstellungenBereich());
+        const leiste = this._hinweise([['LB/RB', 'Bereich'], ['A', 'Ändern'], ['B', 'Zurück']], this._einstellungenBereich());
         leiste.classList.add('Os-tv-leiste');
-        const bereich = this._el('span', 'Tv-hinweis');
-        const lbrb = this._taste('LB');
-        lbrb.textContent = `${window.Controller?.symbol?.('LB') || 'LB'} / ${window.Controller?.symbol?.('RB') || 'RB'}`;
-        bereich.append(lbrb, this._el('span', null, 'Bereich'));
-        leiste.querySelector('.Tv-hinweis')?.before(bereich);
 
         inhalt.prepend(hg);
         inhalt.append(kopf, leiste);
@@ -283,8 +278,19 @@ const TVModus = {
         // „LB/RB“, „LT/RT“: zwei Tasten in einem Symbol
         const text = taste.split('/').map(t => window.Controller?.symbol?.(t) || t).join(' / ');
         const span = this._el('span', `Tv-taste Tv-taste-${art} Tv-t-${taste.split('/')[0].toLowerCase()}`, text);
+        span.dataset.taste = taste;
         span.setAttribute('aria-hidden', 'true');
         return span;
+    },
+
+    /** Alle sichtbaren Tasten-Symbole neu beschriften (Controller ↔ Tastatur gewechselt, anderer Controller). */
+    tastenAuffrischen() {
+        const art = window.Controller?.art?.() || 'xbox';
+        document.querySelectorAll('.Tv-taste[data-taste]').forEach(span => {
+            const taste = span.dataset.taste;
+            span.textContent = taste.split('/').map(t => window.Controller?.symbol?.(t) || t).join(' / ');
+            span.className = `Tv-taste Tv-taste-${art} Tv-t-${taste.split('/')[0].toLowerCase()}`;
+        });
     },
 
     _hinweise(liste, links = '') {
@@ -758,6 +764,7 @@ const TVModus = {
         window.addEventListener('astrie-window-minimized', () => this._fokusZurueck());
         window.addEventListener('astrie-window-closed', () => window.setTimeout(() => this._fokusZurueck(), 200));
         window.addEventListener('astrie-mod-widgets', () => this._modsZeigen());
+        window.addEventListener('astrie-eingabe', () => this.tastenAuffrischen());
         window.addEventListener('astrie-window-opened', event => {
             this._offenZeigen();
             // Im TV-Modus füllen Fenster den Bildschirm

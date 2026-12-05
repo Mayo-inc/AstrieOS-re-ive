@@ -22,6 +22,8 @@
 .Tv-taste-xbox.Tv-t-x { background: #3b7ad9; } .Tv-taste-xbox.Tv-t-y { background: #d9b23b; color: #222; }
 .Tv-taste-playstation.Tv-t-a { background: #2f6fe0; } .Tv-taste-playstation.Tv-t-b { background: #d9483b; }
 .Tv-taste-playstation.Tv-t-x { background: #d45aa8; } .Tv-taste-playstation.Tv-t-y { background: #2fa57a; }
+/* Tastatur: Tasten als Tastenkappe */
+.Tv-taste.Tv-taste-tastatur { min-width: 2.2em; padding: 0 .5em; border-radius: .4em; background: rgb(255 255 255 / 0.2); box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.35); font-size: .7em; letter-spacing: .02em; }
 .Tv-taste.Tv-t-start, .Tv-taste.Tv-t-lb, .Tv-taste.Tv-t-rb, .Tv-taste.Tv-t-lt, .Tv-taste.Tv-t-rt, .Tv-taste.Tv-t-ansicht { border-radius: .5em; font-size: .7em; }
 .Tv-hinweise { display: flex; align-items: center; justify-content: flex-end; gap: calc(26px * var(--tv-faktor)); font-size: calc(18px * var(--tv-faktor)); }
 .Tv-hinweis { display: inline-flex; align-items: center; gap: .5em; }
