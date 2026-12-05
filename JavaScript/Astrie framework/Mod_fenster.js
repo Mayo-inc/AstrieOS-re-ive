@@ -455,7 +455,15 @@
                     : { fortschritt: 'unbestimmt', fortschrittText: `${mb(geladen)} MB` });
             };
             try {
-                const antwort = await fetch(this._downloadUrl(repo, release.tag), { signal: AbortSignal.timeout?.(60000) });
+                // Kein festes Zeitlimit (große Mods brauchen länger) – abgebrochen wird nur, wenn 60 s lang nichts ankommt.
+                const stillstand = new AbortController();
+                let wecker = null;
+                const nochDa = () => {
+                    clearTimeout(wecker);
+                    wecker = setTimeout(() => stillstand.abort(new DOMException('Zeitüberschreitung', 'TimeoutError')), 60000);
+                };
+                nochDa();
+                const antwort = await fetch(this._downloadUrl(repo, release.tag), { signal: stillstand.signal });
                 const typ = antwort.headers.get('content-type') || '';
                 if (!antwort.ok || typ.includes('text/html')) {
                     if (typ.includes('text/html')) {
@@ -464,7 +472,8 @@
                     if (antwort.status === 404) throw new Error(`Release ${release.tag} wurde nicht gefunden.`);
                     throw new Error(`Download fehlgeschlagen (HTTP ${antwort.status}).`);
                 }
-                const blob = await this._lesenBis(antwort, AstrieMods.GRENZEN.paketBytes, fortschritt);
+                const blob = await this._lesenBis(antwort, AstrieMods.GRENZEN.modpackBytes, (geladen, gesamt) => { nochDa(); fortschritt(geladen, gesamt); })
+                    .finally(() => clearTimeout(wecker));
                 window.Benachrichtigungen?.aktualisieren(meldung, { titel: `${repo.name} wird installiert …`, fortschritt: 'unbestimmt', fortschrittText: '' });
                 const datei = new File([blob], `${repo.name}-${release.tag}.zip`, { type: 'application/zip' });
                 const id = await AstrieMods.installieren(datei, {
@@ -480,7 +489,7 @@
                 }
             } catch (error) {
                 console.warn('[Modding Bibliothek] Installation fehlgeschlagen:', error);
-                const grund = error.name === 'TimeoutError' ? 'Der Download hat zu lange gedauert.' : error.message;
+                const grund = error.name === 'TimeoutError' ? 'Der Download ist hängen geblieben (60 Sekunden lang kamen keine Daten).' : error.message;
                 if (meldung) {
                     window.Benachrichtigungen.aktualisieren(meldung, { fertig: true, typ: 'fehler', titel: 'Mod konnte nicht installiert werden', text: grund, fortschritt: null, dauer: 9000 });
                 } else {
@@ -496,11 +505,13 @@
         // Antwort lesen, aber höchstens `max` Bytes (Content-Length kann fehlen).
         async _lesenBis(antwort, max, beiFortschritt) {
             const gesamt = Number(antwort.headers.get('content-length')) || 0;
-            if (gesamt > max) throw new Error('Das Mod-Paket ist größer als 20 MB.');
+            const zuGross = () => new Error(`Das Paket ist größer als ${AstrieMods._groesseText(max)}.`);
+            if (gesamt > max) throw zuGross();
             if (!antwort.body) return antwort.blob();
             const reader = antwort.body.getReader();
-            const teile = [];
+            let teile = [];
             let summe = 0;
+            let seitBlob = 0;
             for (;;) {
                 const { done, value } = await reader.read();
                 if (done) break;
@@ -508,9 +519,16 @@
                 beiFortschritt?.(summe, gesamt);
                 if (summe > max) {
                     reader.cancel().catch(() => {});
-                    throw new Error('Das Mod-Paket ist größer als 20 MB.');
+                    throw zuGross();
                 }
                 teile.push(value);
+                // Alle 64 MB zu einem Blob zusammenfassen – der Browser kann ihn auf die Festplatte auslagern,
+                // statt mehrere GB Einzelteile im Arbeitsspeicher zu halten.
+                seitBlob += value.byteLength;
+                if (seitBlob >= 64 * 1024 * 1024) {
+                    teile = [new Blob(teile)];
+                    seitBlob = 0;
+                }
             }
             return new Blob(teile, { type: 'application/zip' });
         },

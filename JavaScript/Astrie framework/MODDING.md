@@ -129,7 +129,7 @@ mein-modpack.zip
 - `mods` gibt die Reihenfolge im Mod Loader vor. Ohne `mods` werden alle Ordner mit `mod.json` genommen.
 - Jede Mod bleibt eine eigene Mod (eigener Worker, eigener Speicher, eigene Erlaubnisse) und ist im
   Mod Loader mit „Modpack …“ markiert. In der Mod-Karte gibt es **Ganzes Modpack entfernen**.
-- Grenzen: höchstens 30 Mods und 100 MB pro Modpack, jede Mod einzeln wie unten bei „Grenzen“.
+- Grenzen: höchstens 30 Mods und 8 GB pro Modpack, jede Mod einzeln wie unten bei „Grenzen“.
 
 ### Start
 
@@ -389,5 +389,6 @@ Nach 3 Abstürzen bleibt sie aus, bis du in der Mod-Karte auf **Neu starten** kl
 
 ## Grenzen
 
-Paket bis 20 MB und 500 Dateien, Textdateien zusammen bis 2 MB, DLLs (C#) zusammen bis 16 MB.
-Modpack bis 100 MB und 30 Mods.
+Paket bis 4 GB und 500 Dateien, Textdateien zusammen bis 2 MB, DLLs (C#) zusammen bis 16 MB.
+Modpack bis 8 GB und 30 Mods. Pakete über 4 GB brauchen ZIP64 (macht jedes aktuelle Packprogramm automatisch).
+Vor dem Installieren wird geprüft, ob im Browser genug Speicherplatz frei ist.

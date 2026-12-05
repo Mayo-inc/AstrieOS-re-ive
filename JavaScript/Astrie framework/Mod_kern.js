@@ -62,14 +62,14 @@ const AstrieMods = {
     // „nachricht“ ({ von, kanal, daten }) von anderen Mods.
 
     GRENZEN: {
-        paketBytes: 20 * 1024 * 1024,
+        paketBytes: 4 * 1024 ** 3,      // eine Mod: 4 GB
         dateien: 500,
         textBytes: 2 * 1024 * 1024,     // alle Textdateien zusammen (gehen in den Worker)
         dllBytes: 16 * 1024 * 1024,     // C#: alle DLLs zusammen
         speicherWertBytes: 64 * 1024,
         speicherGesamtBytes: 1024 * 1024,
         logZeilen: 200,
-        modpackBytes: 100 * 1024 * 1024, // ganzes Modpack
+        modpackBytes: 8 * 1024 ** 3,    // ganzes Modpack: 8 GB
         modpackMods: 30,
         nachrichtBytes: 32 * 1024
     },
@@ -163,15 +163,17 @@ const AstrieMods = {
     // Ein Modpack (.zip mit modpack.json) installiert mehrere Mods und gibt die Modpack-ID zurück.
     async installieren(datei, optionen = {}) {
         await this.init();
-        if (datei.size > this.GRENZEN.modpackBytes) throw new Error('Das Paket ist größer als 100 MB.');
+        if (datei.size > this.GRENZEN.modpackBytes) throw new Error(`Das Paket ist größer als ${this._groesseText(this.GRENZEN.modpackBytes)}.`);
         const eintraege = (await this._zipLesen(datei)).filter(e => !e.name.endsWith('/') && !/(^|\/)(__MACOSX|\.DS_Store)/.test(e.name));
 
         const packEintrag = eintraege.find(e => /(^|\/)modpack\.json$/i.test(e.name) && e.name.split('/').length <= 2);
         if (packEintrag) return this._modpackInstallieren(eintraege, packEintrag, optionen);
 
-        if (datei.size > this.GRENZEN.paketBytes) throw new Error('Das Mod-Paket ist größer als 20 MB.');
+        if (datei.size > this.GRENZEN.paketBytes) throw new Error(`Das Mod-Paket ist größer als ${this._groesseText(this.GRENZEN.paketBytes)}.`);
         const { manifest, dateien } = await this._modAusEintraegen(eintraege);
         const vorher = this.mods.get(manifest.id);
+        const summe = d => Object.values(d || {}).reduce((n, b) => n + (b?.size || 0), 0);
+        await this._platzPruefen(summe(dateien) - summe(vorher?.paket.dateien)); // ein Update ersetzt die alte Version
         const ok = await this._bestaetigen(manifest, vorher?.paket.manifest);
         if (!ok) return null;
         await this._paketSpeichern(manifest, dateien, { quelle: this._quelle(optionen.quelle) });
@@ -201,7 +203,7 @@ const AstrieMods = {
             dateien[e.name] = e.blob;
             summe += e.blob.size;
         });
-        if (summe > this.GRENZEN.paketBytes) throw new Error(`${wo}: Die Mod ist größer als 20 MB.`);
+        if (summe > this.GRENZEN.paketBytes) throw new Error(`${wo}: Die Mod ist größer als ${this._groesseText(this.GRENZEN.paketBytes)}.`);
         return { manifest: this._pruefeManifest(roh, dateien), dateien };
     },
 
@@ -276,7 +278,7 @@ const AstrieMods = {
             if (/\.(zip|astriemod)$/i.test(pfad)) {
                 const zip = innen.find(e => e.name === pfad);
                 if (!zip) throw new Error(`Modpack: „${pfad}“ fehlt im Paket.`);
-                teilEintraege = (await this._zipLesen(zip.blob)).filter(e => !e.name.endsWith('/') && !/(^|\/)(__MACOSX|\.DS_Store)/.test(e.name));
+                teilEintraege = (await this._zipLesen(zip.blob, this.GRENZEN.paketBytes)).filter(e => !e.name.endsWith('/') && !/(^|\/)(__MACOSX|\.DS_Store)/.test(e.name));
             } else {
                 teilEintraege = innen.filter(e => e.name.startsWith(`${pfad}/`)).map(e => ({ ...e, name: e.name.slice(pfad.length + 1) }));
                 if (!teilEintraege.length) throw new Error(`Modpack: Ordner „${pfad}“ fehlt im Paket.`);
@@ -287,6 +289,8 @@ const AstrieMods = {
         const doppelt = ids.find((id, i) => ids.indexOf(id) !== i);
         if (doppelt) throw new Error(`Modpack: „${doppelt}“ ist zweimal enthalten.`);
 
+        const summe = d => Object.values(d || {}).reduce((n, b) => n + (b?.size || 0), 0);
+        await this._platzPruefen(teile.reduce((n, t) => n + summe(t.dateien) - summe(this.mods.get(t.manifest.id)?.paket.dateien), 0));
         if (!await this._modpackBestaetigen(pack, beschreibung, teile)) return null;
         const quelle = this._quelle(optionen.quelle);
         for (const { manifest, dateien } of teile) {
@@ -417,42 +421,114 @@ const AstrieMods = {
         return window.confirm(nachricht);
     },
 
-    // Minimaler ZIP-Leser (gespeichert + Deflate), wie beim osu!-Import im Mediaplayer.
-    async _zipLesen(datei) {
-        const bytes = new Uint8Array(await datei.arrayBuffer());
-        const view = new DataView(bytes.buffer);
+    // ZIP-Leser (gespeichert + Deflate, mit ZIP64) für Pakete bis mehrere GB: Die Datei wird nie ganz in den
+    // Arbeitsspeicher geladen. Nur das Inhaltsverzeichnis wird gelesen, jede Datei wird einzeln über slice()
+    // gestreamt und entpackt. `max` = höchstens so viele Bytes entpackt (Schutz vor ZIP-Bomben).
+    async _zipLesen(datei, max = this.GRENZEN.modpackBytes) {
+        const lesen = async (von, bis) => new DataView(await datei.slice(von, bis).arrayBuffer());
+        const zahl64 = (view, pos) => view.getUint32(pos, true) + view.getUint32(pos + 4, true) * 2 ** 32;
+
+        // Ende des Inhaltsverzeichnisses suchen (letzte 64 KB + 22 Bytes)
+        const suchStart = Math.max(0, datei.size - 65558);
+        const schwanz = await lesen(suchStart, datei.size);
         let ende = -1;
-        for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65558); i--) {
-            if (view.getUint32(i, true) === 0x06054b50) { ende = i; break; }
+        for (let i = schwanz.byteLength - 22; i >= 0; i--) {
+            if (schwanz.getUint32(i, true) === 0x06054b50) { ende = i; break; }
         }
         if (ende < 0) throw new Error('Das ist keine gültige ZIP-Datei.');
-        const anzahl = view.getUint16(ende + 10, true);
-        let pos = view.getUint32(ende + 16, true);
+        let anzahl = schwanz.getUint16(ende + 10, true);
+        let verzeichnisGroesse = schwanz.getUint32(ende + 12, true);
+        let verzeichnisStart = schwanz.getUint32(ende + 16, true);
+
+        // ZIP64: Locator steht direkt vor dem Ende-Eintrag
+        if (ende >= 20 && schwanz.getUint32(ende - 20, true) === 0x07064b50) {
+            const z64Pos = zahl64(schwanz, ende - 20 + 8);
+            const z64 = await lesen(z64Pos, z64Pos + 56);
+            if (z64.getUint32(0, true) !== 0x06064b50) throw new Error('Das ist keine gültige ZIP-Datei (ZIP64).');
+            anzahl = zahl64(z64, 32);
+            verzeichnisGroesse = zahl64(z64, 40);
+            verzeichnisStart = zahl64(z64, 48);
+        }
+        if (verzeichnisStart + verzeichnisGroesse > datei.size) throw new Error('Die ZIP-Datei ist beschädigt.');
+        if (verzeichnisGroesse > 64 * 1024 * 1024) throw new Error('Das Inhaltsverzeichnis der ZIP-Datei ist zu groß.');
+        const view = await lesen(verzeichnisStart, verzeichnisStart + verzeichnisGroesse);
+        const bytes = new Uint8Array(view.buffer);
+
         const eintraege = [];
         let entpackt = 0;
+        let pos = 0;
         for (let i = 0; i < anzahl; i++) {
-            if (view.getUint32(pos, true) !== 0x02014b50) break;
+            if (pos + 46 > view.byteLength || view.getUint32(pos, true) !== 0x02014b50) break;
             const methode = view.getUint16(pos + 10, true);
-            const groesse = view.getUint32(pos + 20, true);
+            let gepackt = view.getUint32(pos + 20, true);
+            let groesse = view.getUint32(pos + 24, true);
             const nameLaenge = view.getUint16(pos + 28, true);
             const extraLaenge = view.getUint16(pos + 30, true);
             const kommentarLaenge = view.getUint16(pos + 32, true);
-            const lokal = view.getUint32(pos + 42, true);
+            let lokal = view.getUint32(pos + 42, true);
             const name = new TextDecoder().decode(bytes.subarray(pos + 46, pos + 46 + nameLaenge));
-            pos += 46 + nameLaenge + extraLaenge + kommentarLaenge;
-            const start = lokal + 30 + view.getUint16(lokal + 26, true) + view.getUint16(lokal + 28, true);
-            let daten = bytes.slice(start, start + groesse);
-            if (methode === 8) {
-                const stream = new Blob([daten]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-                daten = new Uint8Array(await new Response(stream).arrayBuffer());
-            } else if (methode !== 0) {
-                continue;
+
+            // ZIP64-Extrafeld: enthält die Werte, die im normalen Eintrag 0xFFFFFFFF sind (in dieser Reihenfolge)
+            let extra = pos + 46 + nameLaenge;
+            const extraEnde = extra + extraLaenge;
+            while (extra + 4 <= extraEnde) {
+                const kennung = view.getUint16(extra, true);
+                const laenge = view.getUint16(extra + 2, true);
+                if (kennung === 0x0001) {
+                    let feld = extra + 4;
+                    if (groesse === 0xFFFFFFFF) { groesse = zahl64(view, feld); feld += 8; }
+                    if (gepackt === 0xFFFFFFFF) { gepackt = zahl64(view, feld); feld += 8; }
+                    if (lokal === 0xFFFFFFFF) { lokal = zahl64(view, feld); }
+                    break;
+                }
+                extra += 4 + laenge;
             }
-            entpackt += daten.length;
-            if (entpackt > this.GRENZEN.paketBytes * 3) throw new Error('Das Mod-Paket ist entpackt zu groß.');
-            eintraege.push({ name, blob: new Blob([daten], { type: this._mime(name) }) });
+            pos = extraEnde + kommentarLaenge;
+            if (name.endsWith('/') || (methode !== 0 && methode !== 8)) continue;
+
+            entpackt += groesse;
+            if (entpackt > max) throw new Error(`Das Paket ist entpackt größer als ${this._groesseText(max)}.`);
+
+            const kopf = await lesen(lokal, lokal + 30);
+            if (kopf.getUint32(0, true) !== 0x04034b50) throw new Error(`Die ZIP-Datei ist beschädigt („${name}“).`);
+            const start = lokal + 30 + kopf.getUint16(26, true) + kopf.getUint16(28, true);
+            const roh = datei.slice(start, start + gepackt);
+            let blob;
+            if (methode === 8) {
+                // Gestreamt entpacken und mitzählen – die Größe im Verzeichnis könnte gelogen sein.
+                let gezaehlt = 0;
+                const zaehler = new TransformStream({
+                    transform(teil, steuerung) {
+                        gezaehlt += teil.byteLength;
+                        if (gezaehlt > groesse) steuerung.error(new Error(`„${name}“ ist entpackt größer als angegeben.`));
+                        else steuerung.enqueue(teil);
+                    }
+                });
+                blob = await new Response(roh.stream().pipeThrough(new DecompressionStream('deflate-raw')).pipeThrough(zaehler)).blob();
+            } else {
+                blob = roh;
+            }
+            eintraege.push({ name, blob: new Blob([blob], { type: this._mime(name) }) });
         }
         return eintraege;
+    },
+
+    /** 4294967296 → „4 GB“, 20971520 → „20 MB“ */
+    _groesseText(bytes) {
+        const gb = bytes / 1024 ** 3;
+        if (gb >= 1) return `${gb.toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB`;
+        return `${(bytes / 1024 ** 2).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
+    },
+
+    /** Genug Platz im Browser-Speicher für `bytes`? Sonst verständlicher Fehler statt halb gespeicherter Mod. */
+    async _platzPruefen(bytes) {
+        let schaetzung;
+        try { schaetzung = await navigator.storage?.estimate?.(); } catch { return; }
+        if (!schaetzung?.quota) return;
+        const frei = schaetzung.quota - (schaetzung.usage || 0);
+        if (bytes > frei) {
+            throw new Error(`Nicht genug Speicherplatz: Gebraucht werden ${this._groesseText(bytes)}, frei sind ${this._groesseText(Math.max(0, frei))}.`);
+        }
     },
 
     _mime(pfad) {
