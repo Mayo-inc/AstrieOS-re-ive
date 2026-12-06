@@ -567,3 +567,24 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .Einstellungen-placeholde
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Os-kachel, .Os-schnell-knopf, .Achievement-card, .Datein-row, .Modb-karte, .Mediaplayer-btn, .Br-kachel, .On-zk, .wallhaven-card) { transition: transform .14s ease, background-color .14s ease; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Os-kachel, .Os-schnell-knopf, .Achievement-card, .Datein-row, .Modb-karte, .Mediaplayer-btn, .Br-kachel, .On-zk, .wallhaven-card):active { transform: scale(.975); }
 :root.anim-ruhig:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Os-kachel, .Os-schnell-knopf, .Achievement-card, .Datein-row, .Modb-karte, .Mediaplayer-btn, .Br-kachel, .On-zk, .wallhaven-card) { transition: none; transform: none; }
+
+/* ------------------------------------------------------------------ Über AstrieOS (wie „Über das Telefon“) */
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Info-kopf { flex-direction: column; align-items: center; gap: 10px; padding: 26px 20px 20px; border: 0; border-radius: 28px; text-align: center;
+    background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--tm-p) 22%, transparent), transparent 70%), var(--tm-s1); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Info-logo { width: 84px; height: 84px; padding: 14px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Info-kopf-text { align-items: center; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Info-kopf-text b { font-size: 24px; font-weight: 500; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Info-kopf-text span { color: var(--tm-p); font-size: 14px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Info-kopf-text small { color: var(--tm-t2); font-size: 13px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Info-kopieren { width: auto; min-height: 44px; margin-top: 4px; padding: 0 20px; border: 0; border-radius: 22px; background: var(--tm-pc); color: var(--tm-onpc); font-size: 14px; font-weight: 500; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Info-kopieren:hover { background: var(--tm-pc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Info-kopieren img { filter: var(--tm-icon-filter); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile { min-height: 56px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile:active { background: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-wert { color: var(--tm-t2); font-size: 14px; }
+/* Hochkant ist wenig Platz: Wert unter den Namen statt daneben */
+@media (max-width: 520px) {
+    html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile { flex-direction: column; align-items: flex-start; gap: 2px; }
+    html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-wert { justify-content: flex-start; text-align: left; max-width: none; }
+    html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-text small { display: none; }
+}

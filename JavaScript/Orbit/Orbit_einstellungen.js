@@ -56,6 +56,8 @@
           finden: n => n.id === 'Settings_tv' },
         { id: 'touch', name: 'Touch & Handy', icon: ICON('EInstellungen', 'smartphone'), info: 'Die Touch-Oberfläche für Handys: an/aus und welches Design.', farbe: ['#ffa3c4', '#d9467e'],
           finden: n => n.id === 'Settings_touch' },
+        { id: 'info', name: 'Über AstrieOS', icon: ICON('EInstellungen', 'info'), info: 'Version, Gerät, Grafik, Speicher und Browser auf einen Blick.', farbe: ['#9fb4ff', '#4f63d8'],
+          finden: n => n.id === 'Settings_info' },
         { id: 'debug', name: 'Debug', icon: ICON('EInstellungen', 'bug_report'), info: 'Werkzeuge zum Mithelfen, Versionen und die gefährliche Zone.', farbe: ['#7ad7e8', '#3a8fb0'],
           finden: n => n.id === 'Settings_debug' }
     ];
@@ -81,6 +83,7 @@
         tv: [['#Tv-modus', 'TV-Modus'], ['#Tv-controller', '']],
         touch: [['#Touch-modus', 'Touch'], ['#Touch-design', ''], ['#Touch-schema', '']],
         daten: [],
+        info: [['#Info-version', ''], ['#Info-geraet', '']],
         debug: []
     };
     // Schnellschalter oben in der Übersicht (klicken die echte Zeile)
@@ -244,6 +247,7 @@
             if (zeile.querySelector('input[type="range"]')) art = 'regler';
             else if (zeile.querySelector('select')) art = 'auswahl';
             else if (zeile.matches('.Settings-debug-toggle, .Settings-version-check, .Materialyou-live-interval')) art = 'eigen';
+            else if (zeile.classList.contains('Info-zeile')) art = 'info'; // nur lesen (Über AstrieOS)
             else if (span) art = /^(an|aus)$/i.test(span.textContent.trim()) ? 'schalter' : 'wahl';
             else art = 'aktion';
             zeile.dataset.osArt = art;
@@ -267,7 +271,7 @@
             }
             let wert = null;
             if (art === 'schalter') zeile.append(el('os-schalter', 'Os-schalter'));
-            if (art === 'wahl' || art === 'regler') wert = zeile.appendChild(el('os-wert', 'Os-wert'));
+            if (art === 'wahl' || art === 'regler' || art === 'info') wert = zeile.appendChild(el('os-wert', 'Os-wert'));
             if (art === 'aktion') zeile.append(el('os-pfeil', 'Os-pfeil', '›'));
 
             const sync = () => {

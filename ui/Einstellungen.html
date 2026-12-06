@@ -356,6 +356,7 @@
                 <p>Startseite</p>
                 <div class="Einstellungen-links">
                     <div class="Placeholder-btn" title="Dein Hintergrund (Bild oder Video) hinter der Startseite – derselbe wie am Desktop. Die Unschärfe kommt aus Desktop › Hintergrund blur."><p>Hintergrund auf der Startseite: <span id="Touch-hintergrund">An</span></p></div>
+                    <div class="Placeholder-btn" title="Läuft eine osu!-Beatmap mit Video oder Storyboard, wird beides zum Hintergrund der Startseite – genau im Takt der Musik. Video und Storyboard folgen den osu!-Einstellungen."><p>Beatmap auf der Startseite: <span id="Touch-beatmap">An</span></p></div>
                     <div class="Placeholder-btn" title="Dunkelt den Hintergrund ab, damit Text gut lesbar bleibt">
                         <p>Hintergrund abdunkeln: <span id="Touch-schleier-wert">30 %</span></p>
                         <input id="Touch-schleier" type="range" min="0" max="80" step="5" value="30" aria-label="Hintergrund abdunkeln">
@@ -363,6 +364,52 @@
                 </div>
                 <div class="Einstellungen-links">
                     <button class="Placeholder-btn" type="button" data-touch-starten title="Startseite, Apps im Vollbild, Wischgesten"><p>Touch-Oberfläche jetzt starten</p></button>
+                </div>
+                <div class="Einstellungen-linie"></div>
+                <div id="Settings_info" class="Einstellungen-header"><img class="Einstellungen-icon-header" src="/Res/Bild/Icon/EInstellungen/info_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><h2>Über AstrieOS</h2></div>
+                <div class="Info-kopf">
+                    <img class="Info-logo" src="/Res/Bild/Logo/re-ive-logo.svg" alt="">
+                    <div class="Info-kopf-text">
+                        <b>AstrieOS re-ive!</b>
+                        <span data-info-kopf-version>Early access</span>
+                        <small data-info-kopf-unter></small>
+                    </div>
+                    <button class="Info-kopieren" type="button" data-info-kopieren title="Alle Infos als Text kopieren – praktisch für Fehlerberichte"><img src="/Res/Bild/Icon/EInstellungen/description_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" alt=""><span>Infos kopieren</span></button>
+                </div>
+                <p>AstrieOS</p>
+                <div class="Einstellungen-links">
+                    <div class="Placeholder-btn Info-zeile"><p>Version: <span id="Info-version">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile"><p>Client: <span id="Info-client">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Desktop, TV-Modus oder Touch – und welches Design"><p>Oberfläche: <span id="Info-oberflaeche">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Einstellen unter Display › Web-Render"><p>Web-Render: <span id="Info-render">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Woher AstrieOS gerade geladen wird (Netlify, Docker, Handy …)"><p>Server: <span id="Info-server">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Der Service Worker hat AstrieOS gespeichert – es startet auch ohne Internet"><p>Offline nutzbar: <span id="Info-offline">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile"><p>Als App installiert: <span id="Info-app">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Welche Modding-Schnittstelle Mods hier nutzen können"><p>Mod-API: <span id="Info-modapi">…</span></p></div>
+                </div>
+                <p>Gerät</p>
+                <div class="Einstellungen-links">
+                    <div class="Placeholder-btn Info-zeile"><p>Gerät: <span id="Info-geraet">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Wie viele Aufgaben gleichzeitig laufen können"><p>Prozessor: <span id="Info-cpu">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Browser runden ab (höchstens 8 GB) – Firefox verrät gar nichts"><p>Arbeitsspeicher: <span id="Info-ram">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Die Grafikkarte, die Kiai-Effekte, Storyboards und Astrie framework zeichnet"><p>Grafik: <span id="Info-gpu">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Echte Pixel, Pixeldichte und Bildwiederholrate"><p>Bildschirm: <span id="Info-bildschirm">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile"><p>Touchscreen: <span id="Info-touch">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile"><p>Akku: <span id="Info-akku">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile" title="Drück eine Taste, damit der Browser ihn sieht"><p>Controller: <span id="Info-controller">…</span></p></div>
+                </div>
+                <p>Speicher</p>
+                <div class="Einstellungen-links">
+                    <div class="Placeholder-btn Info-zeile" title="Musik, Beatmaps, Hintergründe, Mods und Einstellungen in diesem Browser"><p>Belegt: <span id="Info-speicher">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile"><p>Dauerhaft gespeichert: <span id="Info-dauerhaft">…</span></p></div>
+                </div>
+                <p>Browser &amp; Netz</p>
+                <div class="Einstellungen-links">
+                    <div class="Placeholder-btn Info-zeile"><p>Browser: <span id="Info-browser">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile"><p>Sprache: <span id="Info-sprache">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile"><p>Zeitzone: <span id="Info-zeitzone">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile"><p>Verbindung: <span id="Info-netz">…</span></p></div>
+                    <div class="Placeholder-btn Info-zeile"><p>Sichere Verbindung: <span id="Info-https">…</span></p></div>
                 </div>
                 <div class="Einstellungen-linie"></div>
                 <div id="Settings_debug" class="Einstellungen-header"><img class="Einstellungen-icon-header" src="/Res/Bild/Icon/EInstellungen/bug_report_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><h2>Debug</h2></div>

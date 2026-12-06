@@ -144,6 +144,15 @@
         _hgSync() {
             if (!this.hgBild) return;
             const an = document.documentElement.classList.contains('touch-hg');
+            // Läuft eine Beatmap mit Video/Storyboard (Touch_beatmap.js): deren Hintergrundbild statt des Desktops
+            const bm = window.TouchBeatmap;
+            if (bm?.track) {
+                this.hgVideo.pause();
+                this.hgVideo.hidden = true;
+                this.hgBild.hidden = !bm.bildUrl || bm.verdeckt;
+                if (bm.bildUrl && this.hgBild.src !== bm.bildUrl) this.hgBild.src = bm.bildUrl;
+                return;
+            }
             const bild = document.querySelector('.Desktop-wallpaper');
             const video = document.querySelector('.Desktop-video-wallpaper');
             const istVideo = Boolean(video && video.style.display !== 'none' && (video.currentSrc || video.src));

@@ -4,7 +4,39 @@
  * Das Aussehen der Startseite steckt in Touch_<design>.css. */
 
 /* Desktop-Leisten gibt es am Handy nicht – die Startseite ersetzt sie */
-html.touch :is(.Topbar-ui, .Taskbar-ui, .Early-access, .Orbit-leiste, .Fensterleiste, .Desktop-visualizer, .Astrie-dt-symbole) { visibility: hidden !important; }
+html.touch :is(.Topbar-ui, .Taskbar-ui, .Orbit-leiste, .Fensterleiste, .Astrie-dt-symbole) { visibility: hidden !important; }
+
+/* ------------------------------------------------------------------ Wasserzeichen: schmal am linken Rand
+ * Wie am Desktop immer zu sehen (auch über Apps), aber als eine senkrechte Zeile im freien Rand links –
+ * dort liegt in keinem Design und in keiner App etwas. „difference“ hält es auf hellem und dunklem Grund lesbar. */
+html.touch body .Early-access {
+    top: auto; right: auto; bottom: 30px; left: 1px; display: flex; gap: .55em; padding: 0; line-height: 1;
+    writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap;
+    color: #fff; mix-blend-mode: difference; opacity: .38; font-family: "Google Sans", Google-sans, system-ui, sans-serif;
+}
+html.touch body .Early-access > div { display: block; margin: 0; }
+html.touch body .Early-access p { display: inline; margin: 0; font-size: 9.5px; font-weight: 500; letter-spacing: .02em; }
+html.touch body .Early-access-header p { font-weight: 700; }
+html.touch body .Early-access > div + div::before { content: "·"; margin-inline-end: .55em; font-size: 9.5px; }
+html.touch body .Early-access > div:nth-child(3) { display: none; } /* „Client … | Render …“ ist zu lang – steht unter Über AstrieOS */
+
+/* ------------------------------------------------------------------ Kiai-Time: Sternfontänen und Blitz über der Startseite
+ * (40000) und über dem Mediaplayer, aber unter anderen Apps und den Schnelleinstellungen. */
+html.touch :is(.Osu-kiai-layer, .Osu-kiai-licht) { z-index: 44000; }
+html.touch:has(.Mediaplayer-placeholder.Open) :is(.Osu-kiai-layer, .Osu-kiai-licht) { z-index: 46000; }
+
+/* ------------------------------------------------------------------ Visualizer „Auf dem Desktop“ = auf der Startseite
+ * Touch.js hängt ihn in die Startseite des Designs, hinter den Inhalt. */
+html.touch .Desktop-visualizer { position: absolute; z-index: -1; --desktop-visualizer-thickness: clamp(64px, 12vh, 130px); --desktop-visualizer-side-thickness: clamp(36px, 10vw, 70px); }
+/* Auf hellem Grund wären die Pastell-Balken unsichtbar */
+html.touch:not(.tm-dunkel):not(.touch-hg) .Desktop-visualizer { opacity: .75; filter: saturate(1.8) brightness(.72); }
+
+/* ------------------------------------------------------------------ Beatmap auf der Startseite (Touch_beatmap.js)
+ * Video und Storyboard füllen den Bildschirm randlos (wie ein Hintergrundbild), der Schleier liegt darüber. */
+html.touch-beatmap .Tm-hg > :is(img, video) { filter: none; transform: none; }
+.Tm-hg > .Touch-bm-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: none; transform: none; }
+.Tm-hg > .Touch-bm-video.wartet { opacity: 0; }
+.Tm-hg > .Touch-bm-sb { position: absolute; left: 50%; top: 50%; width: max(100vw, 133.34vh); height: max(100vh, 75vw); translate: -50% -50%; }
 html.touch body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 
 /* ------------------------------------------------------------------ Apps im Vollbild */

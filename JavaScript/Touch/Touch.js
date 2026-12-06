@@ -110,7 +110,10 @@ const Touch = {
     },
     _hintergrundAnwenden() {
         const root = document.documentElement;
-        root.classList.toggle('touch-hg', this.aktiv && this.hintergrundAn());
+        // Läuft eine Beatmap mit Video/Storyboard (Touch_beatmap.js), ist sie der Hintergrund – auch wenn er sonst aus ist
+        const beatmap = this.aktiv && Boolean(window.TouchBeatmap?.track);
+        root.classList.toggle('touch-hg', this.aktiv && (this.hintergrundAn() || beatmap));
+        root.classList.toggle('touch-beatmap', beatmap);
         root.style.setProperty('--touch-schleier', String(this.schleier() / 100));
         window.dispatchEvent(new CustomEvent('astrie-touch-hintergrund'));
     },
@@ -166,6 +169,7 @@ const Touch = {
         this._fensterPlatz();
         this._hintergrundAnwenden();
         this._schemaAnwenden();
+        this._visualizerUmziehen();
         if (an) {
             this._heimbalkenBauen();
             Object.keys(window.WindowManager?.windows || {}).forEach(id => this._maximieren(id));
@@ -183,6 +187,23 @@ const Touch = {
         // Auch beim Design-Wechsel melden (Mods: astrie.on('touch', …))
         if (war !== an || designVorher !== design) window.dispatchEvent(new CustomEvent('astrie-touch', { detail: { aktiv: an, design } }));
     },
+
+    /** Visualizer „Auf dem Desktop“: im Touch-Modus auf die Startseite, hinter den Inhalt (sonst läge die
+     *  Startseite darüber). Beim Verlassen zurück an seinen alten Platz. */
+    _visualizerUmziehen() {
+        const v = document.querySelector('[data-visualizer-desktop]');
+        if (!v) return;
+        this._vizHeimat ||= { eltern: v.parentNode, danach: v.nextSibling };
+        const ziel = this.aktiv ? this._designs[this.design]?.root : null;
+        if (ziel) {
+            if (v.parentNode !== ziel) ziel.append(v);
+        } else if (v.parentNode !== this._vizHeimat.eltern) {
+            const { eltern, danach } = this._vizHeimat;
+            eltern.insertBefore(v, danach?.parentNode === eltern ? danach : null);
+        }
+    },
+
+    beatmapAn() { return this._ns()?.getSetting?.('touchBeatmap', 'an') !== 'aus'; },
 
     /** Maximierte Fenster lassen unten Platz für den Heimbalken (Orbit braucht sonst 84 px für die Leiste). */
     _fensterPlatz() {
@@ -529,6 +550,7 @@ const Touch = {
         setzen('Touch-schema', this.SCHEMA_NAMEN[this.schema()]);
         setzen('Touch-erkannt', this.erkannt() ? 'ja' : 'nein');
         setzen('Touch-hintergrund', this.hintergrundAn() ? 'An' : 'Aus');
+        setzen('Touch-beatmap', this.beatmapAn() ? 'An' : 'Aus');
         setzen('Touch-schleier-wert', `${this.schleier()} %`);
         const regler = document.getElementById('Touch-schleier');
         if (regler && document.activeElement !== regler && Number(regler.value) !== this.schleier()) regler.value = String(this.schleier());
@@ -565,6 +587,12 @@ const Touch = {
         klick(zeile('Touch-schema'), () => {
             const i = this.SCHEMATA.indexOf(this.schema());
             this.schemaSetzen(this.SCHEMATA[(i + 1) % this.SCHEMATA.length]);
+            this._ton('default-select');
+        });
+        klick(zeile('Touch-beatmap'), () => {
+            this._ns()?.setSetting?.('touchBeatmap', this.beatmapAn() ? 'aus' : 'an');
+            window.dispatchEvent(new CustomEvent('astrie-touch-beatmap'));
+            this._einstellungZeigen();
             this._ton('default-select');
         });
         klick(zeile('Touch-hintergrund'), () => {
