@@ -20,9 +20,9 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 
 | Datei | Was sie macht |
 |---|---|
-| `../Render_kern.js` | Ein gemeinsamer Frame-Takt für alle Animationen (Lesen → Aufgaben → Schreiben). Schläft, wenn nichts zu tun ist. |
+| `../System/Render_kern.js` | Ein gemeinsamer Frame-Takt für alle Animationen (Lesen → Aufgaben → Schreiben). Schläft, wenn nichts zu tun ist. |
 | `Main_render.js` | GPU-Ebene (WebGL2): Kiai-Sterne mit Instancing in einem Draw-Call, Blitz und Randglühen als Shader, Visualizer-Balken, osu!-Gameplay (Kreise, Slider, Skins als Textur-Atlas). Einstellung **Display → Web-Render**. Ohne WebGL2 fällt alles still auf „Normale“ zurück. Verwaltet die WebGL-Kontexte (siehe unten). |
-| `Szene3d.js` | **3D-Ebene**: `AstrieSzene3d.erstellen(canvas)` → Szene mit Kamera, Licht und Modell-Laden (.glb, .gltf, .obj + .mtl, .stl). Das eigentliche 3D macht Three.js, das erst beim ersten Bedarf lädt (`Res/Lib/three/`, gebaut mit `Werkzeuge/Three/bauen.sh`). Benutzt vom 3D-Viewer im Dateimanager (`../Modell_viewer.js`). |
+| `Szene3d.js` | **3D-Ebene**: `AstrieSzene3d.erstellen(canvas)` → Szene mit Kamera, Licht und Modell-Laden (.glb, .gltf, .obj + .mtl, .stl). Das eigentliche 3D macht Three.js, das erst beim ersten Bedarf lädt (`Res/Lib/three/`, gebaut mit `Werkzeuge/Three/bauen.sh`). Benutzt vom 3D-Viewer im Dateimanager (`../Medien/Modell_viewer.js`). |
 | `Messung.js` | Ladezeit (Navigation- und Paint-Timing, Marke `astrie-bereit`), Ziele (FPS, Ruckler, JS-Zeit pro Frame) und Render-Vergleich „Normale“ gegen „Astrie framework“. Die Ziele richten sich nach der gemessenen Bildrate (`bildschirmMessen()`, gedeckelt durch das FPS-Limit): ≥ 95 % davon, Ruckler = Frame länger als 1,5 Bilder, JS ≤ halbes Bild-Budget (höchstens 4 ms). Zu sehen im **Debug-Menü → Leistung**. |
 | `Mod_kern.js` | Der Mod-Host im Hauptfenster: installieren (auch Modpacks), Warteschlange beim Start, Abhängigkeiten, Erlaubnisse, Grenzen, Watchdog und die ganze `astrie.*`-API. |
 | `Mod_worker.js` | Hier läuft genau **eine** Mod, in einem eigenen Web Worker. Sperrt Netzwerk und Speicher und enthält die Laufzeiten (JS, Lua, Java/TeaVM, C#/.NET). |
@@ -31,7 +31,7 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 | `Mod_fenster.js` | Die Fenster **Mod Loader** (an/aus, Reihenfolge, löschen) und **Modding Bibliothek** (Mods von GitHub/GitLab über das Topic `astrieos-mod`). |
 | `MODDING.md` | Anleitung und API für Mod-Autoren. |
 | `MODDING-TV.md` | Big Screen: wie der TV-Modus funktioniert und was Mods dort können (Ereignisse `tv`, `controller`, `controller.taste`, `astrie.tv.info()`, Widgets auf der TV-Startseite). |
-| `MODDING-TOUCH.md` | Handy: die Touch-Oberfläche mit drei Designs und was Mods dort können (eigene Apps mit Symbol, Widgets, Ereignis `touch`, `astrie.touch.info()`). Gezeichnet von `../Touch_material.js` (`_modApps`, `_modWidget`). |
+| `MODDING-TOUCH.md` | Handy: die Touch-Oberfläche mit drei Designs und was Mods dort können (eigene Apps mit Symbol, Widgets, Ereignis `touch`, `astrie.touch.info()`). Gezeichnet von `../Touch/Touch_material.js` (`_modApps`, `_modWidget`). |
 | `../../Res/Laufzeit/` | Lua (wasmoon) und .NET (gebaut mit `Werkzeuge/AstrieDotNet/bauen.sh`). |
 | `../../Res/Mods/` | Beispiel-Mods und -Vorlagen für jede Sprache plus `beispiel-modpack`. |
 

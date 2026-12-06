@@ -1,4 +1,4 @@
-/* Menü der Taskleiste (JavaScript/Menue.js) – vier Stile: start, launcher, leiste, faecher.
+/* Menü der Taskleiste (JavaScript/Desktop/Menue.js) – vier Stile: start, launcher, leiste, faecher.
  * Liegt über Fenstern (ab 500000) und Taskleiste, unter Gretter (10000000) und Popups. */
 .Mn {
     --mn-akzent: #e0a0ff;

@@ -1,4 +1,4 @@
-/* TV-Ansichten (JavaScript/TV_ansichten.js) und Bildschirmtastatur (JavaScript/TV_tastatur.js).
+/* TV-Ansichten (JavaScript/TV/TV_ansichten.js) und Bildschirmtastatur (JavaScript/TV/TV_tastatur.js).
  * --u = 1 px bei „Größe im TV-Modus“ 150 % (wächst mit --tv-faktor). Ebenen: Ansichten 450000 (über der
  * TV-Startseite, unter Fenstern), osu!-Spiel 470000 + Cursor 9700000, Tastatur 11500000 (über Popups). */
 .Tv-ansicht, .Tv-tastatur, .Tv-osu-cursor, .Tv-osu-leiste { --u: calc(1px * var(--tv-faktor, 1)); }

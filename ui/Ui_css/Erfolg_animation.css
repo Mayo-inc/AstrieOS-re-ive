@@ -1,4 +1,4 @@
-/* Erfolg-Animation (Vollbild) – Logik: JavaScript/Erfolg_animation.js
+/* Erfolg-Animation (Vollbild) – Logik: JavaScript/Desktop/Erfolg_animation.js
  * Alles wartet auf `.los` (Ton spielt) und rechnet ab da im Takt der Medaille:
  * 0,24 s Schlag · 0,72 / 0,83 / 0,92 s drei Schläge · 1,63 s Anschwellen.
  * --ea-takt gleicht einen verspäteten Start aus. Keine Blitze: nur weiche Übergänge, nichts blinkt hart. */

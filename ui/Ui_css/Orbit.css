@@ -1226,7 +1226,7 @@ body.is-orbit .Einstellungen-placeholder.Of-im-fenster .Os-kopf { visibility: hi
     .On.Of-im-fenster .On-inhalt { top: 226px; padding: 14px 18px 20px; }
 }
 
-/* ------------------------------------------------------------------ Kern im Takt (JavaScript/Orbit_takt.js)
+/* ------------------------------------------------------------------ Kern im Takt (JavaScript/Orbit/Orbit_takt.js)
  * --takt (0…1) kommt jedes Bild aus dem Beat der Map bzw. dem Bass. `scale` addiert sich zu transform (Hover bleibt). */
 .Orbit-kern.im-takt { scale: calc(1 + var(--takt, 0) * 0.09); transition: transform .2s cubic-bezier(.2, .9, .3, 1.4); }
 .Orbit-kern.im-takt::before { animation: none; scale: calc(0.78 + var(--takt, 0) * 0.4); }

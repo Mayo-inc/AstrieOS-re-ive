@@ -1,5 +1,5 @@
 /* Benachrichtigungen: Meldungen oben rechts, Verlauf-Panel, Wurfphysik-Ebene.
- * Logik: JavaScript/Benachrichtigen.js und JavaScript/Wurfphysik.js */
+ * Logik: JavaScript/Desktop/Benachrichtigen.js und JavaScript/System/Wurfphysik.js */
 
 :root {
     --bn-flaeche: rgb(24 19 33 / 0.86);

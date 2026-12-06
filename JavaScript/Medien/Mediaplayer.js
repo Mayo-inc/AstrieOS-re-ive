@@ -668,7 +668,7 @@ const Mediaplayer = {
         this.startStoryboard(track);
     },
 
-    // osu!-Storyboard (JavaScript/Storyboard.js) als Ebene über Cover und Video.
+    // osu!-Storyboard (JavaScript/Medien/Storyboard.js) als Ebene über Cover und Video.
     // Läuft mit „Beatmap-Storyboard“ oder „Beatmap-Effekte automatisch“, sobald die Map eins hat.
     async startStoryboard(track) {
         this.stopStoryboard();
@@ -678,7 +678,7 @@ const Mediaplayer = {
         if (!(track.files || []).some(file => /\.(osb|osu)$/i.test(file.name))) return;
         const token = ++this.storyboardToken;
         try {
-            await window.AstrieRuntime?.loadScript('/JavaScript/Storyboard.js');
+            await window.AstrieRuntime?.loadScript('/JavaScript/Medien/Storyboard.js');
             const dateien = track.files.map(file => ({ name: file.name, blob: file.blob }));
             const szene = await window.Storyboard?.ausDateien(dateien, track.beatmap);
             if (!szene || token !== this.storyboardToken || this.tracks[this.currentIndex] !== track) return;

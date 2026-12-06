@@ -2,7 +2,7 @@
  *
  * Erkennung: Browser melden einen Controller erst, wenn auf ihm eine Taste gedrückt wurde (Schutz vor
  * Fingerprinting). Dann zeigt AstrieOS seinen Namen („Xbox Wireless Controller“, „DualSense“ …) – vor allem
- * anderen, und je nach Einstellung startet danach der TV-Modus (JavaScript/TV_modus.js).
+ * anderen, und je nach Einstellung startet danach der TV-Modus (JavaScript/TV/TV_modus.js).
  * Ob USB oder Bluetooth, verrät die Gamepad-API nicht; beides funktioniert gleich.
  *
  * Steuerung überall (auch ohne TV-Modus):

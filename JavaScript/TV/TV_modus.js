@@ -1,4 +1,4 @@
-/* TV-Modus – AstrieOS auf dem Fernseher, gesteuert mit dem Controller (Eingabe: JavaScript/Controller.js).
+/* TV-Modus – AstrieOS auf dem Fernseher, gesteuert mit dem Controller (Eingabe: JavaScript/TV/Controller.js).
  *
  *  - „Controller verbunden“: Sobald ein Controller da ist (USB oder Bluetooth), zeigt eine Karte seinen Namen.
  *    Bei „TV-Modus: Automatisch“ startet danach der TV-Modus (A: sofort, B: abbrechen).
@@ -508,7 +508,7 @@ const TVModus = {
         return karte;
     },
 
-    /** Diese Apps haben im TV-Modus eine eigene große Ansicht (JavaScript/TV_ansichten.js). */
+    /** Diese Apps haben im TV-Modus eine eigene große Ansicht (JavaScript/TV/TV_ansichten.js). */
     TV_ANSICHT: { mediaplayer: ['mediaplayer'], datein: ['datein'], erfolge: ['erfolge'], modbibliothek: ['mods'], modloader: ['mods', { tab: 'installiert' }], osu: ['osu'] },
 
     _appStarten(app) {

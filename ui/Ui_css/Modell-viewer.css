@@ -1,4 +1,4 @@
-/* 3D-Viewer (JavaScript/Modell_viewer.js) im Datei-Vorschaufenster */
+/* 3D-Viewer (JavaScript/Medien/Modell_viewer.js) im Datei-Vorschaufenster */
 .File-preview.File-preview-model { padding: 0; gap: 0; background: #07070b; }
 .File-preview-model .File-preview-viewer { display: block; overflow: hidden; border: 0; border-radius: 0; background: transparent; }
 .File-preview-model .File-preview-download { display: none; } /* sitzt in der Bedienleiste */

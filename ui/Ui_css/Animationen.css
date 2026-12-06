@@ -1,4 +1,4 @@
-/* Animationen – Stufen aus JavaScript/Animationen.js (Display → Grafik → „Animationen“).
+/* Animationen – Stufen aus JavaScript/System/Animationen.js (Display → Grafik → „Animationen“).
  * Ruhig:     fast keine Bewegung.
  * Verspielt: Extra-Animationen in allem. Nur Zierde: alles hier ist mit eigenen Keyframes (Füllung nur
  *            „backwards“ – nach dem Ende gilt wieder der normale Stil) und den

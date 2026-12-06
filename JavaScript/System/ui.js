@@ -172,7 +172,7 @@ AstrieRuntime
         templateUrl: '/ui/Datein.html',
         templateId: 'Datein-placeholder',
         styleUrl: '/ui/Ui_css/Datein.css',
-        scriptUrls: ['/JavaScript/Dateinmanager.js'],
+        scriptUrls: ['/JavaScript/Apps/Dateimanager.js'],
         width: 1050,
         height: 680,
         mount: ({ root }) => {
@@ -201,7 +201,7 @@ AstrieRuntime
         templateUrl: '/ui/mediaplayer.html',
         templateId: 'mediaplayer-ui',
         styleUrl: '/ui/Ui_css/Musikplayer.css',
-        scriptUrls: ['/JavaScript/Mediaplayer.js'],
+        scriptUrls: ['/JavaScript/Medien/Mediaplayer.js'],
         presentation: 'panel',
         rootSelector: '.Mediaplayer-placeholder',
         mount: () => window.Mediaplayer?.init?.()
@@ -513,7 +513,7 @@ AstrieRuntime
         templateUrl: '/ui/Browser.html',
         templateId: 'Browser-ui',
         styleUrl: '/ui/Ui_css/Browser.css',
-        scriptUrls: ['/JavaScript/Browser.js'],
+        scriptUrls: ['/JavaScript/Apps/Browser.js'],
         width: 1120,
         height: 740,
         mount: ({ root, signal }) => window.AstrieBrowser.mount(root, signal)

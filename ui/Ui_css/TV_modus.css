@@ -1,4 +1,4 @@
-/* TV-Modus und Controller (JavaScript/TV_modus.js, JavaScript/Controller.js).
+/* TV-Modus und Controller (JavaScript/TV/TV_modus.js, JavaScript/TV/Controller.js).
  * --tv-faktor: 1 = 150 % (Einstellung „Größe im TV-Modus“, 125–200 %). Akzent: Material You oder Lila.
  * Ebenen: Startseite 400000 (über Taskleiste/Topbar, unter Fenstern ab 500000), Schnellmenü 9500000,
  * „Controller verbunden“ 12000000 (über Gretter und Popups). */

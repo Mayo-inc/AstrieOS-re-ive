@@ -241,7 +241,7 @@
             this.laden(false);
         },
 
-        /** Für die TV-Ansicht (JavaScript/TV_ansichten.js): laden ohne Fenster. Ein Platzhalter-Element hält
+        /** Für die TV-Ansicht (JavaScript/TV/TV_ansichten.js): laden ohne Fenster. Ein Platzhalter-Element hält
          *  das Nachladen der Details am Laufen; jede neue Karte meldet „astrie-modb-aktualisiert“. */
         tvLaden() {
             if (!this._wurzel) this._wurzel = neu('div');

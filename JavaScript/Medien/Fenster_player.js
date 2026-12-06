@@ -573,7 +573,7 @@ const FensterPlayer = {
     // Eingebettetes Cover aus MP3-Dateien (gleiche Logik wie im Mediaplayer).
     async loadCover(entry) {
         try {
-            if (!window.Mediaplayer?.extractEmbeddedCover) await window.AstrieRuntime?.loadScript?.('/JavaScript/Mediaplayer.js');
+            if (!window.Mediaplayer?.extractEmbeddedCover) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
             const file = entry.blob instanceof File ? entry.blob : new File([entry.blob], entry.name, { type: entry.blob?.type || '' });
             const cover = await window.Mediaplayer?.extractEmbeddedCover?.(file);
             return cover?.blob ? URL.createObjectURL(cover.blob) : null;
@@ -596,7 +596,7 @@ const FensterPlayer = {
         let files;
         let mapFiles;
         if (/\.osz$/i.test(entry.name)) {
-            if (!window.Mediaplayer?.extractZip) await window.AstrieRuntime?.loadScript?.('/JavaScript/Mediaplayer.js');
+            if (!window.Mediaplayer?.extractZip) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
             const entries = await window.Mediaplayer.extractZip(entry.blob);
             files = entries.map(item => ({ name: item.name.split('/').pop(), blob: item.blob }));
             mapFiles = files.filter(file => /\.osu$/i.test(file.name));

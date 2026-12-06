@@ -31,7 +31,7 @@ function placeholder_setting() {
         if (!wasOpen) {
             const attachPlayerSettings = () => window.Mediaplayer?.attachSettingsControls?.();
             if (window.Mediaplayer) attachPlayerSettings();
-            else window.AstrieRuntime?.loadScript?.('/JavaScript/Mediaplayer.js')
+            else window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js')
                 .then(attachPlayerSettings)
                 .catch(error => console.error('[Einstellungen] Mediaplayer-Regler konnten nicht geladen werden:', error));
         }

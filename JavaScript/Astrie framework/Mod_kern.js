@@ -56,12 +56,12 @@ const AstrieMods = {
         'astrie-inactive-change': { name: 'inaktiv', felder: ['inactive'] },
         'astrie-background-changed': { name: 'hintergrund', felder: ['type'] },
         'astrie-account-changed': { name: 'konto', felder: [] },
-        // Big Screen (TV-Modus, JavaScript/TV_modus.js) – siehe MODDING-TV.md
+        // Big Screen (TV-Modus, JavaScript/TV/TV_modus.js) – siehe MODDING-TV.md
         'astrie-tv-modus': { name: 'tv', felder: ['aktiv'] },
         'astrie-controller': { name: 'controller', felder: ['ereignis', 'name', 'art'] },
         // Jeder Tastendruck – nur mit Erlaubnis „controller“ (sonst ließe sich z. B. die Bildschirmtastatur mitlesen)
         'astrie-controller-taste': { name: 'controller.taste', felder: ['taste'], erlaubnis: 'controller' },
-        // Touch-Oberfläche am Handy (JavaScript/Touch.js) – siehe MODDING-TOUCH.md
+        // Touch-Oberfläche am Handy (JavaScript/Touch/Touch.js) – siehe MODDING-TOUCH.md
         'astrie-touch': { name: 'touch', felder: ['aktiv', 'design'] }
     },
     // Dazu kommen Ereignisse aus dem Kern selbst: „mod.gestartet“, „mod.gestoppt“ ({ id, name }) und
@@ -1600,7 +1600,7 @@ const AstrieMods = {
     },
 
     async _dateimanager() {
-        if (!window.Dateinmanager) await window.AstrieRuntime?.loadScript?.('/JavaScript/Dateinmanager.js');
+        if (!window.Dateinmanager) await window.AstrieRuntime?.loadScript?.('/JavaScript/Apps/Dateimanager.js');
         if (!window.Dateinmanager) throw new Error('Der Dateimanager ist gerade nicht verfügbar.');
         return window.Dateinmanager;
     },

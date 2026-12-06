@@ -562,7 +562,7 @@
             }
             this.musikLaedt = (async () => {
                 try {
-                    await window.AstrieRuntime?.loadScript?.('/JavaScript/Mediaplayer.js');
+                    await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
                     const player = window.Mediaplayer;
                     if (!player?.openDB) return [];
                     const db = await player.openDB();
@@ -659,7 +659,7 @@
 
         // ---------------------------------------------------------- Suche
 
-        /** Treffer für eine Anfrage, ohne etwas anzuzeigen (auch für die Touch-Suche, JavaScript/Touch_material.js). */
+        /** Treffer für eine Anfrage, ohne etwas anzuzeigen (auch für die Touch-Suche, JavaScript/Touch/Touch_material.js). */
         treffer(q, f = 'alles') {
             const { bester, rest } = this._trefferBerechnen(q, f);
             return bester ? [{ ...bester, bester: true }, ...rest] : rest;

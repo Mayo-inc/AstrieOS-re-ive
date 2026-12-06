@@ -1325,7 +1325,7 @@
 
         async _mediaplayer() {
             if (!window.AstrieRuntime) return null;
-            await window.AstrieRuntime.loadScript('/JavaScript/Mediaplayer.js');
+            await window.AstrieRuntime.loadScript('/JavaScript/Medien/Mediaplayer.js');
             // Der Mediaplayer startet erst mit seinem Panel. Fehlt es, kurz laden und gleich wieder schließen.
             if (!document.querySelector('.Mediaplayer-placeholder')) {
                 const panel = await window.AstrieRuntime.open('musikplayer');

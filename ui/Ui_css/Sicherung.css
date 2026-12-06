@@ -1,4 +1,4 @@
-/* Sicherung: Export & Import (JavaScript/Sicherung.js). Funktioniert in Orbit und im klassischen Desktop. */
+/* Sicherung: Export & Import (JavaScript/Apps/Sicherung.js). Funktioniert in Orbit und im klassischen Desktop. */
 
 .Sg { position: fixed; inset: 0; z-index: 8600000; display: grid; place-items: center; padding: 16px; background: rgb(6 3 12 / 0); font-family: Google-sans, system-ui, sans-serif; color: #fff; transition: background-color .2s ease; }
 .Sg.Open { background: rgb(6 3 12 / 0.55); backdrop-filter: blur(8px); }

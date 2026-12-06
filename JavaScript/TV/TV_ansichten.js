@@ -631,7 +631,7 @@ TVAnsichten.ANSICHTEN.datein = {
     TABS: [['zuletzt', 'Zuletzt'], ['image', 'Bilder'], ['video', 'Videos'], ['audio', 'Musik'], ['model', '3D'], ['osu', 'osu!'], ['dokumente', 'Dokumente'], ['papierkorb', 'Papierkorb']],
 
     async bauen(ctx) {
-        if (!window.Dateinmanager) await window.AstrieRuntime?.loadScripts?.(['/JavaScript/Dateinmanager.js']);
+        if (!window.Dateinmanager) await window.AstrieRuntime?.loadScripts?.(['/JavaScript/Apps/Dateimanager.js']);
         const DM = window.Dateinmanager;
         if (!DM) throw new Error('Der Dateimanager ist nicht geladen.');
         ctx.tab = ctx.tab || 'zuletzt';

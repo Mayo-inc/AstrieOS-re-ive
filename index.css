@@ -454,7 +454,7 @@ body {
 
 /* ------------------------------------------------------------------ Ladebildschirm-Stile
  * data-stil am .Ladenoverlay (gesetzt im Inline-Skript in index.html): klassisch | orbit | bootlog.
- * --laden (0…1) setzt JavaScript/Ladenoverlay.js. */
+ * --laden (0…1) setzt JavaScript/System/Ladenoverlay.js. */
 .Ladenoverlay { --laden: 0; overflow: hidden; }
 .Ladenoverlay:not([data-stil="klassisch"]) > :is(.Ladencontent, .Laden-powered, .Laden-balken),
 .Ladenoverlay:not([data-stil="orbit"]) > .Laden-orbit,
@@ -2915,7 +2915,7 @@ button.Placeholder-d-btn {
 .Untertitel-sprecher { color: var(--material-you-accent, #cfa8f5); font-weight: 600; }
 @keyframes Untertitel-rein { from { opacity: 0; transform: translateY(6px); } }
 
-/* ------------------------------------------------------------ Lauftext (JavaScript/Lauftext.js)
+/* ------------------------------------------------------------ Lauftext (JavaScript/System/Lauftext.js)
    Zu lange einzeilige Titel laufen hin und her, mit kurzer Pause an beiden Enden. */
 .is-lauftext {
     text-overflow: clip !important;

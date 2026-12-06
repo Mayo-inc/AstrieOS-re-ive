@@ -15,7 +15,7 @@
     const spielerRegler = () => {
         const anbinden = () => window.Mediaplayer?.attachSettingsControls?.();
         if (window.Mediaplayer) anbinden();
-        else window.AstrieRuntime?.loadScript?.('/JavaScript/Mediaplayer.js').then(anbinden).catch(() => {});
+        else window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js').then(anbinden).catch(() => {});
     };
 
     const FENSTER = {

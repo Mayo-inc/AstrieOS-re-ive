@@ -1,4 +1,4 @@
-/* Einstellungen (JavaScript/Orbit_einstellungen.js) – für beide Desktops, Re-ive! und Orbit.
+/* Einstellungen (JavaScript/Orbit/Orbit_einstellungen.js) – für beide Desktops, Re-ive! und Orbit.
  * Seitenleiste mit Suche, Übersicht mit Werte-Kacheln, Seiten mit Karten; Suchtreffer behalten ihre Regler.
  * Farben folgen --orbit-akzent (Material You oder Kontofarbe).
  * „body:not(.Einstellungen-alt)“ hält dieselbe Spezifität wie früher „body.is-orbit“, damit die alten Regeln aus

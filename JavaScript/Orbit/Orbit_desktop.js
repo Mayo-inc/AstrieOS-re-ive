@@ -320,7 +320,7 @@
             if (track.type !== 'osu' || !(track.files || []).some(f => /\.(osb|osu)$/i.test(f.name))) return;
             const token = (this._dtToken = (this._dtToken || 0) + 1);
             try {
-                await window.AstrieRuntime?.loadScript?.('/JavaScript/Storyboard.js');
+                await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Storyboard.js');
                 // Läuft das Storyboard schon im Mediaplayer, dieselbe Szene nehmen (spart das Einlesen).
                 const mp = window.Mediaplayer;
                 let szene = mp?.storyboard?.bild?.szene && mp.tracks[mp.currentIndex] === track ? mp.storyboard.bild.szene : null;

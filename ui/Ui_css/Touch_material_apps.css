@@ -1,4 +1,4 @@
-/* Touch-Apps für die Designs „Re-ive! Material“, „Orbit Touch“ und „Sticker“ (JavaScript/Touch.js setzt html.touch-<design>).
+/* Touch-Apps für die Designs „Re-ive! Material“, „Orbit Touch“ und „Sticker“ (JavaScript/Touch/Touch.js setzt html.touch-<design>).
  * Am Handy sollen alle Apps wie die jeweilige Startseite aussehen: eine Titelleiste mit ←, große Tippflächen,
  * eine Spalte, Farben aus Material You bzw. der Kontofarbe. Die Apps selbst bleiben unverändert – hier werden
  * nur ihre Farb-Variablen auf die Töne der Startseite gelegt und der Rest angepasst.

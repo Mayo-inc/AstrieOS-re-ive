@@ -155,7 +155,7 @@ const Menue = {
         this.schliessen();
         try {
             await window.AstrieRuntime?.ensureWindowShell?.();
-            if (!window.Dateinmanager) await window.AstrieRuntime.loadScript('/JavaScript/Dateinmanager.js');
+            if (!window.Dateinmanager) await window.AstrieRuntime.loadScript('/JavaScript/Apps/Dateimanager.js');
             const da = await window.Dateinmanager.oeffneNachId(item.id);
             if (da) return;
         } catch (error) {

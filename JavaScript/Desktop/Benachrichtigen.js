@@ -203,7 +203,7 @@ const Benachrichtigungen = {
         jetztLaeuft: { id: 'Bn-schalter-musik', standard: true },
         zerbrechen: { id: 'Bn-schalter-zerbrechen', standard: false },
         nichtStoeren: { id: 'Bn-schalter-stille', standard: false },
-        // Erfolge als Meldung (Standard) oder als Vollbild-Animation (JavaScript/Erfolg_animation.js)
+        // Erfolge als Meldung (Standard) oder als Vollbild-Animation (JavaScript/Desktop/Erfolg_animation.js)
         erfolgVollbild: { id: 'Bn-schalter-erfolg', standard: false, texte: ['Meldung', 'Vollbild'] }
     },
 

@@ -3,7 +3,7 @@
  * Auf einem 6-Zoll-Bildschirm kann man keine kleinen Fenster ziehen. Darum gibt es dort eine eigene
  * Oberfläche: eine Startseite statt Desktop, Apps immer im Vollbild, Gesten statt Tastenkürzel.
  * Wie die Oberfläche aussieht, bestimmt das gewählte Design:
- *   material  Re-ive! Material – weich & vertraut (fertig, JavaScript/Touch_material.js)
+ *   material  Re-ive! Material – weich & vertraut (fertig, JavaScript/Touch/Touch_material.js)
  *   orbit     Orbit Touch – Glas & Licht (kommt)
  *   sticker   Sticker – laut & verspielt (kommt)
  *

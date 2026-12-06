@@ -310,7 +310,7 @@ const Dateinmanager = {
             return window.Popup?.alert?.('Der Mediaplayer ist gerade nicht verfügbar.', { title: 'Datei öffnen', type: 'error' });
         }
         try {
-            await window.AstrieRuntime.loadScript('/JavaScript/Mediaplayer.js');
+            await window.AstrieRuntime.loadScript('/JavaScript/Medien/Mediaplayer.js');
             const playerPanel = await window.openMusikplayerPanel();
             const player = window.Mediaplayer;
             if (!playerPanel || !player) {
@@ -388,7 +388,7 @@ const Dateinmanager = {
         if (type === 'audio' || type === 'video' || type === 'osu') {
             content.classList.toggle('File-preview-audio', type === 'osu');
             try {
-                if (!window.FensterPlayer) await window.AstrieRuntime.loadScript('/JavaScript/Fenster_player.js');
+                if (!window.FensterPlayer) await window.AstrieRuntime.loadScript('/JavaScript/Medien/Fenster_player.js');
                 const osu = type === 'osu' ? await window.FensterPlayer.loadOsu(entry, this.siblingFiles(entry)) : null;
                 if (!window.WindowManager?.windows?.[windowId]) return; // währenddessen geschlossen
                 window.FensterPlayer.create({
@@ -407,7 +407,7 @@ const Dateinmanager = {
 
         if (type === 'model') {
             try {
-                if (!window.ModellViewer) await window.AstrieRuntime.loadScript('/JavaScript/Modell_viewer.js');
+                if (!window.ModellViewer) await window.AstrieRuntime.loadScript('/JavaScript/Medien/Modell_viewer.js');
                 if (!window.WindowManager?.windows?.[windowId]) return; // währenddessen geschlossen
                 await window.ModellViewer.create({
                     entry, viewer, windowId,

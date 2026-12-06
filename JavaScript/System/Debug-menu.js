@@ -14,10 +14,10 @@ const DebugMenu = {
     delaySamples: [],
     performanceTimer: null,
     scripts: [
-        'Benachrichtigen.js', 'Wurfphysik.js', 'Lauftext.js', 'Browser.js', 'Debug-menu.js', 'Einstellungen.js', 'Erfolgen.js', 'Gretter.js',
-        'Hintergrund-tracking.js', 'Ladenoverlay.js', 'Nutzerkonto.js', 'Nutzerspeicher.js',
-        'Nutzeruhr.js', 'Soundeffekt.js', 'toggle.js', 'ui.js', 'untertitlel_system.js',
-        'Update_hernterladen.js', 'Window_system.js', 'popup.js', 'Render_kern.js', 'Osu.js', 'Storyboard.js', 'Mediaplayer.js', 'Fensterleiste.js', 'Fenster_player.js',
+        'Desktop/Benachrichtigen.js', 'System/Wurfphysik.js', 'System/Lauftext.js', 'Apps/Browser.js', 'System/Debug-menu.js', 'Apps/Einstellungen.js', 'Apps/Erfolgen.js', 'Desktop/Gretter.js',
+        'Desktop/Hintergrund-tracking.js', 'System/Ladenoverlay.js', 'System/Nutzerkonto.js', 'System/Nutzerspeicher.js',
+        'Desktop/Nutzeruhr.js', 'System/Soundeffekt.js', 'Desktop/toggle.js', 'System/ui.js', 'Desktop/Untertitel_system.js',
+        'System/Update_herunterladen.js', 'System/Window_system.js', 'System/popup.js', 'System/Render_kern.js', 'Medien/Osu.js', 'Medien/Storyboard.js', 'Medien/Mediaplayer.js', 'Desktop/Fensterleiste.js', 'Medien/Fenster_player.js',
         'Astrie framework/Main_render.js', 'Astrie framework/Messung.js'
     ].map((name) => `/JavaScript/${name}`),
 
