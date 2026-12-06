@@ -45,7 +45,7 @@ const AstrieInfo = {
                     const major = parseInt(h.platformVersion, 10);
                     name = major >= 13 ? 'Windows 11' : major > 0 ? 'Windows 10' : 'Windows';
                 } else if (h.platformVersion && name !== 'Linux') name += ` ${h.platformVersion.replace(/(\.0)+$/, '')}`;
-                return { system: name || this.NV, modell: h.model || '' };
+                return { system: name || this.NV, modell: this._modell(h.model) };
             } catch { /* weiter mit dem User-Agent */ }
         }
         let system = this.NV;
@@ -58,7 +58,13 @@ const AstrieInfo = {
         else if (/Linux/.test(ua)) system = 'Linux';
         // Android-Browser nennen oft das Modell: „Android 14; Pixel 7“
         const modell = ua.match(/Android [\d.]+; ([^;)]+?)(?: Build|\))/)?.[1]?.trim();
-        return { system, modell: modell && modell !== 'K' ? modell : '' };
+        return { system, modell: this._modell(modell) };
+    },
+
+    /** Chrome & Co. ersetzen das Modell zum Schutz der Privatsphäre durch „K“ – das ist kein Name. */
+    _modell(name) {
+        const m = String(name || '').trim();
+        return m && m !== 'K' && !/^Android/i.test(m) ? m : '';
     },
 
     browser() {
@@ -97,16 +103,18 @@ const AstrieInfo = {
 
     /** Bildwiederholrate: eine halbe Sekunde requestAnimationFrame zählen (einmal, dann gemerkt). */
     hz() {
-        if (this._hz) return this._hz;
+        if (this._hz && Date.now() - this._hzZeit < 30000) return this._hz;
+        this._hzZeit = Date.now();
         this._hz = new Promise(resolve => {
             if (document.hidden) { resolve(null); return; }
             const zeiten = [];
             const schritt = t => {
                 zeiten.push(t);
-                if (zeiten.length < 31) requestAnimationFrame(schritt);
+                if (zeiten.length < 61) requestAnimationFrame(schritt);
                 else {
+                    // Kürzere Abstände zählen: hängt die Seite kurz (z. B. beim Aufbauen), werden Abstände nur länger
                     const abstaende = zeiten.slice(1).map((z, i) => z - zeiten[i]).sort((a, b) => a - b);
-                    const mitte = abstaende[Math.floor(abstaende.length / 2)];
+                    const mitte = abstaende[Math.floor(abstaende.length * 0.2)];
                     // auf übliche Werte runden (60, 90, 120, 144 …)
                     const roh = 1000 / mitte;
                     const ueblich = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240, 360];
@@ -114,7 +122,7 @@ const AstrieInfo = {
                 }
             };
             requestAnimationFrame(schritt);
-            window.setTimeout(() => resolve(null), 2000);
+            window.setTimeout(() => resolve(null), 3000);
         });
         return this._hz;
     },
@@ -175,6 +183,9 @@ const AstrieInfo = {
         const hosting = window.AstrieHosting?.info;
         const geraet = modell ? `${modell} · ${system}` : system;
         const dprText = String(Math.round(dpr * 100) / 100).replace('.', ',');
+        const px = n => (Number.isInteger(dpr) ? Math.round(n * dpr) : Math.round(n * dpr / 8) * 8);
+        // 30 Hz auf einem Handy heißt meistens: Energiesparmodus bremst den Browser
+        const hzText = hz ? ` · ${hz} Hz${hz <= 30 && nav.maxTouchPoints ? ' (Energiesparen?)' : ''}` : '';
         return [
             { titel: 'AstrieOS', zeilen: [
                 ['Version', `${this.version()} · Early access`, 'Info-version'],
@@ -191,7 +202,7 @@ const AstrieInfo = {
                 ['Prozessor', nav.hardwareConcurrency ? `${nav.hardwareConcurrency} Threads` : nv, 'Info-cpu'],
                 ['Arbeitsspeicher', nav.deviceMemory ? `mindestens ${nav.deviceMemory} GB` : nv, 'Info-ram'],
                 ['Grafik', this.grafik(), 'Info-gpu'],
-                ['Bildschirm', `${Math.round(sw * dpr)} × ${Math.round(sh * dpr)} Pixel · ${dprText}×${hz ? ` · ${hz} Hz` : ''}`, 'Info-bildschirm'],
+                ['Bildschirm', `${px(sw)} × ${px(sh)} Pixel · ${dprText}×${hzText}`, 'Info-bildschirm'],
                 ['Touchscreen', nav.maxTouchPoints ? `Ja · ${nav.maxTouchPoints} Finger` : 'Nein', 'Info-touch'],
                 ['Akku', akku, 'Info-akku'],
                 ['Controller', this.controller(), 'Info-controller']
