@@ -17,6 +17,9 @@
 const Touch = {
     MODI: ['auto', 'an', 'aus'],
     MODUS_NAMEN: { auto: 'Automatisch', an: 'An', aus: 'Aus' },
+    // Farbschema für alle Designs: System folgt dem Handy (prefers-color-scheme), sonst fest hell oder dunkel
+    SCHEMATA: ['system', 'hell', 'dunkel'],
+    SCHEMA_NAMEN: { system: 'Wie das System', hell: 'Hell', dunkel: 'Dunkel' },
     DESIGNS: {
         material: { name: 'Re-ive! Material', info: 'Weich & vertraut', fertig: true },
         orbit: { name: 'Orbit Touch', info: 'Glas & Licht', fertig: true },
@@ -55,6 +58,48 @@ const Touch = {
     designWahl() {
         const wert = this._ns()?.getSetting?.('touchDesign', 'material');
         return this.DESIGNS[wert]?.fertig && this._designs[wert] ? wert : 'material';
+    },
+
+    schema() {
+        const wert = this._ns()?.getSetting?.('touchSchema', 'system');
+        return this.SCHEMATA.includes(wert) ? wert : 'system';
+    },
+
+    /** Läuft gerade das dunkle Schema? (bei „System“: was das Handy gerade will) */
+    istDunkel() {
+        const schema = this.schema();
+        if (schema !== 'system') return schema === 'dunkel';
+        return Boolean(window.matchMedia?.('(prefers-color-scheme: dark)')?.matches);
+    },
+
+    schemaSetzen(schema) {
+        if (!this.SCHEMATA.includes(schema)) return;
+        this._ns()?.setSetting?.('touchSchema', schema);
+        this._schemaAnwenden();
+        this._einstellungZeigen();
+    },
+
+    /** Klasse tm-dunkel am <html>: jedes Design hat dafür einen eigenen Farbsatz (--tm-*, --to-*, --ts-*). */
+    _schemaAnwenden() {
+        const root = document.documentElement;
+        const dunkel = this.aktiv && this.istDunkel();
+        const vorher = root.classList.contains('tm-dunkel');
+        root.classList.toggle('tm-dunkel', dunkel);
+        // Statusleiste des Browsers (Android) in der Farbe der Oberfläche
+        if (this.aktiv) {
+            let meta = document.querySelector('meta[name="theme-color"]');
+            if (!meta) {
+                meta = document.createElement('meta');
+                meta.name = 'theme-color';
+                document.head.append(meta);
+            }
+            const farbe = getComputedStyle(root).getPropertyValue('--tm-s').trim();
+            if (farbe) meta.content = farbe;
+        }
+        if (vorher !== dunkel) {
+            window.dispatchEvent(new CustomEvent('astrie-touch-schema', { detail: { dunkel, schema: this.schema() } }));
+            this._designs[this.design]?.aktualisieren?.();
+        }
     },
 
     /** Hintergrund hinter der Startseite (an/aus) und wie stark er abgedunkelt wird (0–80 %). */
@@ -120,6 +165,7 @@ const Touch = {
 
         this._fensterPlatz();
         this._hintergrundAnwenden();
+        this._schemaAnwenden();
         if (an) {
             this._heimbalkenBauen();
             Object.keys(window.WindowManager?.windows || {}).forEach(id => this._maximieren(id));
@@ -480,6 +526,7 @@ const Touch = {
         };
         setzen('Touch-modus', this.MODUS_NAMEN[this.modus()]);
         setzen('Touch-design', this.DESIGNS[this.designWahl()].name);
+        setzen('Touch-schema', this.SCHEMA_NAMEN[this.schema()]);
         setzen('Touch-erkannt', this.erkannt() ? 'ja' : 'nein');
         setzen('Touch-hintergrund', this.hintergrundAn() ? 'An' : 'Aus');
         setzen('Touch-schleier-wert', `${this.schleier()} %`);
@@ -513,6 +560,11 @@ const Touch = {
             const i = fertig.indexOf(this.designWahl());
             if (fertig.length > 1) this.designSetzen(fertig[(i + 1) % fertig.length]);
             else window.Benachrichtigungen?.zeigen?.({ titel: 'Weitere Designs kommen bald', text: 'Orbit Touch und Sticker sind schon in Arbeit.', typ: 'info', quelle: 'Touch & Handy', ton: false, dauer: 3500 });
+            this._ton('default-select');
+        });
+        klick(zeile('Touch-schema'), () => {
+            const i = this.SCHEMATA.indexOf(this.schema());
+            this.schemaSetzen(this.SCHEMATA[(i + 1) % this.SCHEMATA.length]);
             this._ton('default-select');
         });
         klick(zeile('Touch-hintergrund'), () => {
@@ -557,6 +609,8 @@ const Touch = {
             timer = window.setTimeout(() => { if (this.modus() === 'auto') this.anwenden(); }, 200);
         });
         window.matchMedia?.('(pointer: coarse)')?.addEventListener?.('change', () => this.anwenden());
+        // Handy schaltet hell/dunkel um (z. B. abends automatisch) → bei „Wie das System“ sofort mitgehen
+        window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change', () => this._schemaAnwenden());
 
         window.addEventListener('astrie-window-opened', event => {
             const id = event.detail?.id;

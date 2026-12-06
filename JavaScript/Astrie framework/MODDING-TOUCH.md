@@ -22,11 +22,13 @@ zählt, wie oft sie angetippt wird, und zeigt als Widget, welches Design gerade 
 ### Die drei Designs
 
 Das Design wählt man in den **Schnelleinstellungen → Design** (oder Einstellungen → Touch & Handy).
+Dort gibt es auch das **Farbschema**: Wie das System (schaltet mit dem Handy um), Hell oder Dunkel. Es gilt für
+alle drei Designs und die Apps.
 
 | Design | Stil | Startseite |
 |---|---|---|
 | **Re-ive! Material** (`material`) | Weich & vertraut, Material You | Uhr, Suchleiste, App-Raster, Dock |
-| **Orbit Touch** (`orbit`) | Glas & Licht, dunkel | Uhr, „Läuft gerade“ mit Wellenform, Sternbilder, Dock mit Kern |
+| **Orbit Touch** (`orbit`) | Glas & Licht (dunkles Glas oder helles Milchglas) | Uhr, „Läuft gerade“ mit Wellenform, Sternbilder, Dock mit Kern |
 | **Sticker** (`sticker`) | Laut & verspielt, dicke Ränder | Begrüßung, „Weiter spielen“, bunte Kacheln, Tab-Leiste unten |
 
 Alle drei teilen sich dasselbe Innenleben: Schnelleinstellungen (von oben wischen), App-Liste und Suche
@@ -131,6 +133,8 @@ Es sind dieselben Daten wie auf dem Orbit-Desktop und im TV-Modus: Titel, große
 Untertitel, bis zu 5 Zeilen, Fortschrittsbalken und bis zu 3 Knöpfe. **Knöpfe** lassen sich antippen und kommen
 wie gewohnt als `widget.knopf` bei deiner Mod an. Ein Update (`widget.zeigen` erneut) zeichnet das Widget sofort neu.
 
+Alle drei Designs gibt es **hell und dunkel** (Einstellung „Farbschema“: Wie das System, Hell, Dunkel). Wähle die
+Widget-`farbe` so, dass sie auf beiden lesbar ist (mittlere Helligkeit), oder frag `astrie.touch.info().dunkel` ab.
 Die Widget-`farbe` färbt in Material und Orbit Touch die Zahl und den Balken. In Sticker bleibt beides
 schwarz (Tinte), damit es auf jeder Sticker-Farbe lesbar ist.
 
@@ -155,6 +159,8 @@ const t = await astrie.touch.info();
 //   modus: 'auto',               // Einstellung: 'auto' | 'an' | 'aus'
 //   appOffen: false,             // ist gerade eine App (Fenster) im Vollbild offen?
 //   geteilt: false,              // sind zwei Apps geteilt (übereinander)?
+//   dunkel: false,               // dunkles Farbschema gerade aktiv?
+//   schema: 'system',            // Einstellung Farbschema: 'system' | 'hell' | 'dunkel'
 //   hochkant: true               // Bildschirm hochkant?
 // }
 ```
@@ -259,8 +265,8 @@ Astrie.On("touch", daten => Astrie.Log($"Design: {daten["design"].Text()}"));
 - **Knöpfe mit Wörtern:** „Zurücksetzen“ statt „↺“. Knöpfe sind am Handy mindestens 40 px hoch.
 - **Akku schonen:** `widget.zeigen` nicht im Sekundentakt. Bei `inaktiv` ({ inactive: true }) Timer anhalten,
   denn am Handy wird der Tab oft in den Hintergrund geschoben.
-- **Alle drei Designs ansehen:** Dein Symbol steht einmal auf hellem Grund (Material), einmal auf dunklem Glas
-  (Orbit Touch) und einmal mit dicker Kontur auf Farbe (Sticker).
+- **Alle drei Designs ansehen, hell und dunkel:** Dein Symbol steht auf hellem und dunklem Grund (Material),
+  auf Milchglas oder dunklem Glas (Orbit Touch) und mit dicker Kontur auf Farbe (Sticker).
 
 ## Testen ohne Handy
 

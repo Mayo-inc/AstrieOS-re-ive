@@ -7,6 +7,33 @@
     --tm-tert: #ffd8e4; --tm-ontert: #3e0021; --tm-tert2: #7a2950;
     --tm-schatten-a: #c9a6e8; --tm-schatten-b: #e2b3c6;
     --tm-onp: #fff; --tm-glas: rgb(255 255 255 / .9); --tm-schema: light; --tm-icon-filter: brightness(0) invert(.14); --tm-karte: #fff;
+    /* Bedeutungsfarben (Apps, Meldungen) – im dunklen Schema unten umgedreht */
+    --tm-pille: rgb(255 255 255 / .9);
+    --tm-fehler: #ba1a1a; --tm-onfehler: #fff; --tm-fehlerc: #ffdad6; --tm-onfehlerc: #410002; --tm-fehler-leise: #73332e; --tm-fehler-tief: #93000a;
+    --tm-ok: #1e7a3c; --tm-okc: #c4eed0; --tm-onokc: #1e6b3c; --tm-gruen: #3f9b5c;
+    --tm-warnc: #ffdea6; --tm-onwarnc: #6e4a00;
+    --tm-inv: #322f37; --tm-oninv: #f5eff7;
+    --tm-info: #3a6ea5; --tm-erfolg: #2e7d4f; --tm-warnung: #8a5a00; --tm-trophae: #8a6100;
+}
+
+/* ------------------------------------------------------------------ Dunkles Schema (Touch.js setzt tm-dunkel)
+ * Bedeutungsfarben für alle Designs; die Flächen setzt jedes Design selbst (Material hier, Orbit/Sticker in ihren Dateien). */
+:root.tm-dunkel {
+    --tm-pille: color-mix(in srgb, var(--tm-s3) 92%, transparent);
+    --tm-fehler: #ffb4ab; --tm-onfehler: #690005; --tm-fehlerc: #93000a; --tm-onfehlerc: #ffdad6; --tm-fehler-leise: #ffb4ab; --tm-fehler-tief: #ffdad6;
+    --tm-ok: #8fd9a8; --tm-okc: #1e5130; --tm-onokc: #c4eed0; --tm-gruen: #5fc480;
+    --tm-warnc: #5c4300; --tm-onwarnc: #ffdea6;
+    --tm-inv: #e6e0e9; --tm-oninv: #322f37;
+    --tm-info: #a3c9ff; --tm-erfolg: #8fd9a8; --tm-warnung: #f5bf48; --tm-trophae: #f0c34a;
+}
+/* Material dunkel: Material-3-Dunkelschema aus dem Lila des Mockups */
+:root.touch-material.tm-dunkel {
+    --tm-p: #dcb8ff; --tm-pc: #5c3a83; --tm-onpc: #f1dbff;
+    --tm-s: #151218; --tm-s1: #1d1a20; --tm-s2: #232026; --tm-s3: #2e2a31;
+    --tm-t: #e8e0e8; --tm-t2: #cdc3cf;
+    --tm-tert: #633b48; --tm-ontert: #ffd8e4; --tm-tert2: #ffb0c8;
+    --tm-schatten-a: #6b4a8a; --tm-schatten-b: #7a4a5c;
+    --tm-onp: #42206a; --tm-glas: rgb(29 26 32 / .92); --tm-schema: dark; --tm-icon-filter: none; --tm-karte: #2a2630;
 }
 @supports (color: oklch(from red l c h)) {
     :root.tm-eigene-farbe {
@@ -23,6 +50,24 @@
         --tm-tert2: oklch(from var(--tm-quelle) 0.45 0.12 calc(h + 70));
         --tm-schatten-a: oklch(from var(--tm-quelle) 0.75 0.1 h);
         --tm-schatten-b: oklch(from var(--tm-quelle) 0.78 0.08 calc(h + 70));
+    }
+    :root.touch-material.tm-dunkel.tm-eigene-farbe {
+        --tm-p: oklch(from var(--tm-quelle) 0.82 0.1 h);
+        --tm-pc: oklch(from var(--tm-quelle) 0.38 0.09 h);
+        --tm-onpc: oklch(from var(--tm-quelle) 0.92 0.05 h);
+        --tm-onp: oklch(from var(--tm-quelle) 0.28 0.09 h);
+        --tm-s: oklch(from var(--tm-quelle) 0.18 0.012 h);
+        --tm-s1: oklch(from var(--tm-quelle) 0.215 0.015 h);
+        --tm-s2: oklch(from var(--tm-quelle) 0.24 0.017 h);
+        --tm-s3: oklch(from var(--tm-quelle) 0.28 0.02 h);
+        --tm-t: oklch(from var(--tm-quelle) 0.92 0.01 h);
+        --tm-t2: oklch(from var(--tm-quelle) 0.82 0.02 h);
+        --tm-tert: oklch(from var(--tm-quelle) 0.37 0.07 calc(h + 70));
+        --tm-ontert: oklch(from var(--tm-quelle) 0.92 0.05 calc(h + 70));
+        --tm-tert2: oklch(from var(--tm-quelle) 0.82 0.09 calc(h + 70));
+        --tm-schatten-a: oklch(from var(--tm-quelle) 0.45 0.1 h);
+        --tm-schatten-b: oklch(from var(--tm-quelle) 0.42 0.08 calc(h + 70));
+        --tm-karte: oklch(from var(--tm-quelle) 0.26 0.02 h);
     }
 }
 
@@ -325,3 +370,16 @@ html.touch-hg .Tm-k:not(.tert) { color: var(--tm-t); }
 .Tm-mw-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .Tm-mw-knopf { min-height: 40px; padding: 0 16px; border-radius: 20px; background: var(--tm-pc); color: var(--tm-onpc); font-weight: 500; }
 .Tm-mw-knopf:active { scale: .96; }
+
+/* ------------------------------------------------------------------ Farbschema im Design-Blatt (System · Hell · Dunkel) */
+.Tm-schema-titel { margin: 18px 4px 8px; font-size: 13px; font-weight: 600; color: var(--tm-p); letter-spacing: .02em; }
+.Tm-schema-reihe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; padding: 4px; border-radius: 22px; background: var(--tm-s); box-shadow: inset 0 0 0 1px var(--tm-s3); }
+.Tm-schema-knopf {
+    min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 18px;
+    font-size: 14px; font-weight: 500; color: var(--tm-t2); transition: background .2s ease, color .2s ease;
+}
+.Tm-schema-knopf svg { width: 18px; height: 18px; }
+.Tm-schema-knopf.an { background: var(--tm-pc); color: var(--tm-onpc); }
+html.touch-sticker .Tm-schema-reihe { border: var(--ts-rand); box-shadow: var(--ts-schatten); background: var(--ts-papier); }
+html.touch-sticker .Tm-schema-knopf.an { background: var(--ts-gelb); color: var(--ts-tinte); }
+html.touch-orbit .Tm-schema-reihe { box-shadow: inset 0 0 0 1px var(--to-rand); background: color-mix(in srgb, var(--tm-s) 70%, transparent); }

@@ -24,23 +24,23 @@ html.touch :is(.Window-outline, .Window-content).minimized { transition: none; }
 .Touch-heimbalken {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 9000500; height: 22px;
     display: none; place-items: center; touch-action: none; cursor: pointer;
-    background: #0e0c12;
+    background: var(--tm-s, #0e0c12);
 }
 html.touch-app-offen .Touch-heimbalken { display: grid; }
 .Touch-heimbalken i {
-    display: block; width: 124px; height: 5px; border-radius: 4px; background: rgb(255 255 255 / 0.78);
+    display: block; width: 124px; height: 5px; border-radius: 4px; background: color-mix(in srgb, var(--tm-t, #fff) 70%, transparent);
     transform: translateY(calc(var(--zug, 0px) * -0.35)) scaleX(calc(1 + var(--zug, 0px) / 400px));
     transition: transform .2s ease;
 }
-.Touch-heimbalken:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.Touch-heimbalken:focus-visible { outline: 2px solid var(--tm-t, #fff); outline-offset: -3px; }
 
 /* Geteilter Bildschirm: Balken zwischen den beiden Apps (ziehen = Grenze verschieben, an den Rand = beenden) */
 .Touch-teiler {
     position: fixed; left: 0; right: 0; z-index: 9000400; display: grid; place-items: center;
-    background: #0e0c12; touch-action: none; cursor: row-resize;
+    background: var(--tm-s, #0e0c12); touch-action: none; cursor: row-resize;
 }
-.Touch-teiler i { display: block; width: 56px; height: 5px; border-radius: 4px; background: rgb(255 255 255 / .7); transition: width .2s ease, background .2s ease; }
-.Touch-teiler.zieht i { width: 96px; background: #fff; }
+.Touch-teiler i { display: block; width: 56px; height: 5px; border-radius: 4px; background: color-mix(in srgb, var(--tm-t, #fff) 65%, transparent); transition: width .2s ease, background .2s ease; }
+.Touch-teiler.zieht i { width: 96px; background: var(--tm-p, #fff); }
 
 /* Helligkeit: Webseiten dürfen den Bildschirm nicht dimmen – ein Schleier tut es */
 .Touch-dimmer { position: fixed; inset: 0; z-index: 2147483000; background: #000; pointer-events: none; }

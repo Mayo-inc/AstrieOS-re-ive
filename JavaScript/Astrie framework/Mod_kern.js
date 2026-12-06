@@ -1452,6 +1452,8 @@ const AstrieMods = {
                     modus: t?.modus?.() || 'auto',                        // Einstellung: 'auto' | 'an' | 'aus'
                     appOffen: an && Boolean(t.appOffen?.()),
                     geteilt: an && Boolean(t.geteilt),
+                    dunkel: an && Boolean(t.istDunkel?.()),                // dunkles Farbschema gerade aktiv?
+                    schema: t?.schema?.() || 'system',                   // Einstellung: 'system' | 'hell' | 'dunkel'
                     hochkant: window.innerHeight >= window.innerWidth
                 };
             }

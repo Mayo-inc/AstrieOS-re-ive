@@ -6,7 +6,11 @@
 :root.touch-sticker {
     --ts-tinte: #141414; --ts-creme: #fff6e4;
     --ts-akzent: #ff6fae; --ts-gelb: #ffd23f; --ts-blau: #6ec8ff; --ts-gruen: #7be0a0; --ts-lila: #b892ff; --ts-weiss: #fff;
-    --ts-rand: 3px solid var(--ts-tinte); --ts-schatten: 4px 4px 0 var(--ts-tinte);
+    /* Rollen: Tinte = Schrift auf bunten Stickern · Linie = Ränder · Schatten-Farbe = harter Schatten ·
+     * Text = Schrift direkt auf dem Untergrund · Papier = neutrale Flächen (Tabs, Welle, runde Knöpfe) */
+    --ts-linie: var(--ts-tinte); --ts-schatten-farbe: var(--ts-tinte); --ts-text: var(--ts-tinte); --ts-papier: #fff;
+    --ts-punkt: rgb(0 0 0 / .13);
+    --ts-rand: 3px solid var(--ts-linie); --ts-schatten: 4px 4px 0 var(--ts-schatten-farbe);
     /* Apps (Touch_material_apps.css) */
     --tm-p: #d63a7d; --tm-pc: #ffd23f; --tm-onpc: #141414; --tm-onp: #fff;
     --tm-s: #fff6e4; --tm-s1: #ffffff; --tm-s2: #ffefd2; --tm-s3: #ffe4b8;
@@ -33,6 +37,34 @@
         --tm-schatten-a: var(--ts-lila); --tm-schatten-b: var(--ts-akzent);
     }
 }
+/* ------------------------------------------------------------------ Farben: dunkel (Touch.js setzt tm-dunkel)
+ * Dunkles Brett, die Sticker bleiben knallig mit Tinte-Schrift. Ränder werden cremefarben wie die Schnittkante
+ * echter Aufkleber, neutrale Flächen (Papier) dunkel mit heller Schrift. */
+:root.touch-sticker.tm-dunkel {
+    --ts-creme: #1d1926; --ts-papier: #2c2638; --ts-weiss: #fff6e4;
+    --ts-linie: #f6ecd9; --ts-schatten-farbe: #000; --ts-text: #f6ecd9;
+    --ts-punkt: rgb(255 255 255 / .09);
+    --tm-p: #ff8fc0; --tm-pc: #ffd23f; --tm-onpc: #141414; --tm-onp: #141414;
+    --tm-s: #1d1926; --tm-s1: #2c2638; --tm-s2: #353045; --tm-s3: #403a52;
+    --tm-t: #f6ecd9; --tm-t2: #c9bfae;
+    --tm-tert: #5a2b45; --tm-ontert: #ffd8e8; --tm-tert2: #ff9cc8;
+    --tm-glas: rgb(44 38 56 / .95); --tm-schema: dark; --tm-icon-filter: none; --tm-karte: #2c2638;
+}
+@supports (color: oklch(from red l c h)) {
+    :root.touch-sticker.tm-dunkel.tm-eigene-farbe {
+        --ts-creme: oklch(from var(--tm-quelle) 0.2 0.025 calc(h + 150));
+        --ts-papier: oklch(from var(--tm-quelle) 0.27 0.03 calc(h + 150));
+        --ts-weiss: oklch(from var(--tm-quelle) 0.975 0.025 calc(h + 150));
+        --tm-p: oklch(from var(--tm-quelle) 0.8 0.13 h);
+        --tm-s: var(--ts-creme); --tm-s1: var(--ts-papier);
+        --tm-s2: oklch(from var(--tm-quelle) 0.31 0.035 calc(h + 150));
+        --tm-s3: oklch(from var(--tm-quelle) 0.36 0.04 calc(h + 150));
+        --tm-karte: var(--ts-papier);
+        --tm-tert: oklch(from var(--tm-quelle) 0.36 0.08 h);
+        --tm-tert2: oklch(from var(--tm-quelle) 0.82 0.12 h);
+    }
+}
+
 .Ts .f0, .Ts-funke.f0 { --farbe: var(--ts-blau); }
 .Ts .f1, .Ts-funke.f1 { --farbe: var(--ts-lila); }
 .Ts .f2, .Ts-funke.f2 { --farbe: var(--ts-gruen); }
@@ -43,7 +75,7 @@
 /* ------------------------------------------------------------------ Grundgerüst */
 .Ts {
     position: fixed; inset: 0; z-index: 40000; overflow: hidden; touch-action: none;
-    background: var(--ts-creme); color: var(--ts-tinte);
+    background: var(--ts-creme); color: var(--ts-text);
     font-family: Fredoka, "Google Sans", Google-sans, system-ui, sans-serif;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
@@ -56,18 +88,20 @@
 /* Der Sticker: dicker Rand, harter Schatten – antippen drückt ihn rein */
 .Ts .B { border: var(--ts-rand); border-radius: 18px; box-shadow: var(--ts-schatten); }
 .Ts :is(button.B, .B[role="button"]) { transition: translate .09s ease, box-shadow .09s ease, scale .15s ease; }
-.Ts :is(button.B, .B[role="button"]):active { translate: 4px 4px; box-shadow: 0 0 0 var(--ts-tinte); }
+.Ts :is(button.B, .B[role="button"]):active { translate: 4px 4px; box-shadow: 0 0 0 var(--ts-schatten-farbe); }
 .Ts .B[role="button"]:has(button:active) { translate: 0 0; box-shadow: var(--ts-schatten); }
+.Ts :is(.Ts-weiter, .Ts-los, .Ts-aufkleber, .Ts-kachel, .Ts-fertig, .Ts-cover, .Ts-kiai, .Ts-rund.gross, .Ts-toast, .Ts-tab.an i, .Ts-zahl, .Tm-mw, .Tm-mw-knopf) { color: var(--ts-tinte); }
+.Ts .Ts-weiter.leer .Ts-los, .Ts .Ts-bpm { color: var(--ts-text); }
 
 /* Punkte-Papier, darunter (falls an) das Desktop-Bild */
 .Ts-punkte {
     position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    background-image: radial-gradient(rgb(0 0 0 / .13) 1.4px, transparent 1.5px); background-size: 22px 22px;
+    background-image: radial-gradient(var(--ts-punkt) 1.4px, transparent 1.5px); background-size: 22px 22px;
 }
 .Ts-hg { z-index: -2; }
 html.touch-hg .Ts-punkte { background-image: radial-gradient(rgb(255 255 255 / .28) 1.4px, transparent 1.5px); }
 /* Mit Bild steht der Gruß auf einem eigenen Sticker, damit man ihn lesen kann */
-html.touch-hg .Ts-hallo h2 { padding: 4px 14px 6px; border: var(--ts-rand); border-radius: 16px; background: var(--ts-weiss); box-shadow: var(--ts-schatten); rotate: -2deg; }
+html.touch-hg .Ts-hallo h2 { padding: 4px 14px 6px; border: var(--ts-rand); border-radius: 16px; background: var(--ts-papier); box-shadow: var(--ts-schatten); rotate: -2deg; }
 html.touch-hg .Ts-status { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .5); }
 
 .Ts-status {
@@ -104,7 +138,7 @@ html.touch-hg .Ts-status { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .5); 
     padding: 10px 18px; border-radius: 14px !important; background: var(--ts-gelb); font-size: 16px; font-weight: 600;
 }
 .Ts-weiter.leer { background: var(--ts-gelb); }
-.Ts-weiter.leer .Ts-los { background: var(--ts-weiss); }
+.Ts-weiter.leer .Ts-los { background: var(--ts-papier); }
 .Ts-aufkleber {
     position: absolute; top: -14px; right: 14px; z-index: 2;
     padding: 6px 12px; border-radius: 12px !important; background: var(--ts-gruen); font-size: 13px; font-weight: 600; rotate: 6deg;
@@ -126,7 +160,7 @@ html.touch-hg .Ts-status { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .5); 
 
 /* Halten = wackeln wie Sticker, ziehen = umsortieren */
 .Ts.wackeln .Ts-kachel { touch-action: none; animation: ts-wackeln .32s ease-in-out infinite alternate; animation-delay: var(--wackel-verzug, 0s); }
-.Ts.wackeln .Ts-kachel.zieht { animation: none; z-index: 5; scale: 1.08; rotate: -3deg; box-shadow: 8px 8px 0 var(--ts-tinte); cursor: grabbing; }
+.Ts.wackeln .Ts-kachel.zieht { animation: none; z-index: 5; scale: 1.08; rotate: -3deg; box-shadow: 8px 8px 0 var(--ts-schatten-farbe); cursor: grabbing; }
 @keyframes ts-wackeln { from { rotate: -1.6deg; } to { rotate: 1.6deg; } }
 .Ts-fertig {
     position: sticky; bottom: 4px; z-index: 6; display: flex; align-items: center; gap: 8px; margin: 18px auto 0;
@@ -138,7 +172,7 @@ html.touch-hg .Ts-status { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .5); 
 .Ts-buehne { display: flex; flex-direction: column; padding: 8px 18px 14px; gap: clamp(8px, 1.8vh, 16px); }
 .Ts-kopf { flex: none; display: flex; justify-content: space-between; align-items: center; }
 .Ts-kopf b { font-size: 20px; font-weight: 600; }
-.Ts-rund { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px !important; background: var(--ts-weiss); font-size: 18px; }
+.Ts-rund { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px !important; background: var(--ts-papier); font-size: 18px; }
 .Ts-cover-huelle { position: relative; flex: 1 1 auto; min-height: 110px; padding: 6px 16px 10px; display: grid; }
 .Ts-cover {
     position: relative; min-height: 0; border-radius: 26px !important; overflow: hidden; rotate: -2deg;
@@ -146,10 +180,10 @@ html.touch-hg .Ts-status { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .5); 
     transition: rotate .3s ease, box-shadow .2s ease;
 }
 .Ts-cover.mit-bild { background-size: cover; background-position: center; }
-.Ts-funkel { position: absolute; right: 20px; top: 8px; color: #fff; font-size: clamp(36px, 12vw, 60px); line-height: 1; text-shadow: 3px 3px 0 var(--ts-tinte); }
+.Ts-funkel { position: absolute; right: 20px; top: 8px; color: #fff; font-size: clamp(36px, 12vw, 60px); line-height: 1; text-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
 .Ts-bpm {
     position: absolute; left: 14px; bottom: 14px; max-width: calc(100% - 28px); padding: 5px 12px; border-radius: 12px !important;
-    background: var(--ts-weiss); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: var(--ts-papier); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 /* Im Takt (Orbit_takt.js setzt --takt; im Kiai zusätzlich takt-kiai) */
 .Ts-cover-huelle.im-takt .Ts-cover { scale: calc(1 + var(--takt, 0) * .045); }
@@ -158,15 +192,15 @@ html.touch-hg .Ts-status { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .5); 
 .Ts-titel { flex: none; padding: 0 4px; min-width: 0; }
 .Ts-titel h3 { font-size: clamp(24px, 7.6vw, 30px); font-weight: 600; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .Ts-titel p { margin-top: 4px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.Ts-welle { position: relative; flex: none; height: 62px; padding: 8px 10px; display: flex; align-items: center; gap: 3px; background: var(--ts-weiss); }
+.Ts-welle { position: relative; flex: none; height: 62px; padding: 8px 10px; display: flex; align-items: center; gap: 3px; background: var(--ts-papier); }
 .Ts-welle i {
-    flex: 1; min-width: 0; height: 100%; border-radius: 3px; background: var(--ts-tinte); opacity: .25;
+    flex: 1; min-width: 0; height: 100%; border-radius: 3px; background: var(--ts-text); opacity: .25;
     transform: scaleY(.4); transition: transform .09s linear;
 }
 .Ts-welle i.v { opacity: 1; }
 .Ts-welle i.k { opacity: 1; background: var(--ts-akzent); }
 .Ts-kiai {
-    position: absolute; top: -14px; left: 50%; translate: -50% 0; padding: 1px 8px; border: 2.5px solid var(--ts-tinte); border-radius: 8px;
+    position: absolute; top: -14px; left: 50%; translate: -50% 0; padding: 1px 8px; border: 2.5px solid var(--ts-linie); border-radius: 8px;
     background: var(--ts-akzent); font-size: 12px; font-weight: 600; scale: 0; transition: scale .3s cubic-bezier(.34, 1.8, .5, 1);
 }
 .Ts-kiai.an { scale: 1; animation: ts-kiai .5s ease-in-out infinite alternate; }
@@ -176,7 +210,7 @@ html.touch-hg .Ts-status { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .5); 
 .Ts-steuer .Ts-rund.gross { width: 84px; height: 84px; background: var(--ts-gelb); font-size: 30px; }
 .Ts-toast { flex: none; display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: var(--ts-gruen); rotate: 1.5deg; text-align: left; font-size: 13px; }
 .Ts-toast[hidden] { display: none; }
-.Ts-toast-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 2.5px solid var(--ts-tinte); border-radius: 50%; background: var(--ts-gelb); font-size: 16px; }
+.Ts-toast-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 2.5px solid var(--ts-linie); border-radius: 50%; background: var(--ts-gelb); font-size: 16px; }
 .Ts-toast-text { min-width: 0; }
 .Ts-toast-text b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .Ts-toast-text span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -186,19 +220,19 @@ html.touch-hg .Ts-status { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .5); 
 /* ------------------------------------------------------------------ Tabs unten */
 .Ts-tabs {
     position: absolute; left: 14px; right: 14px; bottom: 26px; height: 74px; display: flex; justify-content: space-around; align-items: center;
-    border-radius: 24px !important; background: var(--ts-weiss);
+    border-radius: 24px !important; background: var(--ts-papier);
 }
 .Ts-tab { display: grid; justify-items: center; gap: 2px; min-width: 56px; font-size: 11px; font-weight: 600; }
 .Ts-tab i {
     position: relative; display: grid; place-items: center; width: 50px; height: 34px; border: 2.5px solid transparent; border-radius: 12px;
     font-size: 22px; font-style: normal; transition: background .2s ease, border-color .2s ease;
 }
-.Ts-tab.an i { background: var(--ts-gelb); border-color: var(--ts-tinte); }
+.Ts-tab.an i { background: var(--ts-gelb); border-color: var(--ts-linie); }
 .Ts-tab:active i { translate: 0 2px; }
-.Ts-tab-av { display: block; width: 26px; height: 26px; border: 2px solid var(--ts-tinte); border-radius: 50%; overflow: hidden; background: var(--ts-lila); }
+.Ts-tab-av { display: block; width: 26px; height: 26px; border: 2px solid var(--ts-linie); border-radius: 50%; overflow: hidden; background: var(--ts-lila); }
 .Ts-tab-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .Ts-zahl {
-    position: absolute; top: -8px; right: 0; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid var(--ts-tinte); border-radius: 10px;
+    position: absolute; top: -8px; right: 0; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid var(--ts-linie); border-radius: 10px;
     background: var(--ts-akzent); font-size: 11px; line-height: 16px; text-align: center; rotate: 8deg;
 }
 .Ts-zahl[hidden] { display: none; }
@@ -206,12 +240,12 @@ html.touch-hg .Ts-status { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .5); 
 /* Sternchen beim Abspielen */
 .Ts-funke {
     position: fixed; z-index: 9800000; pointer-events: none; font-size: 18px; line-height: 1;
-    color: var(--farbe, var(--ts-gelb)); -webkit-text-stroke: 1.5px var(--ts-tinte); paint-order: stroke fill;
+    color: var(--farbe, var(--ts-gelb)); -webkit-text-stroke: 1.5px var(--ts-linie); paint-order: stroke fill;
 }
 
 /* ------------------------------------------------------------------ Blätter aus Material als Sticker */
 html.touch-sticker :is(.Tm-schnell, .Tm-schublade, .Tm-design) { font-family: Fredoka, "Google Sans", Google-sans, system-ui, sans-serif; }
-html.touch-sticker .Tm-blatt { border: var(--ts-rand); border-top: 0; box-shadow: 0 6px 0 var(--ts-tinte); background: var(--ts-creme); }
+html.touch-sticker .Tm-blatt { border: var(--ts-rand); border-top: 0; box-shadow: 0 6px 0 var(--ts-schatten-farbe); background: var(--ts-creme); }
 html.touch-sticker .Tm-schublade { border-top: var(--ts-rand); background: var(--ts-creme); }
 html.touch-sticker .Tm-design-blatt { border: var(--ts-rand); box-shadow: var(--ts-schatten); }
 html.touch-sticker :is(.Tm-q, .Tm-not, .Tm-regler, .Tm-sch-feld, .Tm-design-karte) { border: var(--ts-rand); box-shadow: var(--ts-schatten); }
@@ -233,18 +267,18 @@ html.touch-sticker :is(
     .Mediaplayer-maincore-btn[data-player-toggle], .Gretter-login
 ) { border: var(--ts-rand) !important; box-shadow: var(--ts-schatten) !important; }
 html.touch-sticker body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-kacheln { gap: 0; }
-html.touch-sticker body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-kachel + .Os-kachel { border-top: 2px solid var(--ts-tinte); }
+html.touch-sticker body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-kachel + .Os-kachel { border-top: 2px solid var(--ts-linie); }
 html.touch-sticker :is(.popup-action-primary, .Modb-knopf, .wallhaven-button, .Bn-aktion.is-primaer, .On-pille.haupt, .Gretter-login) {
-    background: var(--ts-gelb) !important; color: var(--ts-tinte) !important; border: var(--ts-rand) !important; box-shadow: 3px 3px 0 var(--ts-tinte) !important;
+    background: var(--ts-gelb) !important; color: var(--ts-tinte) !important; border: var(--ts-rand) !important; box-shadow: 3px 3px 0 var(--ts-schatten-farbe) !important;
 }
 html.touch-sticker :is(.popup-action, .Modb-knopf, .wallhaven-button, .Bn-aktion, .On-pille, .Gretter-login, .Os-schnell-knopf, .Mediaplayer-maincore-btn) {
     transition: translate .09s ease, box-shadow .09s ease;
 }
 html.touch-sticker :is(.popup-action-primary, .Modb-knopf, .wallhaven-button, .Bn-aktion.is-primaer, .On-pille, .Gretter-login, .Os-schnell-knopf, .Mediaplayer-maincore-btn[data-player-toggle], .Achievement-card, .Modb-karte):active {
-    translate: 3px 3px; box-shadow: 0 0 0 var(--ts-tinte) !important;
+    translate: 3px 3px; box-shadow: 0 0 0 var(--ts-schatten-farbe) !important;
 }
-html.touch-sticker :is(.popup-action-danger, .popup-action-hold) { border: var(--ts-rand) !important; box-shadow: 3px 3px 0 var(--ts-tinte); }
-html.touch-sticker .Os-blase { border: 2.5px solid var(--ts-tinte); }
+html.touch-sticker :is(.popup-action-danger, .popup-action-hold) { border: var(--ts-rand) !important; box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+html.touch-sticker .Os-blase { border: 2.5px solid var(--ts-linie); }
 /* Mitteilungen als schräger Sticker (wie im Mockup) */
 html:root.touch-sticker .Bn-karte:not(.Bn-karte-verlauf) { background: var(--ts-gruen); color: var(--ts-tinte); rotate: -1deg; }
 
@@ -256,7 +290,7 @@ html:root.touch-sticker .Bn-karte:not(.Bn-karte-verlauf) { background: var(--ts-
 }
 
 /* ------------------------------------------------------------------ Mods: Kacheln und Widgets als Sticker */
-.Ts-kachel-bild.mod { width: 38px; height: 38px; border: 2.5px solid var(--ts-tinte); border-radius: 12px; background: var(--mod-farbe, var(--ts-weiss)); color: var(--ts-tinte); }
+.Ts-kachel-bild.mod { width: 38px; height: 38px; border: 2.5px solid var(--ts-linie); border-radius: 12px; background: var(--mod-farbe, var(--ts-weiss)); color: var(--ts-tinte); }
 .Ts-kachel-bild.mod img { width: 100%; height: 100%; object-fit: cover; }
 .Ts-mods-titel { margin: 26px 4px 10px; font-size: 18px; font-weight: 600; }
 .Ts-mods-titel[hidden] { display: none; }
@@ -266,10 +300,10 @@ html:root.touch-sticker .Bn-karte:not(.Bn-karte-verlauf) { background: var(--ts-
 .Ts .Tm-mw:nth-child(even) { rotate: .6deg; }
 .Ts .Tm-mw :is(.Tm-mw-kopf em, .Tm-mw-zahl span, .Tm-mw-unter, .Tm-mw-zeile span) { color: var(--ts-tinte); opacity: .75; }
 .Ts .Tm-mw-balken { border: 2px solid var(--ts-tinte); background: var(--ts-weiss); height: 10px; }
-.Ts .Tm-mw-knopf { border: 2.5px solid var(--ts-tinte); border-radius: 12px; background: var(--ts-gelb); color: var(--ts-tinte); box-shadow: 3px 3px 0 var(--ts-tinte); font-weight: 600; transition: translate .09s ease, box-shadow .09s ease; }
+.Ts .Tm-mw-knopf { border: 2.5px solid var(--ts-linie); border-radius: 12px; background: var(--ts-gelb); color: var(--ts-tinte); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); font-weight: 600; transition: translate .09s ease, box-shadow .09s ease; }
 .Ts .Tm-mw-knopf:active { scale: 1; translate: 3px 3px; box-shadow: none; }
 html.touch-sticker .Tm-schublade .Tm-mw { border: var(--ts-rand); box-shadow: var(--ts-schatten); }
-html.touch-sticker .Tm-ic-bild.mod { border: 2.5px solid var(--ts-tinte); }
+html.touch-sticker .Tm-ic-bild.mod { border: 2.5px solid var(--ts-linie); }
 /* Die Widget-Farbe der Mod färbt hier die Karte nicht ein – Zahl und Balken bleiben Tinte, damit es auf jeder Sticker-Farbe lesbar ist */
 .Ts .Tm-mw-zahl b { color: var(--ts-tinte); font-weight: 700; }
 .Ts .Tm-mw-balken i { background: var(--ts-tinte); }

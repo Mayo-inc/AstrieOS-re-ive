@@ -186,7 +186,7 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .Datein-placeholder { pad
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Datein-addresse, .Datein-list, .D-suche, .Datein-sort, .Datein-btn, .Datein-crumb, .Datein-action) { border: 0; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Datein-addresse { border-radius: 24px; background: var(--tm-pc); color: var(--tm-onpc); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Datein-account { color: color-mix(in srgb, var(--tm-onpc) 75%, transparent); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .Datein-root { border-radius: 50%; background: rgb(255 255 255 / .55); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Datein-root { border-radius: 50%; background: color-mix(in srgb, var(--tm-pille) 60%, transparent); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.D-suche, .Datein-sort) { height: 52px; border-radius: 26px; padding: 0 20px; background: var(--tm-s3); color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Datein-btn { border-radius: 16px; background: var(--tm-s2); color: var(--tm-onpc); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Datein-tools .Datein-btn { width: 52px !important; height: 52px !important; border-radius: 16px; }
@@ -307,7 +307,7 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Modb-status, .Modb-m
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modb-raster { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modb-karte { border-radius: 28px; background: var(--tm-s1); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modb-cover { margin: 8px 8px 0; border-radius: 22px; color: #fff; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .Modb-plattform { top: 10px; left: 10px; background: rgb(255 255 255 / .9); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Modb-plattform { top: 10px; left: 10px; background: var(--tm-pille); color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modb-inhalt { gap: 8px; padding: 14px 18px 18px; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modb-inhalt h3 { font-size: 20px; font-weight: 500; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modb-beschreibung { opacity: 1; color: var(--tm-t); font-size: 14px; }
@@ -316,13 +316,13 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .Modb-aktionen { gap: 8px
 
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-liste { gap: 8px; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-zeile { grid-template-columns: 48px minmax(0, 1fr) auto; row-gap: 8px; padding: 12px 14px; border: 0; border-radius: 24px; background: var(--tm-s1); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-zeile[data-zustand="laeuft"] { box-shadow: inset 4px 0 0 #3f9b5c; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-zeile[data-zustand="fehler"] { box-shadow: inset 4px 0 0 #ba1a1a; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-zeile[data-zustand="laeuft"] { box-shadow: inset 4px 0 0 var(--tm-gruen); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-zeile[data-zustand="fehler"] { box-shadow: inset 4px 0 0 var(--tm-fehler); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Modl-griff, .Modl-nr) { display: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-cover { width: 48px; height: 48px; border-radius: 14px; background: var(--tm-s3); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-info strong { font-weight: 500; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-status { color: var(--tm-t2); opacity: 1; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-zeile[data-zustand="fehler"] .Modl-status { color: #ba1a1a; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-zeile[data-zustand="fehler"] .Modl-status { color: var(--tm-fehler); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-schalter { width: 52px; height: 32px; border: 2px solid var(--tm-t2); background: var(--tm-s3); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-schalter > span { top: 6px; left: 6px; width: 16px; height: 16px; background: var(--tm-t2); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Modl-schalter[aria-checked="true"] { border-color: var(--tm-p); background: var(--tm-p); }
@@ -341,16 +341,16 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .On-banner { left: 8px; r
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-banner::after { display: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-avatar { top: 92px; background: var(--tm-s); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-avatar img { box-shadow: 0 0 0 3px var(--konto); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-status { border-color: var(--tm-s); background: #3f9b5c; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-status { border-color: var(--tm-s); background: var(--tm-gruen); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-kopfzeile { top: 200px; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-name h1 { font-weight: 500; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-pille { border: 0; background: rgb(255 255 255 / .9); color: var(--tm-t); backdrop-filter: none; font-weight: 500; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-pille:hover { background: rgb(255 255 255 / .9); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-pille { border: 0; background: var(--tm-pille); color: var(--tm-t); backdrop-filter: none; font-weight: 500; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-pille:hover { background: var(--tm-pille); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-pille.leise { background: var(--tm-s2); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-pille.haupt { background: var(--tm-p); color: var(--tm-onp); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-chip { border: 0; background: var(--tm-s2); color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-chip.akzent { background: var(--tm-pc); color: var(--tm-onpc); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-dot { background: #3f9b5c; box-shadow: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-dot { background: var(--tm-gruen); box-shadow: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-dot.konto { box-shadow: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-reiter { top: 296px; border-bottom-color: var(--tm-s3); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-reiter button { min-height: 48px; color: var(--tm-t2); }
@@ -380,12 +380,12 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .On .On-planet { color: v
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-planet.an { color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-planet.an .On-pa { border-color: var(--tm-p); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-balken i.frei { background: var(--tm-s3); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-ok { color: #1e7a3c; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-gefahr { border: 0; border-radius: 22px; background: #ffdad6; color: #410002; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-gefahr .t span { color: #73332e; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-halten { min-height: 40px; border-color: #ba1a1a; color: #ba1a1a; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-halten::before { background: #ba1a1a; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .On-halten.haelt { color: #fff; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-ok { color: var(--tm-ok); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-gefahr { border: 0; border-radius: 22px; background: var(--tm-fehlerc); color: var(--tm-onfehlerc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-gefahr .t span { color: var(--tm-fehler-leise); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-halten { min-height: 40px; border-color: var(--tm-fehler); color: var(--tm-fehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-halten::before { background: var(--tm-fehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .On-halten.haelt { color: var(--tm-onfehler); }
 /* Profil bearbeiten */
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.On-label, .On-vs-titel) { color: var(--tm-p); font-size: 13px; font-weight: 600; letter-spacing: .01em; text-transform: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .On-eingabe { height: 56px; border: 0; border-radius: 16px 16px 4px 4px; background: var(--tm-s3); box-shadow: inset 0 -1px 0 var(--tm-t2); }
@@ -444,12 +444,12 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-action { min-heigh
 html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-action:hover { transform: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-action-primary { background: var(--tm-p); color: var(--tm-onp); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-action-primary:hover { background: var(--tm-p); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.popup-action-danger, .popup-action-hold) { background: #ba1a1a; color: #fff; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-action-hold::before { background: #93000a; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.popup-action-danger, .popup-action-hold) { background: var(--tm-fehler); color: var(--tm-onfehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-action-hold::before { background: var(--tm-fehler-tief); }
 /* Kleine Meldungen unten über dem Heimbalken, wie eine Snackbar */
-html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-toast { border: 0; border-radius: 16px; background: #322f37; color: #f5eff7; box-shadow: 0 6px 18px rgb(0 0 0 / .2); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.popup-toast-title) { color: #f5eff7; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.popup-toast-message, .popup-toast-close) { color: rgb(245 239 247 / .75); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-toast { border: 0; border-radius: 16px; background: var(--tm-inv); color: var(--tm-oninv); box-shadow: 0 6px 18px rgb(0 0 0 / .2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.popup-toast-title) { color: var(--tm-oninv); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.popup-toast-message, .popup-toast-close) { color: color-mix(in srgb, var(--tm-oninv) 75%, transparent); }
 
 /* ------------------------------------------------------------------ Mitteilungen (Bn-Karten) wie Android-Benachrichtigungen */
 /* :root.… damit es die Material-You-Variante (:root.material-you-enabled) schlägt */
@@ -457,7 +457,7 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.popup-toast-message,
     --bn-flaeche: var(--tm-s1); --bn-flaeche-hoch: var(--tm-s2); --bn-flaeche-hover: var(--tm-s3); --bn-rand: transparent;
     --bn-text: var(--tm-t); --bn-leise: var(--tm-t2); --bn-sehr-leise: color-mix(in srgb, var(--tm-t2) 75%, transparent); --bn-akzent: var(--tm-p); --bn-auf-akzent: var(--tm-onp);
     --bn-schatten: 0 6px 20px rgb(0 0 0 / .14); --bn-radius: 24px;
-    --bn-info: #3a6ea5; --bn-erfolg: #2e7d4f; --bn-warnung: #8a5a00; --bn-fehler: #ba1a1a; --bn-update: var(--tm-p); --bn-trophae: #8a6100;
+    --bn-info: var(--tm-info); --bn-erfolg: var(--tm-erfolg); --bn-warnung: var(--tm-warnung); --bn-fehler: var(--tm-fehler); --bn-update: var(--tm-p); --bn-trophae: var(--tm-trophae);
 }
 html:root:is(.touch-material, .touch-orbit, .touch-sticker) .Bn-karte { border: 0; backdrop-filter: none; }
 html:root:is(.touch-material, .touch-orbit, .touch-sticker) .Bn-symbol { border-radius: 50%; }
@@ -485,7 +485,7 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .wallhaven-card { border-
 html:is(.touch-material, .touch-orbit, .touch-sticker) .wallhaven-card:hover { transform: none; background: var(--tm-s1); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .wallhaven-thumb { height: 120px; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .wallhaven-card-stats { color: var(--tm-t2); opacity: 1; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .wallhaven-error { color: #ba1a1a; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .wallhaven-error { color: var(--tm-fehler); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .wallhaven-page { min-width: 44px; min-height: 44px; border-radius: 22px; background: var(--tm-s2); color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .wallhaven-page:hover { background: var(--tm-s2); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .wallhaven-page.active { background: var(--tm-p); color: var(--tm-onp); }
@@ -507,12 +507,12 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .Br-tab { flex: 0 0 auto;
 
 /* Dialog-Symbole: auf hellem Grund kräftige Farben (vorher fast unsichtbar) */
 html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-dialog .popup-mark { background: var(--tm-pc); color: var(--tm-p); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-dialog[data-type="success"] .popup-mark { background: #c4eed0; color: #1e6b3c; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-dialog[data-type="warning"] .popup-mark { background: #ffdea6; color: #6e4a00; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-dialog[data-type="error"] .popup-mark { background: #ffdad6; color: #ba1a1a; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-dialog[data-type="success"] .popup-mark { background: var(--tm-okc); color: var(--tm-onokc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-dialog[data-type="warning"] .popup-mark { background: var(--tm-warnc); color: var(--tm-onwarnc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-dialog[data-type="error"] .popup-mark { background: var(--tm-fehlerc); color: var(--tm-fehler); }
 /* Kein „hängendes“ Hover nach dem Antippen */
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Mediaplayer-btn-nuke:hover { background: transparent; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) .Mediaplayer-btn-nuke:active { background: #ffdad6; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mediaplayer-btn-nuke:active { background: var(--tm-fehlerc); }
 
 /* ------------------------------------------------------------------ Greeter (Anmeldung) als Material-Sperrbildschirm
  * Oben große Uhr + Datum über dem Hintergrund, unten Konto, Desktop, Passwort und „Starten“ in Daumennähe. */
@@ -536,10 +536,10 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .Gretter-background { ord
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Gretter-passwort { order: 5; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 12px; }
 
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Gretter-btn, .Gretter-dropdown-btn) {
-    min-height: 56px; padding: 6px 16px 6px 6px; border-radius: 28px; background: rgb(255 255 255 / .9); color: var(--tm-t);
+    min-height: 56px; padding: 6px 16px 6px 6px; border-radius: 28px; background: var(--tm-pille); color: var(--tm-t);
     font-family: inherit; font-size: 15px; font-weight: 500; backdrop-filter: blur(12px);
 }
-html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Gretter-btn, .Gretter-dropdown-btn):hover { background: rgb(255 255 255 / .9); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Gretter-btn, .Gretter-dropdown-btn):hover { background: var(--tm-pille); color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Gretter-btn, .Gretter-dropdown-btn):active { background: var(--tm-pc); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Gretter-btn p { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Gretter-user-pfp { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }

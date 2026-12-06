@@ -19,6 +19,7 @@
         wlan: 'M12 20.5 1 9.3a15.6 15.6 0 0 1 22 0z',
         offline: 'M12 20.5 1 9.3a15.6 15.6 0 0 1 22 0zm0-3.3 7.5-7.6a12 12 0 0 0-15 0z',
         mond: 'M12.3 3a8 8 0 0 0 8.7 8.7A9 9 0 1 1 12.3 3',
+        auto: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m0 2v16a8 8 0 0 1 0-16',
         handy: 'M7 1h10a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2m0 4v14h10V5z',
         haken: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z',
         zurueck: 'M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z',
@@ -711,6 +712,9 @@
             } else {
                 unter = `${window.Menue?._konto?.()?.name || 'Gast!'} · AstrieOS`;
             }
+            // Woher AstrieOS kommt (das Early-access-Wasserzeichen ist im Touch-Modus ausgeblendet)
+            const server = window.AstrieHosting?.info?.kurz;
+            if (server) unter += ` · Server: ${server}`;
             if (this.qsUnter.textContent !== unter) this.qsUnter.textContent = unter;
         },
 
@@ -1102,10 +1106,34 @@
                 });
                 karten.append(k);
             });
+            // Farbschema: Wie das System · Hell · Dunkel (gilt für alle Designs)
+            const schemaReihe = el('div', 'Tm-schema-reihe');
+            schemaReihe.setAttribute('role', 'radiogroup');
+            schemaReihe.setAttribute('aria-label', 'Farbschema');
+            const SCHEMA_TEXT = { system: 'System', hell: 'Hell', dunkel: 'Dunkel' };
+            const schemaKnoepfe = touch.SCHEMATA.map(schema => {
+                const b = knopf('Tm-schema-knopf', null);
+                b.setAttribute('role', 'radio');
+                b.dataset.schema = schema;
+                b.append(svg(schema === 'system' ? 'auto' : schema === 'hell' ? 'sonne' : 'mond'), el('span', null, SCHEMA_TEXT[schema]));
+                b.addEventListener('click', () => {
+                    ton('default-select');
+                    touch.schemaSetzen(schema);
+                    markieren();
+                });
+                return b;
+            });
+            const markieren = () => schemaKnoepfe.forEach(b => {
+                const an = b.dataset.schema === touch.schema();
+                b.classList.toggle('an', an);
+                b.setAttribute('aria-checked', String(an));
+            });
+            markieren();
+            schemaReihe.append(...schemaKnoepfe);
             const fertigKnopf = knopf('Tm-design-ok', null);
             fertigKnopf.textContent = 'Fertig';
             fertigKnopf.addEventListener('click', () => this.designZu());
-            blatt.append(karten, fertigKnopf);
+            blatt.append(karten, el('h4', 'Tm-schema-titel', 'Farbschema'), schemaReihe, fertigKnopf);
             huelle.append(schatten, blatt);
             document.body.append(huelle);
             this.designBlatt = huelle;

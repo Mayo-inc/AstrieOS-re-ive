@@ -79,7 +79,7 @@
         osu: [['[data-osu-setting="enabled"]', 'osu!'], ['[data-osu-setting="starFountains"]', 'Sternfontänen']],
         modding: [['#Modding-lights', 'Blitzlicht'], ['#Modding-spook', 'Jumpscare']],
         tv: [['#Tv-modus', 'TV-Modus'], ['#Tv-controller', '']],
-        touch: [['#Touch-modus', 'Touch'], ['#Touch-design', '']],
+        touch: [['#Touch-modus', 'Touch'], ['#Touch-design', ''], ['#Touch-schema', '']],
         daten: [],
         debug: []
     };

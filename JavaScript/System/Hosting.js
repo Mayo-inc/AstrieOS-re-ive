@@ -33,6 +33,7 @@ const AstrieHosting = {
             text: ''
         };
         this.info.text = this._text(this.info);
+        this.info.kurz = this._kurz(this.info);
         this._zeigen();
         window.dispatchEvent(new CustomEvent('astrie-hosting', { detail: this.info }));
         return this.info;
@@ -53,6 +54,13 @@ const AstrieHosting = {
         else text = `${this.NAMEN[art] || art} · ${wo}`;
         if (!sicher) text += ' · ohne HTTPS';
         return text;
+    },
+
+    /** Kurz für enge Stellen (Touch-Schnelleinstellungen): „Netlify“, „Handy“, „Localhost“ … */
+    _kurz({ art, ort, sicher }) {
+        let kurz = this.NAMEN[art] || (art === 'unbekannt' ? (ort === 'geraet' ? 'Localhost' : 'Selbst gehostet') : art);
+        if (!sicher) kurz += ' (ohne HTTPS)';
+        return kurz;
     },
 
     _zeigen() {

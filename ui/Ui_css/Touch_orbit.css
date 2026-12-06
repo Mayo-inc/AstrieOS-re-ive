@@ -3,8 +3,26 @@
  * Schnelleinstellungen, App-Liste, Suche und alle Apps kommen aus Material und werden hier über die
  * --tm-* Farben dunkel gemacht (Touch_material.css / Touch_material_apps.css). */
 
-/* ------------------------------------------------------------------ Farben: dunkel */
+/* ------------------------------------------------------------------ Farben: hell (Touch.js: Farbschema „Hell“ / System hell)
+ * Helles Milchglas über Pastell-Licht. --to-ink = Farbe für Text, Linien und Glas-Töne (als RGB, damit / Alpha geht),
+ * --to-ink-oben = Uhr und Status (auf einem Hintergrundbild immer weiß, sonst lesbar auf hellem Grund). */
 :root.touch-orbit {
+    --to-a: #8a4fc7;
+    --tm-p: #7a4fa3; --tm-pc: #ecdcff; --tm-onpc: #2e0f4a;
+    --tm-s: #f6f1fb; --tm-s1: #fdfaff; --tm-s2: #efe7f6; --tm-s3: #e5dbee;
+    --tm-t: #1d1824; --tm-t2: #5d5468;
+    --tm-tert: #ffd8e8; --tm-ontert: #3e0021; --tm-tert2: #8e3360;
+    --tm-schatten-a: #f3a6d4; --tm-schatten-b: #a995ff;
+    --tm-onp: #fff; --tm-glas: rgb(255 255 255 / .82); --tm-schema: light; --tm-icon-filter: brightness(0) invert(.14); --tm-karte: #fff;
+    --to-glas: rgb(255 255 255 / .58); --to-rand: rgb(255 255 255 / .8); --to-leise: rgb(29 24 36 / .62);
+    --to-ink: 29 24 36; --to-ink-oben: 29 24 36; --to-text-schatten: none; --to-stern: var(--to-a);
+    --to-grund: #f3ecfa; --to-grund2: #ebe2f6; --to-scrim: rgb(243 236 250 / .6); --to-scrim-voll: rgb(243 236 250 / .92);
+    --to-karte-schatten: 0 10px 30px rgb(90 50 140 / .12);
+}
+:root.touch-orbit.touch-hg { --to-ink-oben: 255 255 255; --to-text-schatten: 0 1px 8px rgb(0 0 0 / .4); }
+
+/* ------------------------------------------------------------------ Farben: dunkel (Glas & Licht wie im Mockup) */
+:root.touch-orbit.tm-dunkel {
     --to-a: #bd82eb;
     --tm-p: #d3a8f5; --tm-pc: #4b2c66; --tm-onpc: #f0dcff;
     --tm-s: #15111c; --tm-s1: #1c1626; --tm-s2: #251d31; --tm-s3: #2f263d;
@@ -13,9 +31,25 @@
     --tm-schatten-a: #ff9ad5; --tm-schatten-b: #7b5cff;
     --tm-onp: #24132f; --tm-glas: rgb(28 21 38 / .82); --tm-schema: dark; --tm-icon-filter: none; --tm-karte: #241c2f;
     --to-glas: rgb(22 17 32 / .58); --to-rand: rgb(255 255 255 / .13); --to-leise: rgb(255 255 255 / .64);
+    --to-ink: 255 255 255; --to-ink-oben: 255 255 255; --to-text-schatten: 0 1px 6px rgb(0 0 0 / .35); --to-stern: #fff;
+    --to-grund: #0e0a15; --to-grund2: #0f0a18; --to-scrim: rgb(10 6 16 / .55); --to-scrim-voll: rgb(10 6 16 / .85);
+    --to-karte-schatten: none;
 }
 @supports (color: oklch(from red l c h)) {
     :root.touch-orbit.tm-eigene-farbe {
+        --to-a: oklch(from var(--tm-quelle) 0.55 0.17 h);
+        --tm-p: oklch(from var(--tm-quelle) 0.48 0.14 h);
+        --tm-pc: oklch(from var(--tm-quelle) 0.92 0.05 h);
+        --tm-onpc: oklch(from var(--tm-quelle) 0.27 0.09 h);
+        --tm-s: oklch(from var(--tm-quelle) 0.965 0.015 h);
+        --tm-s2: oklch(from var(--tm-quelle) 0.93 0.022 h);
+        --tm-s3: oklch(from var(--tm-quelle) 0.9 0.028 h);
+        --tm-schatten-a: oklch(from var(--tm-quelle) 0.82 0.1 calc(h + 40));
+        --tm-schatten-b: oklch(from var(--tm-quelle) 0.75 0.13 calc(h - 30));
+        --to-grund: oklch(from var(--tm-quelle) 0.955 0.02 h);
+        --to-grund2: oklch(from var(--tm-quelle) 0.93 0.028 h);
+    }
+    :root.touch-orbit.tm-dunkel.tm-eigene-farbe {
         --to-a: oklch(from var(--tm-quelle) 0.72 0.15 h);
         --tm-p: oklch(from var(--tm-quelle) 0.8 0.11 h);
         --tm-pc: oklch(from var(--tm-quelle) 0.36 0.09 h);
@@ -33,13 +67,14 @@
         --tm-schatten-b: oklch(from var(--tm-quelle) 0.55 0.2 calc(h - 30));
         --tm-karte: oklch(from var(--tm-quelle) 0.23 0.03 h);
         --to-glas: oklch(from var(--tm-quelle) 0.18 0.03 h / .58);
+        --to-grund: #0e0a15; --to-grund2: #0f0a18;
     }
 }
 
 /* ------------------------------------------------------------------ Startseite */
 .To {
     position: fixed; inset: 0; z-index: 40000; overflow: hidden; touch-action: none;
-    background: #0e0a15; color: #fff;
+    background: var(--to-grund); color: rgb(var(--to-ink));
     font-family: "Google Sans", Google-sans, system-ui, sans-serif;
     -webkit-user-select: none; user-select: none;
 }
@@ -55,14 +90,14 @@
         radial-gradient(circle at 75% 20%, color-mix(in srgb, var(--tm-schatten-a) 55%, transparent), transparent 34%),
         radial-gradient(circle at 15% 58%, color-mix(in srgb, var(--tm-schatten-b) 50%, transparent), transparent 42%),
         radial-gradient(circle at 60% 98%, color-mix(in srgb, var(--to-a) 55%, transparent), transparent 42%),
-        linear-gradient(170deg, color-mix(in srgb, var(--to-a) 22%, #120c1e), #0f0a18 70%);
+        linear-gradient(170deg, color-mix(in srgb, var(--to-a) 22%, var(--to-grund)), var(--to-grund2) 70%);
 }
 .To-licht::after {
     content: ""; position: absolute; inset: 0; opacity: .45;
     background-image:
-        radial-gradient(1.4px 1.4px at 20px 30px, #fff 50%, transparent 51%),
-        radial-gradient(1px 1px at 80px 90px, #fff 50%, transparent 51%),
-        radial-gradient(1.2px 1.2px at 140px 40px, #fff 50%, transparent 51%);
+        radial-gradient(1.4px 1.4px at 20px 30px, var(--to-stern) 50%, transparent 51%),
+        radial-gradient(1px 1px at 80px 90px, var(--to-stern) 50%, transparent 51%),
+        radial-gradient(1.2px 1.2px at 140px 40px, var(--to-stern) 50%, transparent 51%);
     background-size: 170px 140px;
     animation: to-funkeln 6s ease-in-out infinite alternate;
 }
@@ -77,7 +112,7 @@ html.touch-hg .To-licht::after { opacity: .3; }
 .To-status {
     position: relative; height: 50px; display: flex; justify-content: space-between; align-items: center;
     padding: 4px 30px 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums;
-    text-shadow: 0 1px 6px rgb(0 0 0 / .35);
+    color: rgb(var(--to-ink-oben)); text-shadow: var(--to-text-schatten);
 }
 .To-status-rechts { display: flex; align-items: center; gap: 5px; font-size: 12px; letter-spacing: .5px; }
 .To-status-rechts svg { width: 15px; height: 15px; }
@@ -90,7 +125,7 @@ html.touch-hg .To-licht::after { opacity: .3; }
 }
 .To-oben { position: relative; flex: none; padding: clamp(4px, 1.4vh, 14px) 10px 0; }
 .To-sterne { display: flex; justify-content: center; gap: 10px; height: 8px; }
-.To-sterne span { width: 7px; height: 7px; border-radius: 4px; background: rgb(255 255 255 / .35); transition: width .3s ease, background .3s ease; }
+.To-sterne span { width: 7px; height: 7px; border-radius: 4px; background: rgb(var(--to-ink-oben) / .35); transition: width .3s ease, background .3s ease; }
 .To-sterne span.an { width: 22px; background: var(--to-a); box-shadow: 0 0 10px var(--to-a); }
 .To-sb-name {
     position: absolute; left: 0; right: 0; top: 16px; text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .3px;
@@ -98,13 +133,13 @@ html.touch-hg .To-licht::after { opacity: .3; }
 }
 .To-sb-name.zeigen { animation: to-name 1.6s ease forwards; }
 @keyframes to-name { 0% { opacity: 0; transform: translateY(-4px); } 15%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-.To-uhr { margin-top: clamp(14px, 4vh, 34px); text-shadow: 0 2px 14px rgb(0 0 0 / .3); }
+.To-uhr { margin-top: clamp(14px, 4vh, 34px); color: rgb(var(--to-ink-oben)); text-shadow: var(--to-text-schatten); }
 .To-uhr b { display: block; font-size: clamp(56px, 19vw, 76px); font-weight: 500; letter-spacing: -3px; line-height: 1; font-variant-numeric: tabular-nums; }
-.To-uhr span { display: block; margin-top: 4px; font-size: 15px; color: rgb(255 255 255 / .78); }
+.To-uhr span { display: block; margin-top: 4px; font-size: 15px; color: rgb(var(--to-ink-oben) / .78); }
 
 /* Glas-Karten */
 .To-karte {
-    border: 1px solid var(--to-rand); border-radius: 26px; color: #fff;
+    border: 1px solid var(--to-rand); border-radius: 26px; color: rgb(var(--to-ink)); box-shadow: var(--to-karte-schatten);
     background: var(--to-glas); -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3);
 }
 .To-laeuft { flex: none; margin-top: auto; padding: 16px; cursor: pointer; }
@@ -119,10 +154,10 @@ html.touch-hg .To-licht::after { opacity: .3; }
 .To-laeuft-text h3 { margin: 1px 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .To-welle { display: flex; align-items: center; gap: 3px; height: clamp(28px, 5vh, 38px); margin: clamp(8px, 1.8vh, 14px) 0 clamp(4px, 1.2vh, 10px); }
 .To-welle i {
-    flex: 1; min-width: 0; height: 100%; border-radius: 3px; background: rgb(255 255 255 / .32);
+    flex: 1; min-width: 0; height: 100%; border-radius: 3px; background: rgb(var(--to-ink) / .32);
     transform: scaleY(.4); transition: transform .09s linear, background .3s ease;
 }
-.To-welle i.v { background: #fff; }
+.To-welle i.v { background: rgb(var(--to-ink)); }
 .To-welle i.k { background: var(--to-a); box-shadow: 0 0 8px var(--to-a); }
 .To-knoepfe { display: flex; justify-content: space-between; align-items: center; padding: 0 22px; }
 .To-sprung { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; }
@@ -130,13 +165,13 @@ html.touch-hg .To-licht::after { opacity: .3; }
     width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 20px;
     background: var(--to-a); color: var(--tm-onp); box-shadow: 0 0 22px color-mix(in srgb, var(--to-a) 55%, transparent);
 }
-.To-laeuft.leer .To-welle i { background: rgb(255 255 255 / .18); }
+.To-laeuft.leer .To-welle i { background: rgb(var(--to-ink) / .18); }
 
 .To-widgets { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .To-w { min-height: clamp(84px, 13vh, 104px); padding: 14px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; }
 .To-w small { color: var(--to-leise); font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .To-w b { display: block; margin-top: 6px; font-size: clamp(22px, 7vw, 28px); font-weight: 500; line-height: 1.15; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.To-w-balken { display: block; width: 100%; height: 6px; margin-top: auto; border-radius: 3px; background: rgb(255 255 255 / .15); overflow: hidden; }
+.To-w-balken { display: block; width: 100%; height: 6px; margin-top: auto; border-radius: 3px; background: rgb(var(--to-ink) / .15); overflow: hidden; }
 .To-w-balken i { display: block; height: 100%; background: var(--to-a); border-radius: 3px; }
 .To-w-zeile { margin-top: auto; }
 .To-w.neu b { color: var(--tm-p); }
@@ -147,7 +182,7 @@ html.touch-hg .To-licht::after { opacity: .3; }
     display: flex; align-items: center; justify-content: space-around; padding: 0 10px;
 }
 .To-app { width: 52px; height: 52px; display: grid; place-items: center; }
-.To-app-bild { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: rgb(255 255 255 / .09); color: #fff; }
+.To-app-bild { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: rgb(var(--to-ink) / .09); color: rgb(var(--to-ink)); }
 .To-app-bild img { width: 28px; height: 28px; object-fit: contain; }
 .To-app-bild .Tm-maske { width: 24px; height: 24px; }
 .To-app.leer { visibility: hidden; }
@@ -163,7 +198,7 @@ html.touch-hg .To-licht::after { opacity: .3; }
     animation: to-atmen 3.2s ease-in-out infinite;
 }
 @keyframes to-atmen { 0%, 100% { scale: .9; opacity: .6; } 50% { scale: 1.12; opacity: 1; } }
-.To-kern:focus-visible { outline: 2px solid #fff; outline-offset: 6px; }
+.To-kern:focus-visible { outline: 2px solid rgb(var(--to-ink)); outline-offset: 6px; }
 /* Kern im Takt (Orbit_takt.js setzt --takt / --takt-blitz) */
 .To-kern.im-takt { scale: calc(1 + var(--takt, 0) * 0.1); }
 .To-kern.im-takt .To-kern-licht { animation: none; scale: calc(.85 + var(--takt, 0) * .5); }
@@ -176,7 +211,7 @@ html.touch-hg .To-licht::after { opacity: .3; }
 
 .To-griff { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; display: grid; place-items: center; touch-action: none; cursor: pointer; }
 .To-griff i {
-    display: block; width: 124px; height: 5px; border-radius: 4px; background: rgb(255 255 255 / .8);
+    display: block; width: 124px; height: 5px; border-radius: 4px; background: rgb(var(--to-ink) / .8);
     transform: translateY(calc(var(--zug, 0px) * -0.35)) scaleX(calc(1 + var(--zug, 0px) / 400px)); transition: transform .2s ease;
 }
 
@@ -184,9 +219,9 @@ html.touch-hg .To-licht::after { opacity: .3; }
 /* Dahinter tritt die Startseite zurück, nur Hintergrund und Licht bleiben */
 .To :is(.To-seite, .To-leiste, .To-griff, .To-status) { transition: opacity .25s ease, scale .3s ease; }
 .To.ueber-offen :is(.To-seite, .To-leiste, .To-griff) { opacity: 0; scale: .94; pointer-events: none; }
-.To-ueber { position: fixed; inset: 0; z-index: 9500000; touch-action: none; color: #fff; font-family: "Google Sans", Google-sans, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+.To-ueber { position: fixed; inset: 0; z-index: 9500000; touch-action: none; color: rgb(var(--to-ink)); font-family: "Google Sans", Google-sans, system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
 .To-dunkel {
-    position: absolute; inset: 0; background: rgb(10 6 16 / .55); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    position: absolute; inset: 0; background: var(--to-scrim); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
     opacity: 0; transition: opacity .25s ease;
 }
 .To-ueber.ist-offen .To-dunkel { opacity: 1; }
@@ -197,17 +232,17 @@ html.touch-hg .To-licht::after { opacity: .3; }
 .To-sbreihe::-webkit-scrollbar { display: none; }
 .To-sbk {
     position: relative; flex: 0 0 calc((100% - 20px) / 3.15); height: 108px; padding: 9px; border-radius: 18px; text-align: left;
-    display: flex; flex-direction: column; border: 1px solid var(--to-rand); background: rgb(255 255 255 / .06); color: var(--to-leise); font-size: 11px;
+    display: flex; flex-direction: column; border: 1px solid var(--to-rand); background: rgb(var(--to-ink) / .06); color: var(--to-leise); font-size: 11px;
     transition: transform .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease;
 }
-.To-sbk b { display: block; margin-bottom: 6px; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.To-sbk b { display: block; margin-bottom: 6px; color: rgb(var(--to-ink)); font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .To-sbk-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.To-sbk-mini i { height: 22px; border-radius: 6px; background: rgb(255 255 255 / .14); }
+.To-sbk-mini i { height: 22px; border-radius: 6px; background: rgb(var(--to-ink) / .14); }
 .To-sbk small { margin-top: auto; font-size: 11px; }
 .To-sbk.an { border: 2px solid var(--to-a); background: color-mix(in srgb, var(--to-a) 18%, transparent); }
 .To-sbk.ziel { border: 2px solid var(--to-a); background: color-mix(in srgb, var(--to-a) 26%, transparent); box-shadow: 0 0 24px color-mix(in srgb, var(--to-a) 55%, transparent); transform: scale(1.06); }
 .To-sbk.neu { display: grid; place-items: center; border-style: dashed; font-size: 26px; color: var(--to-leise); }
-.To-sbk.neu.ziel { color: #fff; }
+.To-sbk.neu.ziel { color: rgb(var(--to-ink)); }
 
 .To-stapel { position: absolute; top: 198px; bottom: 120px; left: 0; right: 0; z-index: 1; display: grid; place-items: center; }
 .To-fkarte {
@@ -219,17 +254,17 @@ html.touch-hg .To-licht::after { opacity: .3; }
 .To-stapel.zieht .To-fkarte, .To-fkarte.zieht { transition: none; }
 .To-fkarte.vorne { cursor: grab; }
 .To-fkarte:focus-visible { outline: 2px solid var(--to-a); outline-offset: 3px; }
-.To-fkarte-titel { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; font-size: 13px; font-weight: 600; background: rgb(255 255 255 / .06); }
+.To-fkarte-titel { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; font-size: 13px; font-weight: 600; background: rgb(var(--to-ink) / .06); }
 .To-fkarte-icon .Tm-maske { width: 18px; height: 18px; }
 .To-fkarte-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .To-fkarte-zu { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--to-leise); }
 .To-fkarte-inhalt { padding: 12px; display: grid; gap: 8px; }
-.To-fkarte-inhalt i { display: block; height: 14px; border-radius: 6px; background: rgb(255 255 255 / .1); }
+.To-fkarte-inhalt i { display: block; height: 14px; border-radius: 6px; background: rgb(var(--to-ink) / .1); }
 .To-fkarte-inhalt i.kurz { width: 70%; }
 .To-fkarte-inhalt i.halb { width: 50%; }
 .To-fkarte-inhalt i.gross {
-    height: 120px; border-radius: 14px; display: grid; place-items: center; color: rgb(255 255 255 / .75);
-    background: linear-gradient(135deg, color-mix(in srgb, var(--to-a) 30%, #2a1f3d), #1f1830);
+    height: 120px; border-radius: 14px; display: grid; place-items: center; color: rgb(var(--to-ink) / .75);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--to-a) 30%, var(--tm-s3)), var(--tm-s2));
 }
 .To-fkarte-inhalt i.gross .Tm-maske { width: 44px; height: 44px; }
 /* Teilen: die gehaltene Karte kommt nach oben, die zweite wird angetippt */
@@ -239,13 +274,13 @@ html.touch-hg .To-licht::after { opacity: .3; }
     background: var(--to-a); color: var(--tm-onp); font-size: 12px; font-weight: 700; pointer-events: none;
 }
 .To-fkarte { position: relative; }
-.To-ueber.teilen .To-fkarte:not(.teilt).vorne { outline: 2px dashed rgb(255 255 255 / .6); outline-offset: 3px; }
+.To-ueber.teilen .To-fkarte:not(.teilt).vorne { outline: 2px dashed rgb(var(--to-ink) / .6); outline-offset: 3px; }
 .To-ueber-hinweis.wichtig { color: var(--tm-p); font-size: 13px; font-weight: 600; }
 .To-leer { position: absolute; top: 44%; left: 24px; right: 24px; text-align: center; color: var(--to-leise); font-size: 14px; }
 .To-weg { position: absolute; bottom: 40px; left: 0; right: 0; z-index: 0; text-align: center; color: var(--to-leise); font-size: 12px; pointer-events: none; }
 .To-weg b {
     display: grid; place-items: center; margin: 0 auto 8px; width: 44px; height: 44px; border-radius: 50%;
-    border: 1.5px dashed rgb(255 255 255 / .35); font-size: 18px; color: #fff; transition: transform .2s ease, background .2s ease, border-color .2s ease;
+    border: 1.5px dashed rgb(var(--to-ink) / .35); font-size: 18px; color: rgb(var(--to-ink)); transition: transform .2s ease, background .2s ease, border-color .2s ease;
 }
 .To-weg.bereit b { transform: scale(1.25); border: 1.5px solid #ffb4ab; background: rgb(186 26 26 / .5); }
 .To-ueber-hinweis { position: absolute; top: 172px; left: 0; right: 0; text-align: center; color: var(--to-leise); font-size: 11px; pointer-events: none; }
@@ -259,7 +294,7 @@ html.touch-orbit .Tm-blatt {
     -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
     box-shadow: 0 20px 50px rgb(0 0 0 / .45);
 }
-html.touch-orbit .Tm-schatten { background: #05030a; }
+html.touch-orbit.tm-dunkel .Tm-schatten { background: #05030a; }
 html.touch-orbit .Tm-schublade {
     background: color-mix(in srgb, var(--tm-s) 86%, transparent); border-top: 1px solid var(--to-rand);
     -webkit-backdrop-filter: blur(24px) saturate(1.3); backdrop-filter: blur(24px) saturate(1.3);
@@ -282,7 +317,7 @@ html.touch-orbit .Window-header { height: 56px; }
 /* Leistungs-Modus: Glas ohne Unschärfe (spart Akku auf alten Handys) */
 :root.quality-leistung :is(.To-karte, .To-dunkel, .Tm-blatt, .Tm-schublade) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 :root.quality-leistung .To-karte { background: color-mix(in srgb, var(--tm-s1) 92%, transparent); }
-:root.quality-leistung .To-dunkel { background: rgb(10 6 16 / .85); }
+:root.quality-leistung .To-dunkel { background: var(--to-scrim-voll); }
 @media (prefers-reduced-motion: reduce) {
     .To-licht::after, .To-kern-licht { animation: none; }
     .To-fkarte, .To-seite, .To-dunkel { transition-duration: .01ms; }
