@@ -18,7 +18,7 @@ const APP_SHELL = [
     '/JavaScript/Astrie framework/Mod_kern.js', '/JavaScript/Astrie framework/Mod_worker.js',
     '/JavaScript/Astrie framework/Mod_fenster.js', '/JavaScript/Astrie framework/Szene3d.js',
     '/JavaScript/Astrie framework/Mod_desktop.js', '/JavaScript/Astrie framework/Avatar.js',
-    '/JavaScript/Modell_viewer.js', '/ui/Ui_css/Modell-viewer.css', '/JavaScript/Menue.js', '/ui/Ui_css/Menue.css', '/JavaScript/Controller.js', '/JavaScript/TV_modus.js', '/ui/Ui_css/TV_modus.css', '/JavaScript/TV_tastatur.js', '/JavaScript/TV_ansichten.js', '/ui/Ui_css/TV_ansichten.css', '/ui/Mods.html', '/ui/Ui_css/Mods.css',
+    '/JavaScript/Modell_viewer.js', '/ui/Ui_css/Modell-viewer.css', '/JavaScript/Menue.js', '/ui/Ui_css/Menue.css', '/JavaScript/Controller.js', '/JavaScript/TV_modus.js', '/ui/Ui_css/TV_modus.css', '/JavaScript/TV_tastatur.js', '/JavaScript/TV_ansichten.js', '/ui/Ui_css/TV_ansichten.css', '/JavaScript/Touch.js', '/JavaScript/Touch_material.js', '/ui/Ui_css/Touch.css', '/ui/Ui_css/Touch_material.css', '/ui/Ui_css/Touch_material_apps.css', '/JavaScript/Touch_orbit.js', '/ui/Ui_css/Touch_orbit.css', '/JavaScript/Touch_sticker.js', '/ui/Ui_css/Touch_sticker.css', '/ui/Mods.html', '/ui/Ui_css/Mods.css',
     '/ui/Ui_css/Fenster-player.css',
     '/JavaScript/Debug-menu.js', '/JavaScript/Gretter.js', '/JavaScript/Nutzerkonto.js',
     '/JavaScript/Nutzerspeicher.js', '/JavaScript/popup.js',

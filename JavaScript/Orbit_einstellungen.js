@@ -54,6 +54,8 @@
           finden: nie },
         { id: 'tv', name: 'Controller & TV', icon: ICON('EInstellungen', 'sports_esports'), info: 'TV-Modus, verbundene Controller und Lesbarkeit auf großen Bildschirmen.', farbe: ['#b6e36b', '#6ea52f'],
           finden: n => n.id === 'Settings_tv' },
+        { id: 'touch', name: 'Touch & Handy', icon: ICON('EInstellungen', 'smartphone'), info: 'Die Touch-Oberfläche für Handys: an/aus und welches Design.', farbe: ['#ffa3c4', '#d9467e'],
+          finden: n => n.id === 'Settings_touch' },
         { id: 'debug', name: 'Debug', icon: ICON('EInstellungen', 'bug_report'), info: 'Werkzeuge zum Mithelfen, Versionen und die gefährliche Zone.', farbe: ['#7ad7e8', '#3a8fb0'],
           finden: n => n.id === 'Settings_debug' }
     ];
@@ -77,6 +79,7 @@
         osu: [['[data-osu-setting="enabled"]', 'osu!'], ['[data-osu-setting="starFountains"]', 'Sternfontänen']],
         modding: [['#Modding-lights', 'Blitzlicht'], ['#Modding-spook', 'Jumpscare']],
         tv: [['#Tv-modus', 'TV-Modus'], ['#Tv-controller', '']],
+        touch: [['#Touch-modus', 'Touch'], ['#Touch-design', '']],
         daten: [],
         debug: []
     };

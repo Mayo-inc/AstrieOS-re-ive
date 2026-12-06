@@ -10,8 +10,10 @@ Einstellungen unter **Modding → Mod installieren**. Beispiele (Quelle + fertig
 - `Res/Mods/beispiel-modpack/` → `Res/Mods/beispiel-modpack.zip`: **Modpack** mit zwei Mods, die miteinander reden
   (Kiai-Zähler in JavaScript, Widget-Anzeige in Lua, die den Zähler braucht)
 - `Res/Mods/tv-begleiter/` → `Res/Mods/tv-begleiter.zip`: **Big Screen** – TV-Modus, Controller, Widget auf der TV-Startseite
+- `Res/Mods/touch-begleiter/` → `Res/Mods/touch-begleiter.zip`: **Handy** – eigene App mit Symbol, Widget, Touch-Design
 
 Mods für den TV-Modus (Fernseher + Controller): **[MODDING-TV.md](MODDING-TV.md)**.
+Mods am Handy (Touch-Oberfläche, App-Symbole, eigene Apps): **[MODDING-TOUCH.md](MODDING-TOUCH.md)**.
 
 Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](README.md).
 
@@ -29,7 +31,7 @@ Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](R
     "erlaubnisse": ["audio"],
     "braucht": { "andere.mod": "1.2.0" },
     "konflikte": ["streit.mod"],
-    "api": 3
+    "api": 4
 }
 ```
 
@@ -40,7 +42,7 @@ Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](R
 | `sprache` | ja | `lua` (Lua 5.4), `java` (über TeaVM), `cs` (C#, .NET 10), `js` (JavaScript) – siehe unten |
 | `einstieg` | ja | Datei, mit der die Mod startet |
 | `erlaubnisse` | nein | Siehe unten. Ohne Erlaubnis gibt es nur Log, Toast, Benachrichtigung und Speicher. |
-| `api` | nein | API-Version, die die Mod braucht (aktuell 3; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2, `astrie.avatar` und `astrie.desktop` ab 3) |
+| `api` | nein | API-Version, die die Mod braucht (aktuell 4; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2, `astrie.avatar` und `astrie.desktop` ab 3, `astrie.touch` ab 4) |
 | `braucht` | nein | Andere Mods, ohne die diese nicht läuft: `{ "id": "Mindestversion" }` (`""` = egal) oder `["id", …]`. Höchstens 16. |
 | `konflikte` | nein | Mods, mit denen diese nicht zusammen laufen kann: `["id", …]`. Höchstens 16. |
 | `cover` | nein | Bild im Paket, z. B. `cover.png` (16:9, etwa 1280×720). Erscheint in der Modding Bibliothek und im Mod Loader. |
@@ -169,12 +171,12 @@ ausgeschaltet werden.
 | `audio` | Audio erlaubnis | `astrie.audio.abspielen` |
 | `dateien` | Datein erlaubnis | `astrie.dateien.*` (nur lesen, ohne 🔐 private Dateien) |
 | `untertitel` | Untertitel erlaubnis | `astrie.untertitel.zeigen` |
-| `widget` | Widget erlaubnis | `astrie.widget.*` – Karten auf dem lebendigen Desktop (Orbit) und der TV-Startseite |
+| `widget` | Widget erlaubnis | `astrie.widget.*` – Karten auf dem lebendigen Desktop (Orbit), der TV-Startseite und am Handy |
 | `controller` | Controller erlaubnis | Ereignis `controller.taste` – jeder Tastendruck am Controller ([MODDING-TV.md](MODDING-TV.md)) |
 | `avatar` | Avatar erlaubnis | `astrie.avatar.*` – ein Live2D-Modell über dem Desktop (siehe „Avatar“) |
 | `kamera` | Kamera erlaubnis | `astrie.avatar.tracking(true)` – Face-Tracking über die Webcam. Die Mod bekommt **nie** Kamerabilder. |
 | `mikrofon` | Mikrofon erlaubnis | `astrie.avatar.mikrofon(true)` – Lip-Sync: die Lautstärke bewegt den Mund. Die Mod bekommt **nie** Ton. |
-| `desktop` | Desktop erlaubnis | `astrie.desktop.*` – Verknüpfungen (Symbole) auf dem Desktop |
+| `desktop` | Desktop erlaubnis | `astrie.desktop.*` – Verknüpfungen (Symbole) auf dem Desktop, am Handy eigene Apps ([MODDING-TOUCH.md](MODDING-TOUCH.md)) |
 
 ## API (`astrie`)
 
@@ -198,6 +200,7 @@ astrie.on('konto', () => {});                                // Konto gewechselt
 astrie.on('tv', ({ aktiv }) => {});                          // TV-Modus an/aus – siehe MODDING-TV.md
 astrie.on('controller', ({ ereignis, name, art }) => {});    // Controller verbunden/getrennt
 astrie.on('controller.taste', ({ taste }) => {});            // jede Taste (controller)
+astrie.on('touch', ({ aktiv, design }) => {});               // Touch-Oberfläche an/aus oder Design gewechselt – siehe MODDING-TOUCH.md
 
 await astrie.toast('Hallo', 'success');                      // info | success | warning | error – max. 5 / 10 s
 await astrie.benachrichtigen('Titel', 'Text');               // max. 3 / 10 s
@@ -214,6 +217,7 @@ await astrie.dateien.liste();                                // → [{ id, name,
 await astrie.dateien.lesen(id);                              // Textdateien bis 1 MB (dateien)
 await astrie.system.info();                                  // { astrieVersion, apiVersion, mods, sprache, renderModus, erlaubnisse }
 await astrie.tv.info();                                      // { aktiv, groesse, skala, ansicht, controller, art }
+await astrie.touch.info();                                   // { aktiv, design, designName, modus, appOffen, geteilt, hochkant } (API 4)
 await astrie.mods.liste();                                   // andere Mods – siehe „Viele Mods & Modpacks“
 await astrie.mods.senden('kanal', { … }, 'ziel.mod');        // Nachricht an andere Mods (Ziel optional)
 astrie.on('nachricht', ({ von, kanal, daten }) => {});       // Nachricht von einer anderen Mod
@@ -229,7 +233,8 @@ astrie.on('desktop.verknuepfung', ({ id }) => {});           // Klick auf ein ei
 ## Widgets
 
 Mit der Erlaubnis `widget` legt eine Mod bis zu **drei Karten** auf den lebendigen Desktop von Orbit
-(sichtbar, wenn kein Fenster offen ist) und im TV-Modus in die Reihe „Von deinen Mods“ auf der Startseite. Ein Widget ist nur **Inhalt** – AstrieOS zeichnet es im eigenen
+(sichtbar, wenn kein Fenster offen ist), im TV-Modus in die Reihe „Von deinen Mods“ auf der Startseite und am Handy
+unter „Von deinen Mods“ (App-Liste, bei Sticker auf der Startseite, siehe [MODDING-TOUCH.md](MODDING-TOUCH.md)). Ein Widget ist nur **Inhalt** – AstrieOS zeichnet es im eigenen
 Stil, HTML oder CSS der Mod gibt es nicht. Ruf `zeigen` einfach erneut auf, um es zu aktualisieren
 (max. 20× pro 10 s). Wird die Mod ausgeschaltet oder stürzt ab, verschwinden ihre Widgets.
 
@@ -319,7 +324,8 @@ Java: `Astrie.Avatar.laden(…)`, `Astrie.Avatar.bewegung("TapBody")`. Lua: `ast
 ## Desktop-Verknüpfungen
 
 Mit der Erlaubnis `desktop` legt eine Mod bis zu **vier Symbole** auf den Desktop (alle Mods zusammen höchstens 16):
-im klassischen Re-ive!-Desktop links unter der Topbar, in Orbit oben in der Mitte. Ein Klick schickt der Mod das
+im klassischen Re-ive!-Desktop links unter der Topbar, in Orbit oben in der Mitte. Am Handy wird jede Verknüpfung
+eine **App** mit Symbol (App-Liste, Suche, bei Sticker als Kachel), siehe [MODDING-TOUCH.md](MODDING-TOUCH.md). Ein Klick schickt der Mod das
 Ereignis `desktop.verknuepfung` – was passiert, entscheidet die Mod (z. B. Avatar ein-/ausblenden). Wie Widgets
 gibt es Verknüpfungen nur, solange die Mod läuft; gleiche `id` = aktualisieren.
 

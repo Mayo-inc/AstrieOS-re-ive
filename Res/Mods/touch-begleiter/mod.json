@@ -1,0 +1,11 @@
+{
+    "id": "astrie.touch-begleiter",
+    "name": "Touch-Begleiter",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Beispiel-Mod für die Touch-Oberfläche am Handy: eigene App mit Symbol (in der App-Liste, Suche und als Sticker-Kachel) und ein Widget, das zeigt, welches Design gerade läuft.",
+    "sprache": "js",
+    "einstieg": "main.js",
+    "erlaubnisse": ["desktop", "widget"],
+    "api": 4
+}

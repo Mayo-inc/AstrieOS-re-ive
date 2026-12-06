@@ -79,6 +79,7 @@
 
     const Orbit = {
         EINSTELLUNG: 'desktopManager',
+        GRUPPEN,
         aktiv: false,
         leiste: null,
         knoepfe: new Map(),
@@ -579,6 +580,7 @@
                     this.musikLaedt = null;
                 }
                 if (this.offen) this._suchen();
+                window.dispatchEvent(new CustomEvent('astrie-kern-nachgeladen', { detail: { art: 'musik' } }));
                 return this.musik;
             })();
             return this.musikLaedt;
@@ -651,16 +653,20 @@
                     this.beatmaps = { q: text, sets: [], laedt: false, fehler: true };
                 }
                 if (this.offen) this._suchen({ auswahlBehalten: true });
+                window.dispatchEvent(new CustomEvent('astrie-kern-nachgeladen', { detail: { art: 'beatmaps' } }));
             }, 320);
         },
 
         // ---------------------------------------------------------- Suche
 
-        _suchen({ auswahlBehalten = false } = {}) {
-            if (!this.kern) return;
-            const q = this.eingabe.value;
+        /** Treffer für eine Anfrage, ohne etwas anzuzeigen (auch für die Touch-Suche, JavaScript/Touch_material.js). */
+        treffer(q, f = 'alles') {
+            const { bester, rest } = this._trefferBerechnen(q, f);
+            return bester ? [{ ...bester, bester: true }, ...rest] : rest;
+        },
+
+        _trefferBerechnen(q, f) {
             const leer = !q.trim();
-            const f = this.filter;
             const zeige = gruppe => f === 'alles' || f === gruppe;
             const alle = [];
 
@@ -718,8 +724,6 @@
                 );
             }
 
-            this._beatmapsPlanen(q);
-
             // Bester Treffer zuerst, danach nach Gruppen in fester Reihenfolge.
             const reihenfolge = Object.keys(GRUPPEN);
             let bester = null;
@@ -729,6 +733,14 @@
             }
             const rest = alle.filter(t => t !== bester);
             rest.sort((a, b) => reihenfolge.indexOf(a.gruppe) - reihenfolge.indexOf(b.gruppe) || b.p - a.p);
+            return { bester, rest };
+        },
+
+        _suchen({ auswahlBehalten = false } = {}) {
+            if (!this.kern) return;
+            const q = this.eingabe.value;
+            const { bester, rest } = this._trefferBerechnen(q, this.filter);
+            this._beatmapsPlanen(q);
             const vorher = this.treffer[this.auswahl];
             this.treffer = bester ? [{ ...bester, bester: true }, ...rest] : rest;
             // Nachgeladene Treffer: Auswahl nur halten, wenn schon mit ↑↓ gewählt wurde.

@@ -402,6 +402,7 @@ const Nutzerspeicher = {
         if (!enabled) {
             variables.forEach(name => root.style.removeProperty(name));
             this._appliedPaletteKey = null;
+            window.dispatchEvent(new CustomEvent('astrie-material-you-palette', { detail: { primary: null } }));
             return;
         }
 
@@ -428,6 +429,8 @@ const Nutzerspeicher = {
             if (key === this._appliedPaletteKey) return;
             this._appliedPaletteKey = key;
             Object.entries(roles).forEach(([name, value]) => root.style.setProperty(name, value));
+            // Für alles, was die Farben selbst weiterverarbeitet (z. B. die Touch-Oberfläche): neue Palette ist da.
+            window.dispatchEvent(new CustomEvent('astrie-material-you-palette', { detail: { primary: palette.primary } }));
         };
         const generatedPalette = this._createMaterialYouPalette(settings.materialYouColor || this.MATERIAL_YOU_DEFAULT, settings.materialYouPaletteName);
         applyPalette(generatedPalette);

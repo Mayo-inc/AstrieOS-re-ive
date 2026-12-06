@@ -418,6 +418,11 @@ public final class Astrie {
         return rufen("tv.info");
     }
 
+    /** Handy: { aktiv, design, designName, modus, appOffen, geteilt, hochkant } – siehe MODDING-TOUCH.md */
+    public static Wert touchInfo() {
+        return rufen("touch.info");
+    }
+
     // ------------------------------------------------------------------ Brücke zu JavaScript
 
     /** Ruft astrie.&lt;methode&gt;(…) im Worker auf und wartet auf das Ergebnis. */

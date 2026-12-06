@@ -68,6 +68,16 @@
             const gretter = document.querySelector('.Gretter-ui.orbit-gretter:not(.fertig)');
             const og = gretter?.querySelector('.Og-kern');
             if (og && og.getClientRects().length && getComputedStyle(gretter).display !== 'none') return [og];
+            // Am Handy: nur der Kern von Orbit Touch, solange die Startseite zu sehen ist (die Desktop-Leiste ist versteckt)
+            const html = document.documentElement;
+            if (html.classList.contains('touch')) {
+                const offen = html.classList.contains('touch-app-offen');
+                const tk = offen ? null
+                    : html.classList.contains('touch-orbit') ? document.querySelector('.To:not([hidden]) .To-kern')
+                    // Sticker: das Cover auf der Bühne hüpft im Takt
+                    : html.classList.contains('touch-sticker') ? document.querySelector('.Ts:not([hidden]) .Ts-buehne:not([hidden]) .Ts-cover-huelle') : null;
+                return tk ? [tk] : [];
+            }
             if (document.body?.classList.contains('is-orbit')) {
                 const k = document.querySelector('.Orbit-leiste:not([hidden]) .Orbit-kern');
                 if (k) return [k];
@@ -97,7 +107,7 @@
         },
 
         _anbinden(el) {
-            const ring = !document.documentElement.classList.contains('quality-leistung');
+            const ring = !document.documentElement.classList.contains('quality-leistung') && !('taktOhneRing' in el.dataset);
             let canvas = null;
             if (ring) {
                 canvas = document.createElement('canvas');

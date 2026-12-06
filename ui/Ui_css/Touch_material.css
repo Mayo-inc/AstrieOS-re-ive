@@ -1,0 +1,327 @@
+/* Touch-Design „Re-ive! Material“ (JavaScript/Touch_material.js) – Maße und Farben aus dem Mockup
+ * (Handy-Entwürfe, Design 2). Farben: Lila aus dem Mockup, mit Material You aus --material-you-primary. */
+:root {
+    --tm-p: #7a4fa3; --tm-pc: #f1dbff; --tm-onpc: #2e0f4a;
+    --tm-s: #fef7ff; --tm-s1: #f6edfb; --tm-s2: #efe4f5; --tm-s3: #e7dcee;
+    --tm-t: #1e1a22; --tm-t2: #5f5666;
+    --tm-tert: #ffd8e4; --tm-ontert: #3e0021; --tm-tert2: #7a2950;
+    --tm-schatten-a: #c9a6e8; --tm-schatten-b: #e2b3c6;
+    --tm-onp: #fff; --tm-glas: rgb(255 255 255 / .9); --tm-schema: light; --tm-icon-filter: brightness(0) invert(.14); --tm-karte: #fff;
+}
+@supports (color: oklch(from red l c h)) {
+    :root.tm-eigene-farbe {
+        --tm-p: oklch(from var(--tm-quelle) 0.47 0.13 h);
+        --tm-pc: oklch(from var(--tm-quelle) 0.92 0.06 h);
+        --tm-onpc: oklch(from var(--tm-quelle) 0.26 0.09 h);
+        --tm-s: oklch(from var(--tm-quelle) 0.985 0.012 h);
+        --tm-s1: oklch(from var(--tm-quelle) 0.955 0.02 h);
+        --tm-s2: oklch(from var(--tm-quelle) 0.93 0.026 h);
+        --tm-s3: oklch(from var(--tm-quelle) 0.9 0.03 h);
+        --tm-t2: oklch(from var(--tm-quelle) 0.45 0.03 h);
+        --tm-tert: oklch(from var(--tm-quelle) 0.91 0.055 calc(h + 70));
+        --tm-ontert: oklch(from var(--tm-quelle) 0.28 0.1 calc(h + 70));
+        --tm-tert2: oklch(from var(--tm-quelle) 0.45 0.12 calc(h + 70));
+        --tm-schatten-a: oklch(from var(--tm-quelle) 0.75 0.1 h);
+        --tm-schatten-b: oklch(from var(--tm-quelle) 0.78 0.08 calc(h + 70));
+    }
+}
+
+.Tm, .Tm-schnell, .Tm-schublade, .Tm-design {
+    font-family: "Google Sans", Google-sans, system-ui, sans-serif; color: var(--tm-t);
+    -webkit-user-select: none; user-select: none;
+}
+:where(.Tm, .Tm-schnell, .Tm-schublade, .Tm-design) * { box-sizing: border-box; }
+:where(.Tm, .Tm-schnell, .Tm-schublade, .Tm-design) :where(button) { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+:where(.Tm, .Tm-schnell, .Tm-schublade, .Tm-design) :where(svg) { width: 1.2em; height: 1.2em; fill: currentColor; flex: none; }
+/* Weiße Symbole als Maske in Textfarbe */
+.Tm-maske { display: block; width: 26px; height: 26px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
+
+/* ------------------------------------------------------------------ Startseite */
+.Tm {
+    position: fixed; inset: 0; z-index: 40000; display: flex; flex-direction: column;
+    background: var(--tm-s); touch-action: none; overflow: hidden;
+}
+.Tm[hidden] { display: none; }
+.Tm-status {
+    flex: none; height: 50px; display: flex; justify-content: space-between; align-items: center;
+    padding: 4px 30px 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.Tm-status-rechts { display: flex; align-items: center; gap: 5px; font-size: 12px; letter-spacing: .5px; }
+.Tm-status-rechts svg { width: 15px; height: 15px; }
+.Tm-status-rechts svg.aus { opacity: .4; }
+
+.Tm-inhalt { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 18px 34px; overflow: hidden; }
+.Tm-blick { margin: 34px 8px 0; }
+.Tm-blick b { display: block; font-size: 31px; font-weight: 500; letter-spacing: -.5px; line-height: 1.25; }
+.Tm-blick span { display: block; color: var(--tm-t2); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.Tm-pille {
+    position: relative; flex: none; height: 84px; margin-top: 18px; border-radius: 42px; overflow: hidden;
+    display: flex; align-items: center; gap: 14px; padding: 0 12px;
+    background: var(--tm-pc); color: var(--tm-onpc); cursor: pointer;
+}
+.Tm-pille::after { content: ""; position: absolute; left: 86px; right: 84px; bottom: 12px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--tm-p) var(--anteil, 0%), color-mix(in srgb, var(--tm-onpc) 14%, transparent) 0); }
+.Tm-pille.leer::after { display: none; }
+.Tm-cov {
+    width: 60px; height: 60px; border-radius: 50%; flex: none;
+    background: conic-gradient(var(--tm-tert2), var(--tm-p), var(--tm-schatten-a), var(--tm-tert2)) center / cover;
+    box-shadow: inset 0 0 0 18px var(--tm-pc);
+}
+.Tm-cov[style*="background-image"] { box-shadow: none; }
+.Tm-pille-text { min-width: 0; flex: 1; }
+.Tm-pille h3 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-pille small { display: block; font-size: 12.5px; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.Tm-pp { margin-left: auto; width: 56px; height: 56px; border-radius: 18px; flex: none; display: grid; place-items: center; background: var(--tm-p); color: var(--tm-onp); font-size: 18px; transition: border-radius .2s ease; }
+.Tm-pp[data-symbol="pause"] { border-radius: 28px; }
+
+.Tm-kacheln { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+.Tm-k { position: relative; height: 120px; padding: 16px; border-radius: 28px; text-align: left; background: var(--tm-s2); display: flex; flex-direction: column; align-items: flex-start; overflow: hidden; }
+.Tm-k small { color: var(--tm-t2); font-size: 12.5px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-k b { display: block; font-size: 26px; font-weight: 500; margin-top: 4px; line-height: 1.2; white-space: nowrap; }
+.Tm-k.tert { background: var(--tm-tert); color: var(--tm-ontert); }
+.Tm-k.tert small { color: var(--tm-tert2); }
+.Tm-k.tert b { font-size: 24px; }
+.Tm-k-zeile { margin-top: auto; }
+.Tm-ring { position: absolute; right: 14px; bottom: 14px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--tm-p) 0 var(--anteil, 0%), var(--tm-s3) 0); }
+.Tm-ring::after { content: ""; width: 34px; height: 34px; border-radius: 50%; background: var(--tm-s2); }
+
+.Tm-raster { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 18px; margin: 30px 2px 0; }
+.Tm-ic { display: grid; justify-items: center; gap: 6px; padding: 0; background: none; font-size: 12px; color: var(--tm-t2); min-width: 0; }
+.Tm-ic-bild { width: 60px; height: 60px; border-radius: 22px; display: grid; place-items: center; background: var(--tm-s3); color: var(--tm-onpc); transition: transform .15s ease, border-radius .2s ease; }
+.Tm-ic:nth-child(4n+1) .Tm-ic-bild { border-radius: 50%; }
+.Tm-ic:nth-child(3n+2) .Tm-ic-bild { background: var(--tm-pc); }
+.Tm-ic-bild img { width: 30px; height: 30px; }
+.Tm-ic:active .Tm-ic-bild { transform: scale(.92); border-radius: 18px; }
+.Tm-ic-name { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-luft { flex: 1; min-height: 12px; }
+
+.Tm-suche {
+    flex: none; height: 60px; border-radius: 30px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px;
+    background: var(--tm-s3); color: var(--tm-t2); font-size: 15px; cursor: text;
+}
+.Tm-suche > svg { width: 20px; height: 20px; }
+.Tm-suche-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-av { width: 44px; height: 44px; border-radius: 50%; flex: none; padding: 0; overflow: hidden; background: linear-gradient(135deg, var(--tm-schatten-a), var(--tm-schatten-b)); }
+.Tm-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.Tm-griff { position: absolute; left: 50%; bottom: 8px; width: 124px; height: 5px; border-radius: 4px; translate: -50% 0; background: var(--tm-t); opacity: .7; }
+
+/* Kleine Handys: etwas enger */
+@media (max-height: 700px) {
+    .Tm-blick { margin-top: 14px; }
+    .Tm-blick b { font-size: 26px; }
+    .Tm-pille { height: 72px; margin-top: 12px; }
+    .Tm-cov { width: 52px; height: 52px; }
+    .Tm-pp { width: 50px; height: 50px; }
+    .Tm-kacheln { margin-top: 12px; }
+    .Tm-k { height: 104px; padding: 13px; }
+    .Tm-raster { margin-top: 18px; row-gap: 12px; }
+    .Tm-ic-bild { width: 54px; height: 54px; }
+    .Tm-inhalt { padding-bottom: 26px; }
+}
+
+/* ------------------------------------------------------------------ Schnelleinstellungen */
+.Tm-schnell { position: fixed; inset: 0; z-index: 9600000; pointer-events: none; touch-action: none; }
+.Tm-schnell.ist-offen, .Tm-schnell.zieht { pointer-events: auto; }
+.Tm-schatten {
+    position: absolute; inset: 0; opacity: 0; background: #3b2f45; transition: opacity .3s ease;
+}
+.Tm-schatten::after { content: ""; position: absolute; inset: 0; background: linear-gradient(170deg, var(--tm-schatten-a), var(--tm-schatten-b)); opacity: .7; }
+.Tm-schnell.ist-offen .Tm-schatten { opacity: 1; }
+.Tm-schnell.zieht .Tm-schatten { opacity: var(--schatten, 0); transition: none; }
+.Tm-unten-hinweis { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; color: #fff; font-size: 13px; opacity: 0; transition: opacity .3s ease; }
+.Tm-schnell.ist-offen .Tm-unten-hinweis { opacity: .9; }
+.Tm-blatt {
+    position: absolute; top: 0; left: 0; right: 0; max-height: calc(100% - 88px); display: flex; flex-direction: column;
+    padding: 58px 16px 0; border-radius: 0 0 36px 36px; background: var(--tm-s1); color: var(--tm-t);
+    transform: translateY(-104%); transition: transform .34s cubic-bezier(.2, .9, .3, 1);
+    box-shadow: 0 20px 50px rgb(0 0 0 / .18);
+}
+.Tm-schnell.ist-offen .Tm-blatt { transform: none; }
+.Tm-schnell.zieht .Tm-blatt { transition: none; }
+.Tm-blatt-status { position: absolute; top: 0; left: 0; right: 0; }
+.Tm-kopf { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 8px 14px; }
+.Tm-kopf b { font-size: 22px; font-weight: 500; }
+.Tm-kopf span { display: block; color: var(--tm-t2); font-size: 13px; }
+.Tm-zahn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--tm-s3); color: var(--tm-onpc); padding: 0; }
+.Tm-zahn .Tm-maske { width: 22px; height: 22px; }
+
+.Tm-regler {
+    position: relative; flex: none; height: 56px; margin-bottom: 10px; border-radius: 28px; overflow: hidden;
+    display: flex; align-items: center; padding-left: 18px; background: var(--tm-s3); font-size: 14px; touch-action: none; cursor: pointer;
+}
+.Tm-regler-fuell { position: absolute; inset: 0 auto 0 0; width: var(--w, 50%); min-width: 56px; border-radius: 28px; background: var(--tm-p); transition: width .12s ease; }
+.Tm-regler.zieht .Tm-regler-fuell { transition: none; }
+.Tm-regler-text { position: relative; display: flex; align-items: center; gap: 10px; color: var(--tm-onp); mix-blend-mode: normal; }
+.Tm-regler-text svg { width: 18px; height: 18px; }
+.Tm-regler:focus-visible { outline: 3px solid var(--tm-p); outline-offset: 2px; }
+
+.Tm-qs { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+.Tm-q { height: 72px; border-radius: 24px; display: flex; align-items: center; gap: 10px; padding: 0 14px; text-align: left; font-size: 13.5px; background: var(--tm-s3); min-width: 0; transition: background .2s ease, border-radius .2s ease; }
+.Tm-q-icon { width: 40px; height: 40px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--tm-s1); color: var(--tm-onpc); }
+.Tm-q-icon svg { width: 20px; height: 20px; }
+.Tm-q-icon .Tm-maske { width: 20px; height: 20px; }
+.Tm-q-text { min-width: 0; }
+.Tm-q b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-q small { display: block; color: var(--tm-t2); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-q.an { background: var(--tm-p); color: var(--tm-onp); border-radius: 22px; }
+.Tm-q.an .Tm-q-icon { background: color-mix(in srgb, var(--tm-onp) 18%, transparent); color: var(--tm-onp); }
+.Tm-q.an small { color: color-mix(in srgb, var(--tm-onp) 80%, transparent); }
+
+.Tm-mitt { flex: none; display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding: 0 8px 8px; font-size: 13px; color: var(--tm-t2); }
+.Tm-alle { background: none; padding: 4px 0; color: var(--tm-p); font-weight: 600; font-size: 13px; }
+.Tm-mitteilungen { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
+.Tm-not { display: flex; gap: 12px; margin-bottom: 6px; padding: 14px; border-radius: 8px; background: var(--tm-karte); touch-action: pan-y; transition: transform .2s ease, opacity .2s ease; }
+.Tm-not:first-child { border-top-left-radius: 24px; border-top-right-radius: 24px; }
+.Tm-not:last-child { border-bottom-left-radius: 24px; border-bottom-right-radius: 24px; }
+.Tm-not-icon { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--tm-tert); color: var(--tm-ontert); }
+.Tm-not-icon svg { width: 20px; height: 20px; }
+.Tm-not-text { min-width: 0; }
+.Tm-not b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-not p { margin: 2px 0 0; font-size: 12.5px; color: var(--tm-t2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.Tm-not.neu b::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--tm-p); vertical-align: middle; }
+.Tm-not-leer { padding: 18px; border-radius: 24px; background: color-mix(in srgb, var(--tm-karte) 60%, transparent); color: var(--tm-t2); font-size: 13px; text-align: center; }
+.Tm-blatt-griff { flex: none; display: grid; place-items: center; height: 33px; }
+.Tm-blatt-griff i { width: 40px; height: 5px; border-radius: 3px; background: var(--tm-t2); opacity: .4; }
+
+/* ------------------------------------------------------------------ Alle Apps + Suche */
+.Tm-schublade {
+    position: fixed; inset: 0; z-index: 9600000; display: flex; flex-direction: column;
+    border-radius: 28px 28px 0 0; background: var(--tm-s); box-shadow: 0 -10px 40px rgb(0 0 0 / .15);
+    transform: translateY(104%); transition: transform .34s cubic-bezier(.2, .9, .3, 1); pointer-events: none; touch-action: none;
+}
+.Tm-schublade.ist-offen, .Tm-schublade.zieht { pointer-events: auto; }
+.Tm-schublade.ist-offen { transform: none; }
+.Tm-schublade.zieht { transition: none; }
+.Tm-blatt-griff.oben { height: 26px; }
+.Tm-sch-kopf { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 16px 10px 8px; }
+.Tm-sch-zu { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: none; padding: 0; color: var(--tm-t); }
+.Tm-sch-zu svg { width: 24px; height: 24px; }
+.Tm-sch-feld { flex: 1; min-width: 0; height: 56px; border-radius: 28px; display: flex; align-items: center; gap: 12px; padding: 0 20px; background: var(--tm-s3); color: var(--tm-t2); }
+.Tm-sch-feld svg { width: 20px; height: 20px; }
+.Tm-sch-feld input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--tm-t); font: inherit; font-size: 16px; -webkit-user-select: text; user-select: text; }
+.Tm-sch-feld input::placeholder { color: var(--tm-t2); }
+.Tm-sch-feld input::-webkit-search-cancel-button { display: none; }
+.Tm-sch-liste { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 40px; touch-action: pan-y; scrollbar-width: none; }
+.Tm-gruppe { margin: 18px 8px 10px; font-size: 13px; font-weight: 600; color: var(--tm-p); letter-spacing: .02em; }
+.Tm-raster.in-liste { margin: 0; row-gap: 16px; }
+.Tm-treffer { width: 100%; display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 20px; text-align: left; background: none; min-height: 60px; }
+.Tm-treffer:active { background: var(--tm-s2); }
+.Tm-treffer.bester { background: var(--tm-pc); color: var(--tm-onpc); }
+.Tm-treffer.inaktiv { opacity: .55; cursor: default; }
+.Tm-treffer-bild { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; overflow: hidden; background: var(--tm-s2); color: var(--tm-onpc); }
+.Tm-treffer-bild .Tm-maske { width: 22px; height: 22px; }
+.Tm-treffer-bild img { width: 26px; height: 26px; }
+.Tm-treffer-bild.voll img { width: 100%; height: 100%; object-fit: cover; }
+.Tm-treffer-text { flex: 1; min-width: 0; }
+.Tm-treffer b { display: block; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-treffer small { display: block; font-size: 12.5px; color: var(--tm-t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-wert { flex: none; padding: 4px 10px; border-radius: 10px; background: var(--tm-s3); font-size: 12px; color: var(--tm-t2); }
+.Tm-wert.an { background: var(--tm-p); color: var(--tm-onp); }
+.Tm-leer { padding: 48px 20px; text-align: center; color: var(--tm-t2); }
+
+/* ------------------------------------------------------------------ Design-Auswahl */
+.Tm-design { position: fixed; inset: 0; z-index: 9700000; touch-action: none; }
+.Tm-design-schatten { position: absolute; inset: 0; background: rgb(20 12 28 / .45); opacity: 0; transition: opacity .25s ease; }
+.Tm-design.ist-offen .Tm-design-schatten { opacity: 1; }
+.Tm-design-blatt {
+    position: absolute; left: 0; right: 0; bottom: 0; max-height: 92%; overflow-y: auto; padding: 0 18px 24px;
+    border-radius: 28px 28px 0 0; background: var(--tm-s1); transform: translateY(104%); transition: transform .32s cubic-bezier(.2, .9, .3, 1);
+}
+.Tm-design.ist-offen .Tm-design-blatt { transform: none; }
+.Tm-design-blatt h3 { margin: 4px 6px 4px; font-size: 22px; font-weight: 500; }
+.Tm-design-satz { margin: 0 6px 16px; color: var(--tm-t2); font-size: 14px; line-height: 1.4; }
+.Tm-design-karten { display: grid; gap: 10px; }
+.Tm-design-karte { display: flex; align-items: center; gap: 16px; padding: 12px 16px 12px 12px; border-radius: 24px; text-align: left; background: var(--tm-s); box-shadow: inset 0 0 0 1px var(--tm-s3); }
+.Tm-design-karte.an { background: var(--tm-pc); color: var(--tm-onpc); box-shadow: inset 0 0 0 2px var(--tm-p); }
+.Tm-design-karte.bald { cursor: default; }
+.Tm-design-karte.bald .Tm-vorschau { opacity: .75; }
+.Tm-design-text { flex: 1; min-width: 0; }
+.Tm-design-text b { display: block; font-size: 16px; font-weight: 500; }
+.Tm-design-text small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--tm-t2); }
+.Tm-design-haken { width: 26px; height: 26px; color: var(--tm-p); }
+.Tm-bald { flex: none; padding: 5px 10px; border-radius: 10px; background: var(--tm-tert); color: var(--tm-ontert); font-size: 12px; font-weight: 600; }
+.Tm-design-ok { display: block; margin: 18px 0 0 auto; padding: 0 24px; height: 44px; border-radius: 22px; background: var(--tm-p); color: var(--tm-onp); font-weight: 500; }
+
+/* Mini-Handys als Vorschau der Designs */
+.Tm-vorschau { position: relative; flex: none; width: 52px; height: 92px; border-radius: 11px; overflow: hidden; box-shadow: 0 0 0 3px #19161d; }
+.Tm-vorschau i { position: absolute; display: block; }
+.v-material { background: #fef7ff; }
+.v-material i:nth-child(1) { left: 5px; right: 5px; top: 14px; height: 12px; border-radius: 6px; background: #f1dbff; }
+.v-material i:nth-child(2) { left: 5px; width: 19px; top: 30px; height: 19px; border-radius: 6px; background: #efe4f5; }
+.v-material i:nth-child(3) { right: 5px; width: 19px; top: 30px; height: 19px; border-radius: 6px; background: #ffd8e4; }
+.v-material i:nth-child(4) { left: 5px; right: 5px; bottom: 7px; height: 9px; border-radius: 5px; background: #e7dcee; }
+.v-orbit { background: radial-gradient(circle at 50% 120%, #4a2a70, #120e1c 70%); }
+.v-orbit i:nth-child(1) { left: 50%; bottom: 8px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: radial-gradient(circle, #fff, #bd82eb 60%); box-shadow: 0 0 12px #bd82eb; }
+.v-orbit i:nth-child(2) { left: 7px; top: 22px; width: 24px; height: 18px; border-radius: 5px; background: rgb(255 255 255 / .16); transform: rotate(-8deg); }
+.v-orbit i:nth-child(3) { right: 6px; top: 32px; width: 22px; height: 18px; border-radius: 5px; background: rgb(255 255 255 / .1); transform: rotate(9deg); }
+.v-orbit i:nth-child(4) { left: 10px; right: 10px; top: 10px; height: 3px; border-radius: 2px; background: rgb(255 255 255 / .35); }
+.v-sticker { background: #ffd23f; }
+.v-sticker i { border: 2px solid #111; background: #fff6e4; box-shadow: 2px 2px 0 #111; border-radius: 4px; }
+.v-sticker i:nth-child(1) { left: 5px; right: 7px; top: 10px; height: 18px; background: #ff6fb5; }
+.v-sticker i:nth-child(2) { left: 5px; width: 17px; top: 33px; height: 17px; }
+.v-sticker i:nth-child(3) { right: 7px; width: 17px; top: 33px; height: 17px; background: #6fd3ff; }
+.v-sticker i:nth-child(4) { left: 5px; right: 7px; bottom: 6px; height: 12px; }
+
+/* ------------------------------------------------------------------ Apps im Material-Look (Titelleiste) */
+html.touch-material .Window-outline { background: #1d1a22; }
+html.touch-material .Window-header { height: 56px; }
+html.touch-material .Window-schließen { background: rgb(255 255 255 / .08); }
+
+@media (prefers-reduced-motion: reduce) {
+    .Tm-blatt, .Tm-schublade, .Tm-design-blatt, .Tm-schatten, .Tm-not { transition-duration: .01ms; }
+}
+
+/* ------------------------------------------------------------------ Hintergrund auf der Startseite (Touch & Handy › Startseite)
+ * Dasselbe Bild/Video wie am Desktop, Unschärfe aus „Hintergrund blur“, Abdunkeln über --touch-schleier.
+ * Text direkt auf dem Bild wird hell, Karten bleiben eigene Flächen. */
+.Tm-hg { position: absolute; inset: 0; z-index: -1; display: none; overflow: hidden; pointer-events: none; }
+html.touch-hg .Tm-hg { display: block; }
+.Tm-hg :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(var(--hintergrund-blur, 0px)); transform: scale(1.05); }
+.Tm-hg [hidden] { display: none; }
+.Tm-hg::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgb(0 0 0 / .3) 0, transparent 110px), rgb(0 0 0 / var(--touch-schleier, .3));
+}
+html.touch-hg .Tm { background: #111; color: #fff; }
+html.touch-hg :is(.Tm-status, .Tm-blick b) { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / .35); }
+html.touch-hg .Tm-blick span { color: rgb(255 255 255 / .85); text-shadow: 0 1px 6px rgb(0 0 0 / .35); }
+html.touch-hg .Tm-ic { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .55); }
+/* In der App-Liste (eigener heller Grund) wieder normale Schrift */
+html.touch-hg .Tm-raster.in-liste .Tm-ic { color: var(--tm-t2); text-shadow: none; }
+html.touch-hg .Tm-griff { background: rgb(255 255 255 / .7); }
+html.touch-hg .Tm-ic-bild, html.touch-hg .Tm-suche { box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+
+/* Antippen: kleine Rückmeldung (bei „Ruhig“ aus) */
+.Tm :is(.Tm-pille, .Tm-k, .Tm-suche) { transition: transform .14s ease; }
+.Tm :is(.Tm-pille, .Tm-k, .Tm-suche):active { transform: scale(.97); }
+:root.anim-verspielt .Tm .Tm-ic:active .Tm-ic-bild { transform: scale(.86) rotate(-4deg); }
+:root.anim-ruhig .Tm :is(.Tm-pille, .Tm-k, .Tm-suche, .Tm-ic-bild) { transition: none; transform: none; }
+html.touch-hg .Tm-k:not(.tert) { color: var(--tm-t); }
+
+/* ------------------------------------------------------------------ Mods am Handy (Touch_material.js: _modApps, _modWidget)
+ * Verknüpfungen von Mods erscheinen als Apps (eigenes Bild oder Anfangsbuchstabe), Widgets als Karten.
+ * Alles über die --tm-* Farben, damit es in jedem Design passt (Orbit Touch dunkel, Sticker mit Rand). */
+.Tm-ic-bild.mod, .Ts-kachel-bild.mod { overflow: hidden; background: var(--mod-farbe, var(--tm-pc)); color: var(--tm-onpc); }
+.Tm-ic-bild.mod img { width: 100%; height: 100%; object-fit: cover; }
+.Tm-mod-buchstabe { font-size: 24px; font-weight: 600; line-height: 1; }
+.Tm-mws { display: grid; gap: 12px; }
+.Tm-mw {
+    --mw: var(--tm-p);
+    padding: 14px 16px; border-radius: 24px; background: var(--tm-s1); color: var(--tm-t);
+    font-family: "Google Sans", Google-sans, system-ui, sans-serif; text-align: left;
+}
+.Tm-mw-kopf { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.Tm-mw-kopf img { width: 22px; height: 22px; border-radius: 6px; object-fit: cover; flex: none; }
+.Tm-mw-kopf b { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-mw-kopf em { flex: none; max-width: 40%; font-style: normal; font-size: 11px; color: var(--tm-t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.Tm-mw-zahl { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; }
+.Tm-mw-zahl b { font-size: 30px; font-weight: 500; color: var(--mw); line-height: 1.1; }
+.Tm-mw-zahl span { font-size: 13px; color: var(--tm-t2); }
+.Tm-mw-unter { margin: 4px 0 0; font-size: 13px; color: var(--tm-t2); }
+.Tm-mw-zeile { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 13px; }
+.Tm-mw-zeile span { color: var(--tm-t2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Tm-mw-balken { height: 6px; margin-top: 10px; border-radius: 3px; background: var(--tm-s3); overflow: hidden; }
+.Tm-mw-balken i { display: block; height: 100%; background: var(--mw); transform-origin: left; }
+.Tm-mw-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.Tm-mw-knopf { min-height: 40px; padding: 0 16px; border-radius: 20px; background: var(--tm-pc); color: var(--tm-onpc); font-weight: 500; }
+.Tm-mw-knopf:active { scale: .96; }

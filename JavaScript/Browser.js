@@ -176,6 +176,12 @@
                 this.wartend.push(url);
                 return;
             }
+            // Am Handy keinen Tab-Stapel aufbauen: dieselbe Adresse ist schon offen → dorthin wechseln.
+            if (window.Touch?.aktiv) {
+                const ziel = this._aufloesen(url);
+                const offen = this.tabs.find(t => t.eintraege[t.index] === ziel);
+                if (offen) return this.aktivieren(offen.id);
+            }
             this.neuerTab(url);
         },
 
@@ -287,6 +293,8 @@
         _tabZiehen(tab, el) {
             el.addEventListener('pointerdown', start => {
                 if (start.button !== 0 || start.target.closest('.Br-tab-zu')) return;
+                // Finger: Wischen über die Tabs scrollt die Leiste – kein Umsortieren, kein Losreißen.
+                if (start.pointerType === 'touch') return;
                 this.aktivieren(tab.id);
                 const x0 = start.clientX;
                 const y0 = start.clientY;

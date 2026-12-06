@@ -27,10 +27,11 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 | `Mod_kern.js` | Der Mod-Host im Hauptfenster: installieren (auch Modpacks), Warteschlange beim Start, Abhängigkeiten, Erlaubnisse, Grenzen, Watchdog und die ganze `astrie.*`-API. |
 | `Mod_worker.js` | Hier läuft genau **eine** Mod, in einem eigenen Web Worker. Sperrt Netzwerk und Speicher und enthält die Laufzeiten (JS, Lua, Java/TeaVM, C#/.NET). |
 | `Avatar.js` | **Avatar** für Mods (`astrie.avatar.*`): ein Live2D-Modell über dem Desktop wie bei VTube Studio – ziehen, Mausrad, eigenes Modell (ZIP, Ordner, Drag & Drop), Face-Tracking per Webcam, Lip-Sync übers Mikrofon. Formate: Cubism 3–5.3, nur `.moc3`, VTube-Studio-Ordner, Cubism 2 mit eigener `live2d.min.js` der Person (nur im Browser gespeichert, nicht im Repo). Enthält eine Anpassung für Cubism Core 6 (Render-Reihenfolge, Blend-Modi/Offscreens von 5.3 angenähert). PixiJS 8 + untitled-pixi-live2d-engine + Cubism Core (`Res/Lib/live2d/`) und MediaPipe (`Res/Lib/mediapipe/`) laden erst bei Bedarf, gebaut mit `Werkzeuge/Live2D/bauen.sh`. |
-| `Mod_desktop.js` | **Desktop-Verknüpfungen** von Mods (`astrie.desktop.*`): Symbole auf dem Desktop (Re-ive! links, Orbit oben mittig), Klick → Ereignis an die Mod. |
+| `Mod_desktop.js` | **Desktop-Verknüpfungen** von Mods (`astrie.desktop.*`): Symbole auf dem Desktop (Re-ive! links, Orbit oben mittig), Klick → Ereignis an die Mod. Am Handy zeichnet die Touch-Oberfläche sie stattdessen als Apps. |
 | `Mod_fenster.js` | Die Fenster **Mod Loader** (an/aus, Reihenfolge, löschen) und **Modding Bibliothek** (Mods von GitHub/GitLab über das Topic `astrieos-mod`). |
 | `MODDING.md` | Anleitung und API für Mod-Autoren. |
 | `MODDING-TV.md` | Big Screen: wie der TV-Modus funktioniert und was Mods dort können (Ereignisse `tv`, `controller`, `controller.taste`, `astrie.tv.info()`, Widgets auf der TV-Startseite). |
+| `MODDING-TOUCH.md` | Handy: die Touch-Oberfläche mit drei Designs und was Mods dort können (eigene Apps mit Symbol, Widgets, Ereignis `touch`, `astrie.touch.info()`). Gezeichnet von `../Touch_material.js` (`_modApps`, `_modWidget`). |
 | `../../Res/Laufzeit/` | Lua (wasmoon) und .NET (gebaut mit `Werkzeuge/AstrieDotNet/bauen.sh`). |
 | `../../Res/Mods/` | Beispiel-Mods und -Vorlagen für jede Sprache plus `beispiel-modpack`. |
 

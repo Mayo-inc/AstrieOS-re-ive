@@ -27,6 +27,7 @@
 .Br {
     display: grid;
     grid-template-rows: auto auto 3px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr); /* sonst wächst die Spalte mit breiten Inhalten (z. B. am Handy) */
     width: 100%;
     height: 100%;
     color: var(--br-text);

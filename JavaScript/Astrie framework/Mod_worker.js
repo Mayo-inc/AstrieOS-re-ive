@@ -98,7 +98,7 @@
     // ------------------------------------------------------------------ API für Mods
 
     const astrie = Object.freeze({
-        apiVersion: 2,
+        apiVersion: 4,
         get mod() { return manifest ? Object.freeze({ id: manifest.id, name: manifest.name, version: manifest.version }) : null; },
 
         log: (...teile) => log('info', teile),
@@ -163,6 +163,10 @@
         // Big Screen: astrie.on('tv' | 'controller' | 'controller.taste', …) – siehe MODDING-TV.md
         tv: Object.freeze({
             info: () => aufruf('tv.info')
+        }),
+        // Handy: astrie.on('touch', …) – siehe MODDING-TOUCH.md
+        touch: Object.freeze({
+            info: () => aufruf('touch.info')
         }),
         // Erlaubnis „widget“: Karte auf dem lebendigen Desktop (Orbit). Klicks: astrie.on('widget.knopf', …)
         widget: Object.freeze({
@@ -451,7 +455,7 @@ end
 
 local handler, timer = {}, {}
 astrie = {
-  apiVersion = 2,
+  apiVersion = 4,
   mod = B.mod(),
   log = function(...) B.log('info', text(...)) end,
   warn = function(...) B.log('warn', text(...)) end,
@@ -495,6 +499,7 @@ astrie = {
   },
   system = { info = function() return ruf('system.info') end },
   tv = { info = function() return ruf('tv.info') end },
+  touch = { info = function() return ruf('touch.info') end },
   widget = {
     zeigen = function(inhalt, schluessel) return ruf('widget.zeigen', inhalt, schluessel) end,
     entfernen = function(schluessel) return ruf('widget.entfernen', schluessel) end,

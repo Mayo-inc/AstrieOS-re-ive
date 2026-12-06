@@ -174,6 +174,9 @@ public static class Astrie
     /// <summary>Big Screen: { aktiv, groesse, skala, ansicht, controller, art } – siehe MODDING-TV.md</summary>
     public static Task<Wert> TvInfo() => Rufen("tv.info");
 
+    /// <summary>Handy: { aktiv, design, designName, modus, appOffen, geteilt, hochkant } – siehe MODDING-TOUCH.md</summary>
+    public static Task<Wert> TouchInfo() => Rufen("touch.info");
+
     // ------------------------------------------------------------------ Bereiche
 
     /// <summary>Eigener Speicher der Mod (JSON, max. 64 KB pro Wert, 1 MB pro Mod).</summary>

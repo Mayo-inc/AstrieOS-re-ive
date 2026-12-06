@@ -282,6 +282,8 @@ const Popup = {
         button.addEventListener('blur', release);
         // Ein normaler Klick bestätigt hier bewusst nicht.
         button.addEventListener('click', event => event.preventDefault());
+        // Langes Drücken am Handy: kein Kontextmenü / keine Textauswahl über dem Knopf.
+        button.addEventListener('contextmenu', event => event.preventDefault());
         return button;
     },
 

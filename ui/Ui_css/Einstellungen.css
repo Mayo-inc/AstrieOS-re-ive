@@ -144,7 +144,7 @@ body:not(.Einstellungen-alt) .Os-blitz { animation: Os-blitz 1.6s ease-out; }
 
 
 @media (max-width: 860px) {
-    body:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content { grid-template-columns: 1fr; grid-template-rows: 54px auto minmax(0, 1fr); }
+    body:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content { grid-template-columns: minmax(0, 1fr); grid-template-rows: 54px auto minmax(0, 1fr); }
     body:not(.Einstellungen-alt) .Os-nav { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--orbit-rand); }
     body:not(.Einstellungen-alt) .Os-suche { flex: 1 0 100%; }
     body:not(.Einstellungen-alt) .Os-tipp, body:not(.Einstellungen-alt) .Os-nav hr { display: none; }

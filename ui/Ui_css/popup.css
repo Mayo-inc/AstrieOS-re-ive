@@ -274,3 +274,6 @@
     .popup-action, .popup-close { transition-duration: 1ms; }
     .popup-action-hold.is-early { animation: none; }
 }
+
+/* Gedrückt halten am Touchscreen: der Browser darf daraus kein Scrollen, keine Textauswahl und kein Kontextmenü machen */
+.popup-action-hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

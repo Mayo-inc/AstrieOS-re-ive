@@ -20,7 +20,7 @@
 //   - Ein Modpack (.zip mit modpack.json) installiert mehrere Mods auf einmal, mit einer Bestätigung.
 // Beschreibung für Mod-Autoren: MODDING.md, Aufbau und Mitmachen: README.md (beide im selben Ordner).
 const AstrieMods = {
-    API_VERSION: 3, // 2: braucht/konflikte, Modpacks, astrie.mods.* · 3: astrie.avatar.* (Live2D, Tracking, Lip-Sync), astrie.desktop.*
+    API_VERSION: 4, // 2: braucht/konflikte, Modpacks, astrie.mods.* · 3: astrie.avatar.* (Live2D, Tracking, Lip-Sync), astrie.desktop.* · 4: astrie.touch.* (Handy)
     DB_NAME: 'astrieos_mods',
     DB_VERSION: 1,
     WORKER_URL: '/JavaScript/Astrie%20framework/Mod_worker.js',
@@ -60,7 +60,9 @@ const AstrieMods = {
         'astrie-tv-modus': { name: 'tv', felder: ['aktiv'] },
         'astrie-controller': { name: 'controller', felder: ['ereignis', 'name', 'art'] },
         // Jeder Tastendruck – nur mit Erlaubnis „controller“ (sonst ließe sich z. B. die Bildschirmtastatur mitlesen)
-        'astrie-controller-taste': { name: 'controller.taste', felder: ['taste'], erlaubnis: 'controller' }
+        'astrie-controller-taste': { name: 'controller.taste', felder: ['taste'], erlaubnis: 'controller' },
+        // Touch-Oberfläche am Handy (JavaScript/Touch.js) – siehe MODDING-TOUCH.md
+        'astrie-touch': { name: 'touch', felder: ['aktiv', 'design'] }
     },
     // Dazu kommen Ereignisse aus dem Kern selbst: „mod.gestartet“, „mod.gestoppt“ ({ id, name }) und
     // „nachricht“ ({ von, kanal, daten }) von anderen Mods.
@@ -1436,6 +1438,21 @@ const AstrieMods = {
                     ansicht: window.TVAnsichten?.id || (tv?.aktiv ? 'startseite' : null),
                     controller: C?.namen?.() || [],
                     art: C?.pads?.size ? C.art() : null
+                };
+            }
+        },
+        'touch.info': {
+            run() {
+                const t = window.Touch;
+                const an = Boolean(t?.aktiv);
+                return {
+                    aktiv: an,
+                    design: an ? t.design : null,                         // 'material' | 'orbit' | 'sticker'
+                    designName: an ? t.DESIGNS?.[t.design]?.name || null : null,
+                    modus: t?.modus?.() || 'auto',                        // Einstellung: 'auto' | 'an' | 'aus'
+                    appOffen: an && Boolean(t.appOffen?.()),
+                    geteilt: an && Boolean(t.geteilt),
+                    hochkant: window.innerHeight >= window.innerWidth
                 };
             }
         },

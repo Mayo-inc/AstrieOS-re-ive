@@ -97,7 +97,7 @@
         },
 
         nutzercenterOeffnen(ansicht) {
-            if (!this.aktiv) return;
+            if (!this.aktiv && !window.Touch?.aktiv) return; // auch die Touch-Oberfläche nutzt das neue Nutzercenter
             if (!this.nc) this._ncBauen();
             if (this.offen) this.kernSchliessen?.();
             // Schon als Fenster offen: nur nach vorn holen – ungespeicherte Eingaben bleiben
@@ -724,6 +724,7 @@ ${mitPw && e.hinweis ? `<small>Hinweis bei falschem Passwort: ${esc(e.hinweis)}<
         const farbe = ns()?.getAktivesKonto?.()?.farbe;
         if (farbe) document.documentElement.style.setProperty('--orbit-konto', farbe);
         else document.documentElement.style.removeProperty('--orbit-konto');
+        window.dispatchEvent(new CustomEvent('astrie-kontofarbe', { detail: { farbe: farbe || null } }));
     };
 
     const gretterEinhaengen = () => {
@@ -765,7 +766,7 @@ ${mitPw && e.hinweis ? `<small>Hinweis bei falschem Passwort: ${esc(e.hinweis)}<
     // In Orbit öffnet das Konto das neue Nutzercenter
     const altUser = window.placeholder_user;
     window.placeholder_user = function (...args) {
-        if (Orbit.aktiv) return Orbit.nutzercenterUmschalten();
+        if (Orbit.aktiv || window.Touch?.aktiv) return Orbit.nutzercenterUmschalten();
         return altUser?.apply(this, args);
     };
     const befehle = Orbit._befehle;
@@ -798,7 +799,7 @@ ${mitPw && e.hinweis ? `<small>Hinweis bei falschem Passwort: ${esc(e.hinweis)}<
     const anwenden = Orbit.anwenden;
     Orbit.anwenden = function (modus) {
         anwenden.call(this, modus);
-        if (!this.aktiv) this.nutzercenterSchliessen();
+        if (!this.aktiv && !window.Touch?.aktiv) this.nutzercenterSchliessen();
     };
     document.addEventListener('gretter-template-ready', () => window.setTimeout(gretterEinhaengen, 0));
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { gretterEinhaengen(); Orbit._ncKontofarbe(); }, { once: true });
