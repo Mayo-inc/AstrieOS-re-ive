@@ -2,7 +2,7 @@
 
 | Ordner | Was drin ist | Dateien |
 |---|---|---|
-| `System/` | Das Fundament: Fenster, Speicher, Konten, Popups, Sounds, Laden, Updates, Debug | `Window_system`, `Ui_runtime`, `ui`, `Render_kern`, `Nutzerspeicher`, `Nutzerkonto`, `popup`, `Soundeffekt`, `Animationen`, `Wurfphysik`, `Lauftext`, `Ladenoverlay`, `Update_herunterladen`, `kernel-died`, `Debug-menu` |
+| `System/` | Das Fundament: Fenster, Speicher, Konten, Popups, Sounds, Laden, Updates, Debug | `Window_system`, `Ui_runtime`, `ui`, `Render_kern`, `Nutzerspeicher`, `Nutzerkonto`, `popup`, `Soundeffekt`, `Animationen`, `Wurfphysik`, `Lauftext`, `Ladenoverlay`, `Update_herunterladen`, `Hosting`, `kernel-died`, `Debug-menu` |
 | `Desktop/` | Der klassische Re-ive!-Desktop: Taskleiste, Menü, Gretter (Anmeldung), Benachrichtigungen, Untertitel | `Menue`, `Fensterleiste`, `Gretter`, `toggle`, `Nutzeruhr`, `Hintergrund-tracking`, `Benachrichtigen`, `Untertitel_system`, `Erfolg_animation` |
 | `Apps/` | Apps mit eigenem Fenster | `Browser`, `Dateimanager`, `Einstellungen`, `Erfolgen`, `Markdown_changelog`, `Sicherung` |
 | `Medien/` | Musik, osu!, Videos, 3D | `Mediaplayer`, `Fenster_player`, `Osu`, `Storyboard`, `Modell_viewer` |

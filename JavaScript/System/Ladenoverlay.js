@@ -4,7 +4,7 @@
         'Render_kern.js': 'Render-Kern', 'Window_system.js': 'Fenster-Manager', 'Fensterleiste.js': 'Fensterleiste',
         'Ui_runtime.js': 'UI-Laufzeit', 'Erfolgen.js': 'Erfolge', 'Soundeffekt.js': 'Soundeffekte', 'Nutzerspeicher.js': 'Nutzerspeicher',
         'Osu.js': 'osu!-Engine', 'Gretter.js': 'Gretter', 'Orbit.js': 'Orbit', 'Orbit_sternbilder.js': 'Sternbilder',
-        'Orbit_takt.js': 'Kern im Takt', 'Orbit_wurf.js': 'Fenster werfen', 'Wurfphysik.js': 'Wurfphysik', 'Sicherung.js': 'Sicherung (.astrie)',
+        'Orbit_takt.js': 'Kern im Takt', 'Orbit_wurf.js': 'Fenster werfen', 'Wurfphysik.js': 'Wurfphysik', 'Sicherung.js': 'Sicherung (.astrie)', 'Hosting.js': 'Hosting',
         'Benachrichtigen.js': 'Benachrichtigungen', 'Debug-menu.js': 'Debug-Menü', 'Nutzerkonto.js': 'Konten',
         'Main_render.js': '<lila>Astrie framework</lila> · Render', 'Messung.js': '<lila>Astrie framework</lila> · Messung',
         'Mod_kern.js': '<lila>Astrie framework</lila> · Mod-Kern (Lua, Java, C#)', 'font.css': 'Schriften'

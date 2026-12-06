@@ -21,7 +21,7 @@ const APP_SHELL = [
     '/JavaScript/Medien/Modell_viewer.js', '/ui/Ui_css/Modell-viewer.css', '/JavaScript/Desktop/Menue.js', '/ui/Ui_css/Menue.css', '/JavaScript/TV/Controller.js', '/JavaScript/TV/TV_modus.js', '/ui/Ui_css/TV_modus.css', '/JavaScript/TV/TV_tastatur.js', '/JavaScript/TV/TV_ansichten.js', '/ui/Ui_css/TV_ansichten.css', '/JavaScript/Touch/Touch.js', '/JavaScript/Touch/Touch_material.js', '/ui/Ui_css/Touch.css', '/ui/Ui_css/Touch_material.css', '/ui/Ui_css/Touch_material_apps.css', '/JavaScript/Touch/Touch_orbit.js', '/ui/Ui_css/Touch_orbit.css', '/JavaScript/Touch/Touch_sticker.js', '/ui/Ui_css/Touch_sticker.css', '/ui/Mods.html', '/ui/Ui_css/Mods.css',
     '/ui/Ui_css/Fenster-player.css',
     '/JavaScript/System/Debug-menu.js', '/JavaScript/Desktop/Gretter.js', '/JavaScript/System/Nutzerkonto.js',
-    '/JavaScript/System/Nutzerspeicher.js', '/JavaScript/System/popup.js',
+    '/JavaScript/System/Nutzerspeicher.js', '/JavaScript/System/popup.js', '/JavaScript/System/Hosting.js',
     '/ui/Einstellungen.html', '/ui/Debug-menu.html', '/ui/Ui_css/Debug-menu.css',
     '/ui/Benachrichtigung.html', '/ui/Ui_css/Benachrichtigung.css', '/ui/Ui_css/Orbit.css', '/ui/Ui_css/Einstellungen.css', '/ui/Ui_css/Sicherung.css', '/ui/Ui_css/Erfolg_animation.css', '/ui/Ui_css/Animationen.css', '/ui/Browser.html', '/ui/Ui_css/Browser.css', '/ui/Nutzercenter.html', '/ui/changelog.html', '/ui/Ui_css/changelog.css',
     '/ui/Erfolgen.html', '/ui/Ui_css/Erfolgen.css',

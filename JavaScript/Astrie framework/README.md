@@ -122,12 +122,13 @@ Damit 20 Mods genauso sicher sind wie eine:
 ```sh
 git clone git@github.com:Mayo-inc/AstrieOS-re-ive.git
 cd AstrieOS-re-ive
-python3 -m http.server 8080       # oder ein anderer statischer Server, gebaut wird nichts
+python3 Werkzeuge/Server/astrie_server.py   # oder: docker compose up -d · gebaut wird nichts
 # → http://localhost:8080
 ```
 
-- Die Downloads der **Modding Bibliothek** laufen über einen Netlify-Proxy (`netlify.toml`). Lokal geht das nur
-  mit `netlify dev`, alles andere funktioniert auch so.
+- Der AstrieOS-Server (`Werkzeuge/Server`) macht dasselbe wie Netlify: Header, Mod-Worker-CSP und den Proxy
+  für die Downloads der **Modding Bibliothek**. Mit `python3 -m http.server` geht alles außer diesen Downloads.
+  Selbst hosten, HTTPS, Handy: [Werkzeuge/Server/README.md](../../Werkzeuge/Server/README.md).
 - Zum Ausprobieren von Mods: **Einstellungen → Modding → Mod installieren**, z. B. mit `Res/Mods/hallo-lua.zip`
   oder `Res/Mods/beispiel-modpack.zip`.
 - Leistung messen: **Debug-Menü → Leistung** (Ladezeit und Render-Test).

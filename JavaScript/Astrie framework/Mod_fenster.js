@@ -467,7 +467,7 @@
                 const typ = antwort.headers.get('content-type') || '';
                 if (!antwort.ok || typ.includes('text/html')) {
                     if (typ.includes('text/html')) {
-                        throw new Error('Downloads laufen über den Netlify-Proxy (/__mod-quelle). Lokal geht das nur mit „netlify dev“.');
+                        throw new Error('Downloads laufen über einen Proxy (/__mod-quelle). Selbst gehostet geht das mit dem AstrieOS-Server (Werkzeuge/Server) oder „netlify dev“, nicht mit einem einfachen statischen Server.');
                     }
                     if (antwort.status === 404) throw new Error(`Release ${release.tag} wurde nicht gefunden.`);
                     throw new Error(`Download fehlgeschlagen (HTTP ${antwort.status}).`);

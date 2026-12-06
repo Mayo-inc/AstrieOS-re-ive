@@ -1,0 +1,25 @@
+# Nicht ins Image: Git, Editor-Kram, Netlify, Werkzeuge zum Bauen (nur der Server wird gebraucht)
+.git
+.gitignore
+.idea
+.vscode
+.netlify
+.Test ui
+netlify
+netlify.toml
+Dockerfile
+.dockerignore
+compose.yaml
+Werkzeuge/AstrieDotNet
+Werkzeuge/Live2D
+Werkzeuge/Three
+**/__pycache__
+**/*.pyc
+# Build-Reste der Mod-Vorlagen und lokale Geheimnisse nie ins Image
+Res/Mods/*/bin
+Res/Mods/*/obj
+Res/Mods/*/build
+Res/Mods/*/.gradle
+.claude
+.env
+*.pem

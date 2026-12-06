@@ -1,0 +1,21 @@
+# AstrieOS selbst hosten:  docker compose up -d   → http://localhost:8080
+# Auf anderen Geräten im Heimnetz: http://<IP dieses Rechners>:8080
+# Mit HTTPS (nötig für Passwörter, Offline-Modus, Kamera und Mikrofon auf anderen Geräten):
+#   ASTRIE_HTTPS auf "1" setzen → https://<IP>:8080 (der Browser warnt einmal, das Zertifikat ist selbst erstellt)
+# Anleitung: Werkzeuge/Server/README.md
+services:
+  astrieos:
+    build: .
+    image: astrieos
+    container_name: astrieos
+    ports:
+      - "8080:8080"
+    environment:
+      ASTRIE_HTTPS: "0"
+      # ASTRIE_NAMEN: "192.168.1.20,mein-pc.local"   # IP/Name dieses Rechners fürs HTTPS-Zertifikat
+    volumes:
+      - astrie-daten:/daten   # hier liegt das selbst erstellte Zertifikat (bleibt bei Updates gleich)
+    restart: unless-stopped
+
+volumes:
+  astrie-daten:
