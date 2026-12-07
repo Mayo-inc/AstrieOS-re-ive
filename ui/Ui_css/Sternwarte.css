@@ -1,0 +1,162 @@
+/* Sternwarte – Himmelskarte (Fenster) und Hochhalten (Handy). Vorlage: App-Mockup „Idee 2“ (Dezember 2026). */
+.Sw {
+    --sw-akzent: #e0a0ff;
+    --sw-akzent-text: #2a1340;
+    --sw-himmel: radial-gradient(circle at 50% 120%, #2a1d4a, #0b0814 70%);
+    position: relative;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    color: #fff;
+    font-family: Google-sans, "Google Sans", system-ui, sans-serif;
+    background: rgb(22 16 31 / .86);
+}
+.Sw *, .Sw *::before, .Sw *::after { box-sizing: border-box; }
+.Sw button, .Sw input { font: inherit; color: inherit; }
+.Sw-leise { color: #fff9; }
+.Sw-karte { border: 1px solid #ffffff14; border-radius: 18px; background: #ffffff0a; }
+.Sw-pille {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-radius: 99px;
+    background: #ffffff14; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s;
+}
+.Sw-pille:hover { background: #ffffff24; }
+.Sw-pille.an { background: var(--sw-akzent); color: var(--sw-akzent-text); }
+.Sw-pille.klein { padding: 5px 12px; font-size: 12px; }
+
+/* ------------------------------------------------------------------ Seitenleiste */
+.Sw-seite { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow: auto; padding: 22px; border-right: 1px solid #ffffff12; scrollbar-width: none; }
+.Sw-seite h3 { margin: 0; color: #fff9; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.Sw-ort { font-size: 22px; font-weight: 600; }
+.Sw-ort-knopf {
+    display: block; max-width: 100%; margin-top: 2px; padding: 0; border: 0; background: none; color: #fff9 !important;
+    font-size: 13px !important; font-weight: 400; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.Sw-ort-knopf:hover { color: #fff !important; text-decoration: underline; text-underline-offset: 3px; }
+.Sw-mond { display: flex; align-items: center; gap: 14px; padding: 14px; }
+.Sw-mond-bild { flex: none; width: 52px; height: 52px; }
+.Sw-mond b { display: block; font-size: 15px; font-weight: 600; }
+.Sw-mond span { color: #fff9; font-size: 12.5px; }
+.Sw-liste { display: flex; flex-direction: column; gap: 2px; }
+.Sw-objekt {
+    display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 0; border-radius: 14px;
+    background: none; text-align: left; cursor: pointer; transition: background .15s;
+}
+.Sw-objekt:hover { background: #ffffff0d; }
+.Sw-objekt.an { background: #e0a0ff22; outline: 1px solid #e0a0ff55; }
+.Sw-objekt i {
+    flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    font: 700 15px/1 "DejaVu Sans", "Noto Sans Symbols", "Segoe UI Symbol", Google-sans, sans-serif; font-style: normal;
+}
+.Sw-objekt-text { min-width: 0; }
+.Sw-objekt b { display: block; font-size: 14px; font-weight: 600; }
+.Sw-objekt span { display: block; color: #fff9; font-size: 12px; }
+.Sw-objekt em { flex: none; margin-left: auto; color: #fffb; font-size: 12px; font-style: normal; font-variant-numeric: tabular-nums; }
+.Sw-leer { margin: 0; color: #fff9; font-size: 13px; line-height: 1.5; }
+.Sw-orbit-hinweis { margin-top: auto; padding: 14px; color: #fffb; font-size: 12.5px; line-height: 1.45; }
+.Sw-orbit-hinweis b { color: #fff; }
+.Sw-stern-zeichen {
+    display: inline-block; width: 14px; height: 14px; background: currentColor;
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+}
+
+/* ------------------------------------------------------------------ Himmel */
+.Sw-himmel { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--sw-himmel); touch-action: none; }
+.Sw-leinwand { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+.Sw-leinwand.zeigt { cursor: pointer; }
+.Sw-chips { position: absolute; top: 18px; right: 20px; z-index: 2; display: flex; gap: 8px; }
+.Sw-tipp {
+    position: absolute; z-index: 3; width: 240px; padding: 14px; border: 1px solid #e0a0ff55; border-radius: 16px;
+    background: rgb(20 14 32 / .9); backdrop-filter: blur(10px); color: #fffc; font-size: 12.5px; line-height: 1.45;
+    animation: Sw-ein .18s ease;
+}
+.Sw-tipp b { display: block; margin-bottom: 4px; color: #fff; font-size: 15px; font-weight: 600; }
+.Sw-tipp small { display: block; margin-top: 8px; color: #fff9; font-size: 11.5px; }
+.Sw-tipp .Sw-pille { margin-top: 10px; }
+@keyframes Sw-ein { from { opacity: 0; translate: 0 6px; } }
+.Sw-zeit {
+    position: absolute; left: 24px; right: 24px; bottom: 22px; z-index: 2; display: flex; align-items: center; gap: 14px;
+    padding: 12px 18px; border: 1px solid #ffffff1a; border-radius: 99px; background: rgb(16 11 26 / .8);
+    backdrop-filter: blur(12px); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.Sw-spur {
+    --sw-spur: linear-gradient(90deg, #ff9d6b, #2a1d4a 18%, #0b0814 50%, #2a1d4a 82%, #ffb36b);
+    flex: 1; min-width: 60px; height: 18px; margin: 0; background: none; cursor: pointer; appearance: none; -webkit-appearance: none;
+}
+.Sw-spur::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--sw-spur); }
+.Sw-spur::-moz-range-track { height: 6px; border-radius: 3px; background: var(--sw-spur); }
+.Sw-spur::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -6px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #e0a0ff66; -webkit-appearance: none; }
+.Sw-spur::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px #e0a0ff66; }
+.Sw-spur:focus-visible { outline: none; }
+.Sw-spur:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--sw-akzent); }
+.Sw-spur:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--sw-akzent); }
+
+/* Ort wählen */
+.Sw-ort-dialog { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 20px; background: rgb(8 5 14 / .6); backdrop-filter: blur(8px); }
+.Sw-ort-dialog[hidden] { display: none; }
+.Sw-ort-box {
+    display: flex; flex-direction: column; gap: 12px; width: min(380px, 100%); padding: 20px; border: 1px solid #ffffff1f;
+    border-radius: 22px; background: rgb(28 22 38 / .97); box-shadow: 0 30px 80px #000a;
+}
+.Sw-ort-box > b { font-size: 17px; }
+.Sw-ort-box input {
+    width: 100%; padding: 11px 16px; border: 1px solid #ffffff24; border-radius: 99px; outline: none; background: #ffffff0d; font-size: 14px;
+}
+.Sw-ort-box input:focus { border-color: var(--sw-akzent); }
+.Sw-ort-box small { font-size: 11.5px; line-height: 1.4; }
+.Sw-treffer { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; }
+.Sw-treffer button { padding: 9px 12px; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; font-size: 14px; }
+.Sw-treffer button:hover, .Sw-treffer button:focus-visible { background: #ffffff14; outline: none; }
+.Sw-treffer button span { color: #fff9; font-size: 12px; }
+
+/* ------------------------------------------------------------------ Handy: Hochhalten */
+.Sw.handy { grid-template-columns: minmax(0, 1fr); }
+.Sw.handy .Sw-seite, .Sw.handy .Sw-chips, .Sw.handy .Sw-zeit, .Sw.handy .Sw-tipp { display: none; }
+.Sw.handy .Sw-himmel { background: var(--sw-handy-himmel, linear-gradient(#0a1022, #1a1530 60%, #2b2120 85%, #3a2a1c)); }
+.Sw-kompass {
+    position: absolute; top: 12px; left: 16px; right: 16px; z-index: 3; display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 16px; border-radius: 99px; background: rgb(0 0 0 / .45); backdrop-filter: blur(10px);
+    color: #fff9; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.Sw-kompass b { color: #fff; }
+.Sw-kompass > span { min-width: 24px; text-align: center; }
+.Sw-ziel {
+    position: absolute; left: 50%; top: 40%; z-index: 2; width: 120px; height: 120px; border: 2px solid #ffffffcc; border-radius: 50%;
+    translate: -50% -50%; pointer-events: none; transition: border-color .2s;
+}
+.Sw-ziel span {
+    position: absolute; top: -28px; left: 50%; translate: -50%; padding: 3px 10px; border-radius: 99px; background: #fff;
+    color: #1b1030; font-size: 12px; font-weight: 700; white-space: nowrap;
+}
+.Sw-ziel span:empty { display: none; }
+.Sw-blatt {
+    position: absolute; left: 10px; right: 10px; bottom: 12px; z-index: 4; max-height: 70%; overflow: auto; padding: 18px;
+    border-radius: 28px; background: rgb(28 22 38 / .94); backdrop-filter: blur(12px); scrollbar-width: none;
+}
+.Sw-blatt small { color: var(--sw-akzent); font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.Sw-blatt h2 { margin: 4px 0 6px; font-size: 26px; font-weight: 600; line-height: 1.15; }
+.Sw-blatt p { margin: 0 0 14px; color: #fffb; font-size: 14px; line-height: 1.45; }
+.Sw-mehr { margin: -4px 0 14px; color: #fffb; font-size: 13px; line-height: 1.6; }
+.Sw-mehr div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid #ffffff12; }
+.Sw-mehr div span:last-child { color: #fff; text-align: right; }
+.Sw-reihe { display: flex; gap: 8px; }
+.Sw-blatt-knopf {
+    flex: 1; padding: 12px; border: 0; border-radius: 99px; background: #ffffff14; font-size: 13px; font-weight: 600;
+    text-align: center; cursor: pointer; transition: background .15s;
+}
+.Sw-blatt-knopf:hover { background: #ffffff24; }
+.Sw-blatt-knopf.an { background: var(--sw-akzent); color: var(--sw-akzent-text); }
+.Sw-blatt-knopf[hidden] { display: none; }
+.Sw-sensor {
+    position: absolute; top: 64px; left: 50%; z-index: 5; translate: -50%; padding: 10px 18px; border: 0; border-radius: 99px;
+    background: var(--sw-akzent); color: var(--sw-akzent-text) !important; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.Sw-sensor[hidden], .Sw-kompass[hidden], .Sw-ziel[hidden], .Sw-blatt[hidden] { display: none; }
+
+/* schmale Fenster am Desktop (Klasse setzt Sternwarte.js) */
+.Sw.schmal { grid-template-columns: 250px minmax(0, 1fr); }
+.Sw.schmal .Sw-zeit .Sw-leise { display: none; }
+.Sw.schmal .Sw-seite { padding: 16px; }

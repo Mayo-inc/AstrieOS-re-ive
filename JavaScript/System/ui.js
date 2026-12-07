@@ -285,6 +285,13 @@ function openRueckblick() {
 
 window.openRueckblick = openRueckblick;
 
+/** Sternwarte: der echte Himmel über dir (JavaScript/Apps/Sternwarte.js) */
+function openSternwarte() {
+    return AstrieRuntime.open('sternwarte');
+}
+
+window.openSternwarte = openSternwarte;
+
 function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
@@ -537,6 +544,19 @@ AstrieRuntime.register({
     width: 1060,
     height: 774,
     mount: ({ root, signal }) => window.Rueckblick.mount(root, signal)
+});
+
+AstrieRuntime.register({
+    id: 'sternwarte',
+    title: 'Sternwarte',
+    icon: '/Res/Bild/Icon/Topbar/sternwarte_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+    templateUrl: '/ui/Sternwarte.html',
+    templateId: 'Sternwarte-ui',
+    styleUrl: '/ui/Ui_css/Sternwarte.css',
+    scriptUrls: ['/JavaScript/Apps/Astronomie.js', '/JavaScript/Apps/Sternwarte.js'],
+    width: 1060,
+    height: 774,
+    mount: ({ root, signal }) => window.Sternwarte.mount(root, signal)
 });
 
 AstrieRuntime.register({

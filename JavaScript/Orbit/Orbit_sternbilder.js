@@ -48,7 +48,11 @@
             let liste = Array.isArray(gespeichert?.liste) ? gespeichert.liste
                 .filter(x => x && typeof x.id === 'string')
                 .slice(0, MAX)
-                .map(x => ({ id: x.id, name: String(x.name || 'Sternbild').slice(0, 24), kacheln: Boolean(x.kacheln), verhaeltnis: klemmen(Number(x.verhaeltnis) || 0.6, 0.3, 0.8) })) : [];
+                .map(x => ({
+                    id: x.id, name: String(x.name || 'Sternbild').slice(0, 24), kacheln: Boolean(x.kacheln), verhaeltnis: klemmen(Number(x.verhaeltnis) || 0.6, 0.3, 0.8),
+                    // aus der Sternwarte: Form des echten Sternbilds als SVG-Pfad (24 × 24)
+                    ...(typeof x.form === 'string' && /^[ML0-9. -]+$/.test(x.form) ? { form: x.form.slice(0, 900), himmel: String(x.himmel || '').slice(0, 8) } : {})
+                })) : [];
             if (!liste.length) liste = STANDARD.map(x => ({ ...x, kacheln: false, verhaeltnis: 0.6 }));
             const aktiv = liste.some(x => x.id === gespeichert?.aktiv) ? gespeichert.aktiv : liste[0].id;
             this.sb = { liste, aktiv };
@@ -258,6 +262,29 @@
             return neu;
         },
 
+        /** Sternwarte: ein echtes Sternbild als Arbeitsfläche (mit seiner Form in der Leiste).
+         *  Klappt auch, wenn Orbit gerade nicht läuft – dann ist es beim nächsten Start da. */
+        sternbildAusHimmel({ name, form, himmel }) {
+            if (!this.sb) this._sbLaden();
+            const da = this.sb.liste.find(x => x.himmel && x.himmel === himmel);
+            const aktiv = Boolean(this.sbLeiste) && this.modus?.() === 'orbit';
+            if (da) {
+                if (aktiv) this.sternbildWechseln(da.id);
+                return { sternbild: da, aktiv, schonDa: true };
+            }
+            if (this.sb.liste.length >= MAX) return null;
+            const neu = { id: `s${Date.now().toString(36)}`, name: String(name || 'Sternbild').slice(0, 24), kacheln: false, verhaeltnis: 0.6 };
+            if (typeof form === 'string' && /^[ML0-9. -]+$/.test(form)) Object.assign(neu, { form: form.slice(0, 900), himmel: String(himmel || '').slice(0, 8) });
+            this.sb.liste.push(neu);
+            this._sbSpeichern();
+            if (aktiv) {
+                this.sternbildWechseln(neu.id);
+                this._sbLeisteRendern();
+                this._pulsieren?.(neu.id);
+            }
+            return { sternbild: neu, aktiv, schonDa: false };
+        },
+
         sternbildLoeschen(id) {
             const liste = this.sb.liste;
             if (liste.length <= 1) return;
@@ -422,7 +449,9 @@
                 knopf.dataset.tipp = aktiv ? `${sb.name} · Klick: Übersicht · Strg + Alt + ${i + 1}` : `${sb.name} · Strg + Alt + ${i + 1}`;
                 const punkte = el('span', 'Orbit-sb-punkte');
                 for (let k = 0; k < Math.min(4, anzahl); k++) punkte.append(el('i'));
-                knopf.append(el('span', 'Orbit-sb-stern'), el('span', 'Orbit-sb-name', sb.name), punkte);
+                const stern = el('span', `Orbit-sb-stern${sb.form ? ' form' : ''}`);
+                if (sb.form) stern.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${sb.form}"/></svg>`;
+                knopf.append(stern, el('span', 'Orbit-sb-name', sb.name), punkte);
                 if (sb.kacheln) knopf.append(svg(SVG_KACHELN));
                 knopf.addEventListener('click', () => (sb.id === this.sb.aktiv ? this.uebersichtOeffnen() : this.sternbildWechseln(sb.id)));
                 knopf.addEventListener('dblclick', event => { event.preventDefault(); this._umbenennen(sb.id); });

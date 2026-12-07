@@ -33,7 +33,7 @@
         haken: 'M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'
     };
     // Standard-Reihenfolge der Kacheln (umsortieren: halten und ziehen)
-    const KACHELN = ['datein', 'erfolge', 'modbibliothek', 'browser', 'mediaplayer', 'osu', 'rueckblick', 'einstellungen', 'changelog'];
+    const KACHELN = ['datein', 'erfolge', 'modbibliothek', 'browser', 'mediaplayer', 'osu', 'rueckblick', 'sternwarte', 'einstellungen', 'changelog'];
     const KURZ = { datein: 'Dateien', mediaplayer: 'Musik', modbibliothek: 'Mods', nutzercenter: 'Konto', modloader: 'Mod Loader', changelog: 'Neuigkeiten' };
     const EINSTELLUNG = 'touchStickerKacheln';
     const WELLE = 22;

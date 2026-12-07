@@ -1,0 +1,60 @@
+<template id="Sternwarte-ui">
+    <main class="Sw" aria-label="Sternwarte">
+        <aside class="Sw-seite">
+            <div class="Sw-ort">
+                <span data-sw="titel">Heute Nacht</span>
+                <button type="button" class="Sw-ort-knopf" data-sw="ort" aria-haspopup="dialog" title="Ort ändern">über …</button>
+            </div>
+            <div class="Sw-karte Sw-mond">
+                <canvas class="Sw-mond-bild" data-sw="mond-bild" width="104" height="104" aria-hidden="true"></canvas>
+                <div><b data-sw="mond-name">Mond</b><span data-sw="mond-zeiten"></span></div>
+            </div>
+            <h3>Jetzt zu sehen</h3>
+            <div class="Sw-liste" data-sw="liste" role="list"></div>
+            <div class="Sw-karte Sw-orbit-hinweis">
+                <b>Als Orbit-Sternbild</b><br>
+                Lieblings-Sternbild antippen → wird zur Gruppe für deine Fenster in Orbit.
+            </div>
+        </aside>
+        <section class="Sw-himmel" data-sw="himmel">
+            <canvas class="Sw-leinwand" data-sw="leinwand" role="img" aria-label="Himmelskarte"></canvas>
+            <div class="Sw-chips" role="group" aria-label="Anzeigen">
+                <button type="button" class="Sw-pille an" data-sw-chip="sternbilder" aria-pressed="true">Sternbilder</button>
+                <button type="button" class="Sw-pille an" data-sw-chip="planeten" aria-pressed="true">Planeten</button>
+                <button type="button" class="Sw-pille" data-sw-chip="namen" aria-pressed="false">Namen</button>
+            </div>
+            <div class="Sw-tipp" data-sw="tipp" hidden></div>
+            <div class="Sw-zeit">
+                <span data-sw="zeit-von">--:--</span>
+                <input type="range" class="Sw-spur" data-sw="spur" min="0" max="1000" value="500" aria-label="Uhrzeit">
+                <span><b data-sw="zeit-jetzt">Jetzt</b></span>
+                <button type="button" class="Sw-pille klein" data-sw="jetzt" hidden>Jetzt</button>
+                <span class="Sw-leise" data-sw="zeit-hinweis">Zeit ziehen = Himmel dreht sich</span>
+            </div>
+            <!-- Handy: Hochhalten -->
+            <div class="Sw-kompass" data-sw="kompass" hidden><span></span><span><b></b></span><span></span></div>
+            <div class="Sw-ziel" data-sw="ziel" hidden><span></span></div>
+            <div class="Sw-blatt" data-sw="blatt" hidden>
+                <small></small>
+                <h2></h2>
+                <p></p>
+                <div class="Sw-mehr" hidden></div>
+                <div class="Sw-reihe">
+                    <button type="button" class="Sw-blatt-knopf" data-sw="mehr">Mehr</button>
+                    <button type="button" class="Sw-blatt-knopf an" data-sw="orbit">Als Sternbild in Orbit</button>
+                </div>
+            </div>
+            <button type="button" class="Sw-sensor" data-sw="sensor" hidden>Sensoren erlauben</button>
+        </section>
+        <div class="Sw-ort-dialog" data-sw="ort-dialog" role="dialog" aria-label="Ort wählen" hidden>
+            <div class="Sw-ort-box">
+                <b>Wo schaust du hoch?</b>
+                <button type="button" class="Sw-pille" data-sw="standort">Meinen Standort verwenden</button>
+                <input type="search" data-sw="suche" placeholder="Ort suchen, z. B. Hamburg" autocomplete="off">
+                <div class="Sw-treffer" data-sw="treffer"></div>
+                <small class="Sw-leise">Ortssuche und Wetter: Open-Meteo (Koordinaten auf etwa 10 km gerundet).</small>
+                <button type="button" class="Sw-pille" data-sw="ort-zu">Fertig</button>
+            </div>
+        </div>
+    </main>
+</template>

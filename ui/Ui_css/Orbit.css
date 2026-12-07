@@ -490,6 +490,10 @@ body.is-orbit .Untertitel-ui { bottom: 104px; }
 .Orbit-sb.aktiv { background: rgb(255 255 255 / 0.13); color: #fff; }
 .Orbit-sb-stern { width: 9px; height: 9px; border-radius: 50%; background: rgb(255 255 255 / 0.35); flex: none; transition: background-color .2s, box-shadow .2s; }
 .Orbit-sb.aktiv .Orbit-sb-stern { background: var(--orbit-akzent); box-shadow: 0 0 10px var(--orbit-akzent); }
+/* Sternbild aus der Sternwarte: seine echte Form statt des Punkts */
+.Orbit-sb-stern.form, .Orbit-sb.aktiv .Orbit-sb-stern.form { width: 16px; height: 16px; border-radius: 0; background: none; box-shadow: none; }
+.Orbit-sb-stern.form svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: rgb(255 255 255 / 0.55); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.Orbit-sb.aktiv .Orbit-sb-stern.form svg { stroke: var(--orbit-akzent); filter: drop-shadow(0 0 4px var(--orbit-akzent)); }
 .Orbit-sb-name { max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
 .Orbit-sb-punkte { display: flex; gap: 3px; }
 .Orbit-sb-punkte:empty { display: none; }
