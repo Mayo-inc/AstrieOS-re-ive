@@ -168,6 +168,11 @@
         touch: Object.freeze({
             info: () => aufruf('touch.info')
         }),
+        // Erlaubnis „audio“: eigenes Instrument im Klangkasten (Ton aus dem Paket oder Synthesizer-Welle)
+        klang: Object.freeze({
+            instrument: daten => aufruf('klang.instrument', daten),
+            entfernen: id => aufruf('klang.entfernen', id)
+        }),
         // Erlaubnis „widget“: Karte auf dem lebendigen Desktop (Orbit). Klicks: astrie.on('widget.knopf', …)
         widget: Object.freeze({
             zeigen: (inhalt, schluessel) => aufruf('widget.zeigen', inhalt, schluessel),
@@ -500,6 +505,10 @@ astrie = {
   system = { info = function() return ruf('system.info') end },
   tv = { info = function() return ruf('tv.info') end },
   touch = { info = function() return ruf('touch.info') end },
+  klang = {
+    instrument = function(daten) return ruf('klang.instrument', daten) end,
+    entfernen = function(id) return ruf('klang.entfernen', id) end,
+  },
   widget = {
     zeigen = function(inhalt, schluessel) return ruf('widget.zeigen', inhalt, schluessel) end,
     entfernen = function(schluessel) return ruf('widget.entfernen', schluessel) end,

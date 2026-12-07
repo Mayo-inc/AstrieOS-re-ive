@@ -265,6 +265,30 @@ public final class Astrie {
      * fortschritt (0–1), farbe ("#8fe3a8"), bild (Bild aus dem Paket), knoepfe (Liste von Maps mit id/text).
      * Klicks auf Knöpfe: {@code Astrie.on("widget.knopf", daten -> …)} mit daten.feld("knopf").
      */
+    /**
+     * Erlaubnis „audio“: ein eigenes Instrument im Klangkasten – eine Ton-Datei aus dem Paket
+     * ({@code Map.of("id", "synth", "name", "Synth", "datei", "synth.wav")}) oder eine Synthesizer-Welle
+     * ({@code Map.of("id", "saege", "name", "Säge", "welle", Map.of("form", "saege", "frequenz", 220, "dauer", 0.3))}).
+     * Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
+     */
+    public static final class Klang {
+        private Klang() {
+        }
+
+        public static void instrument(java.util.Map<String, ?> daten) {
+            rufen("klang.instrument", daten);
+        }
+
+        /** Alle Instrumente dieser Mod entfernen. */
+        public static void entfernen() {
+            rufen("klang.entfernen");
+        }
+
+        public static void entfernen(String id) {
+            rufen("klang.entfernen", id);
+        }
+    }
+
     public static final class Widget {
         private Widget() {
         }

@@ -56,6 +56,9 @@
         <member name="M:AstrieOS.Astrie.TvInfo">
             <summary>Big Screen: { aktiv, groesse, skala, ansicht, controller, art } – siehe MODDING-TV.md</summary>
         </member>
+        <member name="M:AstrieOS.Astrie.TouchInfo">
+            <summary>Handy: { aktiv, design, designName, modus, appOffen, geteilt, hochkant } – siehe MODDING-TOUCH.md</summary>
+        </member>
         <member name="T:AstrieOS.Astrie.Speicher">
             <summary>Eigener Speicher der Mod (JSON, max. 64 KB pro Wert, 1 MB pro Mod).</summary>
         </member>
@@ -89,13 +92,22 @@
         <member name="M:AstrieOS.Astrie.Dateien.Lesen(System.String)">
             <summary>Textdateien bis 1 MB.</summary>
         </member>
-        <member name="T:AstrieOS.Astrie.Widget">
+        <member name="T:AstrieOS.Astrie.Klang">
             <summary>
             Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod. Beispiel:
             <c>Widget.Zeigen(new { titel = "Zähler", zahl = 42, einheit = "Besuche", fortschritt = 0.4,
             zeilen = new[] { new { text = "Heute", wert = "3" } }, knoepfe = new[] { new { id = "reset", text = "Zurücksetzen" } } })</c>.
             Klicks auf Knöpfe: <c>Astrie.On("widget.knopf", daten => …)</c> mit daten["knopf"].
             </summary>
+            <summary>
+            Erlaubnis „audio“: ein eigenes Instrument im Klangkasten – eine Ton-Datei aus dem Paket
+            (<c>new { id = "synth", name = "Synth", datei = "synth.wav" }</c>) oder eine Synthesizer-Welle
+            (<c>new { id = "saege", name = "Säge", welle = new { form = "saege", frequenz = 220, dauer = 0.3 } }</c>).
+            Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Klang.Entfernen(System.String)">
+            <summary>Ohne id: alle Instrumente dieser Mod entfernen.</summary>
         </member>
         <member name="M:AstrieOS.Astrie.Widget.Entfernen(System.String)">
             <summary>Ohne Schlüssel: alle Widgets dieser Mod entfernen.</summary>

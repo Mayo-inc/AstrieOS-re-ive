@@ -27,6 +27,7 @@ const APP_SHELL = [
     '/ui/Erfolgen.html', '/ui/Ui_css/Erfolgen.css',
     '/ui/Rueckblick.html', '/ui/Ui_css/Rueckblick.css', '/JavaScript/Apps/Rueckblick.js', '/Res/Bild/Icon/Topbar/rueckblick_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
     '/ui/Sternwarte.html', '/ui/Ui_css/Sternwarte.css', '/JavaScript/Apps/Astronomie.js', '/JavaScript/Apps/Sternwarte.js', '/Res/Lib/himmel/himmel.json', '/Res/Bild/Icon/Topbar/sternwarte_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+    '/ui/Klangkasten.html', '/ui/Ui_css/Klangkasten.css', '/JavaScript/Apps/Klangkasten_klang.js', '/JavaScript/Apps/Klangkasten.js', '/Res/Bild/Icon/Topbar/klangkasten_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
     '/ui/Datein.html', '/ui/Ui_css/Datein.css',
     '/changelogs/index.json', '/changelogs/2026-10-24.md', '/changelogs/2026-11-30.md', '/changelogs/2026-11-30-hotfix.md', '/changelogs/2026-12-12.md',
     '/ui/overlay/window.html'

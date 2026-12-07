@@ -168,7 +168,7 @@ ausgeschaltet werden.
 | `blitzlicht` | Flashing lights | `astrie.effekt.blitz` |
 | `jumpscare` | Jumpscare | `astrie.effekt.jumpscare` |
 | `hintergrund` | Hintergrund erlaubnis | `astrie.hintergrund.setzen` |
-| `audio` | Audio erlaubnis | `astrie.audio.abspielen` |
+| `audio` | Audio erlaubnis | `astrie.audio.abspielen`, `astrie.klang.*` (Instrumente im Klangkasten) |
 | `dateien` | Datein erlaubnis | `astrie.dateien.*` (nur lesen, ohne 🔐 private Dateien) |
 | `untertitel` | Untertitel erlaubnis | `astrie.untertitel.zeigen` |
 | `widget` | Widget erlaubnis | `astrie.widget.*` – Karten auf dem lebendigen Desktop (Orbit), der TV-Startseite und am Handy |
@@ -222,6 +222,8 @@ await astrie.mods.liste();                                   // andere Mods – 
 await astrie.mods.senden('kanal', { … }, 'ziel.mod');        // Nachricht an andere Mods (Ziel optional)
 astrie.on('nachricht', ({ von, kanal, daten }) => {});       // Nachricht von einer anderen Mod
 astrie.on('mod.gestartet', ({ id, name }) => {});            // eine andere Mod läuft jetzt (auch 'mod.gestoppt')
+await astrie.klang.instrument({ id: 'synth', name: 'Synth', datei: 'synth.wav' }); // Instrument im Klangkasten (audio) – siehe „Klangkasten“
+await astrie.klang.entfernen('synth');                       // ohne id: alle Instrumente dieser Mod
 await astrie.widget.zeigen({ titel: 'Zähler', zahl: 42 });   // Karte auf dem Desktop, max. 3 pro Mod (widget)
 await astrie.widget.entfernen();                             // alle Widgets dieser Mod (oder einen Schlüssel)
 astrie.on('widget.knopf', ({ widget, knopf }) => {});        // Klick auf einen Knopf im eigenen Widget
@@ -229,6 +231,27 @@ await astrie.avatar.laden('modell/figur.model3.json');       // Live2D-Avatar �
 await astrie.desktop.verknuepfung({ id: 'start', name: 'Meine Mod', bild: 'icon.png' }); // Symbol auf dem Desktop (desktop)
 astrie.on('desktop.verknuepfung', ({ id }) => {});           // Klick auf ein eigenes Symbol
 ```
+
+## Klangkasten
+
+Mit der Erlaubnis `audio` kann eine Mod dem Klangkasten eigene Instrumente geben. Jedes wird eine Spur im
+Raster (und ein Pad am Handy) und klingt auch in „Speichern als …“ mit. Höchstens 4 pro Mod, 8 für alle Mods
+zusammen; stoppt die Mod, verschwinden ihre Instrumente wieder.
+
+```js
+// Ton-Datei aus dem eigenen Paket (wav/ogg/mp3, kurz halten)
+await astrie.klang.instrument({ id: 'glocke', name: 'Glocke', farbe: '#9fb4ff', datei: 'klang/glocke.wav' });
+
+// oder ein kleiner Synthesizer – ganz ohne Datei
+await astrie.klang.instrument({
+    id: 'saege', name: 'Säge-Synth', farbe: '#ffb86b',
+    welle: { form: 'saege', frequenz: 220, bis: 110, dauer: 0.3, rauschen: 0 }
+    // form: sinus | rechteck | saege | dreieck · frequenz/bis: 20–4000 Hz · dauer: 0,02–2 s · rauschen: 0–1
+});
+```
+
+Lua: `astrie.klang.instrument({ id = 'saege', name = 'Säge', welle = { form = 'saege', frequenz = 220 } })`,
+Java: `Astrie.Klang.instrument(Map.of(...))`, C#: `await Astrie.Klang.Instrument(new { ... })`.
 
 ## Widgets
 

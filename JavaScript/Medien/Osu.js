@@ -63,6 +63,8 @@ const Osu = {
     // Kiai-Effekte laufen, wenn osu! an ist und der Effekt (oder „automatisch“) aktiviert ist.
     effect(key) {
         const options = this.options();
+        // Klangkasten (kiaiEffekt): an, solange osu! bzw. der Effekt nicht ausdrücklich ausgeschaltet ist
+        if (this._ohneBeatmap && options.enabled !== false && options[key] !== false) return true;
         return Boolean(options.enabled && (options[key] || options.autoEffects));
     },
 
@@ -918,6 +920,38 @@ const Osu = {
             const side = (bar / this.KIAI.burstEveryBars) % 2 ? 'right' : 'left';
             this._burst(side, 0.55, this.KIAI.rebustSeconds);
             this._playKiaiSound(0.5);
+        }
+    },
+
+    /**
+     * Kiai-Effekte ohne Beatmap – für den Klangkasten. Folgt denselben Einstellungen (Fontänen, Blitzlicht, Ton).
+     * art: 'start' (Blitz + Fontänen links/rechts), 'takt' (starker Blitz), 'beat' (leichter Blitz),
+     *      'regen' (Nachschub-Fontäne, z. B. beim Halten), 'ende' (Fontänen und Ton auslaufen lassen)
+     */
+    kiaiEffekt(art, seite) {
+        this._ohneBeatmap = true;
+        try { this._kiaiEffekt(art, seite); } finally { this._ohneBeatmap = false; }
+    },
+
+    _kiaiEffekt(art, seite) {
+        if (art === 'start') {
+            const styles = this.KIAI.styles.filter(style => style !== this.fx.style);
+            this.fx.style = styles[Math.floor(Math.random() * styles.length)];
+            this.fx.turn = Math.random() < 0.5 ? -1 : 1;
+            this.fx.flashColor = this._flashColor();
+            this._flash(this.KIAI.flashStrong * 1.4);
+            this._burst('left', 1, this.KIAI.startBurstSeconds);
+            this._burst('right', 1, this.KIAI.startBurstSeconds);
+            this._playKiaiSound(1);
+        } else if (art === 'takt' || art === 'beat') {
+            this._beatSalvo();
+            this._flash(art === 'takt' ? this.KIAI.flashStrong : this.KIAI.flashWeak);
+        } else if (art === 'regen') {
+            this._burst(seite === 'right' ? 'right' : 'left', 0.55, this.KIAI.rebustSeconds);
+            this._playKiaiSound(0.5);
+        } else if (art === 'ende') {
+            this.fx.spawners = [];
+            this._stopLoop();
         }
     },
 

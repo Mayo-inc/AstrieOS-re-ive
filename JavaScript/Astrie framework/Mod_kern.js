@@ -100,6 +100,9 @@ const AstrieMods = {
     widgets: new Map(),     // Mod-ID → Map(Schlüssel → geprüfte Widget-Daten), angezeigt vom lebendigen Desktop (Orbit)
     MAX_WIDGETS: 3,         // pro Mod
     MAX_WIDGETS_GESAMT: 12, // alle Mods zusammen
+    klang: new Map(),       // Mod-ID → Map(id → Instrument) für den Klangkasten (astrie.klang.*)
+    MAX_KLANG: 4,           // Instrumente pro Mod
+    MAX_KLANG_GESAMT: 8,    // alle Mods zusammen
     verknuepfungen: new Map(),  // Mod-ID → Map(id → { name, bild }), angezeigt von Mod_desktop.js
     MAX_VERKNUEPFUNGEN: 4,      // pro Mod
     MAX_VERKNUEPFUNGEN_GESAMT: 16,
@@ -875,6 +878,7 @@ const AstrieMods = {
     _beenden(eintrag) {
         const lief = Boolean(eintrag.worker) && eintrag.zustand === 'laeuft';
         if (this.widgets.delete(eintrag.id)) this._widgetsGeaendert();
+        if (this.klang.delete(eintrag.id)) this._klangGeaendert();
         if (this.verknuepfungen.delete(eintrag.id)) this._verknuepfungenGeaendert();
         if (window.AstrieAvatar?.besitzer?.id === eintrag.id) AstrieAvatar.entfernen(eintrag.id);
         eintrag.worker?.terminate();
@@ -1249,6 +1253,55 @@ const AstrieMods = {
                 this._widgetsGeaendert();
             }
         },
+        // Klangkasten: eigene Instrumente – eine Ton-Datei aus dem Paket oder ein kleiner Synthesizer.
+        'klang.instrument': {
+            erlaubnis: 'audio',
+            limit: [20, 10000],
+            run(eintrag, roh) {
+                if (!roh || typeof roh !== 'object') throw new Error('astrie.klang.instrument({ id, name, datei | welle }) erwartet ein Objekt.');
+                const id = this._text(roh.id, 24) || 'haupt';
+                if (!/^[a-z0-9][a-z0-9._-]{0,23}$/i.test(id)) throw new Error('Instrument: „id“ 1–24 Zeichen aus a–z, 0–9, . _ -');
+                const eigene = this.klang.get(eintrag.id) || new Map();
+                if (!eigene.has(id) && eigene.size >= this.MAX_KLANG) throw new Error(`Höchstens ${this.MAX_KLANG} Instrumente pro Mod.`);
+                const gesamt = [...this.klang.values()].reduce((summe, m) => summe + m.size, 0);
+                if (!eigene.has(id) && gesamt >= this.MAX_KLANG_GESAMT) throw new Error(`Im Klangkasten ist kein Platz mehr (alle Mods zusammen höchstens ${this.MAX_KLANG_GESAMT} Instrumente).`);
+                const farbe = this._text(roh.farbe, 40);
+                const instrument = {
+                    name: this._text(roh.name, 20) || id,
+                    farbe: farbe && CSS.supports('color', farbe) && !/url\(|var\(/i.test(farbe) ? farbe : null,
+                    mod: eintrag.paket.manifest.name,
+                    zeit: Date.now()
+                };
+                if (roh.datei) instrument.url = this._dateiUrl(eintrag, this._text(roh.datei, 200), 'audio/');
+                else if (roh.welle && typeof roh.welle === 'object') {
+                    const zahl = (wert, min, max, standard) => (Number.isFinite(Number(wert)) ? Math.min(max, Math.max(min, Number(wert))) : standard);
+                    const form = ['sinus', 'rechteck', 'saege', 'dreieck'].includes(roh.welle.form) ? roh.welle.form : 'sinus';
+                    instrument.welle = {
+                        form,
+                        frequenz: zahl(roh.welle.frequenz, 20, 4000, 220),
+                        bis: roh.welle.bis == null ? null : zahl(roh.welle.bis, 20, 4000, 220),
+                        dauer: zahl(roh.welle.dauer, 0.02, 2, 0.4),
+                        rauschen: zahl(roh.welle.rauschen, 0, 1, 0)
+                    };
+                } else throw new Error('Instrument braucht „datei“ (Ton aus dem Paket) oder „welle“ ({ form, frequenz, dauer }).');
+                eigene.set(id, instrument);
+                this.klang.set(eintrag.id, eigene);
+                this._klangGeaendert();
+                return { klangkasten: Boolean(window.WindowManager?.windows?.klangkasten) };
+            }
+        },
+        'klang.entfernen': {
+            run(eintrag, id) {
+                const eigene = this.klang.get(eintrag.id);
+                if (!eigene) return;
+                if (id == null) this.klang.delete(eintrag.id);
+                else {
+                    eigene.delete(this._text(id, 24));
+                    if (!eigene.size) this.klang.delete(eintrag.id);
+                }
+                this._klangGeaendert();
+            }
+        },
         // Desktop-Verknüpfungen: Symbol auf dem Desktop, Klick → Ereignis „desktop.verknuepfung“ ({ id }).
         'desktop.verknuepfung': {
             erlaubnis: 'desktop',
@@ -1557,6 +1610,17 @@ const AstrieMods = {
         const liste = [];
         this.widgets.forEach((eigene, modId) => eigene.forEach((daten, schluessel) => liste.push({ modId, schluessel, ...daten })));
         return liste;
+    },
+
+    /** Alle Mod-Instrumente für den Klangkasten: [{ modId, id, name, farbe, url | welle, mod }] */
+    klangInstrumente() {
+        const liste = [];
+        this.klang.forEach((eigene, modId) => eigene.forEach((daten, id) => liste.push({ modId, id, ...daten })));
+        return liste;
+    },
+
+    _klangGeaendert() {
+        window.dispatchEvent(new CustomEvent('astrie-klang-instrumente'));
     },
 
     _widgetsGeaendert() {

@@ -238,6 +238,20 @@ public static class Astrie
     /// zeilen = new[] { new { text = "Heute", wert = "3" } }, knoepfe = new[] { new { id = "reset", text = "Zurücksetzen" } } })</c>.
     /// Klicks auf Knöpfe: <c>Astrie.On("widget.knopf", daten => …)</c> mit daten["knopf"].
     /// </summary>
+    /// <summary>
+    /// Erlaubnis „audio“: ein eigenes Instrument im Klangkasten – eine Ton-Datei aus dem Paket
+    /// (<c>new { id = "synth", name = "Synth", datei = "synth.wav" }</c>) oder eine Synthesizer-Welle
+    /// (<c>new { id = "saege", name = "Säge", welle = new { form = "saege", frequenz = 220, dauer = 0.3 } }</c>).
+    /// Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
+    /// </summary>
+    public static class Klang
+    {
+        public static Task Instrument(object daten) => Rufen("klang.instrument", daten);
+
+        /// <summary>Ohne id: alle Instrumente dieser Mod entfernen.</summary>
+        public static Task Entfernen(string? id = null) => Rufen("klang.entfernen", id);
+    }
+
     public static class Widget
     {
         public static Task Zeigen(object inhalt, string schluessel = "haupt") => Rufen("widget.zeigen", inhalt, schluessel);

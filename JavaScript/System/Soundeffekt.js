@@ -18,10 +18,13 @@ const Sound = {
         this.paths.achievement = '/Res/Audio/Soundeffekt/osu!/fortschirtten/medal-get.mp3';
         this.paths['glass-break-1'] = '/Res/Audio/Soundeffekt/benachrichten/glass-ball-broken.mp3';
         this.paths['glass-break-2'] = '/Res/Audio/Soundeffekt/benachrichten/glass-breaking-ni-lamok.mp3';
+        this._standard = { ...this.paths };
         const preload = () => {
             this.preloading = true;
             Object.keys(this.paths).forEach(name => this._load(name));
+            this._eigeneLaden();
         };
+        window.addEventListener('astrie-account-changed', () => this._eigeneLaden());
         if (window.RenderKern?.nachStart) RenderKern.nachStart(preload);
         else preload();
     },
@@ -77,6 +80,67 @@ const Sound = {
         this.play('notch-tick', 0.88 + Math.max(0, Math.min(1, progress)) * 0.24);
     },
 
+    // ------------------------------------------------------------------ Eigene Töne
+    // Aus dem Klangkasten: ersetzen pro Konto einen System-Sound (z. B. notification-default, achievement).
+    // Gespeichert in IndexedDB „astrie-toene“ unter „<Konto>:<Name>“.
+    EIGENE: ['notification-default', 'notification-done', 'achievement'],
+    eigene: {},
+
+    _toeneDb() {
+        this._toeneDbPromise ||= new Promise((resolve, reject) => {
+            const anfrage = indexedDB.open('astrie-toene', 1);
+            anfrage.onupgradeneeded = () => anfrage.result.createObjectStore('toene');
+            anfrage.onsuccess = () => resolve(anfrage.result);
+            anfrage.onerror = () => reject(anfrage.error);
+        });
+        return this._toeneDbPromise;
+    },
+
+    _konto() {
+        return window.Nutzerspeicher?.getAktiveKontoId?.() || 'gast';
+    },
+
+    async _eigeneLaden() {
+        try {
+            const db = await this._toeneDb();
+            const konto = this._konto();
+            const toene = await Promise.all(this.EIGENE.map(name => new Promise(resolve => {
+                const anfrage = db.transaction('toene').objectStore('toene').get(`${konto}:${name}`);
+                anfrage.onsuccess = () => resolve([name, anfrage.result || null]);
+                anfrage.onerror = () => resolve([name, null]);
+            })));
+            toene.forEach(([name, blob]) => this._eigenenSetzen(name, blob));
+        } catch (error) {
+            console.warn('[Sound] Eigene Töne nicht geladen:', error);
+        }
+    },
+
+    _eigenenSetzen(name, blob) {
+        if (this.eigene[name]) URL.revokeObjectURL(this.paths[name]);
+        if (blob) {
+            this.eigene[name] = true;
+            this.paths[name] = URL.createObjectURL(blob);
+        } else {
+            delete this.eigene[name];
+            this.paths[name] = this._standard[name];
+        }
+        delete this.sounds[name];
+        if (this.preloading) this._load(name);
+    },
+
+    /** Eigenen Ton setzen (Blob) oder mit null den Standard zurückholen. */
+    async eigenerTon(name, blob) {
+        if (!this.EIGENE.includes(name)) throw new Error(`„${name}“ kann nicht ersetzt werden.`);
+        const db = await this._toeneDb();
+        await new Promise((resolve, reject) => {
+            const speicher = db.transaction('toene', 'readwrite').objectStore('toene');
+            const anfrage = blob ? speicher.put(blob, `${this._konto()}:${name}`) : speicher.delete(`${this._konto()}:${name}`);
+            anfrage.onsuccess = resolve;
+            anfrage.onerror = () => reject(anfrage.error);
+        });
+        this._eigenenSetzen(name, blob);
+    },
+
     setVolume(val) {
         this.volume = Math.max(0, Math.min(1, val));
     },
@@ -87,6 +151,8 @@ const Sound = {
 };
 
 Sound.init();
+// Auch als window.Sound erreichbar (Apps fragen „window.Sound?.play?.(…)“ – ein const allein steht nicht auf window)
+window.Sound = Sound;
 
 // Dämpft Musik und Effekte (Mediaplayer, osu!-Hitsounds, Kiai), solange ein Popup offen ist.
 // Jeder AudioContext hängt sich mit attach() ein: Quelle → Gain → Tiefpass → Ausgang.

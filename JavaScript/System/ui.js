@@ -292,6 +292,13 @@ function openSternwarte() {
 
 window.openSternwarte = openSternwarte;
 
+/** Klangkasten: Beats bauen mit osu!-Hitsounds (JavaScript/Apps/Klangkasten.js) */
+function openKlangkasten() {
+    return AstrieRuntime.open('klangkasten');
+}
+
+window.openKlangkasten = openKlangkasten;
+
 function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
@@ -557,6 +564,19 @@ AstrieRuntime.register({
     width: 1060,
     height: 774,
     mount: ({ root, signal }) => window.Sternwarte.mount(root, signal)
+});
+
+AstrieRuntime.register({
+    id: 'klangkasten',
+    title: 'Klangkasten',
+    icon: '/Res/Bild/Icon/Topbar/klangkasten_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+    templateUrl: '/ui/Klangkasten.html',
+    templateId: 'Klangkasten-ui',
+    styleUrl: '/ui/Ui_css/Klangkasten.css',
+    scriptUrls: ['/JavaScript/Apps/Klangkasten_klang.js', '/JavaScript/Apps/Klangkasten.js'],
+    width: 1060,
+    height: 700,
+    mount: ({ root, signal }) => window.Klangkasten.mount(root, signal)
 });
 
 AstrieRuntime.register({

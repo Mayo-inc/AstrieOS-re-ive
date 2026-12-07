@@ -1,0 +1,44 @@
+<template id="Klangkasten-ui">
+    <main class="Kk" aria-label="Klangkasten" tabindex="-1">
+        <header class="Kk-leiste">
+            <button type="button" class="Kk-play" data-kk="play" aria-label="Abspielen" title="Abspielen / Anhalten (Leertaste)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ab" d="M8 5.6v12.8l10.2-6.4z"/><path class="halt" d="M7 5.5h3.7v13H7zm6.3 0H17v13h-3.7z"/></svg>
+            </button>
+            <label class="Kk-wert">BPM<input data-kk="bpm" type="number" min="60" max="300" inputmode="numeric" aria-label="Tempo in BPM"></label>
+            <label class="Kk-wert">Swing<input data-kk="swing" type="number" min="0" max="60" inputmode="numeric" aria-label="Swing in Prozent"><span>%</span></label>
+            <button type="button" class="Kk-wert" data-kk="skin" title="Klänge: Standard (Synthesizer) oder die Hitsounds eines osu!-Skins">Skin<b>Standard</b></button>
+            <button type="button" class="Kk-wert" data-kk="takt" title="4/4 oder 3/4">Takt<b>4/4</b></button>
+            <div class="Kk-muster" data-kk="muster" role="tablist" aria-label="Muster"></div>
+        </header>
+        <div class="Kk-raster" data-kk="raster" aria-label="Schritte: klicken oder ziehen zum Setzen, Umschalt/Rechtsklick = laut"></div>
+        <footer class="Kk-fuss">
+            <button type="button" class="Kk-karte" data-kk="speichern"><b>Speichern als …</b><span>Loop im Mediaplayer, Benachrichtigungston, Erfolg-Sound – oder als Hitsound-Set für deinen Skin.</span></button>
+            <button type="button" class="Kk-karte" data-kk="beatmap"><b>Aus einer Beatmap</b><span>Rhythmus einer Map übernehmen: die Noten werden zu Schritten, die Kiai-Abschnitte zur Kiai-Spur.</span></button>
+            <button type="button" class="Kk-karte" data-kk="mods"><b>Mit Mods</b><span data-kk="mods-text">Mods können eigene Instrumente beisteuern (astrie.klang.*) – z. B. einen Synthesizer.</span></button>
+        </footer>
+
+        <section class="Kk-handy" data-kk="handy" hidden>
+            <div class="Kk-h-kopf">
+                <h2>Klangkasten</h2>
+                <button type="button" class="Kk-aufkleber" data-kk="h-muster" title="Nächstes Muster">Muster A</button>
+            </div>
+            <div class="Kk-streifen" data-kk="streifen" role="group"></div>
+            <div class="Kk-pads" data-kk="pads"></div>
+            <div class="Kk-h-unten">
+                <button type="button" class="Kk-rund" data-kk="h-play" aria-label="Abspielen">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ab" d="M8 5.6v12.8l10.2-6.4z"/><path class="halt" d="M7 5.5h3.7v13H7zm6.3 0H17v13h-3.7z"/></svg>
+                </button>
+                <button type="button" class="Kk-bpm" data-kk="h-bpm"><b>174 BPM</b><small>Zweimal tippen = im Takt tappen</small></button>
+                <button type="button" class="Kk-rund klein" data-kk="h-mehr" aria-label="Mehr: Speichern, Beatmap, Skin, Takt">⋯</button>
+            </div>
+        </section>
+
+        <div class="Kk-menue" data-kk="menue" hidden role="dialog" aria-modal="true" aria-labelledby="kk-menue-titel">
+            <div class="Kk-menue-karte">
+                <h3 id="kk-menue-titel" data-kk="menue-titel"></h3>
+                <div class="Kk-menue-liste" data-kk="menue-liste"></div>
+                <button type="button" class="Kk-menue-zu" data-kk="menue-zu">Schließen</button>
+            </div>
+        </div>
+    </main>
+</template>
