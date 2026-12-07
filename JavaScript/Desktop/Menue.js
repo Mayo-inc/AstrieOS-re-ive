@@ -87,6 +87,7 @@ const Menue = {
             { id: 'nutzercenter', name: 'Nutzercenter', icon: I('person'), farbe: 'b8', art: 'system', worte: 'konto profil account nutzer', info: 'Konto, Zeit und Speicher', los: () => { if (!offen('.PLaceholder-nutzercenter')) window.placeholder_user?.(); } },
             { id: 'modbibliothek', name: 'Modding Bibliothek', icon: I('local_library'), farbe: 'b6', art: 'mods', worte: 'mods github gitlab bibliothek', info: 'Mods finden und installieren', los: () => window.openModBibliothek?.() },
             { id: 'modloader', name: 'Mod Loader', icon: I('handyman'), farbe: 'b1', art: 'mods', worte: 'mods loader an aus', info: 'Mods an- und ausschalten', los: () => window.openModLoader?.() },
+            { id: 'modwerkstatt', name: 'Mod-Werkstatt', icon: I('modwerkstatt'), farbe: 'b6', art: 'mods', worte: 'mods bauen ohne code wenn dann blöcke lua werkstatt baukasten', info: 'Mods aus Wenn-dann-Blöcken', los: () => window.openModwerkstatt?.() },
             { id: 'changelog', name: 'Changelog', icon: E('description'), farbe: 'b9', art: 'system', worte: 'neu updates version was ist neu', info: 'Was ist neu?', los: () => window.open_Changelogmk?.() },
             { id: 'debug', name: 'Debug-Menü', icon: E('bug_report'), farbe: 'b7', art: 'system', worte: 'debug leistung fps entwickler', info: 'Leistung und Render-Kern', los: () => window.DebugMenu?.open?.() }
         ];

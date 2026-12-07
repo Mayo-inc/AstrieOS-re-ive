@@ -168,6 +168,12 @@
         touch: Object.freeze({
             info: () => aufruf('touch.info')
         }),
+        // Tastenkürzel mit Alt (Ereignis „tastenkuerzel“ mit { kombi }) – ohne Erlaubnis, die Mod sieht nur ihre Kürzel
+        tastenkuerzel: kombi => aufruf('taste.kuerzel', kombi),
+        // Handy vibrieren lassen: ms oder [an, aus, an …]
+        geraet: Object.freeze({
+            vibrieren: muster => aufruf('geraet.vibrieren', muster)
+        }),
         // Erlaubnis „audio“: eigenes Instrument im Klangkasten (Ton aus dem Paket oder Synthesizer-Welle)
         klang: Object.freeze({
             instrument: daten => aufruf('klang.instrument', daten),
@@ -505,6 +511,8 @@ astrie = {
   system = { info = function() return ruf('system.info') end },
   tv = { info = function() return ruf('tv.info') end },
   touch = { info = function() return ruf('touch.info') end },
+  tastenkuerzel = function(kombi) return ruf('taste.kuerzel', kombi) end,
+  geraet = { vibrieren = function(muster) return ruf('geraet.vibrieren', muster) end },
   klang = {
     instrument = function(daten) return ruf('klang.instrument', daten) end,
     entfernen = function(id) return ruf('klang.entfernen', id) end,

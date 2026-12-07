@@ -271,6 +271,24 @@ public final class Astrie {
      * ({@code Map.of("id", "saege", "name", "Säge", "welle", Map.of("form", "saege", "frequenz", 220, "dauer", 0.3))}).
      * Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
      */
+    /** Tastenkürzel mit Alt (z. B. "Alt+K"); kommt als Ereignis "tastenkuerzel" mit { kombi }. Höchstens 4. */
+    public static void tastenkuerzel(String kombi) {
+        rufen("taste.kuerzel", kombi);
+    }
+
+    /** Handy vibrieren lassen. */
+    public static final class Geraet {
+        private Geraet() {
+        }
+
+        /** Dauer in ms oder Muster an, aus, an … (höchstens 8 Teile à 1 s). */
+        public static void vibrieren(int... muster) {
+            java.util.List<Integer> liste = new java.util.ArrayList<>();
+            for (int ms : muster) liste.add(ms);
+            rufen("geraet.vibrieren", liste);
+        }
+    }
+
     public static final class Klang {
         private Klang() {
         }

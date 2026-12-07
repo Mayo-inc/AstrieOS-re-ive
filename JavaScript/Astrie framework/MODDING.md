@@ -190,6 +190,10 @@ astrie.datei('daten.json')                                   // Textdatei aus de
 astrie.on('start', () => {});                                // Mod ist bereit
 astrie.on('stopp', () => {});                                // Mod wird ausgeschaltet (max. 0,4 s Zeit)
 astrie.on('kiai', ({ type, style, count, complete }) => {}); // osu! Kiai: type = start | end | fountain
+astrie.on('titel', ({ titel, kuenstler, beatmap }) => {});   // Mediaplayer spielt einen neuen Titel (beatmap = osu!-Map)
+astrie.on('erfolg', ({ name, beschreibung }) => {});         // ein Erfolg wurde freigeschaltet
+astrie.on('geschuettelt', ({ staerke }) => {});              // Handy geschüttelt (ab ~22, kräftig ab ~32)
+astrie.on('tastenkuerzel', ({ kombi }) => {});               // eigenes Tastenkürzel gedrückt, siehe astrie.tastenkuerzel
 astrie.on('fenster.geoeffnet', ({ id, title }) => {});
 astrie.on('fenster.geschlossen', ({ id }) => {});
 astrie.on('fenster.fokus', ({ id }) => {});
@@ -215,7 +219,10 @@ await astrie.effekt.jumpscare('buh.png', 'schrei.mp3');      // max. 1 / 30 s (j
 await astrie.untertitel.zeigen('Text', 3000, 'Astrie');      // Sprecher optional, sonst Mod-Name (untertitel)
 await astrie.dateien.liste();                                // → [{ id, name, ordner, art, typ, groesse }] (dateien)
 await astrie.dateien.lesen(id);                              // Textdateien bis 1 MB (dateien)
-await astrie.system.info();                                  // { astrieVersion, apiVersion, mods, sprache, renderModus, erlaubnisse }
+await astrie.system.info();                                  // { astrieVersion, apiVersion, mods, sprache, renderModus, desktop, touch,
+                                                             //   lautstaerke, uhrzeit: '22:00', datum: '2026-12-07', wochentag: 0–6, erlaubnisse }
+await astrie.tastenkuerzel('Alt+K');                         // nur mit Alt (auch Strg/Umschalt dazu), A–Z/0–9, max. 4 pro Mod; null = alle weg
+await astrie.geraet.vibrieren([60, 90, 60]);                 // Handy: ms oder Muster an/aus/an …, max. 8 Teile à 1 s
 await astrie.tv.info();                                      // { aktiv, groesse, skala, ansicht, controller, art }
 await astrie.touch.info();                                   // { aktiv, design, designName, modus, appOffen, geteilt, hochkant } (API 4)
 await astrie.mods.liste();                                   // andere Mods – siehe „Viele Mods & Modpacks“
@@ -231,6 +238,18 @@ await astrie.avatar.laden('modell/figur.model3.json');       // Live2D-Avatar �
 await astrie.desktop.verknuepfung({ id: 'start', name: 'Meine Mod', bild: 'icon.png' }); // Symbol auf dem Desktop (desktop)
 astrie.on('desktop.verknuepfung', ({ id }) => {});           // Klick auf ein eigenes Symbol
 ```
+
+## Mod-Werkstatt
+
+Mods ohne Code: In der App **Mod-Werkstatt** steckt man „Wenn … dann …“-Blöcke zusammen
+(Auslöser wie Kiai-Time, Titelwechsel, Erfolg, Uhrzeit, Tastenkürzel, Schütteln; Bedingungen wie Lautstärke
+und Design; Aktionen wie Blitz, Widget, Untertitel, Ton, Vibrieren, Avatar). Daraus wird eine normale **Lua-Mod**
+(`main.lua`, API 4) mit der ID `werkstatt.<name>`. „Testen“ installiert sie als `werkstatt.<name>-test`, solange die
+Werkstatt offen ist. Das Paket enthält zusätzlich `werkstatt.json` (die Blöcke), damit es sich in der Werkstatt
+wieder öffnen lässt. „Als Code öffnen“ zeigt das Lua – ein guter Startpunkt für eine eigene Mod.
+Die Blöcke und die Übersetzung nach Lua stehen in `JavaScript/Apps/Modwerkstatt_bloecke.js`.
+
+Java: `Astrie.tastenkuerzel("Alt+K")`, `Astrie.Geraet.vibrieren(60, 90, 60)`. C#: `Astrie.Tastenkuerzel("Alt+K")`, `Astrie.Geraet.Vibrieren(60, 90, 60)`.
 
 ## Klangkasten
 

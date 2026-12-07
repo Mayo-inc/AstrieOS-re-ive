@@ -22,6 +22,7 @@
         { id: 'erfolgen', name: 'Erfolge', icon: ICON('trophy'), worte: 'fortschritten achievements trophäen', fenster: 'erfolgen', starten: () => window.openwindow_trophy?.() },
         { id: 'rueckblick', name: 'Rückblick', icon: ICON('rueckblick'), worte: 'jahr statistik hörzeit wrapped story top kiai', fenster: 'rueckblick', starten: () => window.openRueckblick?.() },
         { id: 'sternwarte', name: 'Sternwarte', icon: ICON('sternwarte'), worte: 'sterne himmel sternbilder planeten mond astronomie', fenster: 'sternwarte', starten: () => window.openSternwarte?.() },
+        { id: 'modwerkstatt', name: 'Mod-Werkstatt', icon: ICON('modwerkstatt'), worte: 'mods bauen ohne code wenn dann blöcke lua werkstatt', fenster: 'modwerkstatt', starten: () => window.openModwerkstatt?.() },
         { id: 'klangkasten', name: 'Klangkasten', icon: ICON('klangkasten'), worte: 'beat beats musik drum pads hitsounds sequencer kiai', fenster: 'klangkasten', starten: () => window.openKlangkasten?.() },
         { id: 'mod-bibliothek', name: 'Modding Bibliothek', icon: ICON('local_library'), worte: 'mods bibliothek', fenster: 'mod-bibliothek', starten: () => window.openModBibliothek?.() },
         { id: 'mod-loader', name: 'Mod Loader', icon: ICON('handyman'), worte: 'mods laden', fenster: 'mod-loader', starten: () => window.openModLoader?.() }

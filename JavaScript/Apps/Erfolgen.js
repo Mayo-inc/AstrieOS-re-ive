@@ -649,7 +649,12 @@ const UserStatus = {
     _unlock(id, condition, announce) {
         if (!condition || this.data.achievements[id]) return false;
         this.data.achievements[id] = Date.now(); // Zeitpunkt (ältere Einträge sind nur `true`)
-        if (announce) this._showAchievementNotification(id);
+        if (announce) {
+            this._showAchievementNotification(id);
+            // Für Mods (Ereignis „erfolg“)
+            const erfolg = this.achievementDefinitions.find(item => item.id === id);
+            window.dispatchEvent(new CustomEvent('astrie-erfolg', { detail: { name: erfolg?.title || id, beschreibung: erfolg?.description || '' } }));
+        }
         return true;
     },
 

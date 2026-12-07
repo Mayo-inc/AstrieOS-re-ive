@@ -1,0 +1,280 @@
+/* Mod-Werkstatt – Blockfläche (Fenster) und Liste (Handy). Vorlage: App-Mockup „Idee 5“ (Dezember 2026). */
+.Mw {
+    --gold: #ffd479;
+    --lila: #e0a0ff;
+    --tuerkis: #7ad7e8;
+    position: relative;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr) 290px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    color: #fff;
+    font-family: Google-sans, "Google Sans", system-ui, sans-serif;
+    background: rgb(22 16 31 / .86);
+    outline: none;
+}
+.Mw *, .Mw *::before, .Mw *::after { box-sizing: border-box; }
+.Mw :where(button, input) { font: inherit; color: inherit; }
+.Mw :where(button) { cursor: pointer; }
+.Mw :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.Mw [hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- Palette */
+.Mw-palette { min-height: 0; overflow: auto; padding: 18px 14px; border-right: 1px solid #ffffff12; scrollbar-width: thin; }
+.Mw-palette h3 { margin: 14px 6px 8px; color: #fff8; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.Mw-palette h3:first-child { margin-top: 0; }
+.Mw-block {
+    display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px; padding: 9px 12px;
+    border: 1px solid; border-radius: 12px; font-size: 13px; font-weight: 600; text-align: left;
+    touch-action: none; user-select: none; transition: filter .15s, transform .15s;
+}
+.Mw-block:hover { filter: brightness(1.25); }
+.Mw-block:active { transform: scale(.98); }
+.Mw-block i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.Mw-block.wenn { background: #ffd47922; color: #ffe2a8; border-color: #ffd47944; }
+.Mw-block.dann { background: #e0a0ff22; color: #f0d4ff; border-color: #e0a0ff44; }
+.Mw-block.und { background: #7ad7e822; color: #c8f2fa; border-color: #7ad7e844; }
+.Mw-geist { position: absolute; z-index: 8; width: 192px; margin: 0; pointer-events: none; box-shadow: 0 12px 30px #0008; opacity: .92; }
+
+/* ---------------------------------------------------------------- Fläche */
+.Mw-flaeche { position: relative; min-width: 0; min-height: 0; }
+.Mw-scroll {
+    position: absolute; inset: 0; overflow: auto; scrollbar-width: thin;
+    background: radial-gradient(#ffffff12 1px, transparent 1.5px) 0 0 / 22px 22px;
+}
+.Mw-blatt { position: relative; min-width: 100%; min-height: 100%; padding-bottom: 70px; }
+.Mw-linien { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.Mw-linie { fill: none; stroke: var(--gold); stroke-width: 2.5; transition: stroke-width .15s; }
+.Mw-linie.u { stroke: var(--tuerkis); stroke-dasharray: 6 6; }
+.Mw-linie.gewaehlt { stroke-width: 4; filter: drop-shadow(0 0 6px #ffd479aa); }
+.Mw-linie.zieht { stroke-dasharray: 3 5; opacity: .8; }
+.Mw-linie-griff { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+.Mw-kante-weg {
+    position: absolute; z-index: 3; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0;
+    border: 0; border-radius: 50%; background: #ff8a9a; color: #2a0b12; font-size: 12px; font-weight: 800;
+    box-shadow: 0 4px 12px #0008;
+}
+
+.Mw-knoten {
+    position: absolute; z-index: 1; width: 232px; padding: 14px; border: 1px solid #ffffff1f; border-radius: 16px;
+    background: #221932; box-shadow: 0 10px 30px #0006; cursor: grab; touch-action: none; user-select: none;
+    transition: box-shadow .2s, outline-color .2s;
+    outline: 2px solid transparent; outline-offset: 2px;
+}
+.Mw-knoten.zieht { z-index: 4; cursor: grabbing; box-shadow: 0 18px 40px #000a; }
+.Mw-knoten.gewaehlt { outline-color: #ffffff55; }
+.Mw-knoten.ziel { outline-color: var(--lila); }
+.Mw-knoten small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
+.Mw-knoten b { display: block; margin: 4px 0 8px; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.Mw-knoten-kurz { margin: 0; color: #fff8; font-size: 12.5px; }
+.Mw-knoten.w { border-top: 4px solid var(--gold); } .Mw-knoten.w small { color: var(--gold); }
+.Mw-knoten.d { border-top: 4px solid var(--lila); } .Mw-knoten.d small { color: var(--lila); }
+.Mw-knoten.u { border-top: 4px solid var(--tuerkis); } .Mw-knoten.u small { color: var(--tuerkis); }
+.Mw-knoten.feuert { animation: Mw-feuert 1s ease-out; }
+.Mw-knoten.nein { animation: Mw-nein 1s ease-out; }
+@keyframes Mw-feuert { 0% { box-shadow: 0 0 0 3px var(--gold), 0 0 34px #ffd47999; } 100% { box-shadow: 0 10px 30px #0006; } }
+@keyframes Mw-nein { 0% { box-shadow: 0 0 0 3px #ff8a9a; } 100% { box-shadow: 0 10px 30px #0006; } }
+
+.Mw-feld {
+    display: flex; justify-content: space-between; gap: 10px; width: 100%; margin-top: 6px; padding: 7px 10px;
+    border: 0; border-radius: 10px; background: #ffffff0d; color: #fffb; font-size: 12.5px; text-align: left;
+    transition: background .15s;
+}
+.Mw-feld:hover { background: #ffffff1a; }
+.Mw-feld span:last-child { min-width: 0; overflow: hidden; color: #fff; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.Mw-weg {
+    position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
+    background: #ffffff10; color: #fff9; font-size: 11px; opacity: 0; transition: opacity .15s, background .15s;
+}
+.Mw-knoten:hover .Mw-weg, .Mw-knoten.gewaehlt .Mw-weg, .Mw-weg:focus-visible { opacity: 1; }
+.Mw-weg:hover { background: #ff8a9a; color: #2a0b12; }
+.Mw-port {
+    position: absolute; top: min(50%, 62px); width: 14px; height: 14px; margin-top: -7px; border: 2px solid #221932;
+    border-radius: 50%; background: #ffffff55;
+}
+.Mw-port.ein { left: -8px; pointer-events: none; }
+.Mw-port.aus { right: -8px; cursor: crosshair; transition: transform .15s; }
+.Mw-port.aus::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; }
+.Mw-port.aus:hover { transform: scale(1.35); }
+.Mw-knoten.w .Mw-port.aus, .Mw-knoten.d .Mw-port.aus { background: var(--gold); }
+.Mw-knoten.u .Mw-port { background: var(--tuerkis); }
+.Mw-knoten.d .Mw-port.ein { background: var(--lila); }
+
+.Mw-leer { position: absolute; inset: 40% 30px auto; margin: 0; color: #fff8; font-size: 14px; text-align: center; pointer-events: none; }
+.Mw-werkzeug { position: absolute; left: 16px; bottom: 16px; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; }
+.Mw-pille {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-radius: 99px;
+    background: #2b2236; box-shadow: 0 0 0 1px #ffffff14 inset; font-size: 13px; font-weight: 600; transition: background .15s;
+}
+.Mw-pille:hover { background: #382d45; }
+.Mw-pille svg { width: 14px; height: 14px; fill: currentColor; }
+.Mw-pille.an { background: var(--lila); color: #2a1340; box-shadow: none; }
+.Mw-pille.an svg path { d: path("M7 5.5h3.7v13H7zm6.3 0H17v13h-3.7z"); }
+.Mw-pille.leise { color: #fffb; }
+.Mw-pille:disabled { opacity: .45; cursor: default; }
+
+/* Feld-Editor (Popover auf der Fläche, Blatt am Handy) */
+.Mw-pop {
+    position: absolute; z-index: 6; width: 280px; padding: 12px; border: 1px solid #ffffff1f; border-radius: 16px;
+    background: #2a2038; box-shadow: 0 18px 44px #000b;
+}
+.Mw-editor { display: grid; gap: 8px; }
+.Mw-editor + .Mw-editor { margin-top: 12px; }
+.Mw-editor-name { color: #fff9; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.Mw-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
+.Mw-wahl button {
+    padding: 7px 12px; border: 0; border-radius: 99px; background: #ffffff12; font-size: 13px; transition: background .15s;
+}
+.Mw-wahl button:hover { background: #ffffff22; }
+.Mw-wahl button[style]::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--f); vertical-align: -1px; }
+.Mw-wahl button.an { background: var(--lila); color: #2a1340; font-weight: 700; }
+.Mw-eingabe {
+    width: 100%; padding: 9px 12px; border: 1px solid #ffffff22; border-radius: 10px; background: #0003; font-size: 14px;
+    color-scheme: dark;
+}
+.Mw-eingabe:focus { border-color: var(--lila); outline: none; }
+.Mw-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.Mw-chip { padding: 4px 8px; border: 0; border-radius: 8px; background: #ffffff10; color: #fffc; font: 600 11.5px/1.2 ui-monospace, monospace !important; }
+.Mw-chip:hover { background: #ffffff20; }
+.Mw-editor-hinweis { margin: 0; color: #fff9; font-size: 12px; }
+.Mw-editor-hinweis.fehler { color: #ff8a9a; }
+
+/* ---------------------------------------------------------------- Vorschau */
+.Mw-vorschau { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 18px; border-left: 1px solid #ffffff12; scrollbar-width: thin; }
+.Mw-vorschau h3 { margin: 0; font-size: 14px; }
+.Mw-mini {
+    position: relative; flex: none; height: 170px; border-radius: 14px; overflow: hidden;
+    background: url(/Res/Bild/Hintergrund/astrie-hintergrund.png) center / cover;
+}
+.Mw-mini-blitz { position: absolute; inset: 0; background: radial-gradient(circle, var(--f, #ffd479), transparent 75%); opacity: 0; pointer-events: none; }
+.Mw-mini-w {
+    position: absolute; right: 10px; top: 10px; width: 120px; padding: 10px; border-radius: 12px;
+    background: rgb(20 14 32 / .85); font-size: 11px;
+}
+.Mw-mini-w span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Mw-mini-w b { display: block; overflow: hidden; color: var(--gold); font-size: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.Mw-mini-ut {
+    position: absolute; left: 50%; bottom: 12px; max-width: calc(100% - 24px); translate: -50%; padding: 4px 10px; border-radius: 8px;
+    background: #000a; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap;
+}
+.Mw-mini-ut.neu { animation: Mw-ut .25s ease-out; }
+@keyframes Mw-ut { from { opacity: 0; translate: -50% 6px; } }
+.Mw-mini-avatar { position: absolute; left: 10px; bottom: 6px; font-size: 26px; transform-origin: 70% 80%; }
+.Mw-mini-avatar.winkt { animation: Mw-winken .9s ease-in-out; }
+@keyframes Mw-winken { 20%, 60% { rotate: 18deg; } 40%, 80% { rotate: -12deg; } }
+.Mw-karte { border: 1px solid #ffffff14; border-radius: 18px; background: #ffffff0a; }
+.Mw-rechte { padding: 12px 14px; font-size: 12.5px; color: #fffb; }
+.Mw-rechte div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
+.Mw-rechte .ok { color: #6fe0b0; font-weight: 700; }
+.Mw-rechte .aus { color: #ff8a9a; font-weight: 700; }
+.Mw-info { padding: 12px 14px; color: #fffb; font-size: 12.5px; line-height: 1.45; }
+.Mw-info b { color: #fff; }
+.Mw-info button { padding: 0; border: 0; background: none; color: #fffb; text-decoration: underline dotted #fff8; text-underline-offset: 3px; }
+.Mw-info button:hover { color: #fff; }
+.Mw-speichern {
+    flex: none; margin-top: auto; padding: 14px; border: 0; border-radius: 14px; background: var(--lila); color: #2a1340;
+    font-size: 15px; font-weight: 800; transition: filter .15s;
+}
+.Mw-speichern:hover { filter: brightness(1.08); }
+
+/* Schmal: Vorschau-Spalte schmaler */
+.Mw.schmal { grid-template-columns: 190px minmax(0, 1fr) 240px; }
+.Mw.schmal .Mw-mini { height: 140px; }
+
+/* ---------------------------------------------------------------- Menü */
+.Mw-menue { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px; background: #0008; }
+.Mw-menue-karte {
+    width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 18px; border: 1px solid #ffffff1f; border-radius: 22px;
+    background: #211a2e; box-shadow: 0 24px 60px #000a;
+}
+.Mw-menue-karte.breit { width: min(640px, 100%); }
+.Mw-menue-karte h3 { margin: 2px 4px 12px; font-size: 18px; }
+.Mw-menue-liste { display: grid; gap: 6px; }
+.Mw-menue-eintrag {
+    display: grid; gap: 2px; padding: 11px 14px; border: 0; border-radius: 14px; background: #ffffff0b; text-align: left;
+    transition: background .15s;
+}
+.Mw-menue-eintrag:hover, .Mw-menue-eintrag:focus-visible { background: #ffffff18; }
+.Mw-menue-eintrag b { font-size: 14px; }
+.Mw-menue-eintrag span { color: #fffa; font-size: 12px; }
+.Mw-menue-eintrag.gefahr b { color: #ff8a9a; }
+.Mw-menue-eintrag:disabled { opacity: .45; cursor: default; }
+.Mw-menue-hinweis { margin: 8px 4px 0; color: #fff9; font-size: 12px; }
+.Mw-menue-zu { width: 100%; margin-top: 12px; padding: 10px; border: 0; border-radius: 14px; background: #ffffff10; font-weight: 600; }
+.Mw-code {
+    max-height: 46vh; margin: 0 0 6px; padding: 12px 14px; overflow: auto; border-radius: 12px; background: #0005;
+    color: #e8e0f4; font: 12px/1.5 ui-monospace, "JetBrains Mono", monospace; white-space: pre; tab-size: 2;
+}
+.Mw-blatt-felder { margin-bottom: 6px; padding: 4px 4px 8px; }
+.Mw-blatt-art { margin: 0 0 10px; font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.Mw-blatt-art.w { color: var(--gold); } .Mw-blatt-art.d { color: var(--lila); } .Mw-blatt-art.u { color: var(--tuerkis); }
+
+/* ---------------------------------------------------------------- Handy (Liste statt Fläche) */
+.Mw.handy { display: flex; flex-direction: column; background: #151218; }
+.Mw.handy > .Mw-palette, .Mw.handy > .Mw-flaeche, .Mw.handy > .Mw-vorschau { display: none; }
+.Mw-handy {
+    --rand: transparent; --text: #fff; --karte: #221d29; --schatten: none;
+    position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; color: var(--text);
+}
+.Mw-h-titel { flex: none; padding: 22px 20px 12px; }
+.Mw-h-titel small { color: var(--lila); font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.Mw-h-name { display: block; max-width: 100%; margin: 2px 0 0; padding: 0; border: 0; background: none; overflow: hidden; font-size: 26px !important; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.Mw-h-liste { display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; padding: 4px 14px 18px; }
+.Mw-h-k {
+    display: grid; gap: 3px; flex: none; padding: 14px 16px; border: 2px solid var(--rand); border-radius: 22px; background: var(--karte);
+    box-shadow: var(--schatten); text-align: left; transition: transform .12s;
+}
+.Mw-h-k:active { transform: scale(.98); }
+.Mw-h-k small { font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+.Mw-h-k b { font-size: 16px; font-weight: 500; }
+.Mw-h-k span { color: color-mix(in srgb, var(--text) 60%, transparent); font-size: 13px; }
+.Mw-h-k.w small { color: var(--gold); } .Mw-h-k.d small { color: var(--lila); } .Mw-h-k.u small { color: var(--tuerkis); }
+.Mw-h-k.feuert { animation: Mw-h-feuert 1s ease-out; }
+.Mw-h-k.nein { animation: Mw-nein 1s ease-out; }
+@keyframes Mw-h-feuert { 0% { box-shadow: 0 0 0 3px var(--gold); } }
+.Mw-h-pfeil { align-self: center; color: color-mix(in srgb, var(--text) 35%, transparent); font-size: 16px; line-height: 1; }
+.Mw-h-trenner { height: 14px; }
+.Mw-h-lose { margin: 14px 4px 2px; color: color-mix(in srgb, var(--text) 55%, transparent); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.Mw-h-plus {
+    flex: none; padding: 14px; border: 2px dashed color-mix(in srgb, var(--text) 15%, transparent); border-radius: 22px; background: none;
+    color: color-mix(in srgb, var(--text) 65%, transparent); font-size: 14px;
+}
+.Mw-h-unten { display: flex; flex: none; gap: 10px; padding: 10px 14px max(18px, env(safe-area-inset-bottom)); }
+.Mw-h-unten button {
+    flex: 1; padding: 16px; border: 2px solid var(--rand); border-radius: 99px; background: color-mix(in srgb, var(--text) 8%, transparent);
+    box-shadow: var(--schatten); font-size: 14px; font-weight: 600;
+}
+.Mw-h-unten button.an { background: var(--lila); color: #2a1340; }
+.Mw.handy .Mw-menue { place-items: end center; padding: 10px; }
+.Mw.handy .Mw-menue-karte { width: 100%; max-height: 86%; border-radius: 26px; }
+.Mw.handy .Mw-wahl button { padding: 10px 14px; font-size: 14px; }
+
+/* Sticker-Design: dicke Ränder, harte Schatten */
+.Mw.sticker { background: #fff6e4; color: #141414; font-family: Fredoka, Google-sans, sans-serif; }
+.Mw.sticker .Mw-handy {
+    --rand: #141414; --text: #141414; --karte: #fff; --schatten: 4px 4px 0 #141414;
+    --gold: #f0a800; --lila: #9a4fd0; --tuerkis: #1d97ad;
+    background-image: radial-gradient(rgb(0 0 0 / .13) 1.4px, transparent 1.5px);
+    background-size: 18px 18px;
+}
+.Mw.sticker .Mw-h-k.w { background: #ffe8a8; }
+.Mw.sticker .Mw-h-k.d { background: #f0dcff; }
+.Mw.sticker .Mw-h-k.u { background: #cdf3fa; }
+.Mw.sticker .Mw-h-unten button.an { background: #e0a0ff; color: #141414; }
+.Mw.sticker .Mw-menue-karte { border: 3px solid #141414; background: #fff6e4; color: #141414; box-shadow: 6px 6px 0 #141414; }
+.Mw.sticker .Mw-menue-eintrag { background: #fff; border: 2px solid #141414; }
+.Mw.sticker .Mw-menue-eintrag span, .Mw.sticker .Mw-menue-hinweis, .Mw.sticker .Mw-editor-name { color: #141414aa; }
+.Mw.sticker .Mw-menue-zu { background: #ffd23f; border: 2.5px solid #141414; }
+.Mw.sticker .Mw-wahl button { background: #fff; border: 2px solid #141414; }
+.Mw.sticker .Mw-wahl button.an { background: #e0a0ff; color: #141414; }
+.Mw.sticker .Mw-eingabe { border: 2px solid #141414; background: #fff; color-scheme: light; }
+.Mw.sticker .Mw-chip { background: #fff; border: 1.5px solid #141414; color: #141414; }
+.Mw.sticker .Mw-blatt-art.w { color: #b07a00; } .Mw.sticker .Mw-blatt-art.d { color: #8a3fc0; } .Mw.sticker .Mw-blatt-art.u { color: #137c8f; }
+.Mw.sticker .Mw-code { background: #141414; }
+
+@media (prefers-reduced-motion: reduce) {
+    .Mw-knoten.feuert, .Mw-knoten.nein, .Mw-h-k.feuert, .Mw-mini-avatar.winkt, .Mw-mini-ut.neu { animation: none; }
+}

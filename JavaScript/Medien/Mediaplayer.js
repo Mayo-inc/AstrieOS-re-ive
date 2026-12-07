@@ -544,6 +544,8 @@ const Mediaplayer = {
         this.updateTitleScroll();
         document.getElementById('Mediaplayer-arthur-id').textContent = track.artist || 'Unbekannt';
         Nutzerspeicher.setSetting('mediaplayerCurrentTrack', track.id);
+        // Für Mods (Ereignis „titel“) und andere Apps
+        window.dispatchEvent(new CustomEvent('astrie-titel', { detail: { titel: track.title || '', kuenstler: track.artist || '', beatmap: track.type === 'osu' } }));
         this.markCurrentInPlaylist();
         const coverSnapshot = play && wasPlaying && crossfadeSeconds > 0 ? this.snapshotCover() : null;
         this.renderCover(track);

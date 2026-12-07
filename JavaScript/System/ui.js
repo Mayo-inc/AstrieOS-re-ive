@@ -299,6 +299,13 @@ function openKlangkasten() {
 
 window.openKlangkasten = openKlangkasten;
 
+/** Mod-Werkstatt: Mods aus Wenn-dann-Blöcken bauen (JavaScript/Apps/Modwerkstatt.js) */
+function openModwerkstatt() {
+    return AstrieRuntime.open('modwerkstatt');
+}
+
+window.openModwerkstatt = openModwerkstatt;
+
 function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
@@ -577,6 +584,19 @@ AstrieRuntime.register({
     width: 1060,
     height: 700,
     mount: ({ root, signal }) => window.Klangkasten.mount(root, signal)
+});
+
+AstrieRuntime.register({
+    id: 'modwerkstatt',
+    title: 'Mod-Werkstatt',
+    icon: '/Res/Bild/Icon/Topbar/modwerkstatt_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+    templateUrl: '/ui/Modwerkstatt.html',
+    templateId: 'Modwerkstatt-ui',
+    styleUrl: '/ui/Ui_css/Modwerkstatt.css',
+    scriptUrls: ['/JavaScript/Apps/Modwerkstatt_bloecke.js', '/JavaScript/Apps/Modwerkstatt.js'],
+    width: 1060,
+    height: 726,
+    mount: ({ root, signal }) => window.Modwerkstatt.mount(root, signal)
 });
 
 AstrieRuntime.register({

@@ -92,7 +92,7 @@
         <member name="M:AstrieOS.Astrie.Dateien.Lesen(System.String)">
             <summary>Textdateien bis 1 MB.</summary>
         </member>
-        <member name="T:AstrieOS.Astrie.Klang">
+        <member name="M:AstrieOS.Astrie.Tastenkuerzel(System.String)">
             <summary>
             Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod. Beispiel:
             <c>Widget.Zeigen(new { titel = "Zähler", zahl = 42, einheit = "Besuche", fortschritt = 0.4,
@@ -105,6 +105,10 @@
             (<c>new { id = "saege", name = "Säge", welle = new { form = "saege", frequenz = 220, dauer = 0.3 } }</c>).
             Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
             </summary>
+            <summary>Tastenkürzel mit Alt (z. B. "Alt+K"); kommt als Ereignis „tastenkuerzel“ mit { kombi }. Höchstens 4.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Geraet.Vibrieren(System.Int32[])">
+            <summary>Handy vibrieren lassen: Dauer in ms oder Muster an, aus, an … (höchstens 8 Teile à 1 s).</summary>
         </member>
         <member name="M:AstrieOS.Astrie.Klang.Entfernen(System.String)">
             <summary>Ohne id: alle Instrumente dieser Mod entfernen.</summary>

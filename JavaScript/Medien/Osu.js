@@ -966,7 +966,7 @@ const Osu = {
         // „gerade-drehen“: pro Kiai zufällig links- oder rechtsherum.
         this.fx.turn = Math.random() < 0.5 ? -1 : 1;
         this.state.kiaiNatural = true;
-        this._announce('start', { fountains: this.effect('starFountains') });
+        this._announce('start', { fountains: this.effect('starFountains'), style: this.fx.style });
         this.fx.flashColor = this._flashColor();
         this._flash(this.KIAI.flashStrong * 1.4);
         this._burst('left', 1, this.KIAI.startBurstSeconds);

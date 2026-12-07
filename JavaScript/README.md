@@ -4,7 +4,7 @@
 |---|---|---|
 | `System/` | Das Fundament: Fenster, Speicher, Konten, Popups, Sounds, Laden, Updates, Debug | `Window_system`, `Ui_runtime`, `ui`, `Render_kern`, `Nutzerspeicher`, `Nutzerkonto`, `popup`, `Soundeffekt`, `Animationen`, `Wurfphysik`, `Lauftext`, `Ladenoverlay`, `Update_herunterladen`, `Hosting`, `kernel-died`, `Debug-menu` |
 | `Desktop/` | Der klassische Re-ive!-Desktop: Taskleiste, Menü, Gretter (Anmeldung), Benachrichtigungen, Untertitel | `Menue`, `Fensterleiste`, `Gretter`, `toggle`, `Nutzeruhr`, `Hintergrund-tracking`, `Benachrichtigen`, `Untertitel_system`, `Erfolg_animation` |
-| `Apps/` | Apps mit eigenem Fenster | `Browser`, `Dateimanager`, `Einstellungen`, `Erfolgen`, `Markdown_changelog`, `Rueckblick`, `Sternwarte` (+ `Astronomie`), `Klangkasten` (+ `Klangkasten_klang`), `Sicherung` |
+| `Apps/` | Apps mit eigenem Fenster | `Browser`, `Dateimanager`, `Einstellungen`, `Erfolgen`, `Markdown_changelog`, `Rueckblick`, `Sternwarte` (+ `Astronomie`), `Klangkasten` (+ `Klangkasten_klang`), `Modwerkstatt` (+ `Modwerkstatt_bloecke`), `Sicherung` |
 | `Medien/` | Musik, osu!, Videos, 3D | `Mediaplayer`, `Fenster_player`, `Osu`, `Storyboard`, `Modell_viewer` |
 | `Orbit/` | Der Desktop-Manager Orbit [in-dev] | `Orbit` (Kern) und `Orbit_*` (Bühne, Desktop, Einstellungen, Sternbilder, Takt, Wurf …) |
 | `Touch/` | Die Oberfläche fürs Handy | `Touch` (Kern), `Touch_material`, `Touch_orbit`, `Touch_sticker` |

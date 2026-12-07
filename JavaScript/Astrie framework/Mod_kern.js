@@ -49,6 +49,9 @@ const AstrieMods = {
     // AstrieOS-Ereignis → Name für Mods (+ welche Felder weitergegeben werden).
     EREIGNISSE: {
         'astrie-kiai': { name: 'kiai', felder: ['type', 'style', 'count', 'complete'] },
+        'astrie-titel': { name: 'titel', felder: ['titel', 'kuenstler', 'beatmap'] },         // Mediaplayer: neuer Titel
+        'astrie-erfolg': { name: 'erfolg', felder: ['name', 'beschreibung'] },               // Erfolg freigeschaltet
+        'astrie-geschuettelt': { name: 'geschuettelt', felder: ['staerke'] },                // Handy geschüttelt
         'astrie-window-opened': { name: 'fenster.geoeffnet', felder: ['id', 'title'] },
         'astrie-window-closed': { name: 'fenster.geschlossen', felder: ['id'] },
         'astrie-window-focused': { name: 'fenster.fokus', felder: ['id'] },
@@ -101,6 +104,7 @@ const AstrieMods = {
     MAX_WIDGETS: 3,         // pro Mod
     MAX_WIDGETS_GESAMT: 12, // alle Mods zusammen
     klang: new Map(),       // Mod-ID → Map(id → Instrument) für den Klangkasten (astrie.klang.*)
+    kuerzel: new Map(),     // Mod-ID → Set(„Alt+K“ …) – astrie.tastenkuerzel
     MAX_KLANG: 4,           // Instrumente pro Mod
     MAX_KLANG_GESAMT: 8,    // alle Mods zusammen
     verknuepfungen: new Map(),  // Mod-ID → Map(id → { name, bild }), angezeigt von Mod_desktop.js
@@ -124,6 +128,8 @@ const AstrieMods = {
         });
         this._bindEinstellungen();
         document.addEventListener('settings-template-ready', () => this._bindEinstellungen());
+        this._schuettelnBeobachten();
+        window.addEventListener('keydown', event => this._tastenkuerzel(event), true);
         this._bereit = this._laden().catch(error => {
             console.error('[Mods] Mod-Bibliothek konnte nicht geladen werden:', error);
         });
@@ -879,6 +885,7 @@ const AstrieMods = {
         const lief = Boolean(eintrag.worker) && eintrag.zustand === 'laeuft';
         if (this.widgets.delete(eintrag.id)) this._widgetsGeaendert();
         if (this.klang.delete(eintrag.id)) this._klangGeaendert();
+        this.kuerzel.delete(eintrag.id);
         if (this.verknuepfungen.delete(eintrag.id)) this._verknuepfungenGeaendert();
         if (window.AstrieAvatar?.besitzer?.id === eintrag.id) AstrieAvatar.entfernen(eintrag.id);
         eintrag.worker?.terminate();
@@ -1253,6 +1260,29 @@ const AstrieMods = {
                 this._widgetsGeaendert();
             }
         },
+        // Tastenkürzel: nur Kombinationen mit Alt (z. B. „Alt+K“, „Strg+Alt+1“) – die Mod sieht nie andere Tasten.
+        'taste.kuerzel': {
+            limit: [10, 10000],
+            run(eintrag, kombi) {
+                if (kombi == null) { this.kuerzel.delete(eintrag.id); return []; }
+                const norm = this._kuerzelNorm(kombi);
+                if (!norm) throw new Error('Tastenkürzel: „Alt+Taste“ mit A–Z oder 0–9, optional mit Strg/Umschalt (z. B. „Alt+K“).');
+                const eigene = this.kuerzel.get(eintrag.id) || new Set();
+                if (!eigene.has(norm) && eigene.size >= 4) throw new Error('Höchstens 4 Tastenkürzel pro Mod.');
+                eigene.add(norm);
+                this.kuerzel.set(eintrag.id, eigene);
+                return [...eigene];
+            }
+        },
+        // Vibrieren (Handy): Dauer in ms oder Muster [an, aus, an …], höchstens 8 Teile à 1 s
+        'geraet.vibrieren': {
+            limit: [6, 5000],
+            run(eintrag, muster) {
+                const teile = (Array.isArray(muster) ? muster : [muster]).slice(0, 8).map(ms => this._zahl(ms, 0, 1000, 80));
+                if (!navigator.vibrate || window.Animationen?.ruhig?.()) return false;
+                return navigator.vibrate(teile);
+            }
+        },
         // Klangkasten: eigene Instrumente – eine Ton-Datei aus dem Paket oder ein kleiner Synthesizer.
         'klang.instrument': {
             erlaubnis: 'audio',
@@ -1519,6 +1549,13 @@ const AstrieMods = {
                     mods: [...this.mods.values()].filter(e => e.zustand === 'laeuft').length,
                     sprache: navigator.language,
                     renderModus: window.AstrieRender?.mode || 'normal',
+                    desktop: window.Orbit?.modus?.() === 'orbit' ? 'orbit' : 're-ive',
+                    touch: Boolean(window.Touch?.aktiv),
+                    lautstaerke: window.Nutzerspeicher?.audioSetting?.('musicVolume') ?? null,
+                    // Ortszeit von AstrieOS (os.date in Lua kennt die Zeitzone nicht immer)
+                    uhrzeit: new Date().toTimeString().slice(0, 5),
+                    datum: new Date().toLocaleDateString('sv-SE'),
+                    wochentag: new Date().getDay(),
                     erlaubnisse: this.schalter()
                 };
             }
@@ -1610,6 +1647,52 @@ const AstrieMods = {
         const liste = [];
         this.widgets.forEach((eigene, modId) => eigene.forEach((daten, schluessel) => liste.push({ modId, schluessel, ...daten })));
         return liste;
+    },
+
+    /** „alt+k“, „Strg + Alt + 1“ → „Alt+K“ / „Strg+Alt+1“ (null, wenn nicht erlaubt) */
+    _kuerzelNorm(roh) {
+        const teile = String(roh || '').split('+').map(t => t.trim().toLowerCase()).filter(Boolean);
+        const taste = teile.pop();
+        if (!taste || !/^[a-z0-9]$/.test(taste)) return null;
+        const mods = new Set(teile.map(t => ({ ctrl: 'strg', control: 'strg', shift: 'umschalt' }[t] || t)));
+        if (!mods.has('alt') || [...mods].some(t => !['strg', 'alt', 'umschalt'].includes(t))) return null;
+        return [mods.has('strg') && 'Strg', 'Alt', mods.has('umschalt') && 'Umschalt', taste.toUpperCase()].filter(Boolean).join('+');
+    },
+
+    _tastenkuerzel(event) {
+        if (!this.kuerzel.size || !event.altKey || event.repeat) return;
+        if (event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+        const taste = /^(Key|Digit)([A-Z0-9])$/.exec(event.code || '')?.[2];
+        if (!taste) return;
+        const kombi = [event.ctrlKey && 'Strg', 'Alt', event.shiftKey && 'Umschalt', taste].filter(Boolean).join('+');
+        let getroffen = false;
+        this.kuerzel.forEach((eigene, modId) => {
+            if (eigene.has(kombi) && this._anEine(modId, 'tastenkuerzel', { kombi })) getroffen = true;
+        });
+        if (getroffen) event.preventDefault();
+    },
+
+    /** Schütteln erkennen (nur wenn eine laufende Mod „geschuettelt“ abonniert hat) */
+    _schuettelnBeobachten() {
+        if (!('DeviceMotionEvent' in window)) return;
+        let letzte = null, zuletzt = 0;
+        window.addEventListener('devicemotion', event => {
+            const a = event.accelerationIncludingGravity;
+            if (!a || a.x == null) return;
+            let abonniert = false;
+            this.mods.forEach(e => { if (e.worker && e.abos.has('geschuettelt')) abonniert = true; });
+            if (!abonniert) { letzte = null; return; }
+            const jetzt = [a.x, a.y, a.z];
+            if (letzte) {
+                const ruck = Math.hypot(jetzt[0] - letzte[0], jetzt[1] - letzte[1], jetzt[2] - letzte[2]);
+                const zeit = performance.now();
+                if (ruck > 22 && zeit - zuletzt > 1200) {
+                    zuletzt = zeit;
+                    window.dispatchEvent(new CustomEvent('astrie-geschuettelt', { detail: { staerke: Math.round(ruck) } }));
+                }
+            }
+            letzte = jetzt;
+        });
     },
 
     /** Alle Mod-Instrumente für den Klangkasten: [{ modId, id, name, farbe, url | welle, mod }] */

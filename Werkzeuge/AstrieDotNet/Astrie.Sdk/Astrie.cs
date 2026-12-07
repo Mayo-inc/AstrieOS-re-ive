@@ -244,6 +244,15 @@ public static class Astrie
     /// (<c>new { id = "saege", name = "Säge", welle = new { form = "saege", frequenz = 220, dauer = 0.3 } }</c>).
     /// Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
     /// </summary>
+    /// <summary>Tastenkürzel mit Alt (z. B. "Alt+K"); kommt als Ereignis „tastenkuerzel“ mit { kombi }. Höchstens 4.</summary>
+    public static Task Tastenkuerzel(string kombi) => Rufen("taste.kuerzel", kombi);
+
+    public static class Geraet
+    {
+        /// <summary>Handy vibrieren lassen: Dauer in ms oder Muster an, aus, an … (höchstens 8 Teile à 1 s).</summary>
+        public static Task Vibrieren(params int[] muster) => Rufen("geraet.vibrieren", muster);
+    }
+
     public static class Klang
     {
         public static Task Instrument(object daten) => Rufen("klang.instrument", daten);

@@ -1,0 +1,55 @@
+<template id="Modwerkstatt-ui">
+    <main class="Mw" aria-label="Mod-Werkstatt" tabindex="-1">
+        <aside class="Mw-palette" data-mw="palette" aria-label="Blöcke"></aside>
+
+        <section class="Mw-flaeche" data-mw="flaeche" aria-label="Blöcke verbinden: vom Punkt rechts an einem Block auf den nächsten ziehen">
+            <div class="Mw-scroll">
+                <div class="Mw-blatt" data-mw="blatt">
+                    <svg class="Mw-linien" data-mw="linien" aria-hidden="true"></svg>
+                </div>
+            </div>
+            <p class="Mw-leer" data-mw="leer" hidden>Zieh einen <b>WENN</b>-Block hierher – oder klick links auf einen.</p>
+            <div class="Mw-werkzeug">
+                <button type="button" class="Mw-pille" data-mw="testen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8l10.2-6.4z"/></svg><span>Testen</span></button>
+                <button type="button" class="Mw-pille" data-mw="ausloesen" title="Den gewählten Auslöser ausprobieren">Kiai auslösen</button>
+                <button type="button" class="Mw-pille" data-mw="zurueck" title="Rückgängig (Strg+Z)">Rückgängig</button>
+                <button type="button" class="Mw-pille leise" data-mw="projekt" title="Projekte wechseln, umbenennen, öffnen">Projekte</button>
+            </div>
+            <div class="Mw-pop" data-mw="pop" hidden></div>
+        </section>
+
+        <aside class="Mw-vorschau">
+            <h3>Live-Vorschau</h3>
+            <div class="Mw-mini" data-mw="mini">
+                <div class="Mw-mini-blitz"></div>
+                <div class="Mw-mini-w" hidden><span></span><b></b></div>
+                <div class="Mw-mini-avatar" hidden>👋</div>
+                <div class="Mw-mini-ut" hidden></div>
+            </div>
+            <h3>Braucht diese Erlaubnisse</h3>
+            <div class="Mw-karte Mw-rechte" data-mw="rechte"></div>
+            <div class="Mw-karte Mw-info"><b>Läuft überall</b><br>Desktop, TV und Handy – die Werkstatt erzeugt eine normale Mod (Mod-API 4). <button type="button" data-mw="code">„Als Code öffnen“</button> zeigt das Lua dahinter.</div>
+            <button type="button" class="Mw-speichern" data-mw="speichern">Als Mod speichern</button>
+        </aside>
+
+        <section class="Mw-handy" data-mw="handy" hidden>
+            <header class="Mw-h-titel">
+                <small>MOD-WERKSTATT</small>
+                <button type="button" class="Mw-h-name" data-mw="h-name" title="Projekte"></button>
+            </header>
+            <div class="Mw-h-liste" data-mw="h-liste"></div>
+            <div class="Mw-h-unten">
+                <button type="button" data-mw="h-testen">Testen</button>
+                <button type="button" class="an" data-mw="h-speichern">Speichern</button>
+            </div>
+        </section>
+
+        <div class="Mw-menue" data-mw="menue" hidden>
+            <div class="Mw-menue-karte" role="dialog" aria-modal="true" aria-labelledby="Mw-menue-titel">
+                <h3 id="Mw-menue-titel" data-mw="menue-titel"></h3>
+                <div class="Mw-menue-liste" data-mw="menue-liste"></div>
+                <button type="button" class="Mw-menue-zu" data-mw="menue-zu">Schließen</button>
+            </div>
+        </div>
+    </main>
+</template>
