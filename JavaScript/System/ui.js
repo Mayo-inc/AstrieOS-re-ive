@@ -278,6 +278,13 @@ async function openBrowser(url) {
 
 window.openBrowser = openBrowser;
 
+/** Rückblick: dein Jahr/Monat auf AstrieOS (JavaScript/Apps/Rueckblick.js) */
+function openRueckblick() {
+    return AstrieRuntime.open('rueckblick');
+}
+
+window.openRueckblick = openRueckblick;
+
 function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
@@ -518,6 +525,19 @@ AstrieRuntime
         height: 740,
         mount: ({ root, signal }) => window.AstrieBrowser.mount(root, signal)
     });
+
+AstrieRuntime.register({
+    id: 'rueckblick',
+    title: `Rückblick · ${new Date().getFullYear()}`,
+    icon: '/Res/Bild/Icon/Topbar/rueckblick_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+    templateUrl: '/ui/Rueckblick.html',
+    templateId: 'Rueckblick-ui',
+    styleUrl: '/ui/Ui_css/Rueckblick.css',
+    scriptUrls: ['/JavaScript/Apps/Rueckblick.js'],
+    width: 1060,
+    height: 774,
+    mount: ({ root, signal }) => window.Rueckblick.mount(root, signal)
+});
 
 AstrieRuntime.register({
     id: 'wallhaven-search',

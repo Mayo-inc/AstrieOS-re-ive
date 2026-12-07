@@ -81,6 +81,7 @@ const Menue = {
             { id: 'browser', name: 'Browser', icon: I('globe'), farbe: 'b3', art: 'medien', worte: 'internet web astrie browser beatmaps', info: 'Astrie Browser', los: () => window.openBrowser?.() },
             { id: 'mediaplayer', name: 'Mediaplayer', icon: I('music_note_2'), farbe: 'b4', art: 'medien', worte: 'musik music player osu songs', info: lied ? `Jetzt: ${lied.titel}` : 'Musik und osu!-Beatmaps', los: () => window.openMusikplayerPanel?.() },
             { id: 'erfolge', name: 'Erfolge', icon: I('trophy'), farbe: 'b5', art: 'system', worte: 'achievements trophäen erfolge', info: s ? `${s.erfolge} von ${s.erfolgeGesamt} freigeschaltet` : 'Deine Erfolge', los: () => window.openwindow_trophy?.() },
+            { id: 'rueckblick', name: 'Rückblick', icon: I('rueckblick'), farbe: 'b8', art: 'medien', worte: 'rückblick jahr statistik hörzeit wrapped story top kiai', info: s?.hoerzeit ? `${this._dauer(s.hoerzeit)} gehört ${new Date().getFullYear()}` : 'Dein Jahr auf AstrieOS', los: () => window.openRueckblick?.() },
             { id: 'nutzercenter', name: 'Nutzercenter', icon: I('person'), farbe: 'b8', art: 'system', worte: 'konto profil account nutzer', info: 'Konto, Zeit und Speicher', los: () => { if (!offen('.PLaceholder-nutzercenter')) window.placeholder_user?.(); } },
             { id: 'modbibliothek', name: 'Modding Bibliothek', icon: I('local_library'), farbe: 'b6', art: 'mods', worte: 'mods github gitlab bibliothek', info: 'Mods finden und installieren', los: () => window.openModBibliothek?.() },
             { id: 'modloader', name: 'Mod Loader', icon: I('handyman'), farbe: 'b1', art: 'mods', worte: 'mods loader an aus', info: 'Mods an- und ausschalten', los: () => window.openModLoader?.() },
@@ -94,7 +95,9 @@ const Menue = {
         if (!snap) return null;
         const d = new Date();
         const schluessel = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        return { heute: snap.aktivProTag?.[schluessel] || 0, erfolge: snap.unlockedCount || 0, erfolgeGesamt: snap.totalCount || 0 };
+        const jahr = `${d.getFullYear()}-`;
+        const hoerzeit = Object.entries(snap.rbMonate || {}).filter(([key]) => key.startsWith(jahr)).reduce((summe, [, monat]) => summe + (monat.ms || 0), 0);
+        return { heute: snap.aktivProTag?.[schluessel] || 0, erfolge: snap.unlockedCount || 0, erfolgeGesamt: snap.totalCount || 0, hoerzeit };
     },
 
     _dauer(ms) {

@@ -1,0 +1,211 @@
+/* Rückblick – Übersicht (Fenster) und Story. Vorlage: App-Mockup „Idee 1“ (Dezember 2026). */
+.Rb {
+    --rb-akzent: #e0a0ff;
+    --rb-akzent-text: #2a1340;
+    --rb-gold: #ffd479;
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    container: rueckblick / inline-size;
+    color: #fff;
+    font-family: Google-sans, "Google Sans", system-ui, sans-serif;
+    background: rgb(22 16 31 / .86);
+}
+.Rb *, .Rb *::before, .Rb *::after { box-sizing: border-box; }
+.Rb button { font: inherit; color: inherit; }
+
+.Rb-inhalt {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: auto minmax(300px, 1fr) auto;
+    gap: 14px;
+    height: 100%;
+    overflow: auto;
+    padding: 22px 26px;
+    scrollbar-width: thin;
+}
+
+.Rb-karte { position: relative; min-width: 0; border: 1px solid #ffffff14; border-radius: 18px; background: #ffffff0a; }
+.Rb-leise { color: #fff9; }
+.Rb-karte small { color: #fff9; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.Rb-karte h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+
+/* Hörzeit */
+.Rb-gross {
+    grid-column: span 2;
+    padding: 22px;
+    overflow: hidden;
+    background: radial-gradient(120% 140% at 0 0, #bd82eb55, transparent 60%), #ffffff0a;
+}
+.Rb-gross > b { display: block; margin-top: 6px; font-size: 58px; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.Rb-gross > span { display: block; color: #fffb; font-size: 14px; }
+.Rb-label { display: inline-flex; align-items: center; gap: 2px; margin-left: -6px; }
+.Rb-label span { padding: 0 2px; }
+.Rb-pfeil {
+    display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%;
+    background: none; color: #fff9; font-size: 16px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .15s, background .15s;
+}
+.Rb-gross:hover .Rb-pfeil, .Rb-pfeil:focus-visible { opacity: 1; }
+.Rb-pfeil:hover { background: #ffffff1a; color: #fff; }
+.Rb-pfeil:disabled { opacity: 0 !important; pointer-events: none; }
+.Rb-zeitraum { position: absolute; right: 22px; top: 22px; display: flex; gap: 6px; }
+.Rb-pille {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-radius: 99px;
+    background: #ffffff14; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s;
+}
+.Rb-pille:hover { background: #ffffff24; }
+.Rb-pille.an { background: var(--rb-akzent); color: var(--rb-akzent-text); }
+
+/* Zahlen */
+.Rb-zahl { padding: 18px; }
+.Rb-zahl > b { display: block; margin-top: 6px; font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.Rb-zahl > span { color: #fff9; font-size: 12.5px; }
+
+/* Wann du hörst */
+.Rb-diagramm, .Rb-liste { grid-column: span 2; display: flex; flex-direction: column; min-height: 0; padding: 18px 20px; }
+.Rb-diagramm > span { font-size: 12.5px; }
+.Rb-saeulen { flex: 1; display: flex; align-items: stretch; gap: 14px; min-height: 160px; margin-top: 18px; }
+.Rb-saeule { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff8; font-size: 12px; }
+.Rb-saeule-platz { flex: 1; display: flex; align-items: flex-end; width: 100%; }
+.Rb-saeule i {
+    display: block; width: 100%; height: 0; border-radius: 10px 10px 4px 4px;
+    background: linear-gradient(#e0a0ff, #7b4bc4); transition: height .6s cubic-bezier(.2, .8, .2, 1);
+}
+.Rb-saeule.leer i { background: #ffffff12; }
+.Rb-saeule.top i { background: linear-gradient(#ffd479, #ff8fc0); box-shadow: 0 0 24px #ffb87a66; }
+.Rb-saeule.top { color: #fffc; }
+
+/* Top 5 */
+.Rb-top { display: flex; flex-direction: column; min-height: 0; overflow: auto; scrollbar-width: none; }
+.Rb-zeile {
+    display: flex; flex: 1 1 0; align-items: center; gap: 12px; width: 100%; min-height: 50px; max-height: 61px; padding: 0;
+    border: 0; border-top: 1px solid #ffffff0f; background: none; text-align: left;
+}
+.Rb-zeile:first-child { border-top: 0; }
+button.Rb-zeile { cursor: pointer; border-radius: 10px; transition: background .15s; }
+button.Rb-zeile:hover { background: #ffffff0a; }
+.Rb-zeile em { flex: none; width: 20px; color: #fff7; font-style: normal; font-weight: 700; text-align: center; }
+.Rb-cover { flex: none; width: 42px; height: 42px; border-radius: 10px; background-size: cover; background-position: center; }
+.Rb-zeile-text { min-width: 0; }
+.Rb-zeile-text b { display: block; overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.Rb-zeile-text span { display: block; overflow: hidden; color: #fff9; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.Rb-min { flex: none; margin-left: auto; padding-left: 8px; color: #fffb; font-size: 13px; font-variant-numeric: tabular-nums; }
+.Rb-leer { margin: auto 0; padding: 18px 0; color: #fff9; font-size: 13px; line-height: 1.5; text-align: center; }
+
+/* Erfolge */
+.Rb-erfolge { grid-column: span 4; display: flex; align-items: center; gap: 14px; padding: 14px 18px; }
+.Rb-orden {
+    flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+    background: linear-gradient(135deg, #ffd479, #c98a1f); box-shadow: 0 0 18px #ffd47944;
+}
+.Rb-orden::before {
+    content: ""; width: 24px; height: 24px; background: #3b2500;
+    mask: url(/Res/Bild/Icon/Topbar/trophy_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg) center / contain no-repeat;
+}
+.Rb-erfolge-text { min-width: 0; }
+.Rb-erfolge p { margin: 0; font-size: 14px; }
+.Rb-erfolge-text small { font-size: 12.5px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.Rb-story-knopf {
+    flex: none; display: inline-flex; align-items: center; gap: 8px; margin-left: auto; padding: 12px 20px; border: 0; border-radius: 99px;
+    background: var(--rb-akzent); color: var(--rb-akzent-text) !important; font-size: 14px; font-weight: 700; cursor: pointer;
+    transition: transform .15s, filter .15s;
+}
+.Rb-story-knopf:hover { filter: brightness(1.08); }
+.Rb-story-knopf:active { transform: scale(.97); }
+.Rb-play { width: 10px; height: 12px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+
+/* Stern (wie im Mockup ✦, aber ohne Schrift-Abhängigkeit) */
+.Rb-stern {
+    position: absolute; width: 1em; height: 1em; background: #ffe9a8; filter: drop-shadow(0 0 6px #ffd479);
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+    animation: Rb-funkeln 3.2s ease-in-out infinite;
+}
+@keyframes Rb-funkeln { 50% { opacity: .45; scale: .8; } }
+
+/* ------------------------------------------------------------------ Story */
+.Rb-story {
+    position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px;
+    background: rgb(8 5 14 / .72); backdrop-filter: blur(14px);
+    animation: Rb-ein .25s ease;
+}
+.Rb-story[hidden] { display: none; }
+@keyframes Rb-ein { from { opacity: 0; } }
+.Rb-handy {
+    position: relative; height: min(100%, 760px); aspect-ratio: 9 / 18.5; max-width: 100%; overflow: hidden;
+    border-radius: 32px; box-shadow: 0 0 0 1px #ffffff1f, 0 30px 80px #000c; outline: none;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+.Rb-st {
+    position: absolute; inset: 0;
+    background: radial-gradient(90% 60% at 50% 30%, var(--rb-st-licht, #ff8fc066), transparent 70%), linear-gradient(160deg, var(--rb-st-oben, #3a1d63), #120a1d 70%);
+}
+.Rb-st.ton-hoeren { --rb-st-licht: #b07cff66; --rb-st-oben: #3a1d63; }
+.Rb-st.ton-wann { --rb-st-licht: #7ad7e855; --rb-st-oben: #1d2f63; }
+.Rb-st.ton-top { --rb-st-licht: #6fe0b055; --rb-st-oben: #173f42; }
+.Rb-st.ton-kiai { --rb-st-licht: #ff8fc066; --rb-st-oben: #3a1d63; }
+.Rb-st.ton-maps { --rb-st-licht: #ffb86b55; --rb-st-oben: #4a2a1d; }
+.Rb-st.ton-erfolge { --rb-st-licht: #ffd47966; --rb-st-oben: #4a3a12; }
+.Rb-st.ton-ende { --rb-st-licht: #e0a0ff66; --rb-st-oben: #2c1d63; }
+.Rb-segmente { position: absolute; top: 16px; left: 16px; right: 16px; z-index: 3; display: flex; gap: 4px; }
+.Rb-segmente i { position: relative; flex: 1; height: 3px; overflow: hidden; border-radius: 2px; background: #ffffff40; }
+.Rb-segmente i::after { content: ""; position: absolute; inset: 0; background: #fff; transform-origin: left; scale: 0 1; }
+.Rb-segmente i.voll::after { scale: 1 1; }
+.Rb-segmente i.jetzt::after { animation: Rb-segment var(--rb-dauer, 7s) linear forwards; }
+.Rb-handy.pause .Rb-segmente i.jetzt::after { animation-play-state: paused; }
+@keyframes Rb-segment { to { scale: 1 1; } }
+.Rb-wer { position: absolute; top: 32px; left: 18px; right: 60px; z-index: 3; display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; }
+.Rb-wer i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #e0a0ff, #6b3fb0) center / cover; }
+.Rb-zu {
+    position: absolute; top: 30px; right: 14px; z-index: 4; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
+    border: 0; border-radius: 50%; background: #ffffff1a; cursor: pointer; font-size: 18px; line-height: 1;
+}
+.Rb-zu:hover { background: #ffffff2e; }
+.Rb-mitte { position: absolute; left: 26px; right: 26px; top: 27%; z-index: 2; }
+.Rb-mitte > small { color: var(--rb-gold); font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.Rb-mitte > b { display: block; margin: 10px 0; overflow-wrap: anywhere; font-size: 92px; font-weight: 700; line-height: .95; letter-spacing: -.03em; }
+.Rb-mitte > b.mittel { font-size: 64px; }
+.Rb-mitte > b.klein { font-size: 40px; line-height: 1.05; letter-spacing: -.01em; }
+.Rb-mitte > p { margin: 0; font-size: 22px; line-height: 1.3; }
+.Rb-mitte > span { display: block; margin-top: 14px; color: #fffa; font-size: 15px; line-height: 1.45; }
+.Rb-mitte > span b { color: #fff; }
+.Rb-mitte ol { margin: 14px 0 0; padding: 0; list-style: none; color: #fffc; font-size: 14px; line-height: 1.8; counter-reset: rb; }
+.Rb-mitte ol li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; counter-increment: rb; }
+.Rb-mitte ol li::before { content: counter(rb) "  "; color: #fff7; font-weight: 700; }
+.Rb-st.neu .Rb-mitte > * { animation: Rb-hoch .55s cubic-bezier(.2, .8, .2, 1) backwards; }
+.Rb-st.neu .Rb-mitte > :nth-child(2) { animation-delay: .06s; }
+.Rb-st.neu .Rb-mitte > :nth-child(3) { animation-delay: .12s; }
+.Rb-st.neu .Rb-mitte > :nth-child(4) { animation-delay: .18s; }
+@keyframes Rb-hoch { from { opacity: 0; translate: 0 18px; } }
+.Rb-unten { position: absolute; left: 18px; right: 18px; bottom: 26px; z-index: 3; display: flex; gap: 10px; }
+.Rb-st-knopf {
+    flex: 1; padding: 14px; border: 0; border-radius: 99px; background: #ffffff1f; color: #fff;
+    font-size: 14px; font-weight: 600; text-align: center; cursor: pointer; transition: background .15s;
+}
+.Rb-st-knopf:hover { background: #ffffff2e; }
+.Rb-st-knopf.an { background: #fff; color: var(--rb-akzent-text); }
+.Rb-st-knopf.an:hover { background: #f1e6fb; }
+
+:root.anim-ruhig .Rb-stern, :root.anim-ruhig .Rb-st.neu .Rb-mitte > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { .Rb-stern, .Rb-st.neu .Rb-mitte > * { animation: none; } }
+
+/* ------------------------------------------------------------------ schmal (Handy, kleines Fenster) */
+@container rueckblick (max-width: 760px) {
+    .Rb-inhalt { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: max-content; align-content: start; padding: 16px; gap: 12px; }
+    .Rb-gross, .Rb-diagramm, .Rb-liste, .Rb-erfolge { grid-column: span 2; }
+    .Rb-gross > b { margin-top: 44px; font-size: 44px; }
+    .Rb-gross .Rb-zeitraum { right: 16px; top: 16px; }
+    .Rb-saeulen { min-height: 180px; gap: 8px; }
+    .Rb-zeile { flex: none; min-height: 60px; }
+    .Rb-erfolge { flex-wrap: wrap; }
+    .Rb-story-knopf { width: 100%; justify-content: center; }
+    .Rb-pfeil { opacity: 1; }
+}
+@container rueckblick (max-width: 520px) {
+    .Rb-story { padding: 0; }
+    .Rb-handy { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+    .Rb-mitte > b { font-size: 84px; }
+    .Rb-mitte > b.mittel { font-size: 58px; }
+}

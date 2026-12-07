@@ -243,6 +243,7 @@ const UserStatus = {
                 liste[titel] = (liste[titel] || 0) + 1;
                 const sortiert = Object.entries(liste).sort((a, b) => b[1] - a[1]);
                 if (sortiert.length > 40) this.data.musikTitel = Object.fromEntries(sortiert.slice(0, 30));
+                this._rbAbspielen(track, titel);
             }
             this._updateAchievements();
             this._saveAndNotify();
@@ -251,12 +252,14 @@ const UserStatus = {
         window.addEventListener('astrie-kiai', event => {
             const detail = event.detail || {};
             if (detail.type === 'start') this.data.kiaiStarts += 1;
-            else if (detail.type === 'end' && detail.complete) this.data.kiaiCompleted += 1;
-            else if (detail.type === 'fountain') {
+            else if (detail.type === 'end') {
+                if (detail.complete) this.data.kiaiCompleted += 1;
+            } else if (detail.type === 'fountain') {
                 this.data.kiaiStars += Math.max(0, Number(detail.count) || 0);
                 this.data.kiaiBiggestFountain = Math.max(this.data.kiaiBiggestFountain, Number(detail.configured) || 0);
                 if (detail.style && !this.data.kiaiStyles.includes(detail.style)) this.data.kiaiStyles.push(detail.style);
             } else return;
+            this._rbKiai(detail);
             this._updateAchievements();
             this._saveAndNotify();
         });
@@ -360,6 +363,7 @@ const UserStatus = {
             bnMaxHaufen: 0, bnGefangen: 0, bnPutz: 0, bnZerbrochen: 0,
             orbitAn: 0, orbitTour: 0, orbitKern: 0, orbitYap: 0, orbitUmzug: 0, orbitKorb: 0, orbitFensterAbpraller: 0, orbitFensterWuerfe: 0,
             aktivProTag: {}, musikTitel: {},
+            rbMonate: {}, rbTitel: {}, // Rückblick: pro Monat (JJJJ-MM) Hörzeit, Titel, Beatmaps, Kiai
             activeMilliseconds: 0, afkMilliseconds: 0, longestSessionMilliseconds: 0,
             sessionStartActiveMilliseconds: 0, achievements: {}
         };
@@ -383,6 +387,13 @@ const UserStatus = {
             .filter(([, wert]) => Number.isFinite(Number(wert)) && Number(wert) > 0).map(([key, wert]) => [String(key).slice(0, 120), Number(wert)]));
         data.aktivProTag = zahlen(saved?.aktivProTag);
         data.musikTitel = zahlen(saved?.musikTitel);
+        data.rbMonate = this._rbPruefen(saved?.rbMonate);
+        data.rbTitel = Object.fromEntries(Object.entries(saved?.rbTitel && typeof saved.rbTitel === 'object' ? saved.rbTitel : {})
+            .filter(([, meta]) => meta && typeof meta === 'object').slice(0, 600)
+            .map(([key, meta]) => [String(key).slice(0, 120), {
+                t: String(meta.t || '').slice(0, 120), a: String(meta.a || '').slice(0, 80), typ: meta.typ === 'osu' ? 'osu' : 'audio',
+                m: String(meta.m || '').slice(0, 60), sb: meta.sb ? 1 : 0, id: typeof meta.id === 'string' ? meta.id.slice(0, 64) : ''
+            }]));
         data.sessionStartActiveMilliseconds = data.activeMilliseconds;
         return data;
     },
@@ -432,6 +443,7 @@ const UserStatus = {
         const now = Date.now();
         this.accountId = nextAccountId;
         this.data = this._loadForAccount(nextAccountId);
+        this._rbKiaiLauf = null;
         this._recordVisit(now);
         this.lastTick = now;
         this.lastActivity = now;
@@ -479,6 +491,7 @@ const UserStatus = {
             else this.data.afkMilliseconds += elapsed;
         }
         this.data.longestSessionMilliseconds = Math.max(this.data.longestSessionMilliseconds, this._activeSession(now));
+        this._rbHoeren(now);
         this._updateAchievements();
         this._saveAndNotify();
     },
@@ -491,6 +504,131 @@ const UserStatus = {
         proTag[tag] = (proTag[tag] || 0) + ms;
         const tage = Object.keys(proTag).sort();
         while (tage.length > 14) delete proTag[tage.shift()];
+    },
+
+    // ------------------------------------------------------------------ Rückblick
+    // Zählt pro Kalendermonat mit, was die App „Rückblick“ (JavaScript/Apps/Rueckblick.js) zeigt:
+    // Hörzeit (gesamt, je Wochentag und Stunde), Titel (Zeit + Starts), Beatmaps (mit Storyboard?) und Kiai.
+    // Bleibt wie alles hier im Browser. 24 Monate, je Monat höchstens 60 Titel.
+
+    _rbLeer() {
+        return { ms: 0, tage: Array(7).fill(0), stunden: Array(24).fill(0), titel: {}, maps: {}, kiai: 0, sterne: 0, stile: {}, kiaiLang: null };
+    },
+
+    _rbPruefen(monate) {
+        const zahl = wert => (Number.isFinite(Number(wert)) ? Math.max(0, Number(wert)) : 0);
+        const liste = (wert, laenge) => Array.from({ length: laenge }, (_, i) => zahl(Array.isArray(wert) ? wert[i] : 0));
+        const ergebnis = {};
+        Object.keys(monate && typeof monate === 'object' ? monate : {}).filter(key => /^\d{4}-\d{2}$/.test(key)).sort().slice(-24).forEach(key => {
+            const m = monate[key] || {};
+            const titel = {};
+            Object.entries(m.titel && typeof m.titel === 'object' ? m.titel : {}).slice(0, 80).forEach(([name, wert]) => {
+                titel[String(name).slice(0, 120)] = { ms: zahl(wert?.ms), n: zahl(wert?.n) };
+            });
+            const maps = {};
+            Object.entries(m.maps && typeof m.maps === 'object' ? m.maps : {}).slice(0, 2000).forEach(([name, sb]) => { maps[String(name).slice(0, 140)] = sb ? 1 : 0; });
+            const stile = {};
+            Object.entries(m.stile && typeof m.stile === 'object' ? m.stile : {}).forEach(([stil, n]) => { stile[String(stil).slice(0, 30)] = zahl(n); });
+            const lang = m.kiaiLang && typeof m.kiaiLang === 'object' ? { ms: zahl(m.kiaiLang.ms), key: String(m.kiaiLang.key || '').slice(0, 120) } : null;
+            ergebnis[key] = { ms: zahl(m.ms), tage: liste(m.tage, 7), stunden: liste(m.stunden, 24), titel, maps, kiai: zahl(m.kiai), sterne: zahl(m.sterne), stile, kiaiLang: lang };
+        });
+        return ergebnis;
+    },
+
+    _rbMonat(now = Date.now()) {
+        const d = new Date(now);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const monate = this.data.rbMonate || (this.data.rbMonate = {});
+        if (!monate[key]) {
+            monate[key] = this._rbLeer();
+            const keys = Object.keys(monate).sort();
+            while (keys.length > 24) delete monate[keys.shift()];
+        }
+        return monate[key];
+    },
+
+    /** Der Titel, der gerade im Mediaplayer läuft (Schlüssel wie bei musikTitel). */
+    _rbAktuell() {
+        const mp = window.Mediaplayer;
+        const track = mp?.tracks?.[mp.currentIndex];
+        if (!track) return null;
+        return { track, key: `${track.title || 'Unbekannt'}${track.artist ? ` – ${track.artist}` : ''}`.slice(0, 120) };
+    },
+
+    _rbTitelMerken(track, key) {
+        const meta = this.data.rbTitel || (this.data.rbTitel = {});
+        const osu = track.type === 'osu';
+        meta[key] = {
+            t: String(track.title || 'Unbekannt').slice(0, 120),
+            a: String(track.artist && track.artist !== 'Unbekannt' ? track.artist : '').slice(0, 80),
+            typ: osu ? 'osu' : 'audio',
+            m: osu ? String(track.beatmap?.creator || '').slice(0, 60) : '',
+            sb: osu && (track.files || []).some(datei => /\.osb$/i.test(datei?.name || '')) ? 1 : 0,
+            id: String(track.id || '').slice(0, 64)
+        };
+        const keys = Object.keys(meta);
+        if (keys.length > 500) {
+            const gebraucht = new Set(Object.values(this.data.rbMonate || {}).flatMap(monat => Object.keys(monat.titel || {})));
+            keys.filter(name => !gebraucht.has(name) && name !== key).forEach(name => delete meta[name]);
+        }
+    },
+
+    /** Ein Titel startet: zählt für Top 5 und – bei osu! – als gehörte Beatmap. */
+    _rbAbspielen(track, key) {
+        const monat = this._rbMonat();
+        const eintrag = monat.titel[key] || (monat.titel[key] = { ms: 0, n: 0 });
+        eintrag.n += 1;
+        this._rbTitelMerken(track, key);
+        if (track.type === 'osu') {
+            const setId = Number(track.beatmap?.beatmapSetId) || 0;
+            monat.maps[setId ? `set:${setId}` : key.slice(0, 140)] = this.data.rbTitel[key].sb;
+        }
+        const titel = Object.entries(monat.titel);
+        if (titel.length > 60) {
+            titel.sort((a, b) => b[1].ms - a[1].ms || b[1].n - a[1].n);
+            monat.titel = Object.fromEntries(titel.slice(0, 50));
+        }
+    },
+
+    /** Läuft gerade Musik? Dann zählt die Zeit seit dem letzten Tick (auch im Hintergrund-Tab). */
+    _rbHoeren(now) {
+        const vorher = this._rbLetzt || now;
+        this._rbLetzt = now;
+        const audio = window.Mediaplayer?.audio;
+        if (!audio || audio.paused || audio.ended) return;
+        const ms = Math.min(Math.max(0, now - vorher), 65_000);
+        const aktuell = ms && this._rbAktuell();
+        if (!aktuell) return;
+        const monat = this._rbMonat(now);
+        const d = new Date(now);
+        monat.ms += ms;
+        monat.tage[(d.getDay() + 6) % 7] += ms;
+        monat.stunden[d.getHours()] += ms;
+        const eintrag = monat.titel[aktuell.key] || (monat.titel[aktuell.key] = { ms: 0, n: 0 });
+        eintrag.ms += ms;
+        if (!this.data.rbTitel?.[aktuell.key]) this._rbTitelMerken(aktuell.track, aktuell.key);
+    },
+
+    /** Kiai pro Monat: Anzahl, Sterne, Stile und die längste (gemessen in Song-Zeit). */
+    _rbKiai(detail) {
+        const monat = this._rbMonat();
+        const audio = window.Mediaplayer?.audio;
+        if (detail.type === 'start') {
+            monat.kiai += 1;
+            this._rbKiaiLauf = { songMs: (audio?.currentTime || 0) * 1000, key: this._rbAktuell()?.key || '', stil: null };
+        } else if (detail.type === 'fountain') {
+            monat.sterne += Math.max(0, Number(detail.count) || 0);
+            const lauf = this._rbKiaiLauf;
+            if (detail.style && lauf && lauf.stil !== detail.style) {
+                lauf.stil = detail.style;
+                monat.stile[detail.style] = (monat.stile[detail.style] || 0) + 1;
+            }
+        } else if (detail.type === 'end') {
+            const lauf = this._rbKiaiLauf;
+            this._rbKiaiLauf = null;
+            const ms = lauf && audio ? audio.currentTime * 1000 - lauf.songMs : 0;
+            if (lauf?.key && ms > 0 && ms < 600_000 && (!monat.kiaiLang || ms > monat.kiaiLang.ms)) monat.kiaiLang = { ms: Math.round(ms), key: lauf.key };
+        }
     },
 
     _activeSession(now) {

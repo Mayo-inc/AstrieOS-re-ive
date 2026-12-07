@@ -25,6 +25,7 @@ const APP_SHELL = [
     '/ui/Einstellungen.html', '/ui/Debug-menu.html', '/ui/Ui_css/Debug-menu.css',
     '/ui/Benachrichtigung.html', '/ui/Ui_css/Benachrichtigung.css', '/ui/Ui_css/Orbit.css', '/ui/Ui_css/Einstellungen.css', '/ui/Ui_css/Sicherung.css', '/ui/Ui_css/Erfolg_animation.css', '/ui/Ui_css/Animationen.css', '/ui/Browser.html', '/ui/Ui_css/Browser.css', '/ui/Nutzercenter.html', '/ui/changelog.html', '/ui/Ui_css/changelog.css',
     '/ui/Erfolgen.html', '/ui/Ui_css/Erfolgen.css',
+    '/ui/Rueckblick.html', '/ui/Ui_css/Rueckblick.css', '/JavaScript/Apps/Rueckblick.js', '/Res/Bild/Icon/Topbar/rueckblick_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
     '/ui/Datein.html', '/ui/Ui_css/Datein.css',
     '/changelogs/index.json', '/changelogs/2026-10-24.md', '/changelogs/2026-11-30.md', '/changelogs/2026-11-30-hotfix.md', '/changelogs/2026-12-12.md',
     '/ui/overlay/window.html'

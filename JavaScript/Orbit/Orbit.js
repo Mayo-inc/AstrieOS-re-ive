@@ -20,6 +20,7 @@
         { id: 'einstellungen', name: 'Einstellungen', icon: ICON('settings'), worte: 'settings optionen konfig', fenster: 'einstellungen', // Fenster: Orbit_fenster.js
           starten: () => window.placeholder_setting?.() },
         { id: 'erfolgen', name: 'Erfolge', icon: ICON('trophy'), worte: 'fortschritten achievements trophäen', fenster: 'erfolgen', starten: () => window.openwindow_trophy?.() },
+        { id: 'rueckblick', name: 'Rückblick', icon: ICON('rueckblick'), worte: 'jahr statistik hörzeit wrapped story top kiai', fenster: 'rueckblick', starten: () => window.openRueckblick?.() },
         { id: 'mod-bibliothek', name: 'Modding Bibliothek', icon: ICON('local_library'), worte: 'mods bibliothek', fenster: 'mod-bibliothek', starten: () => window.openModBibliothek?.() },
         { id: 'mod-loader', name: 'Mod Loader', icon: ICON('handyman'), worte: 'mods laden', fenster: 'mod-loader', starten: () => window.openModLoader?.() }
     ];

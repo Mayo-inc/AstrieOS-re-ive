@@ -1,0 +1,47 @@
+<template id="Rueckblick-ui">
+    <main class="Rb" aria-label="Rückblick">
+        <div class="Rb-inhalt">
+            <section class="Rb-karte Rb-gross" aria-live="polite">
+                <div class="Rb-zeitraum" role="group" aria-label="Zeitraum">
+                    <button type="button" class="Rb-pille an" data-rb-modus="jahr" aria-pressed="true">Jahr</button>
+                    <button type="button" class="Rb-pille" data-rb-modus="monat" aria-pressed="false">Monat</button>
+                </div>
+                <small class="Rb-label">
+                    <button type="button" class="Rb-pfeil" data-rb-schritt="-1" aria-label="Früherer Zeitraum">‹</button>
+                    <span data-rb="hoer-label">Deine Hörzeit</span>
+                    <button type="button" class="Rb-pfeil" data-rb-schritt="1" aria-label="Späterer Zeitraum">›</button>
+                </small>
+                <b data-rb="hoerzeit">0 Min.</b>
+                <span data-rb="hoer-text"></span>
+            </section>
+            <section class="Rb-karte Rb-zahl">
+                <small>Kiai-Times</small>
+                <b data-rb="kiai">0</b>
+                <span data-rb="kiai-text"></span>
+            </section>
+            <section class="Rb-karte Rb-zahl">
+                <small>Beatmaps</small>
+                <b data-rb="maps">0</b>
+                <span data-rb="maps-text"></span>
+            </section>
+            <section class="Rb-karte Rb-diagramm">
+                <h3>Wann du hörst</h3>
+                <span class="Rb-leise" data-rb="wann-text"></span>
+                <div class="Rb-saeulen" data-rb="saeulen"></div>
+            </section>
+            <section class="Rb-karte Rb-liste">
+                <h3>Deine Top 5</h3>
+                <div class="Rb-top" data-rb="top"></div>
+            </section>
+            <section class="Rb-karte Rb-erfolge">
+                <span class="Rb-orden" aria-hidden="true"></span>
+                <div class="Rb-erfolge-text">
+                    <p data-rb="erfolge"></p>
+                    <small data-rb="erfolge-text"></small>
+                </div>
+                <button type="button" class="Rb-story-knopf" data-rb-story><span class="Rb-play" aria-hidden="true"></span>Als Story ansehen</button>
+            </section>
+        </div>
+        <div class="Rb-story" data-rb="story" hidden></div>
+    </main>
+</template>
