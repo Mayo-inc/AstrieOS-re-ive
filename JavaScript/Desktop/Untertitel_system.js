@@ -89,6 +89,18 @@ const Untertitel = {
         return zeile.id;
     },
 
+    /** Text einer sichtbaren Zeile ersetzen (z. B. Live-Untertitel, die mitschreiben). → false, wenn sie schon weg ist. */
+    aktualisieren(id, text, dauer = 3000) {
+        const zeile = this.zeilen.find(z => z.id === id);
+        text = String(text ?? '').trim().slice(-200);
+        if (!zeile || !text || !zeile.element?.isConnected) return false;
+        zeile.text = text;
+        const knoten = [...zeile.element.childNodes].reverse().find(n => n.nodeType === Node.TEXT_NODE);
+        if (knoten) knoten.textContent = zeile.art === 'geraeusch' ? `♪ ${text}` : text;
+        this._timer(zeile, dauer);
+        return true;
+    },
+
     geraeusch(beschreibung, optionen = {}) {
         return this.zeigen(beschreibung, { dauer: 1800, ...optionen, art: 'geraeusch' });
     },

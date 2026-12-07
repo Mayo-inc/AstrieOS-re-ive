@@ -171,6 +171,24 @@
             den Mund; die Mod bekommt keinen Ton. Ereignis "avatar.mikrofon" (daten["aktiv"]).
             </summary>
         </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Untertitel(System.Boolean)">
+            <summary>
+            Live-Untertitel an/aus (Erlaubnis „mikrofon“): Was die Person sagt, erscheint als Untertitel. Die Erkennung
+            läuft nur auf dem Gerät; die Mod bekommt weder Ton noch Text. Ereignis "avatar.untertitel" (daten["aktiv"]).
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Modelle">
+            <summary>Eigene Modelle der Person: Liste von { name, cubism, aktiv } (ohne Dateien).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Wechseln(System.String)">
+            <summary>
+            Modell wechseln: Name eines eigenen Modells, null = Modell der Mod, "naechstes" / "vorheriges" = der Reihe nach.
+            Danach kommt das Ereignis "avatar.modell".
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Toggle(System.String,System.Nullable{System.Boolean})">
+            <summary>Toggle aus den Modell-Einstellungen schalten (an = null: umschalten). Gibt den neuen Zustand zurück.</summary>
+        </member>
         <member name="T:AstrieOS.Astrie.Desktop">
             <summary>
             Erlaubnis „desktop“: Verknüpfungen (Symbole) auf dem Desktop, höchstens 4 pro Mod, nur solange die Mod läuft.

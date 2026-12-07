@@ -198,7 +198,11 @@
             sprechen: ms => aufruf('avatar.sprechen', ms),
             schauen: (x, y, ms) => aufruf('avatar.schauen', x, y, ms),
             tracking: an => aufruf('avatar.tracking', an),
-            mikrofon: an => aufruf('avatar.mikrofon', an)
+            mikrofon: an => aufruf('avatar.mikrofon', an),
+            untertitel: an => aufruf('avatar.untertitel', an),
+            modelle: () => aufruf('avatar.modelle'),
+            wechseln: ziel => aufruf('avatar.wechseln', ziel),
+            toggle: (name, an) => aufruf('avatar.toggle', name, an)
         }),
         // Erlaubnis „desktop“: Symbole auf dem Desktop. Klick → astrie.on('desktop.verknuepfung', ({ id }) => …)
         desktop: Object.freeze({
@@ -534,6 +538,10 @@ astrie = {
     schauen = function(x, y, ms) return ruf('avatar.schauen', x, y, ms) end,
     tracking = function(an) return ruf('avatar.tracking', an) end,
     mikrofon = function(an) return ruf('avatar.mikrofon', an) end,
+    untertitel = function(an) return ruf('avatar.untertitel', an) end,
+    modelle = function() return ruf('avatar.modelle') end,
+    wechseln = function(ziel) return ruf('avatar.wechseln', ziel) end,
+    toggle = function(name, an) return ruf('avatar.toggle', name, an) end,
   },
   desktop = {
     verknuepfung = function(inhalt) return ruf('desktop.verknuepfung', inhalt) end,

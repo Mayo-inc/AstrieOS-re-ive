@@ -3037,7 +3037,7 @@ body.is-orbit .Astrie-dt-symbole {
 }
 .Astrie-avatar.sichtbar { display: block; animation: Astrie-avatar-rein .35s ease-out; }
 @keyframes Astrie-avatar-rein { from { opacity: 0; transform: translateY(16px); } }
-.Astrie-avatar-canvas { display: block; width: 100%; height: 100%; }
+.Astrie-avatar-canvas { display: block; width: 100%; height: 100%; touch-action: none; -webkit-touch-callout: none; user-select: none; }
 .Astrie-avatar.greifbar .Astrie-avatar-canvas,
 .Astrie-avatar.zieht .Astrie-avatar-canvas { pointer-events: auto; cursor: grab; }
 .Astrie-avatar.zieht .Astrie-avatar-canvas { cursor: grabbing; }
@@ -3092,13 +3092,12 @@ body.is-orbit .Astrie-dt-symbole {
 .Astrie-avatar-an[hidden] { display: none; }
 .Astrie-avatar-an::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
 .Astrie-avatar-an.mikro::before { transform: scale(calc(1 + var(--pegel, 0) * 0.8)); transition: transform .08s; }
-/* Kamera oder Mikro läuft: immer sichtbar, auch ohne Maus über dem Avatar */
-.Astrie-avatar.tracking .Astrie-avatar-leiste,
-.Astrie-avatar.mikro .Astrie-avatar-leiste { opacity: 1; transform: none; pointer-events: auto; }
-.Astrie-avatar.tracking:not(.leiste-an) .Astrie-avatar-knopf:not(.kamera, .mikro),
-.Astrie-avatar.mikro:not(.leiste-an) .Astrie-avatar-knopf:not(.kamera, .mikro) { display: none; }
-.Astrie-avatar:not(.leiste-an) .Astrie-avatar-knopf.kamera:not(.an),
-.Astrie-avatar:not(.leiste-an) .Astrie-avatar-knopf.mikro:not(.an) { display: none; }
+.Astrie-avatar-an.untertitel::before { background: #5ec8ff; box-shadow: 0 0 8px #5ec8ff; }
+/* Kamera, Mikro oder Untertitel laufen: immer sichtbar, auch ohne Maus über dem Avatar */
+.Astrie-avatar:is(.tracking, .mikro, .untertitel) .Astrie-avatar-leiste { opacity: 1; transform: none; pointer-events: auto; }
+.Astrie-avatar:is(.tracking, .mikro, .untertitel):not(.leiste-an) .Astrie-avatar-knopf:not(.kamera, .mikro, .untertitel) { display: none; }
+.Astrie-avatar:not(.leiste-an) .Astrie-avatar-knopf:is(.kamera, .mikro, .untertitel):not(.an) { display: none; }
+.Astrie-avatar-knopf.untertitel.an { background: rgb(40 140 220 / 0.85); }
 
 /* Menü „Modell wählen“ */
 .Astrie-avatar-menue {
@@ -3126,6 +3125,97 @@ body.is-orbit .Astrie-dt-symbole {
     cursor: pointer;
 }
 .Astrie-avatar-menue button:hover, .Astrie-avatar-menue button:focus-visible { background: rgb(255 255 255 / 0.12); outline: none; }
+.Astrie-avatar-menue-liste { display: grid; max-height: 40vh; overflow: hidden auto; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid rgb(255 255 255 / 0.12); }
+.Astrie-avatar-modell { display: flex; align-items: center; }
+.Astrie-avatar-modell > button:first-child { flex: 1; width: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Astrie-avatar-modell.aktiv > button:first-child { font-weight: 700; }
+.Astrie-avatar-modell.aktiv > button:first-child::before { content: '● '; color: var(--astrie-akzent, #cfa8f5); }
+.Astrie-avatar-modell .weg { flex: none; width: 28px; padding: 6px 0; text-align: center; opacity: .6; }
+.Astrie-avatar-modell .weg:hover { opacity: 1; }
+
+/* Sprechblase (Live-Untertitel) */
+.Astrie-avatar-blase {
+    position: absolute;
+    left: 50%;
+    top: 4%;
+    max-width: min(320px, 90vw);
+    padding: 9px 14px;
+    border-radius: 16px;
+    background: #fff;
+    color: #1b1226;
+    font-size: 15px;
+    line-height: 1.35;
+    box-shadow: 0 10px 28px rgb(0 0 0 / 0.35);
+    transform: translate(-50%, calc(-100% - 6px)) scale(.9);
+    opacity: 0;
+    transition: opacity .15s, transform .15s;
+    pointer-events: none;
+}
+.Astrie-avatar-blase::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; background: inherit; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+.Astrie-avatar-blase.an { opacity: 1; transform: translate(-50%, calc(-100% - 6px)); }
+
+/* Modell-Einstellungen (Avatar_einstellungen.js) */
+.Astrie-avatar-panel {
+    position: fixed;
+    right: 20px;
+    top: 70px;
+    z-index: 8900100;
+    display: flex;
+    flex-direction: column;
+    width: min(380px, calc(100vw - 24px));
+    max-height: calc(100vh - 120px);
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 18px;
+    background: rgb(18 13 26 / 0.94);
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+    backdrop-filter: blur(18px);
+    color: #fff;
+    font-family: Google-sans, system-ui, sans-serif;
+    font-size: 13px;
+}
+.Astrie-avatar-panel[hidden] { display: none; }
+.Astrie-avatar-panel button, .Astrie-avatar-panel input, .Astrie-avatar-panel select { font: inherit; color: inherit; }
+.Astrie-avatar-panel-kopf { display: flex; align-items: center; gap: 10px; padding: 14px 14px 8px 16px; }
+.Astrie-avatar-panel-titel { flex: 1; min-width: 0; display: grid; }
+.Astrie-avatar-panel-titel b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Astrie-avatar-panel-titel small { opacity: .6; }
+.Astrie-avatar-panel-zu { width: 32px; height: 32px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.08); font-size: 18px !important; cursor: pointer; }
+.Astrie-avatar-panel-reiter { display: flex; gap: 4px; padding: 0 12px 8px; overflow-x: auto; scrollbar-width: none; }
+.Astrie-avatar-panel-reiter button { flex: none; padding: 6px 9px; font-size: 12.5px !important; border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.06); cursor: pointer; }
+.Astrie-avatar-panel-reiter button.an { background: var(--astrie-akzent, #cfa8f5); color: #1b1226; font-weight: 700; }
+.Astrie-avatar-panel-inhalt { flex: 1; min-height: 0; overflow: hidden auto; padding: 4px 16px 12px; }
+.Astrie-avatar-panel-inhalt h3 { margin: 14px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; opacity: .6; }
+.Astrie-avatar-hinweis { margin: 6px 0; opacity: .7; line-height: 1.4; }
+.Astrie-avatar-feld { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 0; }
+.Astrie-avatar-feld-text { flex: 1; min-width: 0; display: grid; }
+.Astrie-avatar-feld-text small { opacity: .55; font-size: 11.5px; }
+.Astrie-avatar-feld select, .Astrie-avatar-feld > input:not([type]), .Astrie-avatar-toggle-name {
+    max-width: 170px; padding: 6px 8px; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 8px; background: rgb(255 255 255 / 0.06);
+}
+.Astrie-avatar-feld select option { color: #1b1226; }
+.Astrie-avatar-regler { display: flex; align-items: center; gap: 8px; }
+.Astrie-avatar-regler input { width: 120px; accent-color: var(--astrie-akzent, #cfa8f5); }
+.Astrie-avatar-regler output { width: 58px; text-align: right; font-variant-numeric: tabular-nums; opacity: .8; font-size: 12px; }
+.Astrie-avatar-schalter { width: 36px; height: 20px; flex: none; appearance: none; border-radius: 999px; background: rgb(255 255 255 / 0.2); position: relative; cursor: pointer; transition: background .15s; }
+.Astrie-avatar-schalter::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.Astrie-avatar-schalter:checked { background: var(--astrie-akzent, #cfa8f5); }
+.Astrie-avatar-schalter:checked::after { transform: translateX(16px); }
+.Astrie-avatar-schalter:focus-visible, .Astrie-avatar-panel button:focus-visible { outline: 2px solid var(--astrie-akzent, #cfa8f5); outline-offset: 2px; }
+.Astrie-avatar-toggles { display: grid; gap: 4px; margin: 8px 0; }
+.Astrie-avatar-toggle { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgb(255 255 255 / 0.05); }
+.Astrie-avatar-toggle-mitte { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.Astrie-avatar-toggle-mitte small { opacity: .55; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Astrie-avatar-toggle-name { width: 100%; min-width: 0; max-width: none; box-sizing: border-box; padding: 3px 6px; border-color: transparent; background: transparent; }
+.Astrie-avatar-toggle-name:focus { border-color: rgb(255 255 255 / 0.25); outline: none; }
+.Astrie-avatar-taste { flex: none; min-width: 64px; padding: 5px 8px; border: 1px dashed rgb(255 255 255 / 0.3); border-radius: 8px; background: transparent; font-size: 12px !important; cursor: pointer; }
+.Astrie-avatar-taste.wartet { border-style: solid; border-color: var(--astrie-akzent, #cfa8f5); }
+.Astrie-avatar-weg { flex: none; width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; opacity: .6; cursor: pointer; }
+.Astrie-avatar-weg:hover { opacity: 1; background: rgb(255 255 255 / 0.08); }
+.Astrie-avatar-neu-parameter { margin-top: 6px; padding: 4px 10px 10px; border-radius: 12px; background: rgb(255 255 255 / 0.05); }
+.Astrie-avatar-knopf-text { padding: 8px 14px; border: 0; border-radius: 10px; background: var(--astrie-akzent, #cfa8f5); color: #1b1226 !important; font-weight: 700; cursor: pointer; }
+.Astrie-avatar-panel-fuss { display: grid; gap: 4px; padding: 10px 16px 14px; border-top: 1px solid rgb(255 255 255 / 0.1); }
+.Astrie-avatar-panel-fuss button { padding: 8px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.06); cursor: pointer; }
+.Astrie-avatar-panel-fuss small { opacity: .55; }
 
 /* Drag & Drop eines Modells */
 .Astrie-avatar-ablage {
@@ -3175,6 +3265,16 @@ body.is-orbit .Astrie-dt-symbole {
     font-weight: 600;
     cursor: pointer;
 }
+/* Am Handy (Touch-Oberfläche): größere Ziele für den Daumen */
+html.touch .Astrie-avatar-leiste { gap: 6px; padding: 5px; border-radius: 16px; }
+html.touch .Astrie-avatar-knopf { width: 42px; height: 42px; border-radius: 12px; }
+html.touch .Astrie-avatar-knopf svg { width: 22px; height: 22px; }
+html.touch .Astrie-avatar-menue button { min-height: 44px; }
+html.touch .Astrie-avatar-leer button { padding: 11px 16px; }
+html.touch .Astrie-avatar-panel { left: 0; right: 0; top: auto; bottom: 22px; width: auto; max-height: 64vh; border-radius: 22px 22px 0 0; background: rgb(18 13 26 / 0.98); }
+html.touch .Astrie-avatar-feld { min-height: 48px; }
+html.touch .Astrie-avatar-regler input { width: 110px; }
+html.touch .Astrie-avatar-modell .weg { width: 40px; }
 @media (prefers-reduced-motion: reduce) {
     .Astrie-avatar.sichtbar { animation: none; }
 }

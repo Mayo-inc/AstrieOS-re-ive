@@ -245,7 +245,7 @@ public static class Astrie
     /// Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
     /// </summary>
     /// <summary>Tastenkürzel mit Alt (z. B. "Alt+K"); kommt als Ereignis „tastenkuerzel“ mit { kombi }. Höchstens 4.</summary>
-    public static Task Tastenkuerzel(string kombi) => Rufen("taste.kuerzel", kombi);
+    public static Task Tastenkuerzel(string kombi) => Rufen("tastenkuerzel", kombi);
 
     public static class Geraet
     {
@@ -329,6 +329,24 @@ public static class Astrie
         /// den Mund; die Mod bekommt keinen Ton. Ereignis "avatar.mikrofon" (daten["aktiv"]).
         /// </summary>
         public static async Task<bool> Mikrofon(bool an) => (await Rufen("avatar.mikrofon", an)).Wahr();
+
+        /// <summary>
+        /// Live-Untertitel an/aus (Erlaubnis „mikrofon“): Was die Person sagt, erscheint als Untertitel. Die Erkennung
+        /// läuft nur auf dem Gerät; die Mod bekommt weder Ton noch Text. Ereignis "avatar.untertitel" (daten["aktiv"]).
+        /// </summary>
+        public static async Task<bool> Untertitel(bool an) => (await Rufen("avatar.untertitel", an)).Wahr();
+
+        /// <summary>Eigene Modelle der Person: Liste von { name, cubism, aktiv } (ohne Dateien).</summary>
+        public static Task<Wert> Modelle() => Rufen("avatar.modelle");
+
+        /// <summary>
+        /// Modell wechseln: Name eines eigenen Modells, null = Modell der Mod, "naechstes" / "vorheriges" = der Reihe nach.
+        /// Danach kommt das Ereignis "avatar.modell".
+        /// </summary>
+        public static Task<Wert> Wechseln(string? ziel) => Rufen("avatar.wechseln", ziel);
+
+        /// <summary>Toggle aus den Modell-Einstellungen schalten (an = null: umschalten). Gibt den neuen Zustand zurück.</summary>
+        public static async Task<bool> Toggle(string name, bool? an = null) => (await Rufen("avatar.toggle", name, an)).Wahr();
     }
 
     /// <summary>

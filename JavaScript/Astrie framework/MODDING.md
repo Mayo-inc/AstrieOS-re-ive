@@ -175,7 +175,7 @@ ausgeschaltet werden.
 | `controller` | Controller erlaubnis | Ereignis `controller.taste` – jeder Tastendruck am Controller ([MODDING-TV.md](MODDING-TV.md)) |
 | `avatar` | Avatar erlaubnis | `astrie.avatar.*` – ein Live2D-Modell über dem Desktop (siehe „Avatar“) |
 | `kamera` | Kamera erlaubnis | `astrie.avatar.tracking(true)` – Face-Tracking über die Webcam. Die Mod bekommt **nie** Kamerabilder. |
-| `mikrofon` | Mikrofon erlaubnis | `astrie.avatar.mikrofon(true)` – Lip-Sync: die Lautstärke bewegt den Mund. Die Mod bekommt **nie** Ton. |
+| `mikrofon` | Mikrofon erlaubnis | `astrie.avatar.mikrofon(true)` – Lip-Sync: die Lautstärke bewegt den Mund; `astrie.avatar.untertitel(true)` – Live-Untertitel (Spracherkennung nur auf dem Gerät). Die Mod bekommt **nie** Ton oder erkannten Text. |
 | `desktop` | Desktop erlaubnis | `astrie.desktop.*` – Verknüpfungen (Symbole) auf dem Desktop, am Handy eigene Apps ([MODDING-TOUCH.md](MODDING-TOUCH.md)) |
 
 ## API (`astrie`)
@@ -318,9 +318,24 @@ Pfade werden tolerant aufgelöst: Groß-/Kleinschreibung, `\` statt `/`, `%20`, 
 (auch Shift-JIS-ZIPs aus Windows). Fehlen Pflichtdateien (`.moc3`, Texturen), sagt die Meldung, welche.
 
 Was die Person ohne Mod-Code kann: das Modell **ziehen**, mit dem **Mausrad** vergrößern, über die kleine Leiste
-ein **eigenes Modell** wählen (ZIP mit `.model3.json` – gewinnt danach immer gegen das der Mod), **ausblenden** und
-mit der Erlaubnis `kamera` das **Face-Tracking** einschalten. Ohne Tracking folgt der Blick der Maus.
+**eigene Modelle** hinzufügen und zwischen ihnen wechseln (Bibliothek im Modell-Menü; ein eigenes gewinnt immer gegen
+das der Mod), **ausblenden**, mit der Erlaubnis `kamera` das **Face-Tracking** und mit `mikrofon` Lip-Sync und
+**Live-Untertitel** einschalten. Ohne Tracking folgt der Blick der Maus.
+
+Über das Zahnrad in der Leiste stellt die Person **jedes Modell einzeln** ein (gespeichert pro Modell):
+
+| Reiter | Was |
+|---|---|
+| Physik | an/aus, Stärke (0–200 %), Wind |
+| Toggles | Ausdrücke oder einzelne Parameter an-/ausschalten, mehrere gleichzeitig, mit Tastenkürzel (Alt+…). Hotkeys aus `.vtube.json` werden beim ersten Laden übernommen. |
+| Tracking | Stärke von Kopf, Augen und Mund, Glättung, Spiegeln; Lip-Sync-Schwelle und -Verstärkung |
+| Aussehen | Spiegeln, Drehung, Deckkraft; Idle-Bewegung, Atmen, Blinzeln; Parameter dauerhaft festlegen |
+| Untertitel | Sprache (Deutsch/Englisch), als Untertitel unten oder als Sprechblase, Name vor dem Text |
+
+Was eine Mod per `avatar.parameter()` setzt, gewinnt gegen die festgelegten Parameter.
 Position und Größe merkt sich AstrieOS. Durchsichtige Stellen lassen Klicks zu den Fenstern dahinter durch.
+Am Handy (Touch-Oberfläche): **antippen** löst `avatar.klick` aus und zeigt die Leiste, mit einem Finger **ziehen**,
+mit **zwei Fingern** die Größe ändern. Ein Finger, der neben dem Modell landet, geht an die Startseite/App darunter.
 
 ```js
 const info = await astrie.avatar.laden('modell/figur.model3.json'); // .model3.json/.model.json/.moc3/.moc; null = Modell der Person
@@ -336,14 +351,21 @@ await astrie.avatar.position({ x: 0.7, y: 0.4, groesse: 0.5 }); // linke obere E
 await astrie.avatar.zeigen(false);                 // aus-/einblenden ohne neu zu laden
 await astrie.avatar.tracking(true);                // Webcam-Tracking an (Erlaubnis „kamera“)
 await astrie.avatar.mikrofon(true);                // Lip-Sync übers Mikrofon an (Erlaubnis „mikrofon“)
+await astrie.avatar.untertitel(true);              // Live-Untertitel an (Erlaubnis „mikrofon“)
+await astrie.avatar.modelle();                     // eigene Modelle der Person: [{ name, cubism, aktiv }]
+await astrie.avatar.wechseln('naechstes');         // Name, null = Modell der Mod, 'naechstes' / 'vorheriges'
+await astrie.avatar.toggle('Brille');              // Toggle der Person schalten (true/false, ohne = umschalten)
 await astrie.avatar.info();
 await astrie.avatar.entfernen();
 
 astrie.on('avatar.klick', ({ bereich }) => {});    // Klick aufs Modell; bereich = HitArea-Name oder 'koerper'
 astrie.on('avatar.tracking', ({ aktiv }) => {});   // Kamera an/aus (auch über die Leiste)
 astrie.on('avatar.mikrofon', ({ aktiv }) => {});   // Mikrofon an/aus (auch über die Leiste)
+astrie.on('avatar.untertitel', ({ aktiv }) => {}); // Live-Untertitel an/aus (auch über die Leiste)
+astrie.on('avatar.toggle', ({ name, an }) => {});  // ein Toggle wurde geschaltet
 astrie.on('avatar.sichtbar', ({ sichtbar }) => {}); // über die Leiste ausgeblendet
-astrie.on('avatar.modell', ({ quelle, name }) => {}); // Person hat ein Modell gewählt ('eigenes') oder entfernt ('mod')
+astrie.on('avatar.modell', ({ quelle, name, von }) => {}); // Modell gewechselt: 'eigenes' oder 'mod' (dann neu laden);
+                                                   // von = 'person' | 'mod'
 ```
 
 - **Face-Tracking** (MediaPipe Face Landmarker, ~19 MB, lädt erst beim Einschalten): Kopfwinkel, Augen, Blick,
@@ -353,6 +375,10 @@ astrie.on('avatar.modell', ({ quelle, name }) => {}); // Person hat ein Modell g
 - **Lip-Sync**: Web Audio misst die Lautstärke; der Rauschboden passt sich von selbst an (Lüfter halten den Mund
   nicht offen). Der Mund geht auf die Parameter der Gruppe `LipSync` in der `.model3.json` (sonst `ParamMouthOpenY`).
   Kamera, Mikrofon und `sprechen()` lassen sich kombinieren – der größte Wert gewinnt.
+- **Live-Untertitel** (Vosk, kleine Sprachmodelle für Deutsch/Englisch, je ~45 MB, laden beim ersten Einschalten
+  und bleiben danach im Browser): Was die Person sagt, erscheint Wort für Wort als Untertitel oder Sprechblase.
+  Läuft komplett auf dem Gerät; die Mod bekommt nur `avatar.untertitel` ({ aktiv }). Ist Lip-Sync aus, bewegt der
+  erkannte Text den Mund.
 - Teile eines Modells (`*.model3.json`, `*.motion3.json`, `*.physics3.json`, Cubism-2-JSON, `.vtube.json`, …) zählen **nicht** zu den 2 MB Text
   und gehen nicht in den Worker; `.moc3` und Texturen sind normale Dateien im Paket.
 - Achte auf die Lizenz des Modells, bevor du es in eine Mod packst. Ohne Modell im Paket (`laden(null)`) sieht die
@@ -360,8 +386,10 @@ astrie.on('avatar.modell', ({ quelle, name }) => {}); // Person hat ein Modell g
 - Wird die Mod ausgeschaltet oder stürzt ab, verschwindet der Avatar, und die Kamera geht aus.
 
 C#: `await Avatar.Laden("modell/figur.model3.json")`, `Avatar.Bewegung("TapBody")`,
-`Avatar.Parameter(new Dictionary<string, double?> { ["ParamCheek"] = 1 }, 2000)`, `Avatar.Tracking(true)`, `Avatar.Mikrofon(true)`.
-Java: `Astrie.Avatar.laden(…)`, `Astrie.Avatar.bewegung("TapBody")`. Lua: `astrie.avatar.laden(…)`.
+`Avatar.Parameter(new Dictionary<string, double?> { ["ParamCheek"] = 1 }, 2000)`, `Avatar.Tracking(true)`, `Avatar.Mikrofon(true)`,
+`Avatar.Untertitel(true)`, `Avatar.Modelle()`, `Avatar.Wechseln("naechstes")`, `Avatar.Toggle("Brille")`.
+Java: `Astrie.Avatar.laden(…)`, `Astrie.Avatar.bewegung("TapBody")`, `Astrie.Avatar.wechseln("naechstes")`.
+Lua: `astrie.avatar.laden(…)`, `astrie.avatar.wechseln('naechstes')`.
 
 ## Desktop-Verknüpfungen
 

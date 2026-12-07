@@ -173,7 +173,9 @@ Für ältere AstrieOS-Versionen: `try { … } catch { }` um `astrie.touch.info()
 - **Toasts und Benachrichtigungen** erscheinen am Handy oben und landen in den Mitteilungen
   (von oben wischen). Bei Sticker zählt das Abzeichen am Tab „Neu“ mit.
 - **`kiai`** kommt auch am Handy, wenn Musik läuft (Orbit Touch und Sticker pulsieren dann sichtbar mit).
-- **Avatar, Untertitel, Töne, Hintergrund** funktionieren wie am Desktop.
+- **Avatar, Untertitel, Töne, Hintergrund** funktionieren wie am Desktop. Den Avatar bedient man mit dem Finger:
+  antippen (`avatar.klick`, zeigt die Leiste), ziehen, mit zwei Fingern vergrößern. Er liegt über Startseite und Apps,
+  aber unter Schnelleinstellungen und App-Liste. Tipp: am Handy kleiner starten (`astrie.touch.info()` → `aktiv`).
 - Die Ereignisse **`fenster.*`** kommen auch hier. Am Handy ist jedes Fenster eine Vollbild-App.
 
 ### Was (noch) nicht geht

@@ -273,7 +273,7 @@ public final class Astrie {
      */
     /** Tastenkürzel mit Alt (z. B. "Alt+K"); kommt als Ereignis "tastenkuerzel" mit { kombi }. Höchstens 4. */
     public static void tastenkuerzel(String kombi) {
-        rufen("taste.kuerzel", kombi);
+        rufen("tastenkuerzel", kombi);
     }
 
     /** Handy vibrieren lassen. */
@@ -397,6 +397,30 @@ public final class Astrie {
         /** Lip-Sync über das Mikrofon (Erlaubnis „mikrofon“). Die Mod bekommt keinen Ton. */
         public static boolean mikrofon(boolean an) {
             return rufen("avatar.mikrofon", an).wahr();
+        }
+
+        /** Live-Untertitel (Erlaubnis „mikrofon“). Erkennung nur auf dem Gerät, die Mod bekommt weder Ton noch Text. */
+        public static boolean untertitel(boolean an) {
+            return rufen("avatar.untertitel", an).wahr();
+        }
+
+        /** Eigene Modelle der Person: Liste von { name, cubism, aktiv }. */
+        public static Wert modelle() {
+            return rufen("avatar.modelle");
+        }
+
+        /** Name eines eigenen Modells, null = Modell der Mod, "naechstes" / "vorheriges". */
+        public static Wert wechseln(String ziel) {
+            return rufen("avatar.wechseln", ziel);
+        }
+
+        /** Toggle aus den Modell-Einstellungen umschalten. */
+        public static boolean toggle(String name) {
+            return rufen("avatar.toggle", name).wahr();
+        }
+
+        public static boolean toggle(String name, boolean an) {
+            return rufen("avatar.toggle", name, an).wahr();
         }
     }
 

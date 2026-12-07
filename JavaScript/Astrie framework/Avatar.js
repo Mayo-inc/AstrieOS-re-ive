@@ -21,6 +21,8 @@
 const AstrieAvatar = {
     LIVE2D: '/Res/Lib/live2d/',
     MEDIAPIPE: '/Res/Lib/mediapipe/',
+    VOSK: '/Res/Lib/vosk/',
+    RAHMEN: '/JavaScript/Astrie%20framework/',   // Avatar_einstellungen.js, Avatar_untertitel.js
     EINSTELLUNG: 'avatar',          // Nutzerspeicher: { x, y, groesse }
     DB_NAME: 'astrieos_avatar',     // eigenes Modell, gewählt in der Avatar-Leiste
     MAX_MODELL_BYTES: 512 * 1024 * 1024,
@@ -62,6 +64,7 @@ const AstrieAvatar = {
     _tracking: null,    // siehe trackingUmschalten
     _mikro: null,       // siehe mikrofonUmschalten
     _letztesBild: 0,
+    _platzJetzt: null,  // Position/Größe während zwei Finger ziehen (noch nicht gespeichert)
 
     // ------------------------------------------------------------------ Bibliotheken
 
@@ -81,6 +84,8 @@ const AstrieAvatar = {
                 if (!window.Live2DCubismCore) await this._skript(`${this.LIVE2D}live2dcubismcore.min.js`);
                 this._core6Anpassen();
                 await this._cubism2Laden();
+                // Modell-Einstellungen (Physik, Toggles, Tracking, Aussehen) – Avatar_einstellungen.js
+                if (!this.einstellungenOeffnen) await this._skript(`${this.RAHMEN}Avatar_einstellungen.js`);
                 if (!window.PIXI?.Application) await this._skript(`${this.LIVE2D}pixi.min.js`);
                 if (!window.PIXI.live2d?.Live2DModel) await this._skript(`${this.LIVE2D}${this.cubism2 ? 'live2d-engine.min.js' : 'live2d-engine-cubism.min.js'}`);
                 window.PIXI.extensions.add(window.PIXI.live2d.Live2DPlugin);
@@ -147,7 +152,7 @@ const AstrieAvatar = {
         }
         const { blob, name, version, sha256 } = laufzeit;
         await this._dbTx('readwrite', s => s.put({ blob, name, version, sha256, datum: Date.now() }, 'cubism2'));
-        if (wartend) await this._dbTx('readwrite', s => s.put(wartend, 'eigenes'));
+        if (wartend) await this._dbTx('readwrite', s => { s.put({ ...wartend, cubism: '2' }, `bib:${wartend.id}`); return s.put(wartend.id, 'aktiv'); });
         const neu = await window.Popup?.confirm?.(
             `Cubism-2-Laufzeit ${version} gespeichert (nur in diesem Browser).\n\nDamit sie aktiv wird, lädt AstrieOS einmal neu.` +
             (wartend ? ` Danach erscheint „${wartend.name}“.` : ''),
@@ -297,19 +302,26 @@ const AstrieAvatar = {
         this._mikroPunkt = document.createElement('span');
         this._mikroPunkt.className = 'Astrie-avatar-an mikro';
         this._mikroPunkt.hidden = true;
-        leiste.append(this._kameraPunkt, this._mikroPunkt);
+        this._untertitelPunkt = document.createElement('span');
+        this._untertitelPunkt.className = 'Astrie-avatar-an untertitel';
+        this._untertitelPunkt.hidden = true;
+        leiste.append(this._kameraPunkt, this._mikroPunkt, this._untertitelPunkt);
         this._kameraKnopf = knopf('kamera', 'Face-Tracking (Webcam) an', () => this._ausLeiste(() => this.trackingUmschalten(!this._tracking, 'leiste')));
         this._mikroKnopf = knopf('mikro', 'Lip-Sync (Mikrofon) an', () => this._ausLeiste(() => this.mikrofonUmschalten(!this._mikro, 'leiste')));
         this._kalibrierKnopf = knopf('kalibrieren', 'Gerade nach vorn schauen und klicken: Kopfhaltung neu kalibrieren', () => this._kalibrieren());
-        this._modellKnopf = knopf('modell', 'Eigenes Live2D-Modell wählen', () => this._menue(this._modellKnopf));
-        this._zuruckKnopf = knopf('zurueck', 'Eigenes Modell entfernen (Modell der Mod nutzen)', () => this._eigenesEntfernen());
+        this._untertitelKnopf = knopf('untertitel', 'Live-Untertitel an (was du sagst, erscheint als Untertitel)', () => this._ausLeiste(() => this.untertitelUmschalten(!this._untertitel, 'leiste')));
+        this._modellKnopf = knopf('modell', 'Modelle: wechseln oder hinzufügen', () => this._menue(this._modellKnopf));
+        this._einstellKnopf = knopf('einstellungen', 'Modell-Einstellungen (Physik, Toggles, Tracking, Aussehen)', () => this._ausLeiste(() => this.einstellungenOeffnen()));
         knopf('verstecken', 'Avatar ausblenden', () => this.zeigen(false, 'leiste'));
         ebene.append(leiste);
 
-        // Menü „Modell wählen“: Dateien/ZIP oder Ordner
+        // Menü „Modelle“: Bibliothek (wird beim Öffnen gefüllt, siehe _menue) + hinzufügen
         const menue = document.createElement('div');
         menue.className = 'Astrie-avatar-menue';
         menue.hidden = true;
+        this._menueListe = document.createElement('div');
+        this._menueListe.className = 'Astrie-avatar-menue-liste';
+        menue.append(this._menueListe);
         const eintrag = (text, fn) => {
             const b = document.createElement('button');
             b.type = 'button';
@@ -318,8 +330,8 @@ const AstrieAvatar = {
             menue.append(b);
             return b;
         };
-        eintrag('ZIP oder Dateien…', () => this._eingabe.click());
-        eintrag('Ordner…', () => this._ordnerEingabe.click());
+        eintrag('+ ZIP oder Dateien…', () => this._eingabe.click());
+        eintrag('+ Ordner…', () => this._ordnerEingabe.click());
         this._laufzeitEintrag = eintrag('Cubism-2-Laufzeit…', () => {
             if (this.cubism2Quelle === 'eigene') this.cubism2Entfernen().catch(() => {});
             else { this._cubism2Wartend = null; this._laufzeitEingabe.click(); }
@@ -411,6 +423,8 @@ const AstrieAvatar = {
         kamera: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>',
         mikro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg>',
         kalibrieren: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm-7 7H3v4c0 1.1.9 2 2 2h4v-2H5v-4zM5 5h4V3H5c-1.1 0-2 .9-2 2v4h2V5zm14-2h-4v2h4v4h2V5c0-1.1-.9-2-2-2zm0 16h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4z"/></svg>',
+        untertitel: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6a2 2 0 0 0-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z"/></svg>',
+        einstellungen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>',
         modell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg>',
         zurueck: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z"/></svg>',
         verstecken: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
@@ -420,6 +434,7 @@ const AstrieAvatar = {
         const m = this._menueEl;
         m.hidden = !m.hidden;
         if (m.hidden) return;
+        this._menueFuellen().catch(() => {});
         // Cubism 2: hinzufügen (fehlt), entfernen (selbst gewählt), nichts (vom Server)
         this._laufzeitEintrag.hidden = this.cubism2 && this.cubism2Quelle !== 'eigene';
         this._laufzeitEintrag.textContent = this.cubism2Quelle === 'eigene' ? 'Cubism-2-Laufzeit entfernen' : 'Cubism-2-Laufzeit hinzufügen…';
@@ -427,6 +442,44 @@ const AstrieAvatar = {
         const e = this.ebene.getBoundingClientRect();
         m.style.top = `${r.bottom - e.top + 6}px`;
         m.style.right = `${e.right - r.right}px`;
+    },
+
+    /** Modell-Bibliothek ins Menü: antippen = wechseln, × = löschen. */
+    async _menueFuellen() {
+        const liste = await this.modelle();
+        const ziel = this._menueListe;
+        ziel.replaceChildren();
+        const zeile = (name, aktiv, wechseln, loeschen, titel) => {
+            const z = document.createElement('div');
+            z.className = 'Astrie-avatar-modell' + (aktiv ? ' aktiv' : '');
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = name;
+            b.title = titel || name;
+            if (aktiv) b.setAttribute('aria-current', 'true');
+            b.addEventListener('click', event => { event.stopPropagation(); this._menueEl.hidden = true; if (!aktiv) this._ausLeiste(wechseln); });
+            z.append(b);
+            if (loeschen) {
+                const x = document.createElement('button');
+                x.type = 'button';
+                x.className = 'weg';
+                x.textContent = '×';
+                x.title = `„${name}“ löschen`;
+                x.setAttribute('aria-label', x.title);
+                x.addEventListener('click', event => { event.stopPropagation(); this._menueEl.hidden = true; this._ausLeiste(loeschen); });
+                z.append(x);
+            }
+            ziel.append(z);
+        };
+        const modName = this.besitzer?.name ? `Modell von „${this.besitzer.name}“` : 'Modell der Mod';
+        // Bringt die Mod kein Modell mit, ist der Eintrag nur sinnvoll, solange es keine eigenen gibt
+        if (this.besitzer?.modell !== false || !liste.length) zeile(modName, !liste.some(m => m.aktiv), () => this.wechseln(null), null, 'Das Modell, das die Mod mitbringt');
+        liste.forEach(m => zeile(m.name, m.aktiv, () => this.wechseln(m.id), () => this.modellLoeschen(m.id), `${m.name}${m.cubism ? ` · Cubism ${m.cubism}` : ''}`));
+        // Position neu, jetzt wo die Liste da ist
+        const r = this._modellKnopf.getBoundingClientRect();
+        const e = this.ebene.getBoundingClientRect();
+        this._menueEl.style.top = `${r.bottom - e.top + 6}px`;
+        this._menueEl.style.right = `${e.right - r.right}px`;
     },
 
     /** Knöpfe der Leiste: Fehler (z. B. Kamera verweigert) als Meldung statt im Nichts. */
@@ -438,7 +491,7 @@ const AstrieAvatar = {
 
     /** Position und Größe aus den Einstellungen (Anteile des Bildschirms). */
     _platz() {
-        const p = window.Nutzerspeicher?.getSetting?.(this.EINSTELLUNG, null) || {};
+        const p = this._platzJetzt || window.Nutzerspeicher?.getSetting?.(this.EINSTELLUNG, null) || {};
         return {
             x: Number.isFinite(p.x) ? p.x : null,   // linke Kante
             y: Number.isFinite(p.y) ? p.y : null,   // obere Kante
@@ -446,8 +499,11 @@ const AstrieAvatar = {
         };
     },
 
-    _platzSpeichern(p) {
-        window.Nutzerspeicher?.setSetting?.(this.EINSTELLUNG, { x: p.x, y: p.y, groesse: p.groesse });
+    /** `vorlaeufig` = nur anzeigen (z. B. während zwei Finger ziehen), gespeichert wird am Ende. */
+    _platzSpeichern(p, vorlaeufig = false) {
+        const wert = { x: p.x, y: p.y, groesse: p.groesse };
+        this._platzJetzt = vorlaeufig ? wert : null;
+        if (!vorlaeufig) window.Nutzerspeicher?.setSetting?.(this.EINSTELLUNG, wert);
     },
 
     /** Ebene auf Position/Größe bringen und das Modell einpassen. */
@@ -477,8 +533,11 @@ const AstrieAvatar = {
         if (this._app && this.modell) {
             this._app.renderer.resize(w, h);
             const skala = w / this.modell.internalModel.originalWidth;
-            this.modell.scale.set(skala);
+            const aussehen = this._k?.aussehen || {};
+            this.modell.scale.set(skala * (aussehen.spiegeln ? -1 : 1), skala);
+            this.modell.rotation = (aussehen.drehung || 0) * Math.PI / 180;
             this.modell.position.set(w / 2, h / 2);
+            this._canvas.style.opacity = String(aussehen.deckkraft ?? 1);
         }
     },
 
@@ -688,7 +747,42 @@ const AstrieAvatar = {
             delete einstellungen.url;
         }
         const name = stamm(datei.pfad) || 'Modell';
-        return { einstellungen, files, cubism, erzeugt, warnungen, name, legacy: cubism === '2' };
+
+        // Ausdrücke für Toggles: die aus den Einstellungen und alle weiteren im Ordner (VTube-Studio-Modelle
+        // haben oft .exp3.json, die nur in der .vtube.json stehen).
+        const ausdruckDateien = {};
+        const nameVonQuelle = new Map();
+        const quelleVonNeu = new Map([...schon].map(([quelle, neu]) => [neu, quelle]));
+        (einstellungen.FileReferences?.Expressions || einstellungen.expressions || []).forEach(e => {
+            const n = String(e.Name ?? e.name ?? '').slice(0, 60);
+            const f = files.find(x => x.pfad === (e.File ?? e.file));
+            if (!n || !f || n in ausdruckDateien) return;
+            ausdruckDateien[n] = f.blob;
+            nameVonQuelle.set(quelleVonNeu.get(f.pfad), n);
+        });
+        imOrdner(cubism === '2' ? /\.exp\.json$/i : /\.exp3\.json$/i).slice(0, 60).forEach(d => {
+            if (nameVonQuelle.has(d.pfad)) return;
+            let n = stamm(d.pfad);
+            if (n in ausdruckDateien) n = d.pfad.slice(basis.length).replace(/\.(exp3?\.json)$/i, '');
+            ausdruckDateien[n] = d.blob;
+            nameVonQuelle.set(d.pfad, n);
+        });
+        // VTube Studio: Hotkeys „ToggleExpression“ werden zu Toggles
+        const vtsToggles = [];
+        const vtube = dateien.filter(d => /\.vtube\.json$/i.test(d.pfad)).sort((x, y) => x.pfad.length - y.pfad.length)[0];
+        if (vtube) {
+            try {
+                const hotkeys = (await this._json(vtube.blob))?.Hotkeys;
+                const findeVts = this._finder(dateien, this._ordner(vtube.pfad));
+                (Array.isArray(hotkeys) ? hotkeys : []).slice(0, 40).forEach(h => {
+                    if (h?.Action !== 'ToggleExpression' || !h.File) return;
+                    const n = nameVonQuelle.get(findeVts(h.File)?.pfad);
+                    if (n && !vtsToggles.some(t => t.ausdruck === n)) vtsToggles.push({ name: String(h.Name || n).slice(0, 40), ausdruck: n });
+                });
+            } catch { /* kaputte .vtube.json: ohne Hotkeys */ }
+        }
+        const anzeigeDatei = files.find(x => x.pfad === einstellungen.FileReferences?.DisplayInfo)?.blob || null;
+        return { einstellungen, files, cubism, erzeugt, warnungen, name, legacy: cubism === '2', ausdruckDateien, vtsToggles, anzeigeDatei };
     },
 
     // ------------------------------------------------------------------ Laden
@@ -697,7 +791,7 @@ const AstrieAvatar = {
      * Modell laden. `dateien` = [{ pfad, blob }], `wunsch` = Pfad des Modells (optional, sonst gesucht),
      * `quelle` = mod | eigenes | keins (keins = Hinweiskarte „Modell wählen“).
      */
-    async laden(besitzer, dateien, wunsch, quelle) {
+    async laden(besitzer, dateien, wunsch, quelle, bibId = null) {
         const nr = ++this._ladeNr;
         const PIXI = await this._bibliotheken();
         await this._ebeneBauen(PIXI);
@@ -706,7 +800,9 @@ const AstrieAvatar = {
         this._modellWeg();
         this.quelle = quelle;
         this.format = null;
-        this._zuruckKnopf.hidden = quelle !== 'eigenes';
+        // Unter diesem Schlüssel stehen die Modell-Einstellungen (Physik, Toggles …)
+        this.schluessel = quelle === 'eigenes' && bibId ? `bib:${bibId}` : quelle === 'mod' ? `mod:${besitzer.id}:${wunsch || ''}` : null;
+        this._einstellKnopf.hidden = quelle === 'keins';
 
         if (quelle === 'keins') {
             this._layout();
@@ -741,6 +837,16 @@ const AstrieAvatar = {
         this._app.stage.addChild(modell);
         modell.internalModel.on('afterMotionUpdate', () => this._parameterAnwenden());
         this._grundwerte = this._standardWerte();
+        // Ausdrucks-Dateien für Toggles (mehrere gleichzeitig, anders als die Engine) und VTube-Studio-Hotkeys
+        this._ausdruckDateien = v.ausdruckDateien || {};
+        this._vtsToggles = v.vtsToggles || [];
+        // Anzeigenamen der Parameter (.cdi3.json) für die Modell-Einstellungen
+        this._anzeigeNamen = {};
+        if (v.anzeigeDatei) {
+            const ziel = this._anzeigeNamen;
+            this._json(v.anzeigeDatei).then(j => (j?.Parameters || []).slice(0, 500).forEach(p => { if (p?.Id && p.Name) ziel[p.Id] = String(p.Name).slice(0, 40); })).catch(() => {});
+        }
+        await this._konfigAnwenden?.();
         this._layout();
         this.zeigen(true);
         if (v.warnungen.length) console.info('[Avatar] Nicht gefunden, ohne sie geladen:', v.warnungen);
@@ -763,6 +869,8 @@ const AstrieAvatar = {
         this._ladeNr++;
         this.trackingUmschalten(false);
         this.mikrofonUmschalten(false);
+        this.untertitelUmschalten(false).catch(() => {});
+        this.einstellungenSchliessen?.();
         this._modellWeg();
         this.besitzer = null;
         this.quelle = 'keins';
@@ -780,6 +888,8 @@ const AstrieAvatar = {
         if (!this.sichtbar) {
             if (this._tracking) this.trackingUmschalten(false, von);
             if (this._mikro) this.mikrofonUmschalten(false, von);
+            if (this._untertitel) this.untertitelUmschalten(false, von).catch(() => {});
+            this.einstellungenSchliessen?.();
         }
         if (von !== 'mod') this._melden('avatar.sichtbar', { sichtbar: this.sichtbar });
         return this.sichtbar;
@@ -807,6 +917,8 @@ const AstrieAvatar = {
             sichtbar: this.sichtbar,
             tracking: Boolean(this._tracking?.laeuft),
             mikrofon: Boolean(this._mikro?.laeuft),
+            untertitel: Boolean(this._untertitel?.laeuft),
+            toggles: (this._k?.toggles || []).map(t => ({ name: t.name, an: Boolean(t.an) })),
             bewegungen,
             ausdruecke: (def?.expressions || []).map(e => e.Name ?? e.name).filter(Boolean),
             bereiche: Object.keys(m?.internalModel?.hitAreas || {}),
@@ -873,7 +985,7 @@ const AstrieAvatar = {
             return werte;
         }
         const p = this.modell.internalModel.coreModel.getModel().parameters;
-        for (let i = 0; i < p.count; i++) werte[p.ids[i]] = { id: p.ids[i], std: p.defaultValues[i], min: p.minimumValues[i], max: p.maximumValues[i] };
+        for (let i = 0; i < p.count; i++) werte[p.ids[i]] = { id: p.ids[i], index: i, std: p.defaultValues[i], min: p.minimumValues[i], max: p.maximumValues[i] };
         return werte;
     },
 
@@ -888,7 +1000,8 @@ const AstrieAvatar = {
             return;
         }
         if (!g) return;
-        core.setParameterValueById(id, Math.max(g.min, Math.min(g.max, wert)), gewicht);
+        // Per Index: …ById vergleicht die ID mit CubismId-Objekten – ein Text träfe nie den echten Parameter
+        core.setParameterValueByIndex(g.index, Math.max(g.min, Math.min(g.max, wert)), gewicht);
     },
 
     /** Mund-Parameter des Modells (Gruppe „LipSync“ in der .model3.json, sonst der Standard). */
@@ -949,6 +1062,9 @@ const AstrieAvatar = {
             this._mundIds().forEach(id => this._setzen(id, wert));
         }
 
+        // Regler aus den Modell-Einstellungen („Parameter festhalten“), danach gewinnen Befehle der Mod
+        const fest = this._k?.parameter;
+        if (fest) Object.entries(fest).forEach(([id, wert]) => this._setzen(id, wert));
         this._ueber.forEach((eintrag, id) => {
             if (eintrag.bis < jetzt) { this._ueber.delete(id); return; }
             this._setzen(id, eintrag.wert);
@@ -959,24 +1075,30 @@ const AstrieAvatar = {
 
     _interaktion() {
         const ebene = this.ebene;
-        let zug = null;     // { startX, startY, links, oben, bewegt }
+        let zug = null;     // { startX, startY, links, oben, bewegt, touch }
+        const finger = new Map();   // Touch: pointerId → { x, y } – nur Finger, die auf dem Modell angefangen haben
+        let zwei = null;            // Zwei Finger: { abstand, groesse, rect }
         let leisteTimer = 0;
-        const leisteZeigen = an => {
+        const leisteZeigen = (an, ms = 1200) => {
             window.clearTimeout(leisteTimer);
             if (an) {
                 // Schalter in den Einstellungen können sich ändern
                 this._kameraKnopf.hidden = !this.besitzer?.kamera && !this._tracking;
                 this._mikroKnopf.hidden = !this.besitzer?.mikrofon && !this._mikro;
+                this._untertitelKnopf.hidden = !this.besitzer?.mikrofon && !this._untertitel;
                 ebene.classList.add('leiste-an');
-            } else leisteTimer = window.setTimeout(() => ebene.classList.remove('leiste-an'), 1200);
+                // Am Handy gibt es kein „Maus weg“: nach einer Weile von selbst ausblenden
+                if (ms > 1200) leisteTimer = window.setTimeout(() => { if (!this._leiste.contains(document.activeElement)) ebene.classList.remove('leiste-an'); }, ms);
+            } else leisteTimer = window.setTimeout(() => ebene.classList.remove('leiste-an'), ms);
         };
 
         // Die Ebene ist für die Maus durchsichtig; nur über sichtbaren Pixeln des Modells wird sie greifbar.
         let geplant = false;
         let letzte = null;
         window.addEventListener('pointermove', event => {
+            if (this.modell && this.sichtbar) this._maus = this._lokal(event);   // Blick folgt Maus und Finger
+            if (event.pointerType === 'touch') return;
             letzte = event;
-            if (this.modell && this.sichtbar) this._maus = this._lokal(event);
             if (geplant || zug) return;
             geplant = true;
             requestAnimationFrame(() => {
@@ -988,31 +1110,80 @@ const AstrieAvatar = {
                 else leisteZeigen(false);
             });
         }, { passive: true });
-        this._leiste.addEventListener('pointerenter', () => leisteZeigen(true));
+        this._leiste.addEventListener('pointerenter', event => { if (event.pointerType !== 'touch') leisteZeigen(true); });
+
+        const zugStarten = (event, touch) => {
+            const r = ebene.getBoundingClientRect();
+            zug = { startX: event.clientX, startY: event.clientY, links: r.left, oben: r.top, bewegt: false, touch };
+            try { this._canvas.setPointerCapture(event.pointerId); } catch { /* Zeiger schon weg */ }
+            ebene.classList.add('zieht');
+        };
+
+        // Touch: Es gibt kein Schweben, also entscheidet der erste Kontakt. Trifft der Finger das Modell, gehört
+        // die Berührung dem Avatar (die Oberfläche darunter sieht sie nicht), sonst geht sie ganz normal durch.
+        window.addEventListener('pointerdown', event => {
+            if (this._mikro?.ctx?.state === 'suspended') this._mikro.ctx.resume().catch(() => {}); // Audio erst nach einer Geste
+            if (event.pointerType !== 'touch') return;
+            // Knöpfe, Menü und Hinweiskarte des Avatars bekommen den Finger ganz normal
+            if (ebene.contains(event.target) && event.target !== this._canvas) return;
+            if (!finger.size && (!this.modell || !this._ueberModell(event.clientX, event.clientY))) {
+                if (!ebene.contains(event.target)) leisteZeigen(false, 0);
+                return;
+            }
+            if (finger.size >= 2) return;
+            event.stopPropagation();
+            finger.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            ebene.classList.add('greifbar');
+            if (finger.size === 1) zugStarten(event, true);
+            else {
+                try { this._canvas.setPointerCapture(event.pointerId); } catch { /* Zeiger schon weg */ }
+                const [a, b] = [...finger.values()];
+                zwei = { abstand: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), groesse: this._platz().groesse, rect: ebene.getBoundingClientRect() };
+                if (zug) zug.bewegt = true;   // kein Antippen mehr
+            }
+        }, true);
+        // Sonst scrollt die Seite darunter oder bekommt am Ende einen Klick
+        const touchHalten = event => { if (finger.size && event.cancelable) event.preventDefault(); };
+        window.addEventListener('touchstart', touchHalten, { capture: true, passive: false });
+        window.addEventListener('touchmove', touchHalten, { capture: true, passive: false });
 
         this._canvas.addEventListener('pointerdown', event => {
-            if (event.button !== 0) return;
-            this._mikro?.ctx?.resume?.().catch(() => {}); // Chrome: Audio erst nach einer Geste
-            const r = ebene.getBoundingClientRect();
-            zug = { startX: event.clientX, startY: event.clientY, links: r.left, oben: r.top, bewegt: false };
-            this._canvas.setPointerCapture(event.pointerId);
-            ebene.classList.add('zieht');
+            if (event.pointerType === 'touch' || event.button !== 0) return;   // Touch: siehe oben
+            zugStarten(event, false);
         });
         this._canvas.addEventListener('pointermove', event => {
             if (!zug) return;
+            if (finger.has(event.pointerId)) finger.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            if (zwei && finger.size >= 2) {
+                // Zwei Finger: Größe ändern, unten mittig bleibt stehen
+                const [a, b] = [...finger.values()];
+                this._groesseSetzen(zwei.groesse * Math.hypot(a.x - b.x, a.y - b.y) / zwei.abstand, zwei.rect, zwei.groesse, false);
+                return;
+            }
+            if (zwei) return;   // ein Finger ist schon weg: nicht plötzlich springen
             const dx = event.clientX - zug.startX;
             const dy = event.clientY - zug.startY;
-            if (!zug.bewegt && Math.hypot(dx, dy) < 5) return;
+            if (!zug.bewegt && Math.hypot(dx, dy) < (zug.touch ? 10 : 5)) return;
             zug.bewegt = true;
             ebene.style.left = `${zug.links + dx}px`;
             ebene.style.top = `${zug.oben + dy}px`;
         });
         const ende = event => {
             if (!zug) return;
+            if (zug.touch) {
+                finger.delete(event.pointerId);
+                if (finger.size) return;   // erst wenn alle Finger weg sind
+            }
             const war = zug;
+            const pinch = zwei;
             zug = null;
+            zwei = null;
             ebene.classList.remove('zieht');
-            if (war.bewegt) {
+            if (war.touch) ebene.classList.remove('greifbar');   // sonst blockiert die Fläche um das Modell
+            if (pinch) {
+                this._platzSpeichern(this._platz());   // aus dem vorläufigen Stand
+                this._layout();
+            } else if (war.bewegt) {
                 const r = ebene.getBoundingClientRect();
                 const p = this._platz();
                 p.x = r.left / window.innerWidth;
@@ -1023,25 +1194,36 @@ const AstrieAvatar = {
                 const lokal = this._lokal(event);
                 const bereiche = this.modell.hitTest(lokal.x, lokal.y);
                 this._melden('avatar.klick', { bereich: bereiche[0] || 'koerper' });
+                if (war.touch) leisteZeigen(true, 4000);   // am Handy: Antippen zeigt die Leiste
             }
         };
         this._canvas.addEventListener('pointerup', ende);
         this._canvas.addEventListener('pointercancel', ende);
+        this._canvas.addEventListener('lostpointercapture', event => { if (zug?.touch && finger.has(event.pointerId)) ende(event); });
 
         // Mausrad über dem Modell: Größe ändern (unten mittig bleibt stehen)
         ebene.addEventListener('wheel', event => {
             if (!this.modell || !ebene.classList.contains('greifbar')) return;
             event.preventDefault();
-            const r = ebene.getBoundingClientRect();
             const p = this._platz();
-            const neu = Math.max(this.MIN_GROESSE, Math.min(this.MAX_GROESSE, p.groesse * (event.deltaY < 0 ? 1.08 : 1 / 1.08)));
-            const faktor = neu / p.groesse;
-            p.groesse = neu;
-            p.x = (r.left + r.width / 2 - r.width * faktor / 2) / window.innerWidth;
-            p.y = (r.bottom - r.height * faktor) / window.innerHeight;
-            this._platzSpeichern(p);
-            this._layout();
+            this._groesseSetzen(p.groesse * (event.deltaY < 0 ? 1.08 : 1 / 1.08), ebene.getBoundingClientRect(), p.groesse, true);
         }, { passive: false });
+    },
+
+    /** Neue Größe; `r` = Rechteck bei Größe `alt`, dessen Mitte unten stehen bleibt. `speichern` = gleich merken (sonst am Ende). */
+    _groesseSetzen(groesse, r, alt, speichern) {
+        const p = this._platz();
+        // Nicht breiter als der Bildschirm (am Handy hochkant sonst schnell erreicht)
+        const im = this.modell?.internalModel;
+        const breitesteMax = im ? window.innerWidth * im.originalHeight / im.originalWidth / window.innerHeight : this.MAX_GROESSE;
+        const neu = Math.max(this.MIN_GROESSE, Math.min(this.MAX_GROESSE, breitesteMax, groesse));
+        if (Math.abs(neu - alt) < 1e-4 && !speichern) return;
+        const faktor = neu / alt;
+        p.groesse = neu;
+        p.x = (r.left + r.width / 2 - r.width * faktor / 2) / window.innerWidth;
+        p.y = (r.bottom - r.height * faktor) / window.innerHeight;
+        this._platzSpeichern(p, !speichern);
+        this._layout();
     },
 
     /** Bildschirmpunkt → Punkt in der Ebene (das ist auch der Weltraum von pixi). */
@@ -1164,9 +1346,102 @@ const AstrieAvatar = {
         });
     },
 
-    /** { name, einstieg, dateien: [{ pfad, blob }] } oder null */
+    // Bibliothek eigener Modelle (IndexedDB „modelle“):
+    //   bib:<id> → { id, name, einstieg, dateien: [{ pfad, blob }], cubism, datum }
+    //   aktiv    → id des gewählten Modells (fehlt = das Modell der Mod)
+    // Früher gab es nur ein Modell unter „eigenes“ – das wird beim ersten Zugriff übernommen.
+    async _bibliothekBereit() {
+        if (!this._bibP) {
+            this._bibP = (async () => {
+                const alt = await this._dbTx('readonly', s => s.get('eigenes')).catch(() => null);
+                if (!alt) return;
+                const id = this._neueId();
+                await this._dbTx('readwrite', s => {
+                    s.put({ id, name: alt.name || 'Modell', einstieg: alt.einstieg, dateien: alt.dateien, cubism: null, datum: Date.now() }, `bib:${id}`);
+                    s.put(id, 'aktiv');
+                    return s.delete('eigenes');
+                });
+            })().catch(() => {});
+        }
+        return this._bibP;
+    },
+
+    _neueId() {
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    },
+
+    /** Das gewählte eigene Modell ({ id, name, einstieg, dateien }) oder null (= Modell der Mod). */
     async eigenesModell() {
-        try { return (await this._dbTx('readonly', s => s.get('eigenes'))) || null; } catch { return null; }
+        try {
+            await this._bibliothekBereit();
+            const id = await this._dbTx('readonly', s => s.get('aktiv'));
+            if (!id) return null;
+            return (await this._dbTx('readonly', s => s.get(`bib:${id}`))) || null;
+        } catch { return null; }
+    },
+
+    /** Alle eigenen Modelle, ohne Dateien: [{ id, name, cubism, aktiv }] */
+    async modelle() {
+        await this._bibliothekBereit();
+        const [eintraege, aktiv] = await Promise.all([
+            this._dbTx('readonly', s => s.getAll(IDBKeyRange.bound('bib:', 'bib:\uffff'))).catch(() => []),
+            this._dbTx('readonly', s => s.get('aktiv')).catch(() => null)
+        ]);
+        return (eintraege || [])
+            .sort((x, y) => x.datum - y.datum)
+            .map(e => ({ id: e.id, name: e.name, cubism: e.cubism, aktiv: e.id === aktiv }));
+    },
+
+    /**
+     * Modell wechseln: `ziel` = id oder Name aus der Bibliothek, null/'mod' = Modell der Mod,
+     * 'naechstes' / 'vorheriges' = der Reihe nach (das Modell der Mod gehört dazu).
+     */
+    async wechseln(ziel, von = 'person') {
+        const besitzer = this.besitzer;
+        if (!besitzer) throw new Error('Gerade zeigt keine Mod einen Avatar.');
+        const liste = await this.modelle();
+        let eintrag = null;
+        if (ziel === 'naechstes' || ziel === 'vorheriges') {
+            // Ohne Modell der Mod nur durch die eigenen Modelle (sonst stünde zwischendurch der leere Platzhalter da)
+            const reihe = besitzer.modell === false && liste.length ? liste.map(m => m.id) : [null, ...liste.map(m => m.id)];
+            const jetzt = Math.max(0, reihe.indexOf(liste.find(m => m.aktiv)?.id ?? null));
+            const id = reihe[(jetzt + (ziel === 'naechstes' ? 1 : reihe.length - 1)) % reihe.length];
+            eintrag = id ? liste.find(m => m.id === id) : null;
+        } else if (ziel != null && ziel !== 'mod') {
+            eintrag = liste.find(m => m.id === ziel) || liste.find(m => m.name === ziel) || liste.find(m => m.name.toLowerCase() === String(ziel).toLowerCase());
+            if (!eintrag) throw new Error(`Kein Modell „${ziel}“ (${liste.map(m => m.name).join(', ') || 'keine eigenen Modelle'}).`);
+        }
+        if (!eintrag) {
+            await this._dbTx('readwrite', s => s.delete('aktiv')).catch(() => {});
+            // Die Mod lädt ihr eigenes Modell neu (Ereignis „avatar.modell“); bis dahin der Hinweis.
+            if (this.quelle !== 'mod') await this.laden(besitzer, [], null, 'keins').catch(() => {});
+            this._melden('avatar.modell', { quelle: 'mod', name: null, von });
+            return { quelle: 'mod', name: null };
+        }
+        const voll = await this._dbTx('readonly', s => s.get(`bib:${eintrag.id}`));
+        this.ebene?.classList.add('laedt');
+        try {
+            await this.laden(besitzer, voll.dateien, voll.einstieg, 'eigenes', voll.id);
+        } finally {
+            this.ebene?.classList.remove('laedt');
+        }
+        await this._dbTx('readwrite', s => {
+            if (!voll.cubism && this.format?.cubism) s.put({ ...voll, cubism: this.format.cubism }, `bib:${voll.id}`);
+            return s.put(voll.id, 'aktiv');
+        });
+        this._melden('avatar.modell', { quelle: 'eigenes', name: voll.name, von });
+        return { quelle: 'eigenes', name: voll.name };
+    },
+
+    async modellLoeschen(id) {
+        const liste = await this.modelle();
+        const m = liste.find(x => x.id === id);
+        if (!m) return;
+        const ok = await window.Popup?.confirm?.(`„${m.name}“ aus deinen Modellen löschen?`, { title: 'Avatar', confirmLabel: 'Löschen', danger: true });
+        if (!ok) return;
+        await this._dbTx('readwrite', s => s.delete(`bib:${id}`));
+        this._konfigLoeschen?.(`bib:${id}`);
+        if (m.aktiv) await this.wechseln(null);
     },
 
     async _eigenesAusDateien(liste) {
@@ -1181,12 +1456,16 @@ const AstrieAvatar = {
             const basis = this._ordner(datei.pfad);
             const dateien = alle.filter(d => d.pfad.startsWith(basis));
             const ersteDatei = liste[0];
-            const name = (liste.length === 1 && /\.zip$/i.test(ersteDatei.name) ? ersteDatei.name.replace(/\.zip$/i, '') : '') ||
+            let name = (liste.length === 1 && /\.zip$/i.test(ersteDatei.name) ? ersteDatei.name.replace(/\.zip$/i, '') : '') ||
                 basis.split('/').filter(Boolean).pop() || datei.pfad.split('/').pop().replace(/\.(model3?\.json|moc3?)$/i, '');
-            eigenes = { name, einstieg: datei.pfad, dateien };
-            const info = await this.laden(besitzer, dateien, datei.pfad, 'eigenes'); // erst prüfen, dann speichern
-            await this._dbTx('readwrite', s => s.put(eigenes, 'eigenes'));
-            this._melden('avatar.modell', { quelle: 'eigenes', name });
+            const vorhanden = new Set((await this.modelle()).map(m => m.name));
+            for (let n = 2; vorhanden.has(name); n++) name = `${name.replace(/ \(\d+\)$/, '')} (${n})`;
+            const id = this._neueId();
+            eigenes = { id, name, einstieg: datei.pfad, dateien, cubism: null, datum: Date.now() };
+            const info = await this.laden(besitzer, dateien, datei.pfad, 'eigenes', id); // erst prüfen, dann speichern
+            eigenes.cubism = info.cubism;
+            await this._dbTx('readwrite', s => { s.put(eigenes, `bib:${id}`); return s.put(id, 'aktiv'); });
+            this._melden('avatar.modell', { quelle: 'eigenes', name, von: 'person' });
             const extra = info.erzeugt ? ' (ohne Einstellungsdatei – aus dem Ordner zusammengestellt)' : '';
             window.Popup?.toast?.(`„${name}“ (Cubism ${info.cubism}) ist jetzt dein Avatar${extra}.`, { title: 'Avatar', type: 'success' });
         } catch (error) {
@@ -1198,11 +1477,13 @@ const AstrieAvatar = {
         }
     },
 
-    async _eigenesEntfernen() {
-        await this._dbTx('readwrite', s => s.delete('eigenes')).catch(() => {});
-        this._melden('avatar.modell', { quelle: 'mod', name: null });
-        // Die Mod lädt ihr eigenes Modell neu (Ereignis „avatar.modell“); bis dahin der Hinweis.
-        if (this.besitzer) this.laden(this.besitzer, [], null, 'keins').catch(() => {});
+    // ------------------------------------------------------------------ Live-Untertitel (Avatar_untertitel.js)
+
+    /** Was die Person sagt, erscheint live als Untertitel (lokale Spracherkennung, Erlaubnis „mikrofon“). */
+    async untertitelUmschalten(an, von = 'mod') {
+        if (!an && !this._untertitel) return false;
+        if (!this._untertitelStarten) await this._skript(`${this.RAHMEN}Avatar_untertitel.js`);
+        return an ? this._untertitelStarten(von) : this._untertitelStoppen(von);
     },
 
     // ------------------------------------------------------------------ Lip-Sync (Mikrofon)
@@ -1265,7 +1546,9 @@ const AstrieAvatar = {
         const db = 20 * Math.log10(Math.max(1e-5, Math.sqrt(summe / m.daten.length)));
         m.boden = db < m.boden ? db : Math.min(-25, m.boden + 3 * dt);
         m.boden = Math.max(-80, m.boden);
-        const ziel = Math.pow(Math.max(0, Math.min(1, (db - m.boden - 6) / 26)), 0.8);
+        // Modell-Einstellungen „Lip-Sync“: Schwelle über dem Rauschen (dB) und Verstärkung
+        const ls = this._k?.lipsync || {};
+        const ziel = Math.pow(Math.max(0, Math.min(1, (db - m.boden - (ls.schwelle ?? 6)) / 26 * (ls.verstaerkung ?? 1))), 0.8);
         const tau = ziel > m.mund ? 0.03 : 0.1;
         m.mund += (ziel - m.mund) * (1 - Math.exp(-dt / tau));
         // Pegel in der Leiste (nicht jedes Bild – Stil-Änderungen kosten)
@@ -1354,6 +1637,9 @@ const AstrieAvatar = {
         this._kameraPunkt.textContent = t && !t.laeuft ? 'Kamera startet…' : 'Kamera an';
         this._mikroPunkt.hidden = !m;
         this._mikroPunkt.textContent = m && !m.laeuft ? 'Mikro startet…' : 'Mikro an';
+        const u = this._untertitel;
+        this._untertitelPunkt.hidden = !u;
+        this._untertitelPunkt.textContent = u && !u.laeuft ? 'Untertitel starten…' : 'Untertitel an';
         const knopf = (k, an, titelAn, titelAus) => {
             k.classList.toggle('an', an);
             k.title = an ? titelAn : titelAus;
@@ -1361,6 +1647,8 @@ const AstrieAvatar = {
         };
         knopf(this._kameraKnopf, Boolean(t), 'Face-Tracking aus (Kamera aus)', 'Face-Tracking (Webcam) an');
         knopf(this._mikroKnopf, Boolean(m), 'Lip-Sync aus (Mikrofon aus)', 'Lip-Sync (Mikrofon) an');
+        knopf(this._untertitelKnopf, Boolean(this._untertitel), 'Live-Untertitel aus', 'Live-Untertitel an (was du sagst, erscheint als Untertitel)');
+        this.ebene.classList.toggle('untertitel', Boolean(this._untertitel));
         this._kalibrierKnopf.hidden = !t;
     },
 
@@ -1418,18 +1706,30 @@ const AstrieAvatar = {
             t.neutral = { drehung: roh.drehung, nicken: roh.nicken, neigung: roh.neigung };
             t.kalibrieren = false;
         }
+        // Modell-Einstellungen „Tracking“: Empfindlichkeit, Glättung, spiegeln (Standard: wie ein Spiegel)
+        const k = this._k?.tracking || {};
+        const kopfK = k.kopf ?? 1;
+        const spiegel = k.spiegeln !== false;
         const ziel = {
             ...roh,
-            winkelX: -(roh.drehung - t.neutral.drehung) * 1.2,
-            winkelY: (roh.nicken - t.neutral.nicken) * 1.2,
+            winkelX: (spiegel ? -1 : 1) * (roh.drehung - t.neutral.drehung) * 1.2 * kopfK,
+            winkelY: (roh.nicken - t.neutral.nicken) * 1.2 * kopfK,
             // ParamAngleZ > 0 neigt den Kopf zur linken Bildschirmseite (gemessen an Hiyori, Cubism 4)
-            winkelZ: roh.neigung - t.neutral.neigung
+            winkelZ: (spiegel ? 1 : -1) * (roh.neigung - t.neutral.neigung) * kopfK,
+            blickX: Math.max(-1, Math.min(1, roh.blickX * (k.augen ?? 1) * (spiegel ? 1 : -1))),
+            blickY: Math.max(-1, Math.min(1, roh.blickY * (k.augen ?? 1))),
+            mund: Math.max(0, Math.min(1, roh.mund * (k.mund ?? 1)))
         };
+        if (!spiegel) {
+            [ziel.augeL, ziel.augeR] = [roh.augeR, roh.augeL];
+            [ziel.braueL, ziel.braueR] = [roh.braueR, roh.braueL];
+        }
         if (!t.werte) { t.werte = ziel; return; }
-        // Exponentiell glätten; Augen und Mund schneller als der Kopf
+        // Exponentiell glätten; Augen und Mund schneller als der Kopf. Glättung 0.5 = Standard, 0 = roh, 1 = sehr weich
         const a = tau => 1 - Math.exp(-dt / tau);
-        const kopf = a(0.09);
-        const schnell = a(0.04);
+        const faktor = 2 ** (((k.glaettung ?? 0.5) - 0.5) * 4);
+        const kopf = a(0.09 * faktor);
+        const schnell = a(0.04 * faktor);
         Object.keys(ziel).forEach(k => {
             const f = /^(augeL|augeR|mund)$/.test(k) ? schnell : kopf;
             t.werte[k] += (ziel[k] - t.werte[k]) * f;

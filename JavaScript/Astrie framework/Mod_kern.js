@@ -42,7 +42,7 @@ const AstrieMods = {
         controller: { name: 'Controller-Tasten mitlesen', schalter: 'Modding-controller' },
         avatar: { name: 'Live2D-Avatar auf dem Bildschirm', schalter: 'Modding-avatar' },
         kamera: { name: 'Webcam für Face-Tracking des Avatars (Bilder bleiben in AstrieOS)', schalter: 'Modding-kamera' },
-        mikrofon: { name: 'Mikrofon für Lip-Sync des Avatars (nur die Lautstärke, kein Ton verlässt AstrieOS)', schalter: 'Modding-mikrofon' },
+        mikrofon: { name: 'Mikrofon für Lip-Sync und Live-Untertitel des Avatars (Erkennung nur auf diesem Gerät, kein Ton verlässt AstrieOS)', schalter: 'Modding-mikrofon' },
         desktop: { name: 'Verknüpfungen auf dem Desktop', schalter: 'Modding-desktop' }
     },
 
@@ -1030,7 +1030,10 @@ const AstrieMods = {
         // Ausgeschaltet wirkt sofort, nicht erst beim nächsten Aufruf der Mod
         const avatar = window.AstrieAvatar;
         if (!werte.kamera) avatar?.trackingUmschalten(false, 'einstellungen');
-        if (!werte.mikrofon) avatar?.mikrofonUmschalten(false, 'einstellungen');
+        if (!werte.mikrofon) {
+            avatar?.mikrofonUmschalten(false, 'einstellungen');
+            avatar?.untertitelUmschalten?.(false, 'einstellungen').catch(() => {});
+        }
         if (!werte.avatar && avatar?.besitzer) avatar.entfernen();
         if (key === 'desktop') this._verknuepfungenGeaendert();
     },
@@ -1381,9 +1384,11 @@ const AstrieMods = {
                 const besitzer = {
                     id: eintrag.id, name: eintrag.paket.manifest.name,
                     get kamera() { return kern.darf(eintrag, 'kamera'); },
-                    get mikrofon() { return kern.darf(eintrag, 'mikrofon'); }
+                    get mikrofon() { return kern.darf(eintrag, 'mikrofon'); },
+                    // Bringt die Mod selbst ein Modell mit? Sonst überspringt „nächstes Modell“ den leeren Platz.
+                    modell: pfad != null && pfad !== ''
                 };
-                if (eigenes) return avatar.laden(besitzer, eigenes.dateien, eigenes.einstieg, 'eigenes');
+                if (eigenes) return avatar.laden(besitzer, eigenes.dateien, eigenes.einstieg, 'eigenes', eigenes.id);
                 if (pfad == null || pfad === '') return avatar.laden(besitzer, [], null, 'keins');
                 const einstieg = this._text(pfad, 200).replace(/^\.?\//, '');
                 // .model3.json (Cubism 3–5), .model.json (Cubism 2) oder nur .moc3/.moc (Einstellungen werden erzeugt)
@@ -1471,6 +1476,40 @@ const AstrieMods = {
             async run(eintrag, an) {
                 if (an !== false) this._pruefeErlaubnis(eintrag, 'mikrofon');
                 return (await this._avatar(eintrag)).mikrofonUmschalten(an !== false, 'mod');
+            }
+        },
+        // Eigene Modelle der Person (Bibliothek in der Avatar-Leiste): nur Namen, nie die Dateien
+        'avatar.modelle': {
+            erlaubnis: 'avatar',
+            async run(eintrag) {
+                const avatar = await this._avatar(eintrag);
+                return (await avatar.modelle()).map(m => ({ name: m.name, cubism: m.cubism, aktiv: m.aktiv }));
+            }
+        },
+        // ziel: Name eines eigenen Modells, null = Modell der Mod, 'naechstes' / 'vorheriges'
+        'avatar.wechseln': {
+            erlaubnis: 'avatar',
+            limit: [6, 10000],
+            async run(eintrag, ziel) {
+                const avatar = await this._avatar(eintrag);
+                return avatar.wechseln(ziel == null ? null : this._text(ziel, 80), 'mod');
+            }
+        },
+        // Toggle aus den Modell-Einstellungen schalten (an = true/false, fehlt = umschalten)
+        'avatar.toggle': {
+            erlaubnis: 'avatar',
+            limit: [20, 5000],
+            async run(eintrag, name, an) {
+                return (await this._avatar(eintrag)).toggle(this._text(name, 40), an == null ? null : an !== false);
+            }
+        },
+        // Live-Untertitel: lokale Spracherkennung; die Mod bekommt weder Ton noch Text
+        'avatar.untertitel': {
+            erlaubnis: 'avatar',
+            limit: [4, 10000],
+            async run(eintrag, an) {
+                if (an !== false) this._pruefeErlaubnis(eintrag, 'mikrofon');
+                return (await this._avatar(eintrag)).untertitelUmschalten(an !== false, 'mod');
             }
         },
         'avatar.tracking': {
