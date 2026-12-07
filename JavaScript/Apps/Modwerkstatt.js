@@ -187,7 +187,8 @@
         _titel(s) {
             const header = window.WindowManager?.windows?.modwerkstatt?.header;
             const span = [...(header?.querySelectorAll('span') || [])].find(x => /^Mod-Werkstatt/.test(x.textContent));
-            if (span) span.textContent = `Mod-Werkstatt · ${s.p.name}`;
+            // Am Handy steht der Name schon groß in der App – die Titelleiste zeigt nur die App (wie überall am Handy)
+            if (span) span.textContent = window.Touch?.aktiv ? 'Mod-Werkstatt' : `Mod-Werkstatt · ${s.p.name}`;
         },
 
         _paletteRendern(s) {
@@ -1112,7 +1113,7 @@
                 return k;
             }), ...(hinweis ? [el('p', 'Mw-menue-hinweis', hinweis)] : []));
             s.q('menue').hidden = false;
-            if (!inhalt) setTimeout(() => liste.querySelector('button')?.focus(), 20);
+            if (!inhalt && !window.Touch?.aktiv) setTimeout(() => liste.querySelector('button')?.focus(), 20); // am Handy kein Fokusrahmen
         },
 
         menueZu(s) {
@@ -1126,7 +1127,6 @@
             const breite = s.app.getBoundingClientRect().width;
             const handy = Boolean(window.Touch?.aktiv) || breite < 700;
             s.app.classList.toggle('schmal', !handy && breite < 980);
-            s.app.classList.toggle('sticker', handy && document.documentElement.classList.contains('touch-sticker'));
             if (handy !== s.handy) {
                 s.handy = handy;
                 s.app.classList.toggle('handy', handy);

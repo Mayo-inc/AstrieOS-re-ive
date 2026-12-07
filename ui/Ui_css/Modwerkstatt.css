@@ -212,68 +212,49 @@
 .Mw-blatt-art { margin: 0 0 10px; font-size: 11px; font-weight: 800; letter-spacing: .1em; }
 .Mw-blatt-art.w { color: var(--gold); } .Mw-blatt-art.d { color: var(--lila); } .Mw-blatt-art.u { color: var(--tuerkis); }
 
-/* ---------------------------------------------------------------- Handy (Liste statt Fläche) */
-.Mw.handy { display: flex; flex-direction: column; background: #151218; }
-.Mw.handy > .Mw-palette, .Mw.handy > .Mw-flaeche, .Mw.handy > .Mw-vorschau { display: none; }
-.Mw-handy {
-    --rand: transparent; --text: #fff; --karte: #221d29; --schatten: none;
-    position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; color: var(--text);
+/* ---------------------------------------------------------------- Handy (Liste statt Fläche)
+ * Farben als Variablen: dunkel für schmale Fenster am Desktop, am Handy legt Touch_material_apps.css sie auf die Töne
+ * des Touch-Designs (--tm-*, Sticker: --ts-*), auch für Hell/Dunkel und die Kontofarbe. */
+.Mw.handy {
+    --grund: #151218; --text: #fff; --leise: #fff9; --karte: #221d29; --rand: transparent; --schatten: none;
+    --akzent: var(--lila); --auf-akzent: #2a1340; --tonal: #ffffff14;
+    display: flex; flex-direction: column; background: var(--grund); color: var(--text);
 }
+.Mw.handy > .Mw-palette, .Mw.handy > .Mw-flaeche, .Mw.handy > .Mw-vorschau { display: none; }
+.Mw-handy { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; color: var(--text); }
 .Mw-h-titel { flex: none; padding: 22px 20px 12px; }
-.Mw-h-titel small { color: var(--lila); font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.Mw-h-titel small { color: var(--akzent); font-size: 12px; font-weight: 700; letter-spacing: .1em; }
 .Mw-h-name { display: block; max-width: 100%; margin: 2px 0 0; padding: 0; border: 0; background: none; overflow: hidden; font-size: 26px !important; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .Mw-h-liste { display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; padding: 4px 14px 18px; }
 .Mw-h-k {
     display: grid; gap: 3px; flex: none; padding: 14px 16px; border: 2px solid var(--rand); border-radius: 22px; background: var(--karte);
-    box-shadow: var(--schatten); text-align: left; transition: transform .12s;
+    box-shadow: var(--schatten); color: var(--text); text-align: left; transition: transform .12s, translate .09s;
 }
 .Mw-h-k:active { transform: scale(.98); }
 .Mw-h-k small { font-size: 11px; font-weight: 800; letter-spacing: .1em; }
 .Mw-h-k b { font-size: 16px; font-weight: 500; }
-.Mw-h-k span { color: color-mix(in srgb, var(--text) 60%, transparent); font-size: 13px; }
+.Mw-h-k span { color: var(--leise); font-size: 13px; }
 .Mw-h-k.w small { color: var(--gold); } .Mw-h-k.d small { color: var(--lila); } .Mw-h-k.u small { color: var(--tuerkis); }
 .Mw-h-k.feuert { animation: Mw-h-feuert 1s ease-out; }
 .Mw-h-k.nein { animation: Mw-nein 1s ease-out; }
 @keyframes Mw-h-feuert { 0% { box-shadow: 0 0 0 3px var(--gold); } }
-.Mw-h-pfeil { align-self: center; color: color-mix(in srgb, var(--text) 35%, transparent); font-size: 16px; line-height: 1; }
+.Mw-h-pfeil { align-self: center; color: var(--leise); font-size: 16px; line-height: 1; opacity: .6; }
 .Mw-h-trenner { height: 14px; }
-.Mw-h-lose { margin: 14px 4px 2px; color: color-mix(in srgb, var(--text) 55%, transparent); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.Mw-h-lose { margin: 14px 4px 2px; color: var(--leise); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .Mw-h-plus {
-    flex: none; padding: 14px; border: 2px dashed color-mix(in srgb, var(--text) 15%, transparent); border-radius: 22px; background: none;
-    color: color-mix(in srgb, var(--text) 65%, transparent); font-size: 14px;
+    flex: none; padding: 14px; border: 2px dashed color-mix(in srgb, var(--text) 18%, transparent); border-radius: 22px; background: none;
+    color: var(--leise); font-size: 14px;
 }
 .Mw-h-unten { display: flex; flex: none; gap: 10px; padding: 10px 14px max(18px, env(safe-area-inset-bottom)); }
 .Mw-h-unten button {
-    flex: 1; padding: 16px; border: 2px solid var(--rand); border-radius: 99px; background: color-mix(in srgb, var(--text) 8%, transparent);
-    box-shadow: var(--schatten); font-size: 14px; font-weight: 600;
+    flex: 1; padding: 16px; border: 2px solid var(--rand); border-radius: 99px; background: var(--tonal); color: var(--text);
+    box-shadow: var(--schatten); font-size: 14px; font-weight: 600; transition: translate .09s, box-shadow .09s;
 }
-.Mw-h-unten button.an { background: var(--lila); color: #2a1340; }
+.Mw-h-unten button.an { background: var(--akzent); color: var(--auf-akzent); }
 .Mw.handy .Mw-menue { place-items: end center; padding: 10px; }
-.Mw.handy .Mw-menue-karte { width: 100%; max-height: 86%; border-radius: 26px; }
+.Mw.handy .Mw-menue-karte { width: 100%; max-height: 86%; border-radius: 28px; }
 .Mw.handy .Mw-wahl button { padding: 10px 14px; font-size: 14px; }
-
-/* Sticker-Design: dicke Ränder, harte Schatten */
-.Mw.sticker { background: #fff6e4; color: #141414; font-family: Fredoka, Google-sans, sans-serif; }
-.Mw.sticker .Mw-handy {
-    --rand: #141414; --text: #141414; --karte: #fff; --schatten: 4px 4px 0 #141414;
-    --gold: #f0a800; --lila: #9a4fd0; --tuerkis: #1d97ad;
-    background-image: radial-gradient(rgb(0 0 0 / .13) 1.4px, transparent 1.5px);
-    background-size: 18px 18px;
-}
-.Mw.sticker .Mw-h-k.w { background: #ffe8a8; }
-.Mw.sticker .Mw-h-k.d { background: #f0dcff; }
-.Mw.sticker .Mw-h-k.u { background: #cdf3fa; }
-.Mw.sticker .Mw-h-unten button.an { background: #e0a0ff; color: #141414; }
-.Mw.sticker .Mw-menue-karte { border: 3px solid #141414; background: #fff6e4; color: #141414; box-shadow: 6px 6px 0 #141414; }
-.Mw.sticker .Mw-menue-eintrag { background: #fff; border: 2px solid #141414; }
-.Mw.sticker .Mw-menue-eintrag span, .Mw.sticker .Mw-menue-hinweis, .Mw.sticker .Mw-editor-name { color: #141414aa; }
-.Mw.sticker .Mw-menue-zu { background: #ffd23f; border: 2.5px solid #141414; }
-.Mw.sticker .Mw-wahl button { background: #fff; border: 2px solid #141414; }
-.Mw.sticker .Mw-wahl button.an { background: #e0a0ff; color: #141414; }
-.Mw.sticker .Mw-eingabe { border: 2px solid #141414; background: #fff; color-scheme: light; }
-.Mw.sticker .Mw-chip { background: #fff; border: 1.5px solid #141414; color: #141414; }
-.Mw.sticker .Mw-blatt-art.w { color: #b07a00; } .Mw.sticker .Mw-blatt-art.d { color: #8a3fc0; } .Mw.sticker .Mw-blatt-art.u { color: #137c8f; }
-.Mw.sticker .Mw-code { background: #141414; }
+/* Material, Orbit Touch und Sticker (hell + dunkel): Touch_material_apps.css und Touch_sticker.css */
 
 @media (prefers-reduced-motion: reduce) {
     .Mw-knoten.feuert, .Mw-knoten.nein, .Mw-h-k.feuert, .Mw-mini-avatar.winkt, .Mw-mini-ut.neu { animation: none; }

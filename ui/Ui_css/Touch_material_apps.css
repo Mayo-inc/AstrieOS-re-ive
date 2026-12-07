@@ -413,9 +413,9 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .Changelogmd_overlay > .P
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Changelogmd_content { display: flex; flex-direction: column; width: 100vw; height: calc(100dvh - 22px); padding: 0; border-radius: 0; background: var(--tm-s); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Changelogmd_content > .Touch-appleiste { flex: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Changelogmd_topbar { flex: none; margin: 0 16px 8px; padding: 4px; border-radius: 28px; background: var(--tm-s2); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Changelogmd_backwards, .Changelogmd_forwards) { min-height: 44px; border-radius: 22px; color: var(--tm-onpc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Changelogmd_backwards, .Changelogmd_forwards) { min-height: 44px; border-radius: 22px; color: var(--tm-t2); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Changelogmd_backwards, .Changelogmd_forwards):hover { background: transparent; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Changelogmd_backwards, .Changelogmd_forwards):active { background: var(--tm-pc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Changelogmd_backwards, .Changelogmd_forwards):active { background: var(--tm-pc); color: var(--tm-onpc); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Changelogmd_center { font-weight: 500; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Changelogmd-scroll { flex: 1; height: auto; padding: 0 16px; border-radius: 0; scrollbar-width: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Changelogmd_h_titelbilder { height: 180px; border-radius: 28px; background: var(--tm-s2); }
@@ -588,3 +588,77 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-a
     html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-wert { justify-content: flex-start; text-align: left; max-width: none; }
     html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-text small { display: none; }
 }
+
+/* ------------------------------------------------------------------ Rückblick: Übersicht in den Tönen der Startseite.
+ * Die Story bleibt dunkel und bunt – sie läuft wie ein Video im Vollbild. */
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb {
+    --rb-akzent: var(--tm-p); --rb-akzent-text: var(--tm-onp); --rb-gold: var(--tm-trophae);
+    background: var(--tm-s); color: var(--tm-t); font-family: inherit;
+}
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb-inhalt { gap: 8px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb-karte { border: 0; border-radius: 24px; background: var(--tm-s1); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb :is(.Rb-leise, .Rb-karte small, .Rb-zahl > span, .Rb-saeule, .Rb-zeile em, .Rb-zeile-text span, .Rb-min, .Rb-leer, .Rb-pfeil) { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-gross { background: var(--tm-pc); color: var(--tm-onpc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-gross small, html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-gross > span { color: color-mix(in srgb, var(--tm-onpc) 78%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-gross .Rb-pille:not(.an) { background: color-mix(in srgb, var(--tm-onpc) 10%, transparent); color: var(--tm-onpc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-saeule i { background: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-saeule.leer i { background: var(--tm-s3); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-saeule.top i { background: var(--tm-tert2); box-shadow: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-saeule.top { color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-zeile { border-top-color: color-mix(in srgb, var(--tm-t2) 16%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-orden { box-shadow: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Rb .Rb-story { --rb-akzent: #e0a0ff; --rb-akzent-text: #2a1340; --rb-gold: #ffd479; color: #fff; font-family: "Google Sans", Google-sans, system-ui, sans-serif; }
+
+/* ------------------------------------------------------------------ Sternwarte: der Himmel bleibt Nacht, das Blatt unten ist ein
+ * Bottom Sheet wie überall am Handy (Fläche, Schrift und Akzent des Designs). */
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sw { --sw-akzent: var(--tm-p); --sw-akzent-text: var(--tm-onp); font-family: inherit; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sw.handy .Sw-blatt { background: var(--tm-s1); color: var(--tm-t); backdrop-filter: none; box-shadow: 0 -6px 24px rgb(0 0 0 / .25); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sw.handy .Sw-blatt :is(p, .Sw-mehr) { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sw.handy .Sw-mehr div { border-top-color: color-mix(in srgb, var(--tm-t2) 16%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sw.handy .Sw-mehr div span:last-child { color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sw.handy .Sw-blatt-knopf { background: var(--tm-s3); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sw.handy .Sw-blatt-knopf.an { background: var(--tm-p); color: var(--tm-onp); }
+
+/* ------------------------------------------------------------------ Klangkasten: Pads behalten ihre Instrument-Farben,
+ * alles andere (Fläche, Streifen, Knöpfe, Menü) kommt aus dem Design. */
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy { background: var(--tm-s); color: var(--tm-t); font-family: inherit; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy .Kk-handy {
+    --rand: transparent; --text: var(--tm-t); --klein: var(--tm-p);
+    --flaeche: var(--tm-s2); --flaeche-beat: var(--tm-s3);
+    --rund: var(--tm-pc); --auf-rund: var(--tm-onpc); --rund2: var(--tm-s2); --auf-rund2: var(--tm-t);
+    --aufkleber: var(--tm-pc); --auf-aufkleber: var(--tm-onpc); --aufkleber-dreh: 0deg;
+    --jetzt: var(--tm-p);
+}
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy .Kk-menue { background: rgb(0 0 0 / .32); place-items: end center; padding: 10px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy .Kk-menue-karte { width: 100%; border: 0; border-radius: 28px; background: var(--tm-s2); color: var(--tm-t); box-shadow: 0 8px 28px rgb(0 0 0 / .18); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy .Kk-menue-karte h3 { font-size: 22px; font-weight: 400; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy .Kk-menue-eintrag { min-height: 56px; border-radius: 20px; background: var(--tm-s1); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy .Kk-menue-eintrag:active { background: var(--tm-pc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy .Kk-menue-eintrag.gefahr b { color: var(--tm-fehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy :is(.Kk-menue-eintrag span, .Kk-menue-hinweis) { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Kk.handy .Kk-menue-zu { background: transparent; color: var(--tm-p); font-weight: 500; }
+
+/* ------------------------------------------------------------------ Mod-Werkstatt: Liste und Blätter wie die Startseite.
+ * WENN / DANN / UND behalten ihre Bedeutung, aber in lesbaren Tönen des Designs. */
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy {
+    --grund: var(--tm-s); --text: var(--tm-t); --leise: var(--tm-t2); --karte: var(--tm-s1); --rand: transparent; --schatten: none;
+    --akzent: var(--tm-p); --auf-akzent: var(--tm-onp); --tonal: var(--tm-s2);
+    --gold: var(--tm-trophae); --lila: var(--tm-p); --tuerkis: var(--tm-info);
+    font-family: inherit;
+}
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-menue { background: rgb(0 0 0 / .32); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-menue-karte { border: 0; background: var(--tm-s2); color: var(--tm-t); box-shadow: 0 8px 28px rgb(0 0 0 / .18); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-menue-karte h3 { font-size: 22px; font-weight: 400; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-menue-eintrag { min-height: 56px; border-radius: 20px; background: var(--tm-s1); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-menue-eintrag:active { background: var(--tm-pc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-menue-eintrag.gefahr b { color: var(--tm-fehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy :is(.Mw-menue-eintrag span, .Mw-menue-hinweis, .Mw-editor-name, .Mw-editor-hinweis) { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-editor-hinweis.fehler { color: var(--tm-fehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-menue-zu { background: transparent; color: var(--tm-p); font-weight: 500; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-wahl button { background: var(--tm-s1); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-wahl button.an { background: var(--tm-pc); color: var(--tm-onpc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-eingabe { min-height: 52px; border: 0; border-radius: 16px 16px 4px 4px; background: var(--tm-s3); box-shadow: inset 0 -1px 0 var(--tm-t2); color: var(--tm-t); color-scheme: var(--tm-schema); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-eingabe:focus { box-shadow: inset 0 -2px 0 var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-chip { background: var(--tm-s1); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-code { background: var(--tm-s3); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Kk, .Mw, .Rb, .Sw) :focus-visible { outline-color: var(--tm-p); }

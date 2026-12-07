@@ -213,7 +213,8 @@
         _titel(s) {
             const header = window.WindowManager?.windows?.klangkasten?.header;
             const span = [...(header?.querySelectorAll('span') || [])].find(x => /^Klangkasten/.test(x.textContent));
-            if (span) span.textContent = `Klangkasten · ${s.p.name}`;
+            // Am Handy steht der Name schon groß in der App – die Titelleiste zeigt nur die App (wie überall am Handy)
+            if (span) span.textContent = window.Touch?.aktiv ? 'Klangkasten' : `Klangkasten · ${s.p.name}`;
         },
 
         // ------------------------------------------------------------------ Abspielen
@@ -652,7 +653,7 @@
                 return k;
             }), ...(hinweis ? [el('p', 'Kk-menue-hinweis', hinweis)] : []));
             s.q('menue').hidden = false;
-            setTimeout(() => liste.querySelector('button')?.focus(), 20);
+            if (!window.Touch?.aktiv) setTimeout(() => liste.querySelector('button')?.focus(), 20); // am Handy kein Fokusrahmen
         },
 
         menueZu(s) { s.q('menue').hidden = true; },
@@ -844,7 +845,6 @@
             const breite = s.app.getBoundingClientRect().width;
             const handy = Boolean(window.Touch?.aktiv) || breite < 640;
             s.app.classList.toggle('schmal', !handy && breite < 900);
-            s.app.classList.toggle('sticker', handy && document.documentElement.classList.contains('touch-sticker'));
             if (handy !== s.handy) {
                 s.handy = handy;
                 s.app.classList.toggle('handy', handy);
@@ -857,6 +857,7 @@
             if (!s.handy) return;
             const { q } = s;
             q('h-muster').textContent = `Muster ${s.p.aktiv}`;
+            q('h-name').textContent = s.p.name;
             q('h-bpm').querySelector('b').textContent = `${s.p.bpm} BPM`;
             const spur = this.spuren(s).find(x => x.id === s.handySpur) || K.INSTRUMENTE[0];
             const n = this.n(s);

@@ -151,27 +151,35 @@
 /* ---------------------------------------------------------------- Handy */
 .Kk.handy > .Kk-leiste, .Kk.handy > .Kk-raster, .Kk.handy > .Kk-fuss { display: none; }
 .Kk-handy[hidden] { display: none; }
+/* Farben als Variablen: dunkel für schmale Fenster am Desktop, am Handy legt Touch_material_apps.css sie auf
+ * die Töne des Touch-Designs (--tm-*, Sticker: --ts-*), auch für Hell/Dunkel und die Kontofarbe. */
 .Kk-handy {
     --rand: #ffffff26;
     --schatten: none;
     --text: #fff;
+    --flaeche: #ffffff10; --flaeche-beat: #ffffff1c;
+    --rund: #ffd23f; --auf-rund: #141414; --rund2: #fff; --auf-rund2: #141414;
+    --aufkleber: #7ee0a8; --auf-aufkleber: #141414; --aufkleber-dreh: 6deg;
+    --jetzt: #ffd23f;
     position: relative; display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; overflow: auto;
     padding: 18px 18px 24px; color: var(--text);
 }
 .Kk-h-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.Kk-h-kopf h2 { margin: 0; font-size: 30px; font-weight: 700; }
+.Kk-h-kopf > div { min-width: 0; }
+.Kk-h-kopf small { color: var(--klein, #e0a0ff); font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+.Kk-h-kopf h2 { margin: 2px 0 0; overflow: hidden; font-size: 26px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .Kk-aufkleber {
-    padding: 6px 12px; border: 2.5px solid var(--rand); border-radius: 12px; background: #7ee0a8; color: #141414;
-    font-size: 13px; font-weight: 700; rotate: 6deg; box-shadow: var(--schatten-klein, none);
+    padding: 6px 12px; border: 2.5px solid var(--rand); border-radius: 12px; background: var(--aufkleber); color: var(--auf-aufkleber);
+    font-size: 13px; font-weight: 700; rotate: var(--aufkleber-dreh); flex: none; box-shadow: var(--schatten-klein, none);
 }
 .Kk-streifen { display: flex; gap: 5px; }
 .Kk-streifen i {
-    flex: 1; height: 26px; border: 2.5px solid var(--rand); border-radius: 7px; background: #ffffff10; transition: background .1s;
+    flex: 1; height: 26px; border: 2.5px solid var(--rand); border-radius: 7px; background: var(--flaeche); transition: background .1s;
 }
-.Kk-streifen i.beat { background: #ffffff1c; }
+.Kk-streifen i.beat { background: var(--flaeche-beat); }
 .Kk-streifen i.x { background: var(--f); }
 .Kk-streifen i.akz { box-shadow: inset 0 0 0 3px #fff8; }
-.Kk-streifen i.jetzt { box-shadow: 0 0 0 3px #ffd23f; }
+.Kk-streifen i.jetzt { box-shadow: 0 0 0 3px var(--jetzt); }
 .Kk-pads { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .Kk-pad {
     display: flex; flex-direction: column; justify-content: space-between; height: 118px; padding: 12px; border: 3px solid var(--rand);
@@ -186,32 +194,17 @@
 .Kk-h-unten { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 6px; }
 .Kk-rund {
     display: grid; flex: none; place-items: center; width: 64px; height: 64px; padding: 0; border: 3px solid var(--rand); border-radius: 50%;
-    background: #ffd23f; color: #141414; font-size: 22px; box-shadow: var(--schatten-klein, none);
+    background: var(--rund); color: var(--auf-rund); font-size: 22px; box-shadow: var(--schatten-klein, none);
 }
-.Kk-rund.klein { width: 52px; height: 52px; background: #fff; font-size: 24px; font-weight: 700; }
+.Kk-rund.klein { width: 52px; height: 52px; background: var(--rund2); color: var(--auf-rund2); font-size: 24px; font-weight: 700; }
 .Kk-bpm {
-    display: grid; flex: 1; min-width: 0; padding: 12px 16px; border: 3px solid var(--rand); border-radius: 18px; background: #ffffff10;
+    display: grid; flex: 1; min-width: 0; padding: 12px 16px; border: 3px solid var(--rand); border-radius: 18px; background: var(--flaeche);
     text-align: left; box-shadow: var(--schatten-klein, none);
 }
 .Kk-bpm b { font-size: 16px; }
 .Kk-bpm small { font-size: 12px; font-weight: 500; opacity: .7; }
 
-/* Sticker-Design (wie das Mockup): Creme, Punkte, dicke schwarze Ränder */
-.Kk.sticker { background: #fff6e4; color: #141414; font-family: Fredoka, Google-sans, sans-serif; }
-.Kk.sticker .Kk-handy {
-    --rand: #141414; --text: #141414;
-    --schatten: 5px 5px 0 #141414; --schatten-klein: 4px 4px 0 #141414; --schatten-druck: 2px 2px 0 #141414;
-    background-image: radial-gradient(rgb(0 0 0 / .13) 1.4px, transparent 1.5px);
-    background-size: 18px 18px;
-}
-.Kk.sticker .Kk-aufkleber { box-shadow: 3px 3px 0 #141414; }
-.Kk.sticker .Kk-streifen i:not(.x) { background: #fff; }
-.Kk.sticker .Kk-streifen i.jetzt { box-shadow: 0 0 0 3px #ffd23f; }
-.Kk.sticker .Kk-bpm { background: #fff; }
-.Kk.sticker .Kk-menue-karte { border: 3px solid #141414; background: #fff6e4; color: #141414; box-shadow: 6px 6px 0 #141414; }
-.Kk.sticker .Kk-menue-eintrag { background: #fff; border: 2px solid #141414; }
-.Kk.sticker .Kk-menue-eintrag span, .Kk.sticker .Kk-menue-hinweis { color: #141414aa; }
-.Kk.sticker .Kk-menue-zu { background: #ffd23f; border: 2.5px solid #141414; }
+/* Handy-Designs (Material, Orbit Touch, Sticker – hell und dunkel): Touch_material_apps.css und Touch_sticker.css */
 
 html.anim-ruhig .Kk-pad, html.anim-ruhig .Kk-s { transition: none; }
 @media (prefers-reduced-motion: reduce) { .Kk-mikro.nimmt { animation: none; } }

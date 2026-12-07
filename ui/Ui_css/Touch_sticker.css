@@ -262,7 +262,7 @@ html.touch-sticker .Window-header { border-bottom: var(--ts-rand); }
 html.touch-sticker :is(
     .Achievement-profile, .Achievement-stat, .Achievement-collection, .Achievement-card,
     .Datein-list, .Datein-addresse, .Modb-karte, .Modl-zeile, .Modb-suche,
-    .On-karte, .On-zahl, .On-pille, .Br-adresse, .popup-dialog, .Bn-karte,
+    .On-karte, .On-zahl, .On-pille, .Br-adresse, .popup-dialog, .Bn-karte, .Changelogmd_topbar, .Changelogmd_h_titelbilder,
     .Einstellungen-placeholder .Os-schnell-knopf, body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-kacheln,
     .Mediaplayer-maincore-btn[data-player-toggle], .Gretter-login
 ) { border: var(--ts-rand) !important; box-shadow: var(--ts-schatten) !important; }
@@ -307,3 +307,44 @@ html.touch-sticker .Tm-ic-bild.mod { border: 2.5px solid var(--ts-linie); }
 /* Die Widget-Farbe der Mod färbt hier die Karte nicht ein – Zahl und Balken bleiben Tinte, damit es auf jeder Sticker-Farbe lesbar ist */
 .Ts .Tm-mw-zahl b { color: var(--ts-tinte); font-weight: 700; }
 .Ts .Tm-mw-balken i { background: var(--ts-tinte); }
+
+/* ------------------------------------------------------------------ Rückblick, Sternwarte, Klangkasten, Mod-Werkstatt als Sticker
+ * (Farben aus Touch_material_apps.css; hier nur Tinte-Ränder, harte Schatten und die knalligen Flächen – hell wie dunkel) */
+html.touch-sticker :is(.Rb-karte, .Rb-story-knopf, .Rb-pille, .Sw.handy .Sw-blatt, .Sw.handy .Sw-blatt-knopf) { border: var(--ts-rand) !important; box-shadow: var(--ts-schatten); }
+html.touch-sticker :is(.Rb-pille, .Sw.handy .Sw-blatt-knopf) { box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+html.touch-sticker :is(.Rb-story-knopf, .Rb .Rb-pille.an, .Sw.handy .Sw-blatt-knopf.an) { background: var(--ts-gelb) !important; color: var(--ts-tinte) !important; }
+html.touch-sticker :is(.Rb-story-knopf, .Rb-pille, .Sw.handy .Sw-blatt-knopf, .Kk-menue-eintrag, .Mw-menue-eintrag, .Mw-h-k, .Mw-h-unten button):active { translate: 3px 3px; box-shadow: none; transform: none; }
+
+/* Klangkasten: Brett mit Punkten, Pads und Knöpfe als Aufkleber */
+html.touch-sticker .Kk.handy .Kk-handy {
+    --rand: var(--ts-linie); --text: var(--ts-text);
+    --schatten: 5px 5px 0 var(--ts-schatten-farbe); --schatten-klein: var(--ts-schatten); --schatten-druck: 2px 2px 0 var(--ts-schatten-farbe);
+    --flaeche: var(--ts-papier); --flaeche-beat: var(--tm-s3);
+    --rund: var(--ts-gelb); --auf-rund: var(--ts-tinte); --rund2: var(--ts-papier); --auf-rund2: var(--ts-text);
+    --aufkleber: var(--ts-gruen); --auf-aufkleber: var(--ts-tinte); --aufkleber-dreh: 6deg; --jetzt: var(--ts-gelb);
+    background-image: radial-gradient(var(--ts-punkt) 1.4px, transparent 1.5px);
+    background-size: 18px 18px;
+}
+html.touch-sticker .Kk.handy .Kk-aufkleber { box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+
+/* Mod-Werkstatt: WENN gelb, DANN lila, UND blau – Tinte-Schrift auf knalligen Aufklebern */
+html.touch-sticker .Mw.handy {
+    --rand: var(--ts-linie); --schatten: var(--ts-schatten); --tonal: var(--ts-papier); --akzent: var(--ts-gelb); --auf-akzent: var(--ts-tinte);
+    background-image: radial-gradient(var(--ts-punkt) 1.4px, transparent 1.5px);
+    background-size: 18px 18px;
+}
+html.touch-sticker .Mw.handy .Mw-h-titel small { color: var(--tm-p); }
+html.touch-sticker .Mw.handy .Mw-h-k { color: var(--ts-tinte); }
+html.touch-sticker .Mw.handy .Mw-h-k.w { background: var(--ts-gelb); }
+html.touch-sticker .Mw.handy .Mw-h-k.d { background: var(--ts-lila); }
+html.touch-sticker .Mw.handy .Mw-h-k.u { background: var(--ts-blau); }
+html.touch-sticker .Mw.handy .Mw-h-k :is(small, span) { color: var(--ts-tinte) !important; opacity: .72; }
+html.touch-sticker .Mw.handy .Mw-h-plus { border-color: var(--ts-linie); color: var(--ts-text); }
+html.touch-sticker .Mw.handy .Mw-h-pfeil { color: var(--ts-text); }
+
+/* Blätter (Menüs, Block bearbeiten) beider Apps */
+html.touch-sticker :is(.Kk.handy .Kk-menue-karte, .Mw.handy .Mw-menue-karte) { border: var(--ts-rand); background: var(--tm-s); box-shadow: 6px 6px 0 var(--ts-schatten-farbe); }
+html.touch-sticker :is(.Kk.handy .Kk-menue-eintrag, .Mw.handy .Mw-menue-eintrag, .Mw.handy .Mw-wahl button, .Mw.handy .Mw-chip) { border: 2.5px solid var(--ts-linie); background: var(--ts-papier); color: var(--ts-text); }
+html.touch-sticker .Mw.handy .Mw-wahl button.an { background: var(--ts-gelb); color: var(--ts-tinte); }
+html.touch-sticker .Mw.handy .Mw-eingabe { border: 2.5px solid var(--ts-linie); border-radius: 14px; background: var(--ts-papier); box-shadow: none; }
+html.touch-sticker :is(.Kk.handy .Kk-menue-zu, .Mw.handy .Mw-menue-zu) { border: 2.5px solid var(--ts-linie); background: var(--ts-gelb); color: var(--ts-tinte); font-weight: 600; box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
