@@ -81,7 +81,7 @@ const ModellViewer = {
         lade.hidden = true;
 
         // Infos oben links
-        const zahl = n => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} Mio.` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n.toLocaleString('de-DE');
+        const zahl = n => n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} Mio.` : n >= 1e4 ? `${Math.round(n / 1e3)}k` : n.toLocaleString((window.Sprache?.locale || 'de-DE'));
         const teile = [
             `${zahl(daten.dreiecke)} Dreiecke`,
             `${zahl(daten.punkte)} Punkte`,

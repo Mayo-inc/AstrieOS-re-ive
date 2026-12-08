@@ -362,7 +362,7 @@
         },
 
         _buListe(tracks, aktuell) {
-            this.buListeKopf.textContent = `Warteschlange · ${tracks.length} ${tracks.length === 1 ? 'Titel' : 'Titel'}`;
+            this.buListeKopf.textContent = `Warteschlange · ${tracks.length} Titel`;
             const reihenfolge = tracks.map((t, i) => i);
             // ab dem aktuellen Titel, dann von vorne
             const start = Math.max(0, aktuell);

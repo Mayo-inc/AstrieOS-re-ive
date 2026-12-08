@@ -186,7 +186,7 @@
 
         _titel(s) {
             const header = window.WindowManager?.windows?.modwerkstatt?.header;
-            const span = [...(header?.querySelectorAll('span') || [])].find(x => /^Mod-Werkstatt/.test(x.textContent));
+            const span = [...(header?.querySelectorAll('span') || [])].find(x => /^Mod-Werkstatt/.test(window.Sprache ? Sprache.roh(x) : x.textContent));
             // Am Handy steht der Name schon groß in der App – die Titelleiste zeigt nur die App (wie überall am Handy)
             if (span) span.textContent = window.Touch?.aktiv ? 'Mod-Werkstatt' : `Mod-Werkstatt · ${s.p.name}`;
         },

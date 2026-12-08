@@ -325,7 +325,7 @@ const Nutzerspeicher = {
         if (!toggle || !slider || !numberInput || !valueOutput) return;
         const formatInterval = value => value < 1000
             ? `${value} ms`
-            : `${(value / 1000).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Sekunden`;
+            : `${(value / 1000).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 2 })} Sekunden`;
         const render = () => {
             const settings = this.laden();
             const enabled = Boolean(settings.materialYouLiveEnabled);

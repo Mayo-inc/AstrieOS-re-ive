@@ -7,7 +7,7 @@ function updateUserTime() {
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
     };
     document.getElementById('User-timezone').textContent =
-        now.toLocaleTimeString('de-DE', options);
+        now.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), options);
 }
 
 updateUserTime();

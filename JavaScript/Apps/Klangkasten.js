@@ -26,7 +26,7 @@
         return b;
     };
     const klemmen = (x, a, b) => Math.min(b, Math.max(a, x));
-    const zahl = (n, stellen = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: stellen, minimumFractionDigits: stellen });
+    const zahl = (n, stellen = 1) => Number(n).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: stellen, minimumFractionDigits: stellen });
     const reihe = (...an) => Array.from({ length: MAX_SCHRITTE }, (_, i) => (an.includes(i) ? 1 : 0));
     const leer = () => ({});
 
@@ -214,7 +214,7 @@
 
         _titel(s) {
             const header = window.WindowManager?.windows?.klangkasten?.header;
-            const span = [...(header?.querySelectorAll('span') || [])].find(x => /^Klangkasten/.test(x.textContent));
+            const span = [...(header?.querySelectorAll('span') || [])].find(x => /^Klangkasten/.test(window.Sprache ? Sprache.roh(x) : x.textContent));
             // Am Handy steht der Name schon groß in der App – die Titelleiste zeigt nur die App (wie überall am Handy)
             if (span) span.textContent = window.Touch?.aktiv ? 'Klangkasten' : `Klangkasten · ${s.p.name}`;
         },

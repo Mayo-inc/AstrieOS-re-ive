@@ -449,7 +449,7 @@
                 ton: false
             });
             const fortschritt = (geladen, gesamt) => {
-                const mb = zahl => (zahl / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+                const mb = zahl => (zahl / 1048576).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 });
                 window.Benachrichtigungen?.aktualisieren(meldung, gesamt
                     ? { fortschritt: geladen / gesamt, fortschrittText: `${mb(geladen)} von ${mb(gesamt)} MB` }
                     : { fortschritt: 'unbestimmt', fortschrittText: `${mb(geladen)} MB` });
@@ -563,7 +563,7 @@
         },
 
         _limitText() {
-            const zeit = new Date(this._githubGesperrtBis).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+            const zeit = new Date(this._githubGesperrtBis).toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
             return `GitHub-Limit erreicht, wieder ab ${zeit}`;
         },
 

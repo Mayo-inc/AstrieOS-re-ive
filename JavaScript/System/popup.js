@@ -339,7 +339,7 @@ const Popup = {
         if (options.mode === 'choose') {
             const choices = options.choices || [];
             const menu = choices.map((choice, index) => `${index + 1}. ${choice.label}`).join('\n');
-            const selection = Number(window.prompt(`${options.message}\n\n${menu}\n\nNummer eingeben:`));
+            const selection = Number(window.prompt(`${options.message}\n\n${menu}\n\n${window.Sprache ? Sprache.t('Nummer eingeben:') : 'Nummer eingeben:'}`));
             return Number.isInteger(selection) && selection > 0 && selection <= choices.length ? choices[selection - 1].value : null;
         }
         window.alert(String(options.message ?? ''));

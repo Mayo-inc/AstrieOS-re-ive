@@ -123,8 +123,8 @@ function updateErfolgenUI(status) {
     setText('#Erfolgen-gesamt', total);
     setText('#user-runtime', formatUserDuration(status.activeMilliseconds));
     setText('#user-session', formatUserDuration(status.longestSessionMilliseconds));
-    setText('#user-visits', status.visits.toLocaleString('de-DE'));
-    setText('#user-clicks', status.clicks.toLocaleString('de-DE'));
+    setText('#user-visits', status.visits.toLocaleString((window.Sprache?.locale || 'de-DE')));
+    setText('#user-clicks', status.clicks.toLocaleString((window.Sprache?.locale || 'de-DE')));
     const trackedTime = status.activeMilliseconds + status.afkMilliseconds;
     setText('#user-afk', `${trackedTime ? Math.round(status.afkMilliseconds / trackedTime * 100) : 0}%`);
 
@@ -151,7 +151,7 @@ function updateErfolgenUI(status) {
         const track = bar?.parentElement;
         if (track) track.setAttribute('aria-valuenow', String(ratio));
         if (count) {
-            const format = progress.format || (value => Number(value).toLocaleString('de-DE'));
+            const format = progress.format || (value => Number(value).toLocaleString((window.Sprache?.locale || 'de-DE')));
             count.textContent = `${format(progress.current)} / ${format(progress.target)}`;
         }
     });

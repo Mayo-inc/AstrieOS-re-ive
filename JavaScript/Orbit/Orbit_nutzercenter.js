@@ -60,7 +60,7 @@
         const tage = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(wert).setHours(0, 0, 0, 0)) / 86400000);
         if (tage <= 0) return 'heute';
         if (tage === 1) return 'gestern';
-        return new Date(wert).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+        return new Date(wert).toLocaleDateString((window.Sprache?.locale || 'de-DE'), { day: 'numeric', month: 'short' });
     };
     const mb = bytes => bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB` : bytes >= 1e6 ? `${Math.round(bytes / 1e6)} MB` : bytes >= 1e3 ? `${Math.round(bytes / 1e3)} KB` : `${bytes} B`;
     const initial = konto => (konto?.username || 'G').trim().charAt(0).toUpperCase() || 'G';
@@ -324,7 +324,7 @@
             this.nc.querySelector('.On-name h1').textContent = konto.username || 'Gast!';
             const seit = konto.createdAt || s?.firstSeen;
             this.nc.querySelector('.On-unter').textContent = [
-                seit ? `Dabei seit ${new Date(seit).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: new Date(seit).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })}` : '',
+                seit ? `Dabei seit ${new Date(seit).toLocaleDateString((window.Sprache?.locale || 'de-DE'), { day: 'numeric', month: 'long', year: new Date(seit).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })}` : '',
                 s?.visits ? `${s.visits}. Besuch` : ''
             ].filter(Boolean).join(' · ');
             const desktop = konto.desktop || ns()?.getSetting?.('desktopManager', 're-ive');
@@ -346,7 +346,7 @@
             const tage = Array.from({ length: 7 }, (_, i) => { const t = new Date(heute); t.setDate(t.getDate() - 6 + i); return t; });
             const werte = tage.map(t => d.aktivProTag?.[tagSchluessel(t)] || 0);
             const max = Math.max(...werte, 1);
-            const woche = tage.map((t, i) => `<div class="${i === 6 ? 'heute' : ''}" title="${kurzDauer(werte[i])}"><i style="height:${Math.max(4, Math.round(40 * werte[i] / max))}px"></i>${t.toLocaleDateString('de-DE', { weekday: 'short' }).slice(0, 2)}</div>`).join('');
+            const woche = tage.map((t, i) => `<div class="${i === 6 ? 'heute' : ''}" title="${kurzDauer(werte[i])}"><i style="height:${Math.max(4, Math.round(40 * werte[i] / max))}px"></i>${t.toLocaleDateString((window.Sprache?.locale || 'de-DE'), { weekday: 'short' }).slice(0, 2)}</div>`).join('');
 
             const meist = Object.entries(d.musikTitel || {}).sort((a, b) => b[1] - a[1])[0];
             // Erfolge: als Nächstes (größter Fortschritt), zuletzt freigeschaltet
@@ -389,7 +389,7 @@
   <h4>Kleine Rekorde</h4>
   <div class="On-rz"><span class="On-ico">${ic('wurf')}</span>Meldungen geworfen<b>${d.bnGeworfen || 0}</b></div>
   <div class="On-rz"><span class="On-ico">${ic('fenster')}</span>Fenster geworfen<b>${d.orbitFensterWuerfe || 0}</b></div>
-  <div class="On-rz"><span class="On-ico">${ic('stern')}</span>Kiai-Sterne gesehen<b>${(d.kiaiStars || 0).toLocaleString('de-DE')}</b></div>
+  <div class="On-rz"><span class="On-ico">${ic('stern')}</span>Kiai-Sterne gesehen<b>${(d.kiaiStars || 0).toLocaleString((window.Sprache?.locale || 'de-DE'))}</b></div>
   <div class="On-rz"><span class="On-ico">${ic('musik')}</span>Meistgehört<b class="lang" data-lauftext="hover">${meist ? esc(meist[0]) : '–'}</b></div>
 </div>
 <div class="On-karte On-erfolge">
@@ -659,8 +659,8 @@
             const planet = (k, x, y, an) => `<span class="On-planet${an ? ' an' : ''}" style="left:${x}%;top:${y}%;--pf:${an ? farbe : farbeVon(k)}"><span class="On-pa">${(an ? konto.profilbildUrl : k.profilbildUrl) ? `<img src="${esc(an ? konto.profilbildUrl : k.profilbildUrl)}" alt="">` : esc(initial(an ? { username: e.name } : k))}</span>${an ? '' : `<span class="On-pn">${esc(k.username || 'Gast!')}</span>`}</span>`;
             box.classList.toggle('orbit', e.desktop === 'orbit');
             box.innerHTML = `
-<div class="On-g-uhr">${jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</div>
-<div class="On-g-datum">${jetzt.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+<div class="On-g-uhr">${jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' })}</div>
+<div class="On-g-datum">${jetzt.toLocaleDateString((window.Sprache?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
 <div class="On-g-bahn"></div><div class="On-g-kern"></div>
 ${andere.map((k, i, a) => { const w = Math.PI + (i + 1) * Math.PI / (a.length + 1); return planet(k, 50 + 38 * Math.cos(w), 47 + 16 * Math.sin(w), false); }).join('')}
 ${planet(null, 50, 58, true)}
@@ -669,7 +669,7 @@ ${planet(null, 50, 58, true)}
 ${mitPw && e.hinweis ? `<small>Hinweis bei falschem Passwort: ${esc(e.hinweis)}</small>` : ''}
 <em>Desktop: ${e.desktop === 'orbit' ? 'Orbit [in-dev]' : 'Re-ive!'}</em></div>`;
             const mini = this.nc.querySelector('.On-mini');
-            mini.querySelector('.On-mini-uhr').textContent = jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+            mini.querySelector('.On-mini-uhr').textContent = jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
             const mimg = mini.querySelector('img');
             const bild = konto.profilbildUrl || STANDARD_BILD;
             if (mimg.getAttribute('src') !== bild) mimg.src = bild;
@@ -735,7 +735,7 @@ ${mitPw && e.hinweis ? `<small>Hinweis bei falschem Passwort: ${esc(e.hinweis)}<
         if (fehler && !fehler.dataset.ncHinweis) {
             fehler.dataset.ncHinweis = 'ja';
             new MutationObserver(() => {
-                if (fehler.textContent !== 'Das Passwort stimmt nicht.') return;
+                if ((window.Sprache ? Sprache.roh(fehler) : fehler.textContent) !== 'Das Passwort stimmt nicht.') return;
                 const hinweis = (window.Nutzerspeicher?.getAlleKonten?.() || []).find(k => k.id === G.selectedAccountId)?.passwortHinweis;
                 if (hinweis) fehler.textContent = `Das Passwort stimmt nicht. Hinweis: ${hinweis}`;
             }).observe(fehler, { childList: true, characterData: true, subtree: true });

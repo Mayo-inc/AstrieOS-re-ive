@@ -528,15 +528,15 @@
         _takt() {
             if (!this.root || this.root.hidden) return;
             const jetzt = new Date();
-            const hm = jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+            const hm = jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
             if (this.uhr.textContent !== hm) this.uhr.textContent = hm;
             const h = jetzt.getHours();
             const gruss = h < 5 ? 'Gute Nacht!' : h < 11 ? 'Guten Morgen!' : h < 18 ? 'Hallo!' : h < 22 ? 'Guten Abend!' : 'Gute Nacht!';
             if (this.gruss.textContent !== gruss) this.gruss.textContent = gruss;
-            const tag = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\.$/, '');
+            const tag = jetzt.toLocaleDateString((window.Sprache?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\.$/, '');
             const neu = window.Benachrichtigungen?.ungelesen?.() || 0;
             const konto = window.Menue?._konto?.()?.name || 'Gast!';
-            const datum = `${tag} · ${neu ? `${neu} neue Mitteilung${neu === 1 ? '' : 'en'}` : konto}`;
+            const datum = `${tag} · ${neu ? (neu === 1 ? '1 neue Mitteilung' : `${neu} neue Mitteilungen`) : (konto === 'Gast!' && window.Sprache ? Sprache.t(konto) : konto)}`;
             if (this.datum.textContent !== datum) this.datum.textContent = datum;
 
             const online = navigator.onLine !== false;
@@ -708,7 +708,7 @@
 
         _schnellTakt() {
             const jetzt = new Date();
-            const tag = jetzt.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\.$/, '');
+            const tag = jetzt.toLocaleDateString((window.Sprache?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\.$/, '');
             if (this.qsDatum.textContent !== tag) this.qsDatum.textContent = tag;
             this.qsUhr.textContent = this.uhr?.textContent || '';
             this.qsAkku.textContent = this.akkuText?.textContent || '';

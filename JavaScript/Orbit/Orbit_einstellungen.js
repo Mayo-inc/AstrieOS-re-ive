@@ -25,6 +25,8 @@
     const normal = text => String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
     const ICON = (ordner, name) => `/Res/Bild/Icon/${ordner}/${name}_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg`;
     const ton = name => { if (typeof Sound !== 'undefined') Sound.play(name); };
+    // Deutscher Originaltext, auch wenn die Oberfläche übersetzt ist (siehe System/Sprache.js) – zum Vergleichen.
+    const roh = node => (node ? (window.Sprache ? Sprache.roh(node) : node.textContent) : '');
 
     const nie = () => false;
     // Reihenfolge = Seitenleiste und Suchtreffer. `finden` erkennt den Anfang einer Seite im alten HTML;
@@ -49,9 +51,9 @@
         { id: 'musik', name: 'Musik & Visualizer', icon: ICON('Topbar', 'music_note_2'), info: 'Crossfade, Musik im Hintergrund und der Visualizer.', farbe: ['#f0c0ff', '#b46ee0'],
           finden: nie },
         { id: 'osu', name: 'osu!', icon: '/Res/Bild/Icon/Window/file_osu.svg', info: 'Beatmap-Effekte, Kiai-Time, Hit-Circles und Skins.', abzeichen: 'Experiment', farbe: ['#ff9ecb', '#c2407f'],
-          finden: n => n.tagName === 'P' && /osu! misc/i.test(n.textContent) },
+          finden: n => n.tagName === 'P' && /osu! misc/i.test(roh(n)) },
         { id: 'modding', name: 'Modding', icon: ICON('Topbar', 'handyman'), info: 'Was Mods dürfen – und deine installierten Mods.', farbe: ['#6fe0b0', '#2fa57a'],
-          finden: n => n.classList?.contains('Einstellungen-header') && /modding/i.test(n.textContent) },
+          finden: n => n.classList?.contains('Einstellungen-header') && /modding/i.test(roh(n)) },
         { id: 'daten', name: 'Konto & Daten', icon: ICON('EInstellungen', 'account_box'), info: 'Sicherung als .astrie-Datei exportieren und importieren.', farbe: ['#ffb86b', '#e0782f'],
           finden: nie },
         { id: 'tv', name: 'Controller & TV', icon: ICON('EInstellungen', 'sports_esports'), info: 'TV-Modus, verbundene Controller und Lesbarkeit auf großen Bildschirmen.', farbe: ['#b6e36b', '#6ea52f'],
@@ -165,7 +167,7 @@
             const gruppenTitel = node => node.tagName === 'P' && !node.className;
             TEILEN.forEach(([von, titel, nach]) => {
                 const quelle = this.osSeiten[von];
-                const start = quelle && [...quelle.children].find(n => gruppenTitel(n) && titel.test(n.textContent.trim()));
+                const start = quelle && [...quelle.children].find(n => gruppenTitel(n) && titel.test(roh(n).trim()));
                 const def = SEITEN.find(s => s.id === nach);
                 if (!start || !def || this.osSeiten[nach]) return;
                 const neu = el('section', 'Os-seite');
@@ -252,7 +254,7 @@
             else if (zeile.querySelector('select')) art = 'auswahl';
             else if (zeile.matches('.Settings-debug-toggle, .Settings-version-check, .Materialyou-live-interval')) art = 'eigen';
             else if (zeile.classList.contains('Info-zeile')) art = 'info'; // nur lesen (Über AstrieOS)
-            else if (span) art = /^(an|aus)$/i.test(span.textContent.trim()) ? 'schalter' : 'wahl';
+            else if (span) art = /^(an|aus)$/i.test(roh(span).trim()) ? 'schalter' : 'wahl';
             else art = 'aktion';
             zeile.dataset.osArt = art;
             zeile.dataset.osSeite = seite;
@@ -280,7 +282,8 @@
 
             const sync = () => {
                 const t = span?.textContent.trim() ?? '';
-                const an = /^an$/i.test(t) || (art === 'schalter' && zeile.getAttribute('aria-pressed') === 'true' && !/^aus$/i.test(t));
+                const r = roh(span).trim();
+                const an = /^an$/i.test(r) || (art === 'schalter' && zeile.getAttribute('aria-pressed') === 'true' && !/^aus$/i.test(r));
                 if (zeile.dataset.osAn !== String(an)) zeile.dataset.osAn = String(an);
                 if (wert && wert.textContent !== t) wert.textContent = t;
                 const text = normal(`${label} ${info} ${t} ${zeile.dataset.osGruppe || zeile.closest('[data-os-gruppe]')?.dataset.osGruppe || ''} ${SEITEN.find(s => s.id === seite)?.name}`);
@@ -461,7 +464,8 @@
                 blase.append(bild);
                 const werte = (ZUSAMMENFASSUNG[def.id] || []).map(([selektor, kurz]) => {
                     const wert = this._osWert(this._osZeileZu(selektor), selektor);
-                    return wert ? (kurz ? `${kurz} ${wert}` : wert) : '';
+                    const tr = x => (window.Sprache ? Sprache.t(x) : x);
+                    return wert ? (kurz ? `${tr(kurz)} ${tr(wert)}` : tr(wert)) : '';
                 }).filter(Boolean);
                 const kopf = el('span', 'Os-kachel-kopf');
                 kopf.append(blase);

@@ -190,7 +190,7 @@ const TVTastatur = {
         const zeilen = reihen.map(reihe => {
             const zeile = this._el('div', 'Tv-ts-reihe');
             reihe.forEach(taste => {
-                const zeigen = this.gross && taste.length === 1 && taste !== 'ß' ? taste.toLocaleUpperCase('de-DE') : taste;
+                const zeigen = this.gross && taste.length === 1 && taste !== 'ß' ? taste.toLocaleUpperCase((window.Sprache?.locale || 'de-DE')) : taste;
                 zeile.append(knopf(taste, zeigen, taste === '⇧' || taste === '⌫' ? 'ist-funktion' : ''));
             });
             return zeile;
@@ -248,8 +248,8 @@ const TVTastatur = {
     _vorschlaegeZeigen(passwort) {
         let liste = [];
         if (!passwort) {
-            const text = this.text.trim().toLocaleLowerCase('de-DE');
-            const passt = wert => wert && wert.toLocaleLowerCase('de-DE') !== text && (!text || wert.toLocaleLowerCase('de-DE').includes(text));
+            const text = this.text.trim().toLocaleLowerCase((window.Sprache?.locale || 'de-DE'));
+            const passt = wert => wert && wert.toLocaleLowerCase((window.Sprache?.locale || 'de-DE')) !== text && (!text || wert.toLocaleLowerCase((window.Sprache?.locale || 'de-DE')).includes(text));
             try { liste = (this._eigeneVorschlaege?.(this.text) || []).map(String); } catch { liste = []; }
             const datalist = this.ziel?.list;
             if (datalist) liste.push(...[...datalist.options].map(o => o.value));
@@ -275,7 +275,7 @@ const TVTastatur = {
             case '▶': this.cursorBewegen(1); break;
             case 'los': this.los(); return;
             default: {
-                const zeichen = this.gross && taste.length === 1 && taste !== 'ß' ? taste.toLocaleUpperCase('de-DE') : taste;
+                const zeichen = this.gross && taste.length === 1 && taste !== 'ß' ? taste.toLocaleUpperCase((window.Sprache?.locale || 'de-DE')) : taste;
                 this.tippen(zeichen);
             }
         }

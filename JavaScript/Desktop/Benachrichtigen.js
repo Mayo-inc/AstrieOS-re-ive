@@ -1195,13 +1195,13 @@ const Benachrichtigungen = {
         if (minuten < 60) return `vor ${minuten} Min.`;
         const stunden = Math.round(minuten / 60);
         if (stunden < 24 && this._tagName(iso) === 'Heute') return `vor ${stunden} Std.`;
-        return new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(zeit);
+        return new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' }).format(zeit);
     },
 
     _absolut(iso) {
         const zeit = Date.parse(iso);
         if (Number.isNaN(zeit)) return '';
-        return new Intl.DateTimeFormat('de-DE', { dateStyle: 'full', timeStyle: 'short' }).format(zeit);
+        return new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { dateStyle: 'full', timeStyle: 'short' }).format(zeit);
     },
 
     _tagName(iso) {
@@ -1214,8 +1214,8 @@ const Benachrichtigungen = {
         const tage = Math.round((heute - tag) / 86400000);
         if (tage <= 0) return 'Heute';
         if (tage === 1) return 'Gestern';
-        if (tage < 7) return new Intl.DateTimeFormat('de-DE', { weekday: 'long' }).format(zeit);
-        return new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', year: tage > 300 ? 'numeric' : undefined }).format(zeit);
+        if (tage < 7) return new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { weekday: 'long' }).format(zeit);
+        return new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { day: 'numeric', month: 'long', year: tage > 300 ? 'numeric' : undefined }).format(zeit);
     },
 
     _melden(art, daten = {}) {

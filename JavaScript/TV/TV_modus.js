@@ -313,7 +313,7 @@ const TVModus = {
     },
 
     _uhr() {
-        return new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        return new Date().toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
     },
 
     // ------------------------------------------------------------------ Startseite

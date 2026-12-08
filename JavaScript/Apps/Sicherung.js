@@ -682,7 +682,7 @@
             } catch { frei = null; }
 
             const eigenes = manifest.kontoId && manifest.kontoId === aktivesKonto()?.id;
-            d.titel.querySelector('span').textContent = `${manifest.art === 'backup' ? 'Komplettes Backup' : 'Zum Teilen'} von „${manifest.von || '?'}“ · ${new Date(manifest.erstellt).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' })} · ${mb(gesamt)}`;
+            d.titel.querySelector('span').textContent = `${manifest.art === 'backup' ? 'Komplettes Backup' : 'Zum Teilen'} von „${manifest.von || '?'}“ · ${new Date(manifest.erstellt).toLocaleDateString((window.Sprache?.locale || 'de-DE'), { day: 'numeric', month: 'long', year: 'numeric' })} · ${mb(gesamt)}`;
             d.inhalt.replaceChildren();
             if (gesamt > GROSS) d.inhalt.append(Object.assign(el('div', 'Sg-warnung'), { innerHTML: `⚠ Diese Sicherung ist groß: <b>${mb(gesamt)}</b>. Große Teile sind erst abgewählt – nimm nur, was du brauchst.` }));
             const liste = el('div', 'Sg-liste');

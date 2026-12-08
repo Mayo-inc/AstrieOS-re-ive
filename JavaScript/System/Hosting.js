@@ -48,11 +48,12 @@ const AstrieHosting = {
 
     _text({ art, ort, host, sicher }) {
         if (art === 'netlify') return 'Netlify';
-        const wo = ort === 'geraet' ? 'localhost' : ort === 'netz' ? `Heimnetz (${host})` : host;
+        const t = (x, ...w) => (window.Sprache ? Sprache.t(x, ...w) : x.replace(/\{(\d+)\}/g, (_, i) => w[i - 1]));
+        const wo = ort === 'geraet' ? 'localhost' : ort === 'netz' ? t('Heimnetz ({1})', host) : host;
         let text;
-        if (art === 'unbekannt') text = ort === 'geraet' ? 'Localhost' : `Selbst gehostet · ${wo}`;
-        else text = `${this.NAMEN[art] || art} · ${wo}`;
-        if (!sicher) text += ' · ohne HTTPS';
+        if (art === 'unbekannt') text = ort === 'geraet' ? 'Localhost' : `${t('Selbst gehostet')} · ${wo}`;
+        else text = `${t(this.NAMEN[art] || art)} · ${wo}`;
+        if (!sicher) text += ` ${t('· ohne HTTPS')}`;
         return text;
     },
 

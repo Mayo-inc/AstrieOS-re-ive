@@ -129,7 +129,7 @@ const FensterPlayer = {
         let value = bytes;
         let unit = 0;
         while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++; }
-        return `${value.toLocaleString('de-DE', { maximumFractionDigits: unit ? 1 : 0 })} ${units[unit]}`;
+        return `${value.toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: unit ? 1 : 0 })} ${units[unit]}`;
     },
 
     loadStyles() {

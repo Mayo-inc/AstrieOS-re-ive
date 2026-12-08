@@ -291,7 +291,7 @@ const DebugMenu = {
             `${ziel.wert} · Ziel ${ziel.ziel}`
         ]));
         this._detailRows(root, 'ladezeit', [
-            ['Besuch', lade.wiederholt ? `Wiederholt${lade.serviceWorker ? ' · Service Worker aktiv' : ''}` : 'Erster Besuch'],
+            ['Besuch', lade.wiederholt ? (lade.serviceWorker ? 'Wiederholt · Service Worker aktiv' : 'Wiederholt') : 'Erster Besuch'],
             ['Erste Antwort', ms(lade.ttfb)],
             ['Erstes Bild', ms(lade.fcp)],
             ['HTML fertig', ms(lade.domFertig)],
@@ -422,7 +422,7 @@ const DebugMenu = {
             }));
         }
         const updated = root.querySelector('[data-debug-updated]');
-        if (updated) updated.textContent = `Aktualisiert ${new Date().toLocaleTimeString('de-DE')}`;
+        if (updated) updated.textContent = `Aktualisiert ${new Date().toLocaleTimeString((window.Sprache?.locale || 'de-DE'))}`;
         const errorCount = root.querySelector('[data-debug-error-count]');
         const errorList = root.querySelector('[data-debug-errors]');
         if (errorCount) errorCount.textContent = String(this.errors.length);

@@ -548,8 +548,8 @@ const AstrieMods = {
 
     _groesseText(bytes) {
         const gb = bytes / 1024 ** 3;
-        if (gb >= 1) return `${gb.toLocaleString('de-DE', { maximumFractionDigits: 1 })} GB`;
-        return `${(bytes / 1024 ** 2).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
+        if (gb >= 1) return `${gb.toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 })} GB`;
+        return `${(bytes / 1024 ** 2).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 })} MB`;
     },
 
     /** Genug Platz im Browser-Speicher für `bytes`? Sonst verständlicher Fehler statt halb gespeicherter Mod. */
@@ -962,7 +962,7 @@ const AstrieMods = {
             case 'bereit': {
                 eintrag.letztesPong = performance.now();
                 const sekunden = (performance.now() - eintrag.startZeit) / 1000;
-                this._setStatus(eintrag, 'laeuft', sekunden >= 0.05 ? `Läuft (Start ${sekunden.toLocaleString('de-DE', { maximumFractionDigits: 1 })} s)` : 'Läuft');
+                this._setStatus(eintrag, 'laeuft', sekunden >= 0.05 ? `Läuft (Start ${sekunden.toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 })} s)` : 'Läuft');
                 this._startFertig(eintrag);
                 this._pumpePlanen(); // wer auf diese Mod gewartet hat, darf jetzt
                 this._anMods('mod.gestartet', { id: eintrag.id, name: eintrag.paket.manifest.name }, eintrag);
@@ -1667,7 +1667,7 @@ const AstrieMods = {
         return {
             titel: this._text(roh.titel, 40) || eintrag.paket.manifest.name,
             untertitel: this._text(roh.untertitel, 80),
-            zahl: roh.zahl == null || roh.zahl === '' ? null : this._text(typeof roh.zahl === 'number' ? roh.zahl.toLocaleString('de-DE') : roh.zahl, 16),
+            zahl: roh.zahl == null || roh.zahl === '' ? null : this._text(typeof roh.zahl === 'number' ? roh.zahl.toLocaleString((window.Sprache?.locale || 'de-DE')) : roh.zahl, 16),
             einheit: this._text(roh.einheit, 20),
             zeilen: (Array.isArray(roh.zeilen) ? roh.zeilen : []).slice(0, 5).map(z => (z && typeof z === 'object'
                 ? { text: this._text(z.text, 60), wert: this._text(z.wert == null ? '' : z.wert, 24) }

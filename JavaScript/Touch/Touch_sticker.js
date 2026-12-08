@@ -443,7 +443,7 @@
         _takt() {
             if (!this.root || this.root.hidden) return;
             const jetzt = new Date();
-            setzen(this.uhr, jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+            setzen(this.uhr, jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' }));
             const h = jetzt.getHours();
             const name = window.Menue?._konto?.()?.name;
             const gruss = h < 5 ? 'Noch wach? 🌙' : h < 11 ? 'Moin! ☀️' : h < 18 ? 'Na du! 👋' : h < 22 ? 'N\'Abend! ✨' : 'Gute Nacht! 🌙';

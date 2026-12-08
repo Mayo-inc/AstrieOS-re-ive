@@ -172,7 +172,7 @@ const Changelog = {
         if (release.published_at) {
             const published = new Date(release.published_at);
             date.dateTime = release.published_at;
-            date.textContent = `Veröffentlicht am ${new Intl.DateTimeFormat('de-DE', {
+            date.textContent = `Veröffentlicht am ${new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), {
                 dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Berlin'
             }).format(published)}`;
             date.hidden = false;

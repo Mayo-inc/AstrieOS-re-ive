@@ -74,8 +74,8 @@ const GretterManager = {
         const now = new Date();
         const clock = this.root.querySelector('.Uhr-zeigen');
         const date = this.root.querySelector('.Datum-zeigen');
-        if (clock) clock.textContent = `${now.toLocaleTimeString('de-DE')} Uhr`;
-        if (date) date.textContent = new Intl.DateTimeFormat('de-DE', {
+        if (clock) clock.textContent = `${now.toLocaleTimeString((window.Sprache?.locale || 'de-DE'))} Uhr`;
+        if (date) date.textContent = new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), {
             weekday: 'long', day: 'numeric', month: 'short', year: 'numeric'
         }).format(now);
     },

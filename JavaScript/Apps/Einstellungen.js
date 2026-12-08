@@ -247,7 +247,7 @@ const EinstellungenHintergrund = {
                 run: async () => {
                     const count = await Nutzerspeicher.leereWallpaperBibliothek();
                     await this._renderWallpaperListe();
-                    return `${count} ${count === 1 ? 'Hintergrund wurde' : 'Hintergründe wurden'} gelöscht.`;
+                    return count === 1 ? '1 Hintergrund wurde gelöscht.' : `${count} Hintergründe wurden gelöscht.`;
                 }
             },
             {
@@ -260,7 +260,7 @@ const EinstellungenHintergrund = {
                     const count = window.Mediaplayer?.tracks?.length || 0;
                     if (!window.Mediaplayer) throw new Error('Der Mediaplayer ist gerade nicht verfügbar.');
                     await window.Mediaplayer.clearLibrary();
-                    return `${count} ${count === 1 ? 'Titel wurde' : 'Titel wurden'} gelöscht.`;
+                    return count === 1 ? '1 Titel wurde gelöscht.' : `${count} Titel wurden gelöscht.`;
                 }
             },
             {
@@ -271,7 +271,7 @@ const EinstellungenHintergrund = {
                 run: async () => {
                     if (!window.AstrieMods && !window.DebugMenu) throw new Error('Die Modding-Bibliothek ist gerade nicht verfügbar.');
                     const count = window.AstrieMods ? await window.AstrieMods.alleEntfernen() : window.DebugMenu.clearModules();
-                    return `${count} ${count === 1 ? 'Mod wurde' : 'Mods wurden'} aus der Bibliothek entfernt.`;
+                    return count === 1 ? '1 Mod wurde aus der Bibliothek entfernt.' : `${count} Mods wurden aus der Bibliothek entfernt.`;
                 }
             }
         ];

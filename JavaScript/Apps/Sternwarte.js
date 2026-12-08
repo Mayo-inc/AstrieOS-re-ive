@@ -145,7 +145,7 @@
     };
     const klemmen = (x, a, b) => Math.min(b, Math.max(a, x));
     const uhr = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
-    const zahl = (n, stellen = 0) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: stellen, minimumFractionDigits: stellen });
+    const zahl = (n, stellen = 0) => Number(n).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: stellen, minimumFractionDigits: stellen });
     const vek = (ra, dec) => [cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec)];
     const runden = x => Math.round(x * 10) / 10;
 

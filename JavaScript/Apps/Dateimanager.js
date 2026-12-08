@@ -493,7 +493,7 @@ const Dateinmanager = {
         if (!size) return '0 B';
         const units = ['B', 'KB', 'MB', 'GB'];
         const index = Math.min(Math.floor(Math.log(size) / Math.log(1024)), units.length - 1);
-        return `${(size / 1024 ** index).toLocaleString('de-DE', { maximumFractionDigits: 1 })} ${units[index]}`;
+        return `${(size / 1024 ** index).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 })} ${units[index]}`;
     },
 
     render() {

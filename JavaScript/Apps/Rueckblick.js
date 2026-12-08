@@ -19,7 +19,7 @@
     const STORY_DAUER = 7000;
     const STD = 3_600_000;
 
-    const zahl = n => Math.round(n || 0).toLocaleString('de-DE');
+    const zahl = n => Math.round(n || 0).toLocaleString((window.Sprache?.locale || 'de-DE'));
     const el = (tag, klasse, text) => {
         const node = document.createElement(tag);
         if (klasse) node.className = klasse;

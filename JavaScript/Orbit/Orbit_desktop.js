@@ -225,8 +225,8 @@
             const jetzt = new Date();
             if (jetzt.getSeconds() !== this._dtSek) {
                 this._dtSek = jetzt.getSeconds();
-                this.dtUhrZeit.textContent = jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-                this.dtUhrDatum.textContent = jetzt.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+                this.dtUhrZeit.textContent = jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
+                this.dtUhrDatum.textContent = jetzt.toLocaleDateString((window.Sprache?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'long' });
             }
             const mp = window.Mediaplayer;
             const audio = mp?.audio;
@@ -280,7 +280,7 @@
                 this.dtMusikUnter.textContent = 'Klick auf ▶ und such dir etwas aus.';
                 this.dtMusikZeit.textContent = '';
             } else {
-                this.dtMusikLabel.textContent = spielt ? `JETZT LÄUFT${this.dtStoryboard ? ' · STORYBOARD' : ''}` : 'PAUSIERT';
+                this.dtMusikLabel.textContent = spielt ? (this.dtStoryboard ? 'JETZT LÄUFT · STORYBOARD' : 'JETZT LÄUFT') : 'PAUSIERT';
                 this.dtMusikTitel.textContent = track.title || 'Unbekannt';
                 const mapper = track.beatmap?.creator ? ` · Map von ${track.beatmap.creator}` : '';
                 this.dtMusikUnter.textContent = `${track.artist || 'Unbekannt'}${mapper}`;

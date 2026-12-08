@@ -176,7 +176,7 @@
                 chips.push({ text: extra.text, icon: extra.icon, weg: () => { z.extras = z.extras.filter(x => x !== e); } });
             });
             if (z.sterne[0] > 0 || z.sterne[1] < 10) {
-                const [a, b] = z.sterne.map(s => s.toLocaleString('de-DE', { minimumFractionDigits: 1 }));
+                const [a, b] = z.sterne.map(s => s.toLocaleString((window.Sprache?.locale || 'de-DE'), { minimumFractionDigits: 1 }));
                 chips.push({ text: z.sterne[1] >= 10 ? `★ ab ${a}` : z.sterne[0] <= 0 ? `★ bis ${b}` : `★ ${a}–${b}`, weg: () => { z.sterne = [0, 10]; } });
             }
             if (z.bpm) chips.push({ text: `BPM ${this._osuBereichText(this.OSU.BPM, z.bpm, x => x)}`, weg: () => { z.bpm = ''; } });
@@ -574,7 +574,7 @@
                         }
                     }
                     mehr.hidden = z.fertig;
-                    if (!status.textContent.startsWith('In diesen')) status.textContent = behaelter.querySelector('[data-osu-set]') ? '' : z.merkliste ? 'Deine Merkliste ist leer – tippe auf das Herz einer Map, um sie zu merken.' : 'Keine Beatmaps gefunden.';
+                    if (!(window.Sprache ? Sprache.roh(status) : status.textContent).startsWith('In diesen')) status.textContent = behaelter.querySelector('[data-osu-set]') ? '' : z.merkliste ? 'Deine Merkliste ist leer – tippe auf das Herz einer Map, um sie zu merken.' : 'Keine Beatmaps gefunden.';
                 } catch (fehler) {
                     if (signal.aborted || nummer !== anfrage) return;
                     status.textContent = navigator.onLine ? `osu.direct antwortet gerade nicht (${fehler.message}).` : 'Du bist offline.';
@@ -687,7 +687,7 @@
             const zeichnen = () => {
                 const a = Number(von.value);
                 const b = Number(bis.value);
-                const fmt = s => s.toLocaleString('de-DE', { minimumFractionDigits: 1 });
+                const fmt = s => s.toLocaleString((window.Sprache?.locale || 'de-DE'), { minimumFractionDigits: 1 });
                 vonEl.replaceChildren(document.createTextNode(a > 0 ? 'ab ' : ''), neu('b', '', `★ ${fmt(a)}`));
                 bisEl.replaceChildren(neu('b', '', b >= 10 ? '10+' : `★ ${fmt(b)}`));
                 regler.style.setProperty('--von', String(a / 10));
@@ -1033,7 +1033,7 @@
             mapperLink.dataset.brHref = `astrie://osu?q=${encodeURIComponent(set.mapper)}&modi=alle&sort=beliebt`;
             mapperLink.title = `Alle Maps von ${set.mapper}`;
             mapper.append(mapperLink);
-            const datum = iso => iso ? new Intl.DateTimeFormat('de-DE', { month: 'long', year: 'numeric' }).format(Date.parse(iso)) : '';
+            const datum = iso => iso ? new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { month: 'long', year: 'numeric' }).format(Date.parse(iso)) : '';
             if (set.gerankt) mapper.append(document.createTextNode(` · ${set.status === 'loved' ? 'Loved seit' : 'gerankt'} ${datum(set.gerankt)}`));
             heldText.append(mapper);
 
@@ -1067,7 +1067,7 @@
             const balken = neu('span', 'Osu-vorschau-balken is-detail');
 
             let inhalt = null;
-            const mb = bytes => `${(bytes / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: bytes < 10485760 ? 1 : 0 })} MB`;
+            const mb = bytes => `${(bytes / 1048576).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1, minimumFractionDigits: bytes < 10485760 ? 1 : 0 })} MB`;
             const ohneVideoBevorzugt = () => this._lesen('osuOhneVideo', false) === true;
             const unten = neu('div', 'Osu-unten-laden');
             const untenKnopf = neu('button', 'Br-knopf-text is-primaer Osu-laden');
@@ -1166,13 +1166,13 @@
 
             // Infos
             const laenge = Math.max(0, ...set.diffs.map(d => d.laenge));
-            const datumKurz = iso => iso ? new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(Date.parse(iso)) : '';
+            const datumKurz = iso => iso ? new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { dateStyle: 'medium' }).format(Date.parse(iso)) : '';
             const fakten = neu('dl', 'Osu-fakten-gross');
             [
                 ['Länge', laenge ? this._osuZeit(laenge) : ''],
                 ['BPM', set.bpm ? String(Math.round(set.bpm)) : ''],
-                ['Gespielt', set.plays ? set.plays.toLocaleString('de-DE') : ''],
-                ['Favoriten', set.favoriten.toLocaleString('de-DE')],
+                ['Gespielt', set.plays ? set.plays.toLocaleString((window.Sprache?.locale || 'de-DE')) : ''],
+                ['Favoriten', set.favoriten.toLocaleString((window.Sprache?.locale || 'de-DE'))],
                 ['Genre', set.genre],
                 ['Sprache', set.sprache],
                 ['Eingereicht', datumKurz(set.eingereicht)],
@@ -1239,7 +1239,7 @@
                 .catch(() => miniFuellen(kuenstlerListe, []));
             this._osuAehnlich(set, signal, 8).then(ergebnis => {
                 aehnlichStatus.textContent = ergebnis.sets.length ? '' : 'Keine ähnlichen Ranked- oder Loved-Maps gefunden.';
-                aehnlichInfo.textContent = ` · ★ ${ergebnis.ziel.toLocaleString('de-DE', { maximumFractionDigits: 1 })} ± 0,5${ergebnis.bpm ? `, ${ergebnis.bpm} BPM ± 15` : ''}${ergebnis.sprache ? `, ${ergebnis.sprache}` : ''}`;
+                aehnlichInfo.textContent = ` · ★ ${ergebnis.ziel.toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 })} ± 0,5${ergebnis.bpm ? `, ${ergebnis.bpm} BPM ± 15` : ''}${ergebnis.sprache ? `, ${ergebnis.sprache}` : ''}`;
                 aehnlichAlle.dataset.brHref = ergebnis.url;
                 aehnlichAlle.hidden = !ergebnis.sets.length;
                 ergebnis.sets.forEach(s => aehnlich.append(this._osuKarte(s, installiert, { grund: s.grund })));
@@ -1739,7 +1739,7 @@
         async _osuHerunterladen(eintrag) {
             const { set, installiert, ohneVideo } = eintrag;
             const bn = window.Benachrichtigungen;
-            const mb = zahl => (zahl / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+            const mb = zahl => (zahl / 1048576).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 });
             const setzen = (zustand, text, anteil = eintrag.anteil, kurz = null) => {
                 Object.assign(eintrag, { zustand, text, anteil });
                 if (kurz) this.osuLaeuft.set(set.id, kurz);
@@ -1994,7 +1994,7 @@
         },
 
         _kurzZahl(zahl) {
-            return new Intl.NumberFormat('de-DE', { notation: 'compact', maximumFractionDigits: 1 }).format(zahl);
+            return new Intl.NumberFormat((window.Sprache?.locale || 'de-DE'), { notation: 'compact', maximumFractionDigits: 1 }).format(zahl);
         }
     });
 

@@ -250,9 +250,9 @@
         _uhrTick() {
             if (!this.uhr || !this.aktiv) return;
             const jetzt = new Date();
-            const text = jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+            const text = jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
             if (this.uhr.textContent !== text) this.uhr.textContent = text;
-            this.uhr.title = jetzt.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            this.uhr.title = jetzt.toLocaleDateString((window.Sprache?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
             // Ungelesene Meldungen (die Glocke der Topbar ist in Orbit versteckt).
             const anzahl = window.Benachrichtigungen?.ungelesen?.() || 0;
             const zahl = anzahl > 9 ? '9+' : String(anzahl);

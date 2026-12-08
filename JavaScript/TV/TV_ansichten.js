@@ -657,7 +657,7 @@ TVAnsichten.ANSICHTEN.datein = {
     _liste(ctx) {
         const DM = window.Dateinmanager;
         const tab = ctx.tab;
-        const text = ctx.suche.toLocaleLowerCase('de-DE');
+        const text = ctx.suche.toLocaleLowerCase((window.Sprache?.locale || 'de-DE'));
         return ctx.alle
             .filter(e => (tab === 'papierkorb' ? e.trashedAt : !e.trashedAt))
             .filter(e => {
@@ -666,7 +666,7 @@ TVAnsichten.ANSICHTEN.datein = {
                 if (tab === 'dokumente') return ['text', 'code', 'pdf', 'generic'].includes(typ);
                 return typ === tab;
             })
-            .filter(e => !text || e.name.toLocaleLowerCase('de-DE').includes(text))
+            .filter(e => !text || e.name.toLocaleLowerCase((window.Sprache?.locale || 'de-DE')).includes(text))
             .sort(ctx.sort === 'name' ? (a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })
                 : ctx.sort === 'groesse' ? (a, b) => (b.size || 0) - (a.size || 0)
                     : (a, b) => (b.modifiedAt || 0) - (a.modifiedAt || 0));
@@ -751,7 +751,7 @@ TVAnsichten.ANSICHTEN.datein = {
         const vor = this._el('div', 'Tv-df-vor');
         if (typ === 'image' && ctx.urls.get(e.id)) vor.style.backgroundImage = this._bildUrl(ctx.urls.get(e.id));
         else vor.append(this._img(DM.fileIcon(e)));
-        const wann = e.modifiedAt ? new Date(e.modifiedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+        const wann = e.modifiedAt ? new Date(e.modifiedAt).toLocaleString((window.Sprache?.locale || 'de-DE'), { dateStyle: 'medium', timeStyle: 'short' }) : '';
         const aktionen = this._el('div', 'Tv-df-aktionen');
         const aktion = (text, fn, klasse = '') => aktionen.appendChild(this._knopf(`Tv-df-aktion ${klasse}`.trim(), text, fn));
         if (e.trashedAt) {
@@ -969,13 +969,13 @@ TVAnsichten.ANSICHTEN.erfolge = {
         const teile = [];
         if (alsNaechster) teile.push(this._el('small', 'Tv-er-label', 'Als Nächstes'));
         teile.push(this._el('b', null, e.title), this._el('p', null, e.description));
-        if (e.frei) teile.push(this._el('small', 'Tv-er-frei', e.wann ? `Freigeschaltet am ${new Date(e.wann).toLocaleDateString('de-DE', { dateStyle: 'long' })}` : 'Freigeschaltet'));
+        if (e.frei) teile.push(this._el('small', 'Tv-er-frei', e.wann ? `Freigeschaltet am ${new Date(e.wann).toLocaleDateString((window.Sprache?.locale || 'de-DE'), { dateStyle: 'long' })}` : 'Freigeschaltet'));
         else if (e.fortschritt?.target) {
             const bal = this._el('span', 'Tv-er-bal');
             const fill = this._el('i');
             fill.style.width = `${Math.round(e.anteil * 100)}%`;
             bal.append(fill);
-            teile.push(bal, this._el('small', null, `${Math.min(e.fortschritt.current, e.fortschritt.target).toLocaleString('de-DE')} von ${e.fortschritt.target.toLocaleString('de-DE')}`));
+            teile.push(bal, this._el('small', null, `${Math.min(e.fortschritt.current, e.fortschritt.target).toLocaleString((window.Sprache?.locale || 'de-DE'))} von ${e.fortschritt.target.toLocaleString((window.Sprache?.locale || 'de-DE'))}`));
         }
         ctx.erDetail.replaceChildren(...teile);
     },
@@ -1197,7 +1197,7 @@ TVAnsichten.ANSICHTEN.osu = {
             const text = this._el('span', 'Tv-os-text');
             text.append(this._el('b', null, track.title || track.beatmap.title || 'Beatmap'),
                 this._el('small', null, [track.artist || track.beatmap.artist, track.beatmap.difficultyName && `[${track.beatmap.difficultyName}]`].filter(Boolean).join(' · ')));
-            zeile.append(bild, text, this._el('span', 'Tv-os-cs', `AR ${Number(track.beatmap.approachRate ?? 5).toLocaleString('de-DE')}`));
+            zeile.append(bild, text, this._el('span', 'Tv-os-cs', `AR ${Number(track.beatmap.approachRate ?? 5).toLocaleString((window.Sprache?.locale || 'de-DE'))}`));
             ctx.listeEl.append(zeile);
         });
         if (!ctx.listeEl.querySelector('.Ct-start')) ctx.listeEl.firstElementChild?.classList.add('Ct-start');
@@ -1239,8 +1239,8 @@ TVAnsichten.ANSICHTEN.osu = {
         const bpm = this._bpm(b);
         wert(bpm ? String(bpm) : '–', 'BPM');
         wert(this._zeit(laenge), 'Länge');
-        wert(`CS ${Number(b.circleSize ?? 5).toLocaleString('de-DE')}`, 'Kreisgröße');
-        wert(`AR ${Number(b.approachRate ?? 5).toLocaleString('de-DE')}`, 'Annähern');
+        wert(`CS ${Number(b.circleSize ?? 5).toLocaleString((window.Sprache?.locale || 'de-DE'))}`, 'Kreisgröße');
+        wert(`AR ${Number(b.approachRate ?? 5).toLocaleString((window.Sprache?.locale || 'de-DE'))}`, 'Annähern');
         const belegung = this._el('div', 'Tv-os-belegung');
         const tv = this._tv();
         const zeile = (taste, text) => { belegung.append(tv?._taste?.(taste) || this._el('span', null, taste), this._el('span', null, text)); };

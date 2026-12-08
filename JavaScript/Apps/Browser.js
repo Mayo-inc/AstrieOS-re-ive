@@ -621,7 +621,7 @@
                     liste = neu('div', 'Br-liste');
                     seite.append(liste);
                 }
-                liste.append(this._listenZeile(e.url, e.titel, new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' }).format(Date.parse(e.zeit))));
+                liste.append(this._listenZeile(e.url, e.titel, new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' }).format(Date.parse(e.zeit))));
             });
             return { titel: 'Verlauf', modus: 'astrie' };
         },
@@ -699,7 +699,7 @@
             if (info.description) kopf.append(neu('p', 'Br-beschreibung', info.description));
             const fakten = neu('div', 'Br-fakten');
             [
-                `★ ${Number(info.stargazers_count || 0).toLocaleString('de-DE')}`,
+                `★ ${Number(info.stargazers_count || 0).toLocaleString((window.Sprache?.locale || 'de-DE'))}`,
                 info.language,
                 info.license?.spdx_id && info.license.spdx_id !== 'NOASSERTION' ? info.license.spdx_id : null,
                 info.pushed_at ? `aktualisiert ${this._relativ(info.pushed_at)}` : null
@@ -1130,7 +1130,7 @@
             if (stunden < 24) return `vor ${stunden} Std.`;
             const tage = Math.round(stunden / 24);
             if (tage < 30) return `vor ${tage} ${tage === 1 ? 'Tag' : 'Tagen'}`;
-            return new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium' }).format(zeit);
+            return new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { dateStyle: 'medium' }).format(zeit);
         },
 
         _tagName(iso) {
@@ -1142,7 +1142,7 @@
             const tage = Math.round((heute - tag) / 86400000);
             if (tage <= 0) return 'Heute';
             if (tage === 1) return 'Gestern';
-            return new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(zeit);
+            return new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'long' }).format(zeit);
         }
     };
 

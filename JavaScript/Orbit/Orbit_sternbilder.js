@@ -445,7 +445,7 @@
                 knopf.dataset.id = sb.id;
                 knopf.setAttribute('role', 'tab');
                 knopf.setAttribute('aria-selected', String(aktiv));
-                knopf.setAttribute('aria-label', `${sb.name}, ${anzahl} Fenster${aktiv ? ' – Übersicht öffnen' : ''}`);
+                knopf.setAttribute('aria-label', aktiv ? `${sb.name}, ${anzahl} Fenster – Übersicht öffnen` : `${sb.name}, ${anzahl} Fenster`);
                 knopf.dataset.tipp = aktiv ? `${sb.name} · Klick: Übersicht · Strg + Alt + ${i + 1}` : `${sb.name} · Strg + Alt + ${i + 1}`;
                 const punkte = el('span', 'Orbit-sb-punkte');
                 for (let k = 0; k < Math.min(4, anzahl); k++) punkte.append(el('i'));
@@ -550,7 +550,7 @@
                 menue.append(b);
             };
             eintrag('Umbenennen', () => this._umbenennen(id));
-            eintrag(`Fenster anordnen: ${sb.kacheln ? 'aus' : 'an'}schalten`, () => this.kachelnUmschalten(id));
+            eintrag(sb.kacheln ? 'Fenster anordnen: ausschalten' : 'Fenster anordnen: anschalten', () => this.kachelnUmschalten(id));
             eintrag('Übersicht', () => this.uebersichtOeffnen());
             eintrag('Löschen', () => this.sternbildLoeschen(id), this.sb.liste.length <= 1);
             document.body.append(menue);
@@ -685,7 +685,7 @@
                 if (!ids.length) flaeche.append(el('span', 'Orbit-ue-leer', 'leer'));
                 const name = el('div', 'Orbit-ue-name');
                 name.append(el('span', 'Orbit-ue-stern'), el('b', '', sb.name),
-                    el('span', '', `${ids.length} Fenster${sb.kacheln ? ' · angeordnet' : ''}`));
+                    el('span', '', sb.kacheln ? `${ids.length} Fenster · angeordnet` : `${ids.length} Fenster`));
                 karte.append(flaeche, name);
                 karte.addEventListener('click', event => {
                     if (event.target.closest('.Orbit-ue-fenster')) return;

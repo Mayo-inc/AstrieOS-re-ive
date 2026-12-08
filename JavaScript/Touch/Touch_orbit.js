@@ -443,12 +443,12 @@
         _takt() {
             if (!this.root || this.root.hidden) return;
             const jetzt = new Date();
-            const hm = jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+            const hm = jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
             if (this.uhr.textContent !== hm) {
                 this.uhr.textContent = hm;
                 this.grossUhr.textContent = hm;
             }
-            const datum = jetzt.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+            const datum = jetzt.toLocaleDateString((window.Sprache?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'long' });
             if (this.datum.textContent !== datum) this.datum.textContent = datum;
             const online = navigator.onLine !== false;
             this.netzIcon.querySelector('path').setAttribute('d', SVG[online ? 'wlan' : 'offline']);

@@ -223,7 +223,7 @@ const AstrieInfo = {
 
     async alsText() {
         const gruppen = await this.sammeln();
-        const zeilen = [`AstrieOS re-ive ${this.version()} (Early access)`, `Stand: ${new Date().toLocaleString('de-DE')}`];
+        const zeilen = [`AstrieOS re-ive ${this.version()} (Early access)`, `Stand: ${new Date().toLocaleString((window.Sprache?.locale || 'de-DE'))}`];
         gruppen.forEach(g => {
             zeilen.push('', `[${g.titel}]`);
             g.zeilen.forEach(([name, wert]) => zeilen.push(`${name}: ${wert}`));

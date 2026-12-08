@@ -175,7 +175,7 @@
             this.ogDesktop.textContent = `Desktop: ${this.istOrbit() ? 'Orbit [in-dev]' : 'Re-ive!'} – wechseln`;
             const ungelesen = window.Benachrichtigungen?.ungelesen?.() || 0;
             this.ogMeldungen.hidden = !ungelesen;
-            this.ogMeldungen.textContent = `${ungelesen} ${ungelesen === 1 ? 'neue Benachrichtigung' : 'neue Benachrichtigungen'}`;
+            this.ogMeldungen.textContent = ungelesen === 1 ? '1 neue Benachrichtigung' : `${ungelesen} neue Benachrichtigungen`;
         },
 
         /** Planeten-Bewegung: gewähltes Konto gleitet nach vorne, alle schweben leicht. */
@@ -196,8 +196,8 @@
             const sek = jetzt.getSeconds();
             if (sek === this._sek) return;
             this._sek = sek;
-            this.ogZeit.textContent = jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-            this.ogDatum.textContent = jetzt.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            this.ogZeit.textContent = jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
+            this.ogDatum.textContent = jetzt.toLocaleDateString((window.Sprache?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
             if (sek % 5 === 0) this.rendern();
         },
 
