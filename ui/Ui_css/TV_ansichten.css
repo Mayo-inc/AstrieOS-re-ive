@@ -230,7 +230,7 @@ html.tv-osu-spielt .Mediaplayer-placeholder.Open > .Mediaplayer-cover { width: m
 .Tv-osu-cursor.ist-unten { scale: .78; background: radial-gradient(#ff7eb6, transparent 70%); }
 .Tv-osu-leiste { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9600000; pointer-events: none; }
 .Tv-osu-leiste > .Tv-hinweise { height: calc(60 * var(--u)); padding: 0 4.4vw; background: linear-gradient(transparent, rgb(0 0 0 / 0.7)); opacity: .85; }
-html.tv-osu-spielt.controller-aktiv .Mediaplayer-osu-cursor { display: none; }
+html.tv-osu-spielt.controller-aktiv :is(.Mediaplayer-osu-cursor, .Mediaplayer-spur) { display: none; }
 
 /* ------------------------------------------------------------------ App-Wechsler */
 .Tv-ansicht.Tv-a-wechsler::after { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / 0.35); }

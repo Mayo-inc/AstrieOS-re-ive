@@ -18,6 +18,11 @@ const Osu = {
         argon: { name: 'Argon', ordner: '/Res/Audio/Soundeffekt/osu!/gameplay/Argon/' },
         klick: { name: 'Klick (alt)', ordner: null }
     },
+    // Wie Kreise, Slider & Co. aussehen, wenn kein eigener Skin aktiv ist (Einstellung osuStandardSkin).
+    STANDARD_SKINS: {
+        material: { name: 'Material You' },
+        klassisch: { name: 'Klassisch' }
+    },
     KIAI: {
         flashStrong: 0.14,      // Deckkraft des Blitzes auf dem Taktanfang
         flashWeak: 0.06,        // Deckkraft auf den übrigen Beats
@@ -294,6 +299,7 @@ const Osu = {
                 Object.assign(object, edge(0));
 
                 const tickInterval = timing.beatLength / Math.max(0.1, sliderTickRate);
+                object.tickInterval = tickInterval; // für die Slider-Ticks im Standard-Skin
                 if (tickInterval > 0 && spanDuration > 0) {
                     for (let span = 0; span < spanCount; span += 1) {
                         for (let tick = tickInterval; tick < spanDuration - 10; tick += tickInterval) {
@@ -808,6 +814,19 @@ const Osu = {
         window.dispatchEvent(new CustomEvent('astrie-hitsounds', { detail: { set: wert } }));
     },
 
+    /** Standard-Skin ohne eigenen Skin: „material“ (Material You) oder „klassisch“ (der alte flache Look) */
+    standardSkin() {
+        const wert = Nutzerspeicher.getSetting('osuStandardSkin', 'material');
+        return this.STANDARD_SKINS[wert] ? wert : 'material';
+    },
+
+    setStandardSkin(wert) {
+        if (!this.STANDARD_SKINS[wert]) return;
+        Nutzerspeicher.setSetting('osuStandardSkin', wert);
+        this._einstellungenZeigen();
+        window.dispatchEvent(new CustomEvent('astrie-standard-skin', { detail: { skin: wert } }));
+    },
+
     /** Dürfen Beatmaps eigene Hitsounds mitbringen? (Standard: ja, wie in osu!) */
     beatmapHitsoundsErlaubt() {
         return Nutzerspeicher.getSetting('osuBeatmapHitsounds', true) !== false;
@@ -836,6 +855,9 @@ const Osu = {
         const set = document.getElementById('Osu-hitsound-set');
         const name = this.HITSOUND_SETS[this.standardSet()].name;
         if (set && set.textContent !== name) set.textContent = name;
+        const skin = document.getElementById('Osu-standard-skin');
+        const skinName = this.STANDARD_SKINS[this.standardSkin()].name;
+        if (skin && skin.textContent !== skinName) skin.textContent = skinName;
         const beatmap = document.getElementById('Osu-beatmap-hitsounds');
         const text = this.beatmapHitsoundsErlaubt() ? 'an' : 'aus';
         if (beatmap && beatmap.textContent !== text) beatmap.textContent = text;
@@ -859,6 +881,15 @@ const Osu = {
             this.setStandardSet(sets[(sets.indexOf(this.standardSet()) + 1) % sets.length]);
         });
         binden('Osu-beatmap-hitsounds', () => this.setBeatmapHitsounds(!this.beatmapHitsoundsErlaubt()));
+        const skinKnopf = document.getElementById('Osu-standard-skin')?.closest('.Placeholder-btn');
+        if (skinKnopf && !skinKnopf.dataset.hitsoundBinden) {
+            skinKnopf.dataset.hitsoundBinden = '1';
+            skinKnopf.addEventListener('click', () => {
+                const skins = Object.keys(this.STANDARD_SKINS);
+                this.setStandardSkin(skins[(skins.indexOf(this.standardSkin()) + 1) % skins.length]);
+                if (typeof Sound !== 'undefined') Sound.play('cursor-tap');
+            });
+        }
         this._einstellungenZeigen();
     },
 

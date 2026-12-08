@@ -949,7 +949,7 @@ class AstrieInstances {
 class AstrieGameplayLayer extends AstrieEbene {
     // x, y, Breite, Höhe, r, g, b, a, u0, v0, u1, v1, Art, Parameter, Tiefe
     static FLOATS = 15;
-    static KIND = { image: 0, disc: 1, ring: 2, stamp: 3 };
+    static KIND = { image: 0, disc: 1, ring: 2, stamp: 3, gapRing: 4 };
     static ATTRIBUTE = [[1, 4, 0], [2, 4, 16], [3, 4, 32], [4, 3, 48]]; // Ort, Floats, Byte-Versatz
 
     static KONTEXT = { alpha: true, premultipliedAlpha: true, antialias: false, depth: true, stencil: false };
@@ -993,7 +993,8 @@ class AstrieGameplayLayer extends AstrieEbene {
                 float aa = max(fwidth(d), 0.001);
                 vec4 tex = texture(u_atlas, v_uv); // außerhalb der Verzweigung, siehe Sprite-Shader
                 if (v_kind == 0) {
-                    color = tex * v_color.a;
+                    // Bild, mit v_color.rgb eingefärbt (Weiß = unverändert)
+                    color = vec4(tex.rgb * v_color.rgb, tex.a) * v_color.a;
                 } else if (v_kind == 3) {
                     if (d > 1.0) discard;
                     color = vec4(v_color.rgb * v_color.a, v_color.a);
@@ -1005,6 +1006,13 @@ class AstrieGameplayLayer extends AstrieEbene {
                         color = vec4(mix(v_color.rgb, vec3(1.0), edge) * a, a);
                     } else {
                         float a = inside * edge * v_color.a;
+                        if (v_kind == 4) {
+                            // vier kleine Lücken auf den Diagonalen (Material-You-Kreis)
+                            float seg = fract(atan(v_local.y, v_local.x) / 1.5707963);
+                            float abstand = abs(seg - 0.5);
+                            float w = max(fwidth(seg), 0.002);
+                            a *= smoothstep(0.04 - w, 0.04 + w, abstand);
+                        }
                         color = vec4(v_color.rgb * a, a);
                     }
                 }
@@ -1079,9 +1087,14 @@ class AstrieGameplayLayer extends AstrieEbene {
         this._write(this.sprites, x, y, radius * 2, radius * 2, color, null, 2, thickness, depth);
     }
 
-    // Bild aus dem Atlas.
-    image(x, y, w, h, uv, alpha, depth) {
-        this._write(this.sprites, x, y, w, h, [1, 1, 1, alpha], uv, 0, 0, depth);
+    // Ring mit vier kleinen Lücken auf den Diagonalen (Standard-Skin „Material You“).
+    gapRing(x, y, radius, color, thickness, depth) {
+        this._write(this.sprites, x, y, radius * 2, radius * 2, color, null, 4, thickness, depth);
+    }
+
+    // Bild aus dem Atlas; `tint` färbt weiße Bilder ein (r, g, b in 0–1).
+    image(x, y, w, h, uv, alpha, depth, tint) {
+        this._write(this.sprites, x, y, w, h, tint ? [tint[0], tint[1], tint[2], alpha] : [1, 1, 1, alpha], uv, 0, 0, depth);
     }
 
     clear() {

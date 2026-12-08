@@ -220,6 +220,11 @@ const Mediaplayer = {
             document.querySelector('.Mediaplayer-gameplay')?.replaceChildren();
             this.step(1);
         });
+        // Einstellungen → osu! → Standard-Skin gewechselt
+        window.addEventListener('astrie-standard-skin', () => {
+            this._gameplayNeuAufbauen();
+            this.renderOsuSkins();
+        });
         this.audio.addEventListener('seeking', () => {
             this.gameplayHandled.clear();
             this.gameplayElements.clear();
@@ -847,6 +852,8 @@ const Mediaplayer = {
         const autoplay = Boolean(options.gameplay_autoplay_standard);
         const circleDiameter = Math.max(40, 108.8 - 8.96 * (track.beatmap.circleSize || 5));
         const visibleIndices = new Set();
+        const material = OsuMaterialSkin.aktiv();
+        OsuMaterialSkin.overlayMarkieren(overlay, material);
         this._skinNumbers();
         // Größen im CSS hängen an der Kreisgröße (Rand, Zahl), Einblenden an der Anflugzeit.
         const circleVar = String(circleDiameter / 512);
@@ -868,8 +875,12 @@ const Mediaplayer = {
             if (untilHit > approachTime) break;
             if (this.gameplayHandled.has(index)) continue;
             const isSlider = object.kind === 'slider';
-            const expiresAt = isSlider ? object.endTime + 180 : object.time + 220;
+            // Material You zeichnet Spinner als eigenen Kreis-Fortschritt bis zum Ende, Klassisch nur als Kreis am Start.
+            const isSpinner = material && object.kind === 'spinner';
+            const expiresAt = isSlider ? object.endTime + 180 : isSpinner ? object.endTime + 120 : object.time + 220;
             if (now > expiresAt) {
+                // Verpasst (nur beim Selberspielen und nur gerade eben, nicht nach einem Sprung im Song)
+                if (material && !autoplay && !isSpinner && now - expiresAt < 150) OsuMaterialSkin.urteil(overlay, object.x, object.y, 'miss');
                 this.gameplayHandled.add(index);
                 this.activeGameplaySliders.delete(index);
                 this.gameplayElements.get(index)?.remove();
@@ -884,9 +895,28 @@ const Mediaplayer = {
             if (isSlider) this._renderSliderPath(sliderLayer, object, index, circleDiameter);
             let circle = this.gameplayElements.get(index);
             if (!circle) {
-                circle = this._createBeatmapCircle(object, index, circleDiameter, autoplay);
+                circle = isSpinner
+                    ? OsuMaterialSkin.spinnerElement(this._comboColor(track.beatmap, object))
+                    : this._createBeatmapCircle(object, index, circleDiameter, autoplay);
                 this.gameplayElements.set(index, circle);
                 overlay.append(circle);
+            }
+
+            if (isSpinner) {
+                const progress = Math.max(0, Math.min(1, (now - object.time) / Math.max(1, object.endTime - object.time)));
+                OsuMaterialSkin.spinnerStand(circle, progress);
+                if (autoplay && now >= object.time) {
+                    const winkel = (now - object.time) / 70;
+                    this._moveGameplayCursor(256 + Math.cos(winkel) * 120, 192 + Math.sin(winkel) * 120);
+                }
+                if (now >= object.endTime) {
+                    this.gameplayHandled.add(index);
+                    if (autoplay) OsuMaterialSkin.urteil(overlay, 256, 192, '300');
+                    circle.classList.add('is-hit');
+                    window.setTimeout(() => circle.remove(), 200);
+                    this.gameplayElements.delete(index);
+                }
+                continue;
             }
 
             const approach = circle.querySelector('.Mediaplayer-approach-circle');
@@ -895,12 +925,14 @@ const Mediaplayer = {
                 this.activeGameplaySliders.add(index);
                 circle.classList.add('is-following');
             }
+            if (isSlider && material) OsuMaterialSkin.sliderSchmuckStand(this.gameplaySliderPaths.get(index), object, now);
 
             if (isSlider && sliderActive) {
                 this._updateSliderBall(overlay, object, index, now, circleDiameter);
                 if (now > object.endTime + 40) {
                     this.gameplayHandled.add(index);
                     this.activeGameplaySliders.delete(index);
+                    if (material) OsuMaterialSkin.urteilAmSliderEnde(overlay, object);
                     circle.classList.add('is-hit');
                     window.setTimeout(() => circle.remove(), 200);
                     this.gameplayElements.delete(index);
@@ -916,6 +948,7 @@ const Mediaplayer = {
             if (!isSlider && autoplay && untilHit <= 12) {
                 this.gameplayHandled.add(index);
                 this._moveGameplayCursor(object.x, object.y);
+                if (material) OsuMaterialSkin.urteil(overlay, object.x, object.y, '300');
                 circle.classList.add('is-hit');
                 window.setTimeout(() => circle.remove(), 200);
                 this.gameplayElements.delete(index);
@@ -928,6 +961,7 @@ const Mediaplayer = {
                 this.gameplayElements.delete(index);
             }
         });
+        OsuMaterialSkin.spurZeichnen(overlay, material);
     },
 
     // ------------------------------------------------------------------ osu!-Gameplay auf der GPU
@@ -976,6 +1010,8 @@ const Mediaplayer = {
         const approachTime = this._beatmapApproachTime(beatmap);
         const autoplay = Boolean(options.gameplay_autoplay_standard);
         const circleDiameter = Math.max(40, 108.8 - 8.96 * (beatmap.circleSize || 5));
+        const material = OsuMaterialSkin.aktiv();
+        OsuMaterialSkin.overlayMarkieren(overlay, material);
 
         // --- Spiellogik (wie renderBeatmapGameplay)
         let start = Math.min(this.gameplayWindowIndex || 0, objects.length);
@@ -988,9 +1024,26 @@ const Mediaplayer = {
             if (untilHit > approachTime) break;
             if (this.gameplayHandled.has(index)) continue;
             const isSlider = object.kind === 'slider';
-            if (now > (isSlider ? object.endTime + 180 : object.time + 220)) {
+            const isSpinner = material && object.kind === 'spinner';
+            const expiresAt = isSlider ? object.endTime + 180 : isSpinner ? object.endTime + 120 : object.time + 220;
+            if (now > expiresAt) {
+                if (material && !autoplay && !isSpinner && now - expiresAt < 150) OsuMaterialSkin.urteil(overlay, object.x, object.y, 'miss');
                 this.gameplayHandled.add(index);
                 this.activeGameplaySliders.delete(index);
+                continue;
+            }
+            if (isSpinner) {
+                const progress = Math.max(0, Math.min(1, (now - object.time) / Math.max(1, object.endTime - object.time)));
+                if (autoplay && now >= object.time) {
+                    const winkel = (now - object.time) / 70;
+                    this._moveGameplayCursor(256 + Math.cos(winkel) * 120, 192 + Math.sin(winkel) * 120);
+                }
+                if (now >= object.endTime) {
+                    this.gameplayHandled.add(index);
+                    if (autoplay) OsuMaterialSkin.urteil(overlay, 256, 192, '300');
+                    continue;
+                }
+                visible.push({ index, object, untilHit, spinner: progress });
                 continue;
             }
             if (isSlider && autoplay && untilHit <= 12) this.activeGameplaySliders.add(index);
@@ -1003,6 +1056,7 @@ const Mediaplayer = {
                     this.gameplayHandled.add(index);
                     this.activeGameplaySliders.delete(index);
                     this.gameplayHitAt.set(index, now);
+                    if (material) OsuMaterialSkin.urteilAmSliderEnde(overlay, object);
                     continue;
                 }
             }
@@ -1010,6 +1064,7 @@ const Mediaplayer = {
                 this.gameplayHandled.add(index);
                 this._moveGameplayCursor(object.x, object.y);
                 this.gameplayHitAt.set(index, now);
+                if (material) OsuMaterialSkin.urteil(overlay, object.x, object.y, '300');
                 continue;
             }
             visible.push({ index, object, untilHit, following, ball });
@@ -1039,6 +1094,8 @@ const Mediaplayer = {
         layer.begin(width, height);
         // Frühere Objekte liegen oben: kleinere Tiefe. Pro Objekt: Bahn-Rand, Bahn, dann Kreis/Bilder.
         const entries = [...pops.map(pop => ({ ...pop, pop: true })), ...visible];
+        // Spinner (Material You) zuletzt: Bilder werden in Reihenfolge gezeichnet, so liegt er über den nächsten Kreisen.
+        if (material) entries.sort((a, b) => (a.spinner !== undefined) - (b.spinner !== undefined));
         const slot = 0.8 / (entries.length + 1);
         entries.forEach((entry, rank) => {
             const depth = 0.1 + rank * slot;
@@ -1046,6 +1103,10 @@ const Mediaplayer = {
             const color = this._unitColor(this._comboColor(beatmap, object));
             const alpha = entry.pop ? 1 - entry.age / 200 : fade(entry.untilHit);
             if (alpha <= 0) return;
+            if (material) {
+                this._gpuMaterialObjekt(layer, atlas, entry, { px, py, scale, radius, circleDiameter, alpha, depth, slot, approachTime, beatmap, now });
+                return;
+            }
 
             if (!entry.pop && object.kind === 'slider' && object.pathPoints?.length > 1) {
                 const border = config.sliderBorderColor ? this._unitColor(config.sliderBorderColor) : [1, 1, 1, 1];
@@ -1084,7 +1145,92 @@ const Mediaplayer = {
             }
         });
         layer.end();
+        OsuMaterialSkin.spurZeichnen(overlay, material);
         return true;
+    },
+
+    // Ein Objekt im Standard-Skin „Material You“ auf der GPU: Slider-Bahn (Rand Ton 80, Bahn Ton 30, Mitte),
+    // Ticks und Umkehrpfeile, Kreis (Ring mit Lücken + Ton-90-Fläche + dunkle Zahl), Anflugkreis, Sliderball, Spinner.
+    _gpuMaterialObjekt(layer, atlas, entry, k) {
+        const { px, py, scale, radius, circleDiameter, alpha, depth, slot, approachTime, beatmap, now } = k;
+        const object = entry.object;
+        if (entry.pop && object.kind === 'slider') return;
+        const t = OsuMaterialSkin.toene(this._comboColor(beatmap, object));
+        const mit = (farbe, a) => [farbe[0], farbe[1], farbe[2], a];
+        const rects = atlas?.rects;
+
+        if (entry.spinner !== undefined) {
+            const R = OsuMaterialSkin.SPINNER_RADIUS * scale;
+            const cx = px(256);
+            const cy = py(192);
+            const dicke = R * 0.055;
+            // Ring hinter der Welle: größere Tiefe als ihre Stempel
+            layer.ring(cx, cy, R + dicke / 2, mit(t.t30Gpu, 0.9 * alpha), dicke / (R + dicke / 2), depth + slot * 0.4);
+            const p = entry.spinner;
+            if (p > 0) {
+                const schritte = Math.max(2, Math.round(p * 2 * Math.PI * R / (dicke * 0.4)));
+                for (let i = 0; i <= schritte; i += 1) {
+                    const anteil = p * i / schritte;
+                    const winkel = anteil * Math.PI * 2 - Math.PI / 2;
+                    const rr = R + Math.sin(anteil * Math.PI * 2 * 14) * R * 0.035;
+                    layer.stamp(cx + Math.cos(winkel) * rr, cy + Math.sin(winkel) * rr, dicke / 2, mit(t.t80Gpu, alpha), depth + slot * 0.3);
+                }
+            }
+            if (rects?.has('md-keks')) layer.image(cx, cy, R * 0.66, R * 0.66, rects.get('md-keks'), alpha, depth, t.t90Gpu);
+            else layer.disc(cx, cy, R * 0.3, mit(t.t90Gpu, alpha), 0, depth);
+            this._gpuNumber(layer, atlas, null, Math.round(p * 100), cx, cy, R * 0.2, alpha, depth, t.t10Gpu);
+            return;
+        }
+
+        if (!entry.pop && object.kind === 'slider' && object.pathPoints?.length > 1) {
+            const points = this._sliderStamps(object, circleDiameter);
+            const aussen = circleDiameter / 2 * scale;
+            const rand = mit(t.t80Gpu, alpha);
+            const bahn = mit(t.t30Gpu, 0.95 * alpha);
+            const kern = mit(t.kernGpu, 0.8 * alpha);
+            for (let i = 0; i < points.length; i += 2) layer.stamp(px(points[i]), py(points[i + 1]), aussen, rand, depth + slot * 0.5);
+            for (let i = 0; i < points.length; i += 2) layer.stamp(px(points[i]), py(points[i + 1]), aussen * 0.85, bahn, depth + slot * 0.25);
+            for (let i = 0; i < points.length; i += 2) layer.stamp(px(points[i]), py(points[i + 1]), aussen * 0.45, kern, depth + slot * 0.2);
+            const stand = OsuMaterialSkin.sliderStand(object, now);
+            OsuMaterialSkin.ticks(object).forEach(f => {
+                if (!OsuMaterialSkin.tickSichtbar(f, stand)) return;
+                const punkt = Osu.pointOnPath(object.pathPoints, object.pathLength * f, object.pathLength);
+                layer.disc(px(punkt.x), py(punkt.y), radius * 0.14, [1, 1, 1, 0.85 * alpha], 0, depth);
+            });
+            const pfeile = OsuMaterialSkin.pfeile(object, stand);
+            const pfeil = (punkt, winkel) => {
+                if (!rects?.has('md-quadrat')) return;
+                const seite = radius * 1.24;
+                layer.image(px(punkt.x), py(punkt.y), seite, seite, rects.get('md-quadrat'), alpha, depth, t.t90Gpu);
+                const stufe = ((Math.round(winkel / 15) % 24) + 24) % 24;
+                layer.image(px(punkt.x), py(punkt.y), seite, seite, rects.get(`md-pfeil-${stufe}`), alpha, depth, t.t10Gpu);
+            };
+            const enden = OsuMaterialSkin.bahnEnden(object);
+            if (pfeile.ende) pfeil(enden.ende, enden.endeWinkel);
+            if (pfeile.anfang && stand.span >= 0) pfeil(enden.anfang, enden.anfangWinkel);
+        }
+
+        const grow = entry.pop ? 1 + entry.age / 200 * 0.35 : 1;
+        const cx = px(object.x);
+        const cy = py(object.y);
+        const r = radius * grow;
+        if (!entry.following || entry.pop) {
+            layer.gapRing(cx, cy, r, mit(t.t80Gpu, alpha), 0.12, depth);
+            layer.disc(cx, cy, r * 0.78, mit(t.t90Gpu, alpha), 0, depth);
+            this._gpuNumber(layer, atlas, null, this._comboNumber(beatmap, entry.index), cx, cy, r * 0.82, alpha, depth, t.t10Gpu);
+        }
+        if (entry.pop) return;
+        if (!entry.following) {
+            const ring = 1 + Math.max(0, entry.untilHit) / approachTime * 2.4;
+            layer.ring(cx, cy, radius * ring, mit(t.t80Gpu, alpha), 0.045, depth);
+        } else if (entry.ball) {
+            const bx = px(entry.ball.x);
+            const by = py(entry.ball.y);
+            layer.disc(bx, by, radius * 1.7, mit(t.t80Gpu, 0.18), 0, depth);
+            layer.ring(bx, by, radius * 1.7, mit(t.t80Gpu, 1), 0.04, depth);
+            layer.disc(bx, by, radius * 0.62, mit(t.t90Gpu, 1), 0, depth);
+            layer.disc(bx, by, radius * 0.24, mit(t.t30Gpu, 1), 0, depth);
+        }
     },
 
     _sliderBallPoint(object, now) {
@@ -1129,7 +1275,7 @@ const Mediaplayer = {
     },
 
     // Combo-Zahl: Skin-Ziffern (0,8 × relativ zu 128 px) oder die Standard-Ziffern aus dem Atlas (47,5 % des Durchmessers).
-    _gpuNumber(layer, atlas, font, value, cx, cy, radius, alpha, depth) {
+    _gpuNumber(layer, atlas, font, value, cx, cy, radius, alpha, depth, tint) {
         if (!atlas) return;
         const digits = String(value).split('');
         const skinDigits = atlas.skinned && font && digits.every(digit => atlas.rects.has(`skin-${digit}`));
@@ -1152,7 +1298,7 @@ const Mediaplayer = {
         const total = glyphs.reduce((sum, glyph) => sum + glyph.advance, 0) - overlap * (glyphs.length - 1);
         let left = cx - total / 2;
         glyphs.forEach(glyph => {
-            layer.image(left + glyph.advance / 2, cy, glyph.w, glyph.h, glyph.uv, alpha, depth);
+            layer.image(left + glyph.advance / 2, cy, glyph.w, glyph.h, glyph.uv, alpha, depth, tint);
             left += glyph.advance - overlap;
         });
     },
@@ -1162,7 +1308,8 @@ const Mediaplayer = {
     _gameplayAtlasFor(layer) {
         const skin = this.activeSkin;
         const font = this._skinNumbers();
-        const key = `${skin?.id || 'standard'}:${font ? 'ziffern' : 'text'}`;
+        const material = OsuMaterialSkin.aktiv();
+        const key = `${skin?.id || 'standard'}:${font ? 'ziffern' : 'text'}:${material ? 'material' : 'klassisch'}`;
         const atlas = this.gameplayAtlas;
         if (atlas?.key === key && atlas.ready) {
             layer.setAtlas(key, atlas.canvas);
@@ -1187,7 +1334,8 @@ const Mediaplayer = {
             for (let digit = 0; digit <= 9; digit += 1) {
                 const cell = document.createElement('canvas');
                 const context = cell.getContext('2d');
-                const fontSpec = `700 ${digitSize}px Google-sans, Arial, sans-serif`;
+                // Material You: etwas leichter und ohne Schatten (die Zahl wird dunkel eingefärbt)
+                const fontSpec = `${material ? 500 : 700} ${digitSize}px Google-sans, Arial, sans-serif`;
                 context.font = fontSpec;
                 const advance = context.measureText(String(digit)).width;
                 cell.width = Math.ceil(advance + 16);
@@ -1196,14 +1344,17 @@ const Mediaplayer = {
                 context.textAlign = 'center';
                 context.textBaseline = 'middle';
                 context.fillStyle = '#fff';
-                context.shadowColor = 'rgba(0, 0, 0, 0.5)';
-                context.shadowBlur = 4;
-                context.shadowOffsetY = 2;
+                if (!material) {
+                    context.shadowColor = 'rgba(0, 0, 0, 0.5)';
+                    context.shadowBlur = 4;
+                    context.shadowOffsetY = 2;
+                }
                 context.fillText(String(digit), cell.width / 2, cell.height / 2 + digitSize * 0.05);
                 digits[digit] = { advance, cellWidth: cell.width, cellHeight: cell.height };
                 items.push({ key: `text-${digit}`, source: cell, width: cell.width, height: cell.height });
             }
             skinImages.filter(Boolean).forEach(item => items.push(item));
+            if (material) OsuMaterialSkin.atlasBilder().forEach(item => items.push(item));
             font?.digits.forEach((glyph, digit) => {
                 if (glyph) items.push({ key: `skin-${digit}`, source: glyph.image, width: glyph.image.naturalWidth, height: glyph.image.naturalHeight });
             });
@@ -1239,7 +1390,8 @@ const Mediaplayer = {
                 // Wie beim DOM-Kreis: nur ±180 ms um den Trefferzeitpunkt zählen.
                 if (Math.abs(now - object.time) > 180) return;
                 if (object.kind === 'slider') this.activeGameplaySliders.add(index);
-                else {
+                else if (object.kind !== 'spinner' || !OsuMaterialSkin.aktiv()) {
+                    if (OsuMaterialSkin.aktiv()) OsuMaterialSkin.urteil(overlay, object.x, object.y, OsuMaterialSkin.bewertung(track.beatmap, Math.abs(now - object.time)));
                     this.gameplayHandled.add(index);
                     this.gameplayHitAt.set(index, now);
                 }
@@ -1285,6 +1437,7 @@ const Mediaplayer = {
                 current.style.left = `${x}%`;
                 current.style.top = `${y}%`;
                 current.classList.add('is-visible');
+                OsuMaterialSkin.spurPunkt(x, y);
             });
             host.addEventListener('pointerleave', () => {
                 overlay.querySelector('.Mediaplayer-osu-cursor')?.classList.remove('is-visible');
@@ -1298,6 +1451,7 @@ const Mediaplayer = {
         this.gameplayCursor.style.left = `${x / 512 * 100}%`;
         this.gameplayCursor.style.top = `${y / 384 * 100}%`;
         this.gameplayCursor.classList.add('is-visible');
+        OsuMaterialSkin.spurPunkt(x / 512 * 100, y / 384 * 100);
     },
 
     _renderSliderPath(layer, object, index, diameter) {
@@ -1322,6 +1476,8 @@ const Mediaplayer = {
         body.setAttribute('stroke-width', String(diameter * (skinned ? 0.88 : 0.85)));
         body.classList.add('Mediaplayer-slider-body');
         group.append(outline, body);
+        // Material You: hellere Mitte, Ticks und Umkehrpfeile
+        if (OsuMaterialSkin.aktiv()) OsuMaterialSkin.sliderSchmuck(group, object, diameter, pathData);
         layer.append(group);
         this.gameplaySliderPaths.set(index, group);
     },
@@ -1439,6 +1595,7 @@ const Mediaplayer = {
                 circle.classList.add('is-following');
                 return;
             }
+            if (OsuMaterialSkin.aktiv()) OsuMaterialSkin.urteil(circle.parentElement, currentObject.x, currentObject.y, OsuMaterialSkin.bewertung(track.beatmap, difference));
             this.gameplayHandled.add(index);
             this.gameplayElements.delete(index);
             circle.classList.add('is-hit');
@@ -2589,6 +2746,13 @@ const Mediaplayer = {
         this.activeSkin = this.skins.find(skin => skin.id === id) || null;
         Nutzerspeicher.setSetting('osuSkinId', this.activeSkin?.id || '');
         this.renderOsuSkins();
+        this._gameplayNeuAufbauen();
+        const track = this.tracks[this.currentIndex];
+        if (track?.type === 'osu') Osu.preload(track);
+    },
+
+    // Kreise, Slider usw. frisch anlegen (nach einem Skin-Wechsel), ohne den Spielstand zu verlieren.
+    _gameplayNeuAufbauen() {
         this.gameplayElements.clear();
         this.gameplaySliderPaths.clear();
         this.gameplaySliderBalls.clear();
@@ -2596,8 +2760,6 @@ const Mediaplayer = {
         this.activeGameplaySliders.clear();
         document.querySelector('.Mediaplayer-gameplay')?.replaceChildren();
         this.renderBeatmapGameplay();
-        const track = this.tracks[this.currentIndex];
-        if (track?.type === 'osu') Osu.preload(track);
     },
 
     async removeOsuSkin(id) {
@@ -2708,7 +2870,7 @@ const Mediaplayer = {
         const empty = document.querySelector('[data-osu-skin-empty]');
         const name = document.querySelector('[data-osu-skin-name]');
         const defaultButton = document.querySelector('[data-osu-skin-default]');
-        if (name) name.textContent = this.activeSkin?.name || 'Standard-Skin';
+        if (name) name.textContent = this.activeSkin?.name || `Standard-Skin (${Osu.STANDARD_SKINS?.[Osu.standardSkin?.()]?.name || 'Material You'})`;
         if (defaultButton) defaultButton.setAttribute('aria-pressed', String(!this.activeSkin));
         const previewUrl = this._skinAssetUrl('hitcircle');
         if (preview) {
@@ -2952,6 +3114,7 @@ const OsuPlaylistVorschau = {
 
         if (!visible.length) return;
         const font = Mediaplayer._skinNumbers();
+        const material = OsuMaterialSkin.aktiv();
 
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -2966,6 +3129,10 @@ const OsuPlaylistVorschau = {
             if (alpha <= 0) continue;
             ctx.globalAlpha = alpha;
 
+            if (object.kind === 'spinner' && material) {
+                this.materialSpinner(ctx, x(256), y(192), OsuMaterialSkin.SPINNER_RADIUS * scale, color, Math.max(0, Math.min(1, (now - object.time) / Math.max(1, object.endTime - object.time))));
+                continue;
+            }
             if (object.kind === 'spinner') {
                 const spin = Math.max(0, now - object.time) / 300;
                 ctx.strokeStyle = '#fff';
@@ -2976,7 +3143,22 @@ const OsuPlaylistVorschau = {
                 continue;
             }
 
-            if (object.kind === 'slider' && object.pathPoints?.length > 1) {
+            if (object.kind === 'slider' && object.pathPoints?.length > 1 && material) {
+                const path = new Path2D();
+                object.pathPoints.forEach((point, i) => (i ? path.lineTo(x(point.x), y(point.y)) : path.moveTo(x(point.x), y(point.y))));
+                const toene = OsuMaterialSkin.toene(color);
+                ctx.strokeStyle = toene.t80;
+                ctx.lineWidth = radius * 2;
+                ctx.stroke(path);
+                ctx.strokeStyle = toene.t30;
+                ctx.lineWidth = radius * 1.7;
+                ctx.stroke(path);
+                ctx.globalAlpha = alpha * 0.8;
+                ctx.strokeStyle = toene.kern;
+                ctx.lineWidth = radius * 0.9;
+                ctx.stroke(path);
+                ctx.globalAlpha = alpha;
+            } else if (object.kind === 'slider' && object.pathPoints?.length > 1) {
                 const path = new Path2D();
                 object.pathPoints.forEach((point, i) => (i ? path.lineTo(x(point.x), y(point.y)) : path.moveTo(x(point.x), y(point.y))));
                 ctx.strokeStyle = config.sliderBorderColor || '#fff';
@@ -3012,6 +3194,20 @@ const OsuPlaylistVorschau = {
             }
             const hitPop = untilHit < 0 && object.kind === 'circle' ? 1 + Math.min(1, -untilHit / 200) * .35 : 1;
             const sliding = headX !== object.x || headY !== object.y;
+            if (material) {
+                if (sliding) this.materialBall(ctx, x(headX), y(headY), radius, color);
+                else this.materialCircle(ctx, x(object.x), y(object.y), radius * hitPop, color);
+                if (untilHit > 0) {
+                    this.drawNumber(ctx, Mediaplayer._comboNumber(beatmap, index), x(object.x), y(object.y), radius, null, OsuMaterialSkin.toene(color).t10);
+                    ctx.beginPath();
+                    const ring = 1 + untilHit / approach * 2.4;
+                    ctx.arc(x(object.x), y(object.y), radius * ring, 0, Math.PI * 2);
+                    ctx.strokeStyle = OsuMaterialSkin.toene(color).t80;
+                    ctx.lineWidth = Math.max(1, radius * 0.045 * ring);
+                    ctx.stroke();
+                }
+                continue;
+            }
             if (hitImage) {
                 // Wie im Mediaplayer: Kopf bleibt am Start, der Sliderball (Follow-Circle) fährt die Bahn ab.
                 image(hitImage, x(object.x), y(object.y), radius * 2 * hitPop);
@@ -3043,7 +3239,7 @@ const OsuPlaylistVorschau = {
     },
 
     // Combo-Zahl mittig im Kreis: Skin-Bilder (wie im Mediaplayer, 0,8 × relativ zu 128 px), sonst Text.
-    drawNumber(ctx, value, cx, cy, radius, font) {
+    drawNumber(ctx, value, cx, cy, radius, font, materialColor) {
         const digits = String(value).split('').map(Number);
         if (font && digits.every(digit => font.digits[digit])) {
             const k = radius * 2 / 128 * 0.8;
@@ -3056,11 +3252,89 @@ const OsuPlaylistVorschau = {
             });
             return;
         }
+        if (materialColor) {
+            ctx.fillStyle = materialColor;
+            ctx.font = `500 ${Math.round(radius * .78)}px Google-sans, Arial, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(value), cx, cy + radius * .04);
+            return;
+        }
         ctx.fillStyle = '#fff';
         ctx.font = `700 ${Math.round(radius * .95)}px Google-sans, Arial, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(value), cx, cy + radius * .05);
+    },
+
+    // Standard-Skin „Material You“: Ring (Ton 80) mit vier Lücken auf den Diagonalen, Fläche Ton 90.
+    materialCircle(ctx, cx, cy, radius, color) {
+        const toene = OsuMaterialSkin.toene(color);
+        const r = radius * 0.94;
+        const viertel = Math.PI / 2 * r;
+        ctx.save();
+        ctx.setLineDash([viertel * 0.92, viertel * 0.08]);
+        ctx.lineDashOffset = viertel * 0.46; // Lücken mittig auf 45°, 135° …
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = toene.t80;
+        ctx.lineWidth = radius * 0.12;
+        ctx.stroke();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 0.78, 0, Math.PI * 2);
+        ctx.fillStyle = toene.t90;
+        ctx.fill();
+    },
+
+    materialBall(ctx, cx, cy, radius, color) {
+        const toene = OsuMaterialSkin.toene(color);
+        const alpha = ctx.globalAlpha;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 1.7, 0, Math.PI * 2);
+        ctx.globalAlpha = alpha * 0.18;
+        ctx.fillStyle = toene.t80;
+        ctx.fill();
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = radius * 0.07;
+        ctx.strokeStyle = toene.t80;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 0.62, 0, Math.PI * 2);
+        ctx.fillStyle = toene.t90;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 0.24, 0, Math.PI * 2);
+        ctx.fillStyle = toene.t30;
+        ctx.fill();
+    },
+
+    materialSpinner(ctx, cx, cy, R, color, anteil) {
+        const toene = OsuMaterialSkin.toene(color);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.lineWidth = R * 0.055;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, R, 0, Math.PI * 2);
+        ctx.strokeStyle = toene.t30;
+        ctx.stroke();
+        if (anteil > 0) {
+            ctx.beginPath();
+            for (let i = 0; i <= 160; i += 1) {
+                const a = anteil * i / 160;
+                const winkel = a * Math.PI * 2 - Math.PI / 2;
+                const r = R + Math.sin(a * Math.PI * 2 * 14) * R * 0.035;
+                if (i) ctx.lineTo(Math.cos(winkel) * r, Math.sin(winkel) * r);
+                else ctx.moveTo(Math.cos(winkel) * r, Math.sin(winkel) * r);
+            }
+            ctx.strokeStyle = toene.t80;
+            ctx.stroke();
+        }
+        ctx.rotate(anteil * Math.PI * 4);
+        ctx.fillStyle = toene.t90;
+        ctx.fill(new Path2D(OsuMaterialSkin.keks(R * 0.3)));
+        ctx.restore();
     },
 
     // Standard-Skin: Combo-Farbe mit weißem Rand.
@@ -3072,6 +3346,353 @@ const OsuPlaylistVorschau = {
         ctx.lineWidth = Math.max(1.5, radius * .14);
         ctx.strokeStyle = '#fff';
         ctx.stroke();
+    }
+};
+
+// ------------------------------------------------------------------ osu!-Standard-Skin „Material You“
+// Gilt, wenn kein eigener osu!-Skin aktiv ist und Einstellungen → osu! → Standard-Skin auf „Material You“ steht.
+// Wie bei Material 3 entstehen alle Farben aus einer Quellfarbe (der Combo-Farbe):
+// Ton 90 = Kreisfläche, 80 = Ring/Rand/Anflugkreis, 30 = Slider-Bahn, „kern“ = Bahnmitte, 10 = Zahl.
+// Gezeichnet wird an drei Stellen: DOM/CSS (index.css, data-standard-skin="material"), GPU (_gpuMaterialObjekt)
+// und die Hover-Vorschau der Playlist (OsuPlaylistVorschau). Treffer-Chips und Cursor-Spur sind immer DOM.
+const OsuMaterialSkin = {
+    SPINNER_RADIUS: 150, // osu!-Pixel
+    URTEILE: {
+        300: { text: '300', grund: '#c4eed0', farbe: '#0f3d1f', icon: 'haken' },
+        100: { text: '100', grund: '#d3e3ff', farbe: '#0f2f5c', icon: 'haken' },
+        50: { text: '50', grund: '#ffdcbc', farbe: '#4a2800', icon: 'welle' },
+        miss: { text: 'Verfehlt', grund: '#ffdad6', farbe: '#93000a', icon: 'kreuz' }
+    },
+    ICONS: {
+        haken: 'M5 10.5l3.2 3.2L15 7',
+        welle: 'M5 11c1.7-2.4 3.3-2.4 5 0s3.3 2.4 5 0',
+        kreuz: 'M6.5 6.5l7 7M13.5 6.5l-7 7'
+    },
+    _toene: new Map(),
+    _ticks: new WeakMap(),
+    _enden: new WeakMap(),
+    _spur: [],
+    _context: null,
+
+    aktiv() {
+        return !Mediaplayer.activeSkin && window.Osu?.standardSkin?.() === 'material';
+    },
+
+    overlayMarkieren(overlay, material) {
+        const wert = material ? 'material' : 'klassisch';
+        if (overlay && overlay.dataset.standardSkin !== wert) overlay.dataset.standardSkin = wert;
+    },
+
+    // Combo-Farbe → Töne als CSS-Text (t90 …) und als [r, g, b, a] in 0–1 für die GPU (t90Gpu …)
+    toene(farbe) {
+        const key = farbe || '#dd69b9';
+        let toene = this._toene.get(key);
+        if (toene) return toene;
+        const rgb = this._rgb(key);
+        const mische = (ziel, anteil) => rgb.map(wert => Math.round(wert + (ziel - wert) * anteil));
+        const stufen = { t90: mische(255, 0.72), t80: mische(255, 0.42), t30: mische(0, 0.62), kern: mische(0, 0.45), t10: mische(0, 0.78) };
+        toene = {};
+        Object.entries(stufen).forEach(([name, [r, g, b]]) => {
+            toene[name] = `rgb(${r} ${g} ${b})`;
+            toene[`${name}Gpu`] = [r / 255, g / 255, b / 255, 1];
+        });
+        if (this._toene.size > 64) this._toene.clear();
+        this._toene.set(key, toene);
+        return toene;
+    },
+
+    _rgb(text) {
+        if (!this._context) this._context = document.createElement('canvas').getContext('2d');
+        const context = this._context;
+        context.fillStyle = '#000';
+        context.fillStyle = text;
+        const wert = context.fillStyle;
+        if (wert.startsWith('#')) {
+            const zahl = parseInt(wert.slice(1), 16);
+            return [zahl >> 16 & 255, zahl >> 8 & 255, zahl & 255];
+        }
+        return (wert.match(/[\d.]+/g)?.map(Number) || [221, 105, 185]).slice(0, 3);
+    },
+
+    // ---------------------------------------------------------------- Treffer
+
+    // Bewertung eines Klicks wie in osu! (Trefferfenster aus der OD)
+    bewertung(beatmap, abstand) {
+        const od = Number(beatmap?.overallDifficulty ?? 5);
+        if (abstand <= 80 - 6 * od) return '300';
+        if (abstand <= 140 - 8 * od) return '100';
+        return '50';
+    },
+
+    // Treffer-Chip an einer Stelle im Spielfeld (osu!-Koordinaten); räumt sich nach der Animation selbst weg.
+    urteil(overlay, x, y, art) {
+        const info = this.URTEILE[art];
+        if (!overlay || !info) return;
+        const chip = document.createElement('span');
+        chip.className = `Mediaplayer-urteil is-${art}`;
+        chip.setAttribute('aria-hidden', 'true');
+        chip.style.left = `${x / 512 * 100}%`;
+        chip.style.top = `${y / 384 * 100}%`;
+        chip.style.setProperty('--urteil-grund', info.grund);
+        chip.style.setProperty('--urteil-farbe', info.farbe);
+        chip.innerHTML = `<i><svg viewBox="0 0 20 20"><path d="${this.ICONS[info.icon]}"/></svg></i>${info.text}`;
+        chip.addEventListener('animationend', () => chip.remove(), { once: true });
+        overlay.append(chip);
+        // Bei schnellen Streams nicht endlos stapeln
+        const alle = overlay.querySelectorAll('.Mediaplayer-urteil');
+        for (let i = 0; i < alle.length - 12; i += 1) alle[i].remove();
+    },
+
+    urteilAmSliderEnde(overlay, object) {
+        const punkt = object.spanCount % 2 ? this.bahnEnden(object).ende : object.pathPoints[0];
+        this.urteil(overlay, punkt.x, punkt.y, '300');
+    },
+
+    // ---------------------------------------------------------------- Slider
+
+    // Wo steht der Sliderball? span (-1 = noch nicht gestartet) und anteil (Position 0–1 auf der Bahn)
+    sliderStand(object, now) {
+        if (now < object.time) return { span: -1, anteil: 0 };
+        const dauer = Math.max(1, object.spanDuration);
+        const span = Math.min(object.spanCount - 1, Math.floor((now - object.time) / dauer));
+        let anteil = Math.min(1, (now - object.time - span * dauer) / dauer);
+        if (span % 2) anteil = 1 - anteil;
+        return { span, anteil };
+    },
+
+    // Umkehrpfeile, die noch kommen: am Ende vor jeder Hinfahrt mit Umkehr, am Anfang vor jeder Rückfahrt mit Umkehr.
+    pfeile(object, stand) {
+        const letzte = (object.spanCount || 1) - 2; // letzter Span, an dessen Ende umgekehrt wird
+        const ab = Math.max(0, stand.span);
+        if (letzte < ab) return { ende: false, anfang: false };
+        return { ende: ab % 2 === 0 || ab + 1 <= letzte, anfang: ab % 2 === 1 || ab + 1 <= letzte };
+    },
+
+    // Tick-Positionen (Anteil 0–1 der Bahn); ältere Imports ohne tickInterval haben keine.
+    ticks(object) {
+        let liste = this._ticks.get(object);
+        if (liste) return liste;
+        liste = [];
+        const abstand = object.tickInterval;
+        const dauer = object.spanDuration;
+        if (abstand > 0 && dauer > 0) {
+            for (let zeit = abstand; zeit < dauer - 10 && liste.length < 64; zeit += abstand) liste.push(zeit / dauer);
+        }
+        this._ticks.set(object, liste);
+        return liste;
+    },
+
+    // Ein Tick verschwindet, sobald der Ball in diesem Span an ihm vorbei ist (und kommt im nächsten Span wieder).
+    tickSichtbar(anteil, stand) {
+        if (stand.span < 0) return true;
+        return stand.span % 2 ? anteil < stand.anteil : anteil > stand.anteil;
+    },
+
+    // Anfang und Ende der Bahn samt Richtung zurück in die Bahn (Grad), für die Umkehrpfeile.
+    bahnEnden(object) {
+        let enden = this._enden.get(object);
+        if (enden) return enden;
+        const laenge = object.pathLength || 1;
+        const auf = abstand => Osu.pointOnPath(object.pathPoints, Math.max(0, Math.min(laenge, abstand)), laenge);
+        const anfang = auf(0);
+        const ende = auf(laenge);
+        const nachAnfang = auf(Math.min(laenge, 8));
+        const vorEnde = auf(Math.max(0, laenge - 8));
+        enden = {
+            anfang,
+            ende,
+            anfangWinkel: Math.atan2(nachAnfang.y - anfang.y, nachAnfang.x - anfang.x) * 180 / Math.PI,
+            endeWinkel: Math.atan2(vorEnde.y - ende.y, vorEnde.x - ende.x) * 180 / Math.PI
+        };
+        this._enden.set(object, enden);
+        return enden;
+    },
+
+    // DOM-Weg: Bahnmitte, Ticks und Umkehrpfeile in die SVG-Gruppe des Sliders
+    sliderSchmuck(group, object, diameter, pathData) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const kern = document.createElementNS(ns, 'path');
+        kern.setAttribute('d', pathData);
+        kern.setAttribute('stroke-width', String(diameter * 0.45));
+        kern.classList.add('Mediaplayer-slider-core');
+        group.append(kern);
+        group._ticks = this.ticks(object).map(anteil => {
+            const punkt = Osu.pointOnPath(object.pathPoints, object.pathLength * anteil, object.pathLength);
+            const tick = document.createElementNS(ns, 'circle');
+            tick.setAttribute('cx', String(punkt.x));
+            tick.setAttribute('cy', String(punkt.y));
+            tick.setAttribute('r', String(diameter * 0.07));
+            tick.classList.add('Mediaplayer-slider-tick');
+            group.append(tick);
+            return { tick, anteil, sichtbar: true };
+        });
+        if ((object.spanCount || 1) > 1) {
+            const enden = this.bahnEnden(object);
+            const q = diameter * 0.31;
+            const s = diameter * 0.1615;
+            const pfeil = (punkt, winkel) => {
+                const g = document.createElementNS(ns, 'g');
+                g.classList.add('Mediaplayer-slider-pfeil');
+                g.setAttribute('transform', `translate(${punkt.x} ${punkt.y}) rotate(${winkel})`);
+                g.innerHTML = `<rect x="${-q}" y="${-q}" width="${q * 2}" height="${q * 2}" rx="${q * 0.55}"/><path d="M${-s * 0.7} 0H${s * 0.55}M${s * 0.05} ${-s * 0.55}L${s * 0.7} 0L${s * 0.05} ${s * 0.55}" stroke-width="${diameter * 0.071}"/>`;
+                group.append(g);
+                return g;
+            };
+            group._pfeile = { ende: pfeil(enden.ende, enden.endeWinkel), anfang: pfeil(enden.anfang, enden.anfangWinkel) };
+        }
+    },
+
+    sliderSchmuckStand(group, object, now) {
+        if (!group) return;
+        const stand = this.sliderStand(object, now);
+        group._ticks?.forEach(eintrag => {
+            const sichtbar = this.tickSichtbar(eintrag.anteil, stand);
+            if (sichtbar === eintrag.sichtbar) return;
+            eintrag.sichtbar = sichtbar;
+            eintrag.tick.style.visibility = sichtbar ? '' : 'hidden';
+        });
+        if (group._pfeile) {
+            const pfeile = this.pfeile(object, stand);
+            // Am Anfang liegt bis zum Treffer der Kreis drauf: den Pfeil erst danach zeigen
+            const zeigen = { ende: pfeile.ende, anfang: pfeile.anfang && stand.span >= 0 };
+            ['ende', 'anfang'].forEach(seite => {
+                const wert = zeigen[seite] ? '' : 'hidden';
+                if (group._pfeile[seite].style.visibility !== wert) group._pfeile[seite].style.visibility = wert;
+            });
+        }
+    },
+
+    // ---------------------------------------------------------------- Spinner
+
+    // Welliger Kreis (Material 3 Expressive), Start oben, im Uhrzeigersinn
+    welle(radius, ausschlag, wellen = 14, punkte = 224) {
+        let d = '';
+        for (let i = 0; i <= punkte; i += 1) {
+            const anteil = i / punkte;
+            const winkel = anteil * Math.PI * 2 - Math.PI / 2;
+            const r = radius + Math.sin(anteil * Math.PI * 2 * wellen) * ausschlag;
+            d += `${i ? 'L' : 'M'}${(Math.cos(winkel) * r).toFixed(2)} ${(Math.sin(winkel) * r).toFixed(2)}`;
+        }
+        return d;
+    },
+
+    // Keks-Form (Material-Shape „Cookie 9“) um den Mittelpunkt
+    keks(radius, zacken = 9) {
+        let d = '';
+        for (let i = 0; i <= 144; i += 1) {
+            const winkel = i / 144 * Math.PI * 2;
+            const r = radius * (1 + 0.09 * Math.cos(winkel * zacken));
+            d += `${i ? 'L' : 'M'}${(Math.cos(winkel) * r).toFixed(2)} ${(Math.sin(winkel) * r).toFixed(2)}`;
+        }
+        return `${d}Z`;
+    },
+
+    spinnerElement(farbe) {
+        const R = this.SPINNER_RADIUS;
+        const t = this.toene(farbe);
+        const element = document.createElement('div');
+        element.className = 'Mediaplayer-spinner';
+        element.setAttribute('aria-hidden', 'true');
+        const rand = R * 1.1;
+        element.innerHTML = `<svg viewBox="${-rand} ${-rand} ${rand * 2} ${rand * 2}">`
+            + `<circle r="${R}" fill="none" stroke="${t.t30}" stroke-width="${R * 0.055}" opacity=".9"/>`
+            + `<path class="is-fortschritt" d="${this.welle(R, R * 0.035)}" pathLength="1" fill="none" stroke="${t.t80}" stroke-width="${R * 0.055}" stroke-linecap="round" stroke-dasharray="0 1"/>`
+            + `<path class="is-keks" d="${this.keks(R * 0.3)}" fill="${t.t90}"/>`
+            + `<text y="${-R * 0.03}" fill="${t.t10}" font-size="${R * 0.12}" font-weight="500" text-anchor="middle" dominant-baseline="central">0 %</text>`
+            + `<text y="${R * 0.13}" fill="${t.t10}" font-size="${R * 0.065}" font-weight="500" text-anchor="middle" dominant-baseline="central" opacity=".75">drehen</text></svg>`;
+        element._fortschritt = element.querySelector('.is-fortschritt');
+        element._keks = element.querySelector('.is-keks');
+        element._prozent = element.querySelector('text');
+        return element;
+    },
+
+    spinnerStand(element, anteil) {
+        const prozent = Math.round(anteil * 100);
+        if (element._stand === prozent) return;
+        element._stand = prozent;
+        element._fortschritt.setAttribute('stroke-dasharray', `${anteil} 1`);
+        element._fortschritt.style.visibility = anteil > 0 ? '' : 'hidden';
+        element._keks.setAttribute('transform', `rotate(${anteil * 720})`);
+        element._prozent.textContent = `${prozent} %`;
+    },
+
+    // ---------------------------------------------------------------- GPU-Bilder
+
+    // Weiße Bilder für den Atlas (werden beim Zeichnen eingefärbt): Pfeil-Plättchen, Pfeil in 24 Drehungen, Keks.
+    atlasBilder() {
+        const bild = (groesse, malen) => {
+            const canvas = document.createElement('canvas');
+            canvas.width = groesse;
+            canvas.height = groesse;
+            const context = canvas.getContext('2d');
+            context.fillStyle = '#fff';
+            context.strokeStyle = '#fff';
+            malen(context, groesse);
+            return canvas;
+        };
+        const items = [];
+        const quadrat = bild(96, (context, g) => {
+            context.beginPath();
+            context.roundRect(2, 2, g - 4, g - 4, (g - 4) / 2 * 0.55);
+            context.fill();
+        });
+        items.push({ key: 'md-quadrat', source: quadrat, width: 96, height: 96 });
+        for (let stufe = 0; stufe < 24; stufe += 1) {
+            const pfeil = bild(96, (context, g) => {
+                const s = g * 0.26;
+                context.translate(g / 2, g / 2);
+                context.rotate(stufe * 15 * Math.PI / 180);
+                context.lineWidth = g * 0.115;
+                context.lineCap = 'round';
+                context.lineJoin = 'round';
+                context.beginPath();
+                context.moveTo(-s * 0.7, 0);
+                context.lineTo(s * 0.55, 0);
+                context.moveTo(s * 0.05, -s * 0.55);
+                context.lineTo(s * 0.7, 0);
+                context.lineTo(s * 0.05, s * 0.55);
+                context.stroke();
+            });
+            items.push({ key: `md-pfeil-${stufe}`, source: pfeil, width: 96, height: 96 });
+        }
+        const keks = bild(128, (context, g) => {
+            context.translate(g / 2, g / 2);
+            context.fill(new Path2D(this.keks(g / 2 / 1.09 - 1)));
+        });
+        items.push({ key: 'md-keks', source: keks, width: 128, height: 128 });
+        return items;
+    },
+
+    // ---------------------------------------------------------------- Cursor-Spur
+
+    // Position in Prozent des Spielfelds (wie der Cursor selbst)
+    spurPunkt(x, y) {
+        const jetzt = performance.now();
+        this._spur.push({ x, y, zeit: jetzt });
+        if (this._spur.length > 48) this._spur.splice(0, this._spur.length - 48);
+    },
+
+    spurZeichnen(overlay, material) {
+        let svg = overlay?.querySelector(':scope > .Mediaplayer-spur');
+        if (!material) {
+            svg?.remove();
+            return;
+        }
+        if (!overlay) return;
+        if (!svg) {
+            svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.classList.add('Mediaplayer-spur');
+            svg.setAttribute('viewBox', '0 0 100 100');
+            svg.setAttribute('preserveAspectRatio', 'none');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.innerHTML = '<path vector-effect="non-scaling-stroke"/>';
+            overlay.append(svg);
+        }
+        const grenze = performance.now() - 140;
+        while (this._spur.length && this._spur[0].zeit < grenze) this._spur.shift();
+        const d = this._spur.length > 1 ? this._spur.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('') : '';
+        const pfad = svg.firstChild;
+        if (pfad.getAttribute('d') !== d) pfad.setAttribute('d', d);
     }
 };
 
