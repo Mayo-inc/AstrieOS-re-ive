@@ -1,4 +1,4 @@
-<img width="2395" height="686" alt="Banner-2" src="https://github.com/user-attachments/assets/7bcb09a7-21a4-416a-8c9a-6c9d50df9836" />
+<img  width="2400"  height="711" alt="" src="Res/Bild/Logo/Banner/AddText_12-08-09.04.41.jpg" />
 
 
 ## AstrieOS re-ive (early access)
