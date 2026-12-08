@@ -241,7 +241,10 @@
             });
             blatt.style.minWidth = `${breite}px`;
             blatt.style.minHeight = `${hoehe}px`;
-            s.q('leer').hidden = p.knoten.length > 0;
+            const leer = s.q('leer');
+            leer.hidden = p.knoten.length > 0;
+            // Der Satz hat ein fettes „WENN“ in der Mitte – als Ganzes übersetzen, sonst zerfällt er in Stücke
+            if (window.Sprache && !leer.dataset.ganz) { leer.innerHTML = Sprache.t('Zieh einen <b>WENN</b>-Block hierher – oder klick links auf einen.'); leer.dataset.ganz = '1'; }
             this._kantenZeichnen(s);
         },
 

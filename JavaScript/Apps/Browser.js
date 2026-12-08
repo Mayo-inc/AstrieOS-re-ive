@@ -1129,7 +1129,7 @@
             const stunden = Math.round(minuten / 60);
             if (stunden < 24) return `vor ${stunden} Std.`;
             const tage = Math.round(stunden / 24);
-            if (tage < 30) return `vor ${tage} ${tage === 1 ? 'Tag' : 'Tagen'}`;
+            if (tage < 30) return `vor ${tage} Tagen`;
             return new Intl.DateTimeFormat((window.Sprache?.locale || 'de-DE'), { dateStyle: 'medium' }).format(zeit);
         },
 

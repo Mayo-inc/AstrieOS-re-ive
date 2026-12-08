@@ -22,6 +22,8 @@
     const GROSS = 500 * 1e6;        // ab hier sind große Teile beim Import erst abgewählt
     const HALTEN_AB = 1e9;          // ab hier: halten zum Bestätigen
     const HALTEN_MS = 1500;
+    // Übersetzung für Sätze mit HTML darin (innerHTML zerlegt sie sonst in Teile)
+    const T = (text, ...werte) => (window.Sprache ? Sprache.t(text, ...werte) : text.replace(/\{(\d+)\}/g, (_, i) => werte[i - 1]));
 
     const DBS = {
         astrieos_mediaplayer: { version: 2, stores: { tracks: {}, 'osu-skins': {} } },
@@ -558,19 +560,19 @@
                 }));
                 const aktiv = TEILE.filter(t => zustand.gewaehlt.has(t.id) && !(zustand.art === 'teilen' && t.privat));
                 const gesamt = aktiv.reduce((s, t) => s + (zustand.groessen[t.id] || 0), 0);
-                summe.innerHTML = `Ausgewählt: <b>${mb(gesamt)}</b>`;
+                summe.innerHTML = T('Ausgewählt: <b>{1}</b>', mb(gesamt));
                 los.disabled = !aktiv.length;
                 const hinweise = [];
-                if (zustand.art === 'teilen' && gesamt >= HALTEN_AB) hinweise.push(`⚠ Diese Datei wird <b>${mb(gesamt)}</b> groß. Zum Weitergeben lieber nur Einstellungen und Konto – Musik ist oft der größte Teil.`);
-                else if (gesamt >= HALTEN_AB) hinweise.push(`Die Sicherung wird <b>${mb(gesamt)}</b> groß. Das dauert einen Moment.`);
+                if (zustand.art === 'teilen' && gesamt >= HALTEN_AB) hinweise.push(T('⚠ Diese Datei wird <b>{1}</b> groß. Zum Weitergeben lieber nur Einstellungen und Konto – Musik ist oft der größte Teil.', mb(gesamt)));
+                else if (gesamt >= HALTEN_AB) hinweise.push(T('Die Sicherung wird <b>{1}</b> groß. Das dauert einen Moment.', mb(gesamt)));
                 if (zustand.art === 'teilen' && zustand.gewaehlt.has('musik')) hinweise.push('🎵 Eigene Lieder weiterzugeben kann das Urheberrecht betreffen.');
                 if (zustand.art === 'teilen') hinweise.push('📷 Bilder werden beim Teilen von Ort und Kameradaten (EXIF) befreit.');
                 hinweis.innerHTML = hinweise.map(h => `<p>${h}</p>`).join('');
                 const privat = TEILE.filter(t => t.privat && (zustand.art === 'teilen' || !zustand.gewaehlt.has(t.id))).map(t => t.name);
-                nicht.innerHTML = `<summary>Wird <b>nicht</b> exportiert</summary>
-                    <p>🔒 Passwort (auch nicht verschlüsselt) · ${konten.length > 1 ? `${konten.length - 1} andere${konten.length > 2 ? '' : 's'} Konto${konten.length > 2 ? 'n' : ''}` : 'andere Konten'} · was Mods für sich speichern · Caches</p>
+                nicht.innerHTML = `<summary>${T('Wird <b>nicht</b> exportiert')}</summary>
+                    <p>${T('🔒 Passwort (auch nicht verschlüsselt) · {1} · was Mods für sich speichern · Caches', konten.length === 2 ? T('1 anderes Konto') : konten.length > 2 ? T('{1} andere Konten', konten.length - 1) : T('andere Konten'))}</p>
                     ${privat.length ? `<p>🏠 ${privat.map(esc).join(' · ')}</p>` : ''}
-                    ${privatZahl ? `<p>🔐 ${privatZahl} ${privatZahl === 1 ? 'Datei, die' : 'Dateien, die'} du als privat markiert hast</p>` : ''}`;
+                    ${privatZahl ? `<p>${privatZahl === 1 ? T('🔐 1 Datei, die du als privat markiert hast') : T('🔐 {1} Dateien, die du als privat markiert hast', privatZahl)}</p>` : ''}`;
             };
             zeichnen();
             // Größen messen (im Hintergrund)
@@ -684,7 +686,7 @@
             const eigenes = manifest.kontoId && manifest.kontoId === aktivesKonto()?.id;
             d.titel.querySelector('span').textContent = `${manifest.art === 'backup' ? 'Komplettes Backup' : 'Zum Teilen'} von „${manifest.von || '?'}“ · ${new Date(manifest.erstellt).toLocaleDateString((window.Sprache?.locale || 'de-DE'), { day: 'numeric', month: 'long', year: 'numeric' })} · ${mb(gesamt)}`;
             d.inhalt.replaceChildren();
-            if (gesamt > GROSS) d.inhalt.append(Object.assign(el('div', 'Sg-warnung'), { innerHTML: `⚠ Diese Sicherung ist groß: <b>${mb(gesamt)}</b>. Große Teile sind erst abgewählt – nimm nur, was du brauchst.` }));
+            if (gesamt > GROSS) d.inhalt.append(Object.assign(el('div', 'Sg-warnung'), { innerHTML: T('⚠ Diese Sicherung ist groß: <b>{1}</b>. Große Teile sind erst abgewählt – nimm nur, was du brauchst.', mb(gesamt)) }));
             const liste = el('div', 'Sg-liste');
             const modus = el('div', 'Sg-modus');
             [['zusammen', 'Zusammenführen', 'Neues kommt dazu, Vorhandenes bleibt'], ['ersetzen', 'Ersetzen', 'Gewählte Teile werden durch die Sicherung ersetzt']].forEach(([id, name, info]) => {
@@ -713,16 +715,16 @@
                     const text = el('span', 'Sg-teil-text');
                     const unter = t.code ? '⚠ Fremder Code – Mods kommen ausgeschaltet an, du entscheidest im Mod Loader.'
                         : t.id === 'konto' ? (eigenes ? 'Profil wird aktualisiert, dein Passwort bleibt.' : `Kommt als neues Konto „${manifest.von}“ dazu (ohne Passwort) – deins bleibt unberührt.`)
-                            : `${t.info}${info.anzahl != null ? ` · ${info.anzahl} ${info.anzahl === 1 ? 'Eintrag' : 'Einträge'}` : ''}`;
+                            : `${t.info}${info.anzahl != null ? ` · ${info.anzahl === 1 ? T('1 Eintrag') : T('{1} Einträge', info.anzahl)}` : ''}`;
                     text.append(el('b', '', t.name), el('small', '', unter));
                     zeile.append(box, text, el('em', '', mb(info.groesse || 0)));
                     return zeile;
                 }));
                 const auswahl = teile.filter(t => zustand.gewaehlt.has(t.id)).reduce((s, t) => s + (manifest.teile[t.id].groesse || 0), 0);
                 const zuViel = frei != null && auswahl > frei;
-                summe.innerHTML = `Ausgewählt: <b>${mb(auswahl)}</b>${frei != null ? ` · Frei: ${mb(frei)}` : ''}`;
+                summe.innerHTML = frei != null ? T('Ausgewählt: <b>{1}</b> · Frei: {2}', mb(auswahl), mb(frei)) : T('Ausgewählt: <b>{1}</b>', mb(auswahl));
                 platz.innerHTML = frei != null ? `<div class="Sg-platz-balken"><i style="transform:scaleX(${Math.min(1, auswahl / Math.max(1, frei)).toFixed(3)})" class="${zuViel ? 'voll' : ''}"></i></div>
-                    ${zuViel ? `<p class="Sg-fehler">Dafür fehlen ${mb(auswahl - frei)}. Wähl etwas ab oder mach Platz.</p>` : ''}` : '';
+                    ${zuViel ? `<p class="Sg-fehler">${T('Dafür fehlen {1}. Wähl etwas ab oder mach Platz.', mb(auswahl - frei))}</p>` : ''}` : '';
                 los.disabled = !zustand.gewaehlt.size || zuViel;
                 los.classList.toggle('muss-halten', auswahl >= HALTEN_AB);
                 los.querySelector('span').textContent = auswahl >= HALTEN_AB ? `Halten: ${mb(auswahl)} importieren` : 'Importieren';
@@ -762,9 +764,9 @@
                         // Neu Angelegtes wird sofort vermerkt – so kann ein Abbruch mitten im Teil aufräumen
                         const neu = await this._schreiben(dbName, store, saetze, ersetzen, n => {
                             fertig += n;
-                            f.setzen(fertig / Math.max(1, gesamt), `${t.name}: ${mb(fertig)} von ${mb(gesamt)}`);
+                            f.setzen(fertig / Math.max(1, gesamt), T('{1}: {2} von {3}', T(t.name), mb(fertig), mb(gesamt)));
                         }, id === 'dateien' ? e => e.accountId === saetze[0]?.accountId : null, k => angelegt.push([dbName, store, k]));
-                        zusammenfassung.push(`${t.name}: ${neu.length} neu${ersetzen ? ', Rest ersetzt' : ''}`);
+                        zusammenfassung.push(ersetzen ? T('{1}: {2} neu, Rest ersetzt', T(t.name), neu.length) : T('{1}: {2} neu', T(t.name), neu.length));
                         if (id === 'hintergruende') this._hintergruendeListe(inhalt, ersetzen);
                     }
                     if (inhalt.einstellungen) {
@@ -773,7 +775,7 @@
                         const basis = ersetzen ? Object.fromEntries(Object.entries(alt).filter(([k]) => SCHLUESSEL_TEIL(k) !== id)) : alt;
                         const erlaubt = Object.fromEntries(Object.entries(inhalt.einstellungen).filter(([k]) => SCHLUESSEL_TEIL(k) === id));
                         lsSchreiben(LS.einstellungen, { ...basis, ...erlaubt });
-                        if (id === 'einstellungen' || id === 'browser') zusammenfassung.push(`${t.name}: übernommen`);
+                        if (id === 'einstellungen' || id === 'browser') zusammenfassung.push(T('{1}: übernommen', T(t.name)));
                     }
                     if (id === 'konto' && inhalt.konto) zielKontoId = this._kontoImport(inhalt.konto, manifest, ersetzen, zusammenfassung) || zielKontoId;
                     if (id === 'profilbild') this._profilbildImport(inhalt, manifest, zusammenfassung);

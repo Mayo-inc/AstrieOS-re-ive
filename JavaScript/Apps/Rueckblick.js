@@ -5,9 +5,15 @@
  * alles bleibt im Browser. Teilen erzeugt ein Bild (1080 × 1920) der aktuellen Story-Seite.
  * Vorlage fürs Aussehen: App-Mockup „Idee 1 – Rückblick“. Aussehen: ui/Ui_css/Rueckblick.css. */
 (() => {
-    const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
-    const TAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-    const TAGE_LANG = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+    // Monats- und Tagesnamen in der Sprache von AstrieOS (Deutsch: Januar …, Mo …)
+    const LOCALE = window.Sprache?.locale || 'de-DE';
+    const namen = (anzahl, datum, optionen) => Array.from({ length: anzahl }, (_, i) => new Intl.DateTimeFormat(LOCALE, optionen).format(datum(i)));
+    const MONATE = namen(12, i => new Date(2024, i, 1), { month: 'long' });
+    const TAGE = namen(7, i => new Date(2024, 0, 1 + i), { weekday: 'short' }).map(t => t.replace(/\.$/, ''));   // 1. Jan. 2024 = Montag
+    const TAGE_LANG = namen(7, i => new Date(2024, 0, 1 + i), { weekday: 'long' });
+    // Ganze Sätze übersetzen (Sprache.t), auch wenn AstrieOS gerade Deutsch spricht: dann nur {1} … einsetzen
+    const T = (text, ...werte) => (window.Sprache ? Sprache.t(text, ...werte) : text.replace(/\{(\d+)\}/g, (_, i) => werte[i - 1]));
+    const punkt = satz => `${satz}${['ja', 'zh'].includes(window.Sprache?.code) ? '。' : '.'}`;
     const TAGE_ADVERB = ['montags', 'dienstags', 'mittwochs', 'donnerstags', 'freitags', 'samstags', 'sonntags'];
     const STILE = {
         wellen: 'Wellen', gerade: 'Geradeaus', 'gerade-wellen': 'Geradeaus mit Wellen', feuerwerk: 'Feuerwerk',
@@ -32,15 +38,15 @@
     /** 48 Std. 12 Min. · 12 Min. */
     function dauerLang(ms) {
         const min = Math.floor((ms || 0) / 60_000);
-        if (min < 60) return `${min} Min.`;
-        return `${zahl(Math.floor(min / 60))} Std. ${min % 60} Min.`;
+        if (min < 60) return T('{1} Min.', min);
+        return T('{1} Std. {2} Min.', zahl(Math.floor(min / 60)), min % 60);
     }
     /** 9:48 Std. · 42 Min. */
     function dauerKurz(ms) {
         const min = Math.floor((ms || 0) / 60_000);
-        if (min < 1) return '< 1 Min.';
-        if (min < 60) return `${min} Min.`;
-        return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')} Std.`;
+        if (min < 1) return T('< 1 Min.');
+        if (min < 60) return T('{1} Min.', min);
+        return T('{1}:{2} Std.', Math.floor(min / 60), String(min % 60).padStart(2, '0'));
     }
 
     // ------------------------------------------------------------------ Auswertung
@@ -143,23 +149,24 @@
             if (!r.ms) return 'Starte Musik im Mediaplayer – ab jetzt zählt der Rückblick mit.';
             const tage = Math.floor(r.ms / 86_400_000);
             let satz;
-            if (tage >= 2) satz = `Das sind ${zahl(tage)} ganze Tage Musik`;
-            else if (tage === 1) satz = 'Das ist ein ganzer Tag Musik';
+            if (tage >= 2) satz = T('Das sind {1} ganze Tage Musik', zahl(tage));
+            else if (tage === 1) satz = T('Das ist ein ganzer Tag Musik');
             else if (r.ms >= 45 * 60_000) {
                 const alben = Math.round(r.ms / (45 * 60_000));
-                satz = alben === 1 ? 'Das ist ungefähr ein ganzes Album' : `Das sind ungefähr ${zahl(alben)} Alben am Stück`;
+                satz = alben === 1 ? T('Das ist ungefähr ein ganzes Album') : T('Das sind ungefähr {1} Alben am Stück', zahl(alben));
             } else {
                 const lieder = Math.max(1, Math.round(r.ms / 210_000));
-                satz = lieder === 1 ? 'Das ist ungefähr ein Lied' : `Das sind ungefähr ${zahl(lieder)} Lieder`;
+                satz = lieder === 1 ? T('Das ist ungefähr ein Lied') : T('Das sind ungefähr {1} Lieder', zahl(lieder));
             }
             if (vorher?.ms >= 60_000) {
                 const prozent = Math.round((r.ms - vorher.ms) / vorher.ms * 100);
-                const wann = z.modus === 'jahr' ? `${z.jahr - 1}` : `im ${MONATE[Auswertung.vorher(z).monat]}`;
-                if (prozent > 0) satz += ` – ${zahl(prozent)} % mehr als ${wann}`;
-                else if (prozent < 0) satz += ` – ${zahl(-prozent)} % weniger als ${wann}`;
-                else satz += ` – genauso viel wie ${wann}`;
+                const jahr = z.modus === 'jahr';
+                const wann = jahr ? `${z.jahr - 1}` : MONATE[Auswertung.vorher(z).monat];
+                if (prozent > 0) return T(jahr ? '{1} – {2} % mehr als {3}.' : '{1} – {2} % mehr als im {3}.', satz, zahl(prozent), wann);
+                if (prozent < 0) return T(jahr ? '{1} – {2} % weniger als {3}.' : '{1} – {2} % weniger als im {3}.', satz, zahl(-prozent), wann);
+                return T(jahr ? '{1} – genauso viel wie {2}.' : '{1} – genauso viel wie im {2}.', satz, wann);
             }
-            return `${satz}.`;
+            return punkt(satz);
         },
 
         wann(r) {
@@ -185,7 +192,7 @@
 
         datum(zeit) {
             const d = new Date(zeit);
-            return `${d.getDate()}. ${MONATE[d.getMonth()]}`;
+            return new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long' }).format(d);
         }
     };
 
@@ -372,7 +379,7 @@
                 extra: 'Tippe rechts für weiter, links für zurück. Gedrückt halten = anhalten.'
             });
             seiten.push({
-                ton: 'hoeren', label: 'Hörzeit', gross: r.ms >= STD ? `${zahl(Math.floor(r.ms / STD))} Std.` : dauerLang(r.ms),
+                ton: 'hoeren', label: 'Hörzeit', gross: r.ms >= STD ? T('{1} Std.', zahl(Math.floor(r.ms / STD))) : dauerLang(r.ms),
                 satz: r.ms ? 'hast du Musik gehört.' : 'Musik – da ist noch Luft nach oben.',
                 extra: Text.hoerzeit(r, vorher, z)
             });
@@ -387,7 +394,7 @@
                 const erster = r.top[0];
                 seiten.push({
                     ton: 'top', label: 'Dein Lieblingstitel', gross: erster.meta.t, groesse: 'klein',
-                    satz: `lief ${zahl(erster.n)}× – insgesamt ${dauerKurz(erster.ms)}`.replace(/\.?$/, '.'),
+                    satz: punkt(T('lief {1}× – insgesamt {2}', zahl(erster.n), dauerKurz(erster.ms)).replace(/[.。]$/, '')),
                     liste: r.top.slice(1).map(e => e.meta.t)
                 });
             }

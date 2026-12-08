@@ -541,7 +541,7 @@ const Dateinmanager = {
             empty.textContent = this.search ? 'Keine passenden Einträge gefunden.' : this.inTrash ? 'Der Papierkorb ist leer.' : 'Dieser Ordner ist leer. Erstelle einen Ordner oder lade Dateien hoch.';
             list.append(empty);
         }
-        if (count) count.textContent = `${visible.length} ${visible.length === 1 ? 'Element' : 'Elemente'}`;
+        if (count) count.textContent = visible.length === 1 ? '1 Element' : `${visible.length} Elemente`;
         this.root.querySelector('[data-action="upload"]').hidden = this.inTrash;
         this.root.querySelector('[data-action="create"]').hidden = this.inTrash;
         this.root.querySelector('[data-action="trash"]').classList.toggle('is-active', this.inTrash);

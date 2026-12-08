@@ -791,7 +791,7 @@
             if (laeuft?.beatmap) maps = [laeuft, ...maps.filter(m => m.id !== laeuft.id)];
             this.menue(s, 'Aus einer Beatmap', maps.slice(0, 12).map(t => ({
                 titel: t.beatmap.title || t.title,
-                text: [t.beatmap.artist || t.artist, t.beatmap.difficultyName && `[${t.beatmap.difficultyName}]`, t === laeuft && '· läuft gerade'].filter(Boolean).join(' '),
+                text: [t.beatmap.artist || t.artist, t.beatmap.difficultyName && `[${t.beatmap.difficultyName}]`, t === laeuft && (window.Sprache ? Sprache.t('· läuft gerade') : '· läuft gerade')].filter(Boolean).join(' '),
                 los: () => this.ausBeatmap(s, t)
             })), 'Der Rhythmus wird zu Schritten (4 Takte → Muster A–D), Kiai-Abschnitte zur Kiai-Spur.');
         },

@@ -67,6 +67,17 @@
         Mon: ['Einhorn', 'Unsichtbar für die meisten, aber es liegt mitten im Wintersechseck in der Milchstraße.']
     };
     const LABEL_NAME = { UMa: 'Großer Wagen' };
+    // Himmelsrichtungen auf der Karte (N, NO, O, SO, S, SW, W, NW) – je Sprache die üblichen Kürzel
+    const KUERZEL = {
+        de: ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'], en: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'],
+        es: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], fr: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'],
+        it: ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'], 'pt-BR': ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'],
+        pl: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], nl: ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'],
+        tr: ['K', 'KD', 'D', 'GD', 'G', 'GB', 'B', 'KB'], ru: ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'],
+        ja: ['北', '北東', '東', '南東', '南', '南西', '西', '北西'], ko: ['북', '북동', '동', '남동', '남', '남서', '서', '북서'],
+        zh: ['北', '东北', '东', '东南', '南', '西南', '西', '西北']
+    };
+    const kuerzel = () => KUERZEL[window.Sprache?.code] || KUERZEL.de;
     const BEKANNT = ['Ori', 'UMa', 'Cas', 'Cyg', 'Lyr', 'Leo', 'Sco', 'Gem', 'Tau', 'Aur', 'Peg', 'Boo', 'CMa', 'Sgr', 'Vir', 'Per', 'And', 'Cru', 'Aql', 'Cen', 'UMi', 'Her'];
 
     // Sterne: Bezeichnung → [deutscher Name, Lichtjahre, Text]
@@ -117,7 +128,7 @@
         { id: 'orionnebel', art: 'nebel', name: 'Orionnebel', ra: 83.82, dec: -5.39, farbe: '#ff9ec8', zeichen: 'M42', zusatz: 'Sternentstehung',
           text: 'Eine Wolke, in der gerade neue Sterne entstehen. Im Fernglas ein grünlicher Schleier in Orions Schwert.', lj: 1350 }
     ];
-    const ART_NAME = { planet: 'Planet', mond: 'Mond', stern: 'Stern', sternbild: 'Sternbild', haufen: 'Sternhaufen', galaxie: 'Galaxie', nebel: 'Nebel', sonne: 'Sonne' };
+    const ART_NAME = { planet: 'Planet', mond: 'Mond', stern: 'Stern', sternbild: 'Sternbild', haufen: 'Sternhaufen', galaxie: 'Galaxie', nebel: 'Gasnebel', sonne: 'Sonne' };
 
     // Ort ohne Standort: aus der Zeitzone raten
     const ORTE = {
@@ -145,6 +156,8 @@
     };
     const klemmen = (x, a, b) => Math.min(b, Math.max(a, x));
     const uhr = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    // Ganze Sätze übersetzen (Sprache.t); ohne Sprache nur {1} … einsetzen
+    const T = (text, ...werte) => (window.Sprache ? Sprache.t(text, ...werte) : text.replace(/\{(\d+)\}/g, (_, i) => werte[i - 1]));
     const zahl = (n, stellen = 0) => Number(n).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: stellen, minimumFractionDigits: stellen });
     const vek = (ra, dec) => [cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec)];
     const runden = x => Math.round(x * 10) / 10;
@@ -152,16 +165,16 @@
     function lichtSatz(lj) {
         if (!lj) return '';
         const jahr = new Date().getFullYear() - lj;
-        const weit = lj >= 1_000_000 ? `${zahl(lj / 1_000_000, 1)} Millionen Lichtjahre` : `${zahl(lj, lj < 20 ? 1 : 0)} Lichtjahre`;
+        const weit = lj >= 1_000_000 ? T('{1} Millionen Lichtjahre', zahl(lj / 1_000_000, 1)) : T('{1} Lichtjahre', zahl(lj, lj < 20 ? 1 : 0));
         let seit;
-        if (lj >= 1_000_000) seit = `seit ${zahl(lj / 1_000_000, 1)} Millionen Jahren unterwegs – da gab es noch keine Menschen`;
-        else if (jahr > 1900) seit = `seit ${Math.round(jahr)} unterwegs`;
-        else if (jahr > 1500) seit = `seit dem Jahr ${Math.round(jahr)} unterwegs`;
-        else if (jahr > 500) seit = 'seit dem Mittelalter unterwegs';
-        else if (jahr > 0) seit = 'seit der Antike unterwegs';
-        else if (jahr > -10_000) seit = `seit ${zahl(Math.round(-jahr + 1))} v. Chr. unterwegs`;
-        else seit = 'seit der letzten Eiszeit unterwegs';
-        return `${weit} entfernt. Das Licht, das du siehst, ist ${seit}.`;
+        if (lj >= 1_000_000) seit = T('seit {1} Millionen Jahren unterwegs – da gab es noch keine Menschen', zahl(lj / 1_000_000, 1));
+        else if (jahr > 1900) seit = T('seit {1} unterwegs', Math.round(jahr));
+        else if (jahr > 1500) seit = T('seit dem Jahr {1} unterwegs', Math.round(jahr));
+        else if (jahr > 500) seit = T('seit dem Mittelalter unterwegs');
+        else if (jahr > 0) seit = T('seit der Antike unterwegs');
+        else if (jahr > -10_000) seit = T('seit {1} v. Chr. unterwegs', zahl(Math.round(-jahr + 1)));
+        else seit = T('seit der letzten Eiszeit unterwegs');
+        return T('{1} entfernt. Das Licht, das du siehst, ist {2}.', weit, seit);
     }
 
     function wetterText(code, wolken) {
@@ -328,8 +341,8 @@
         _ortText(s) {
             const ort = s.ort;
             const w = s.wetter;
-            const wetter = w ? ` · ${w.text}, ${String(Math.round(w.temp)).replace('-', '−')} °C` : '';
-            return `über ${ort.name || 'deinem Standort'}${wetter}`;
+            const wetter = w ? ` · ${T(w.text)}, ${String(Math.round(w.temp)).replace('-', '−')} °C` : '';
+            return `${T('über {1}', ort.name || T('deinem Standort'))}${wetter}`;
         },
 
         async _wetter(s) {
@@ -493,7 +506,7 @@
             const [von, bis] = s.spanne;
             q('spur').value = String(Math.round(klemmen((s.t - von) / (bis - von), 0, 1) * 1000));
             q('zeit-von').textContent = s.nachtSpanne ? `${uhr(s.nachtSpanne[0])} ☾` : uhr(von);
-            q('zeit-jetzt').textContent = s.jetzt ? `Jetzt · ${uhr(s.t)}` : uhr(s.t);
+            q('zeit-jetzt').textContent = s.jetzt ? T('Jetzt · {1}', uhr(s.t)) : uhr(s.t);
             q('jetzt').hidden = s.jetzt;
             q('spur').setAttribute('aria-valuetext', s.jetzt ? `Jetzt, ${uhr(s.t)}` : uhr(s.t));
             const sonne = A.lage(A.sonne(s.t), s.t, s.ort).alt;
@@ -553,14 +566,14 @@
         _mondKarte(s) {
             const m = A.mond(s.t);
             const prozent = Math.round(m.beleuchtet * 100);
-            s.q('mond-name').textContent = `${A.mondPhaseName(m.elong)} · ${prozent} %`;
+            s.q('mond-name').textContent = `${T(A.mondPhaseName(m.elong))} · ${prozent} %`;
             const tag = new Date(s.t);
             tag.setHours(0, 0, 0, 0);
             const e = this._ereignisse(s, s.objekte.mond, tag.getTime(), tag.getTime() + 24 * STD);
             const teile = [];
-            if (e.auf) teile.push(`Aufgang ${uhr(e.auf)}`);
-            if (e.unter) teile.push(`Untergang ${uhr(e.unter)}`);
-            s.q('mond-zeiten').textContent = teile.length ? teile.join(' · ') : (e.immer ? 'Den ganzen Tag über dem Horizont' : 'Geht heute nicht auf');
+            if (e.auf) teile.push(T('Aufgang {1}', uhr(e.auf)));
+            if (e.unter) teile.push(T('Untergang {1}', uhr(e.unter)));
+            s.q('mond-zeiten').textContent = teile.length ? teile.join(' · ') : T(e.immer ? 'Den ganzen Tag über dem Horizont' : 'Geht heute nicht auf');
             const c = s.q('mond-bild').getContext('2d');
             c.clearRect(0, 0, 104, 104);
             // Nordhalbkugel: zunehmend rechts hell; Südhalbkugel umgekehrt
@@ -608,20 +621,20 @@
                     const gut = this._ereignisse(s, obj, t, ende, 12);
                     if (!gut.auf || gut.auf > ende) return;
                     const az = this.lage(s, obj, gut.auf).az;
-                    em = `ab ${uhr(gut.auf)}`;
-                    unter = `steigt im ${A.richtung(az)} auf`;
+                    em = T('ab {1}', uhr(gut.auf));
+                    unter = T('steigt im {1} auf', T(A.richtung(az)));
                     prio -= (gut.auf - t) / STD; // was bald aufgeht, kommt zuerst
                 } else {
                     const e = this._ereignisse(s, obj, t, ende);
-                    if (l.alt > 75) unter = 'fast genau über dir';
-                    else if (l.alt < 20) unter = steigt ? `steigt im ${ri} auf` : `tief im ${ri}`;
-                    else if (l.alt > 50) unter = `hoch im ${ri}`;
-                    else unter = steigt ? `im ${ri}` : `sinkt im ${ri}`;
-                    if (e.unter && e.unter < ende) em = `bis ${uhr(e.unter)}`;
+                    if (l.alt > 75) unter = T('fast genau über dir');
+                    else if (l.alt < 20) unter = T(steigt ? 'steigt im {1} auf' : 'tief im {1}', T(ri));
+                    else if (l.alt > 50) unter = T('hoch im {1}', T(ri));
+                    else unter = T(steigt ? 'im {1}' : 'sinkt im {1}', T(ri));
+                    if (e.unter && e.unter < ende) em = T('bis {1}', uhr(e.unter));
                     else em = l.alt > 30 ? 'gut' : 'ganze Nacht';
                     if (steigt && l.alt < 15) {
                         const gut = this._ereignisse(s, obj, t, ende, 15);
-                        if (gut.auf) em = `ab ${uhr(gut.auf)}`;
+                        if (gut.auf) em = T('ab {1}', uhr(gut.auf));
                     }
                 }
                 eintraege.push({ obj, unter, em, prio: prio + (l.alt >= 5 ? 20 : 0), alt: l.alt });
@@ -634,12 +647,12 @@
             const sichtbarePlaneten = eintraege.filter(e => e.alt > 0);
             if (sichtbarePlaneten.length) {
                 const hellster = sichtbarePlaneten.reduce((a, b) => (a.obj.pos(t).hell < b.obj.pos(t).hell ? a : b));
-                if (hellster.obj.pos(t).hell < -1.5 && !/tief|sinkt/.test(hellster.unter)) hellster.unter = `hellster Punkt im ${A.richtung(this.lage(s, hellster.obj).az)}`;
+                if (hellster.obj.pos(t).hell < -1.5 && !/tief|sinkt/.test(hellster.unter)) hellster.unter = T('hellster Punkt im {1}', T(A.richtung(this.lage(s, hellster.obj).az)));
             }
             const plejaden = s.objekte.deep[0];
             pruefen(plejaden, 4);
             const pl = eintraege.find(e => e.obj === plejaden);
-            if (pl) pl.unter = `${plejaden.zusatz}, ${pl.unter}`;
+            if (pl) pl.unter = `${T(plejaden.zusatz)}, ${pl.unter}`;
             const sternbilder = BEKANNT.map(id => s.himmel.sternbilder.find(sb => sb.id === id)).filter(Boolean);
             const vorher = eintraege.length;
             sternbilder.forEach((sb, i) => {
@@ -806,7 +819,7 @@
                     c.globalAlpha = 0.6;
                     c.fillStyle = '#fff';
                     c.font = `500 ${Math.round(11 * Math.min(1.2, skala))}px Google-sans, system-ui, sans-serif`;
-                    c.fillText(st.name, p[0] + r + 4, p[1] + 4);
+                    c.fillText(T(st.name), p[0] + r + 4, p[1] + 4);
                 }
             });
             c.globalAlpha = 1;
@@ -820,7 +833,7 @@
                     const gross = sb.rang === 1 || s.auswahl === sb;
                     c.font = `700 ${Math.round((gross ? 14 : 12) * Math.min(1.15, skala))}px Google-sans, system-ui, sans-serif`;
                     c.fillStyle = s.auswahl === sb ? '#e0a0ff' : gross ? '#e0a0ffdd' : '#e0a0ff99';
-                    const name = LABEL_NAME[sb.id] || sb.name;
+                    const name = T(LABEL_NAME[sb.id] || sb.name);
                     const breite = c.measureText(name).width;
                     c.fillText(name, p[0] - breite / 2, p[1]);
                     s.treffer.push({ x: p[0], y: p[1] - 5, r: Math.max(14, breite / 2), obj: sb, prio: 0 });
@@ -835,7 +848,7 @@
                 c.font = `700 ${Math.round(12 * Math.min(1.15, skala))}px Google-sans, system-ui, sans-serif`;
                 c.fillStyle = d.farbe;
                 c.globalAlpha = tag ? 0.4 : 1;
-                c.fillText(d.name, p[0] + 16, p[1] - 6);
+                c.fillText(T(d.name), p[0] + 16, p[1] - 6);
                 c.globalAlpha = 1;
                 s.treffer.push({ x: p[0], y: p[1], r: 16, obj: d, prio: 2 });
             });
@@ -884,7 +897,7 @@
                 if (s.anzeige.planeten) {
                     c.font = `700 ${Math.round(13 * Math.min(1.15, skala))}px Google-sans, system-ui, sans-serif`;
                     c.fillStyle = '#ffd479';
-                    c.fillText(pl.name, p[0] + r + 6, p[1] + r + 12);
+                    c.fillText(T(pl.name), p[0] + r + 6, p[1] + r + 12);
                 }
                 s.treffer.push({ x: p[0], y: p[1], r: r + 9, obj: pl, prio: 3 });
             });
@@ -943,7 +956,8 @@
             const { R, cx, cy } = s.karte;
             c.font = '700 12px Google-sans, system-ui, sans-serif';
             c.fillStyle = '#ffffff88';
-            [['N', 0, -1], ['S', 0, 1], ['O', -1, 0], ['W', 1, 0]].forEach(([text, dx, dy]) => {
+            const k = kuerzel();
+            [[k[0], 0, -1], [k[4], 0, 1], [k[2], -1, 0], [k[6], 1, 0]].forEach(([text, dx, dy]) => {
                 const w = c.measureText(text).width;
                 c.fillText(text, cx + dx * (R + 16) - w / 2, cy + dy * (R + 16) + 4);
             });
@@ -1021,19 +1035,19 @@
             let titel = obj.name, text = '', zustand = '';
             const spaeter = this.lage(s, obj, s.t + 30 * MIN);
             const steigt = spaeter.alt > l.alt;
-            const ri = A.richtung(l.az);
+            const ri = T(A.richtung(l.az));
             if (l.alt < 0) {
                 const e = this._ereignisse(s, obj, s.t, ende);
-                if (e.anfangOben) zustand = steigt ? `Geht gerade im ${ri} auf.` : `Geht gerade im ${ri} unter.`;
-                else zustand = e.auf ? `Gerade unter dem Horizont – geht um ${uhr(e.auf)} im ${A.richtung(this.lage(s, obj, e.auf).az)} auf.` : 'Heute nicht über dem Horizont.';
-            } else if (l.alt > 75) zustand = 'Steht fast genau über dir.';
-            else if (l.alt < 20) zustand = steigt ? `Steigt gerade im ${ri} auf.` : `Steht tief im ${ri} und geht bald unter.`;
-            else if (l.alt > 50) zustand = `Steht hoch im ${ri}.`;
-            else zustand = steigt ? `Steigt im ${ri}.` : `Sinkt langsam im ${ri}.`;
-            zeilen.push(['Höhe', `${Math.round(l.alt)}°`], ['Richtung', `${A.richtung(l.az)} (${Math.round(l.az)}°)`]);
+                if (e.anfangOben) zustand = steigt ? T('Geht gerade im {1} auf.', ri) : T('Geht gerade im {1} unter.', ri);
+                else zustand = e.auf ? T('Gerade unter dem Horizont – geht um {1} im {2} auf.', uhr(e.auf), T(A.richtung(this.lage(s, obj, e.auf).az))) : T('Heute nicht über dem Horizont.');
+            } else if (l.alt > 75) zustand = T('Steht fast genau über dir.');
+            else if (l.alt < 20) zustand = steigt ? T('Steigt gerade im {1} auf.', ri) : T('Steht tief im {1} und geht bald unter.', ri);
+            else if (l.alt > 50) zustand = T('Steht hoch im {1}.', ri);
+            else zustand = steigt ? T('Steigt im {1}.', ri) : T('Sinkt langsam im {1}.', ri);
+            zeilen.push(['Höhe', `${Math.round(l.alt)}°`], ['Richtung', `${ri} (${Math.round(l.az)}°)`]);
             if (obj.art === 'planet') {
                 const p = obj.pos(s.t);
-                text = `${obj.text} Gerade ${zahl(p.abstand * 149.6, 0)} Millionen km entfernt – sein Licht braucht ${zahl(p.abstand * 8.317, 0)} Minuten zu dir.`;
+                text = `${T(obj.text)} ${T('Gerade {1} Millionen km entfernt – sein Licht braucht {2} Minuten zu dir.', zahl(p.abstand * 149.6, 0), zahl(p.abstand * 8.317, 0))}`;
                 zeilen.push(['Helligkeit', `${zahl(p.hell, 1)} mag`]);
             } else if (obj.art === 'mond') {
                 const m = A.mond(s.t);
@@ -1045,15 +1059,17 @@
                 titel = obj.name || obj.bez;
                 const info = obj.info;
                 const bild = s.himmel.sternbilder.find(sb => sb.id === String(obj.bez).split(' ')[1]);
-                const imBild = bild ? ` im Sternbild ${STERNBILDER[bild.id]?.[0]?.split(',')[0] || bild.name}` : '';
-                text = info ? `${info[2]} ${lichtSatz(info[1])}` : `Ein Stern${imBild} mit der Helligkeit ${zahl(obj.hell, 1)} – je kleiner die Zahl, desto heller.`;
+                const bildName = bild ? T(STERNBILDER[bild.id]?.[0]?.split(',')[0] || bild.name) : '';
+                text = info ? `${T(info[2])} ${lichtSatz(info[1])}`
+                    : bild ? T('Ein Stern im Sternbild {1} mit der Helligkeit {2} – je kleiner die Zahl, desto heller.', bildName, zahl(obj.hell, 1))
+                        : T('Ein Stern mit der Helligkeit {1} – je kleiner die Zahl, desto heller.', zahl(obj.hell, 1));
                 if (obj.bez) zeilen.push(['Bezeichnung', obj.bez]);
                 zeilen.push(['Helligkeit', `${zahl(obj.hell, 1)} mag`]);
             } else if (obj.art === 'sternbild') {
                 titel = obj.titel;
                 text = obj.text || 'Eines der 88 Sternbilder, in die der Himmel aufgeteilt ist.';
             } else {
-                text = `${obj.text} ${obj.lj ? lichtSatz(obj.lj) : ''}`.trim();
+                text = `${T(obj.text)} ${obj.lj ? lichtSatz(obj.lj) : ''}`.trim();
             }
             if (l.alt >= 0 || obj.art !== 'sternbild') {
                 const e = this._ereignisse(s, obj, s.t, ende);
@@ -1090,7 +1106,7 @@
             const i = this.info(s, obj);
             tipp.dataset.fuer = `${obj.art}:${obj.id || obj.name || obj.bez}`;
             const teile = [el('b', null, i.titel), document.createTextNode(i.text)];
-            const klein = el('small', null, `${i.zustand} ${i.zeilen.filter(([k]) => k === 'Aufgang' || k === 'Untergang').map(([k, v]) => `${k} ${v}`).join(' · ')}`.trim());
+            const klein = el('small', null, `${i.zustand} ${i.zeilen.filter(([k]) => k === 'Aufgang' || k === 'Untergang').map(([k, v]) => T(`${k} {1}`, v)).join(' · ')}`.trim());
             teile.push(klein);
             if (obj.art === 'sternbild') {
                 const knopf = el('button', 'Sw-pille an klein', 'Als Orbit-Sternbild');
@@ -1334,7 +1350,7 @@
             // Himmelsrichtungen am Horizont
             c.font = '700 13px Google-sans, system-ui, sans-serif';
             c.fillStyle = '#ffffffaa';
-            ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'].forEach((name, i) => {
+            kuerzel().forEach((name, i) => {
                 const p = proj(horAus(4, i * 45));
                 if (p) c.fillText(name, p[0] - c.measureText(name).width / 2, p[1]);
             });
