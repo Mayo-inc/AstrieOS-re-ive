@@ -3,7 +3,7 @@
  * Komplett unnötig, deshalb mit Absicht da. Vier Stile wie die Mockups vom 2026-12-07 (ui/Ui_css/Intro.css):
  *  - stempel       hell: Block fällt, quetscht, Buchstaben hüpfen, i-Punkt springt, Zoom ins Lila
  *  - sternenstaub  dunkel: Sterne formen die Schrift, Umlaufbahn mit Mond, Sog in den Kern
- *  - hitcircle     osu!-Vibe: Hitcircle auf dem i-Punkt, „300“, Kombo, Puls bei 150 BPM – mit ArgonPro-Hitsounds
+ *  - hitcircle     osu!-Vibe: Hitcircle auf dem i-Punkt, „300“, Kombo, Puls bei 150 BPM – mit den Standard-Hitsounds (ArgonPro/Argon)
  *  - kanal         Röhren-TV: Farbbalken, Farbsaum, Scanlines, Rauschen, KANAL 02
  * Einstellungen → Display → Ladebildschirm: „Unnötige Animation“ (introAnimation: zufall | <stil> | aus),
  * „Intro-Ton“ (introTon) und „Vorschau abspielen“. Läuft nicht bei Animationen „Ruhig“ oder „Bewegung reduzieren“.
@@ -37,7 +37,8 @@
     };
     const NEU_LOGO = '/Res/Bild/Logo/Neu%20logo/new-re-ive-white.svg';
     const NEU_BOX = '355 138 1076 608'; // Inhalt des neuen Logos (die Datei hat viel leeren Rand)
-    const TON_ORDNER = '/Res/Audio/Soundeffekt/osu!/gameplay/ArgonPro/';
+    // Hitsounds wie Einstellungen → osu! → Standard-Hitsounds (Argon oder ArgonPro; bei „Klick (alt)“ ArgonPro)
+    const tonOrdner = () => `/Res/Audio/Soundeffekt/osu!/gameplay/${gespeichert().osuStandardHitsounds === 'argon' ? 'Argon' : 'ArgonPro'}/`;
     const TOENE = ['normal-hitnormal', 'normal-hitclap', 'normal-hitfinish', 'drum-hitnormal'];
     const STERN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0Z" fill="currentColor"/></svg>';
 
@@ -156,8 +157,9 @@
         const gain = ctx.createGain();
         gain.gain.value = Math.min(1, laut * 1.6);
         gain.connect(ctx.destination);
+        const ordner = tonOrdner();
         TOENE.forEach(name => {
-            fetch(`${TON_ORDNER}${name}.wav`).then(r => r.arrayBuffer())
+            fetch(`${ordner}${name}.wav`).then(r => r.arrayBuffer())
                 .then(b => ctx.decodeAudioData(b)).then(p => { puffer[name] = p; }).catch(() => {});
         });
         return {

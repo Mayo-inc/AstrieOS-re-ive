@@ -205,6 +205,27 @@
             return this._cache.get(schluessel);
         },
 
+        /** Name des Standard-Sets (ArgonPro/Argon aus Einstellungen → osu!) oder null = Synthesizer */
+        standardName() {
+            const osu = window.Osu;
+            const set = osu?.standardSet?.();
+            return set && set !== 'klick' ? osu.HITSOUND_SETS[set].name : null;
+        },
+
+        /** Hitsound aus dem Standard-Set (wie im Mediaplayer, wenn weder Beatmap noch Skin einen liefern) */
+        async standardTon(datei) {
+            const url = window.Osu?.standardUrl?.(datei);
+            if (!url) return null;
+            const schluessel = `standard:${url}`;
+            if (!this._cache.has(schluessel)) {
+                this._cache.set(schluessel, fetch(url).then(a => {
+                    if (!a.ok) throw new Error(`${url}: ${a.status}`);
+                    return a.arrayBuffer();
+                }).then(d => this.dekodieren(d)).catch(() => null));
+            }
+            return this._cache.get(schluessel);
+        },
+
         /** Alle Puffer für eine Spurenliste: Map(id → AudioBuffer) */
         async puffer(spuren, { skin = null, aufnahme = null } = {}) {
             const paare = await Promise.all(spuren.map(async spur => {
@@ -213,6 +234,10 @@
                     if (spur.id === 'aufnahme' && aufnahme) return [spur.id, aufnahme];
                     if (skin && spur.datei) {
                         const ton = await this.skinTon(skin, spur.datei);
+                        if (ton) return [spur.id, ton];
+                    }
+                    if (spur.datei) {
+                        const ton = await this.standardTon(spur.datei);
                         if (ton) return [spur.id, ton];
                     }
                     return [spur.id, await this.synth(spur.id)];

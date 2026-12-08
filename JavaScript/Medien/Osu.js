@@ -11,6 +11,13 @@ const Osu = {
         loop: '/Res/Audio/Soundeffekt/osu!/fountain-loop.wav'
     },
     SAMPLE_SETS: ['', 'normal', 'soft', 'drum'],
+    // Standard-Hitsounds, wenn weder die Beatmap noch der Skin einen Ton liefert (Einstellung osuStandardHitsounds).
+    // „klick“ = wie früher: nur der kurze Cursor-Klick. Argon/ArgonPro sind die Sets aus osu!(lazer).
+    HITSOUND_SETS: {
+        argonpro: { name: 'ArgonPro', ordner: '/Res/Audio/Soundeffekt/osu!/gameplay/ArgonPro/' },
+        argon: { name: 'Argon', ordner: '/Res/Audio/Soundeffekt/osu!/gameplay/Argon/' },
+        klick: { name: 'Klick (alt)', ordner: null }
+    },
     KIAI: {
         flashStrong: 0.14,      // Deckkraft des Blitzes auf dem Taktanfang
         flashWeak: 0.06,        // Deckkraft auf den übrigen Beats
@@ -787,6 +794,74 @@ const Osu = {
         return null;
     },
 
+    // ------------------------------------------------------------------ Standard-Hitsounds & Beatmap-Erlaubnis
+
+    standardSet() {
+        const wert = Nutzerspeicher.getSetting('osuStandardHitsounds', 'argonpro');
+        return this.HITSOUND_SETS[wert] ? wert : 'argonpro';
+    },
+
+    setStandardSet(wert) {
+        if (!this.HITSOUND_SETS[wert]) return;
+        Nutzerspeicher.setSetting('osuStandardHitsounds', wert);
+        this._einstellungenZeigen();
+        window.dispatchEvent(new CustomEvent('astrie-hitsounds', { detail: { set: wert } }));
+    },
+
+    /** Dürfen Beatmaps eigene Hitsounds mitbringen? (Standard: ja, wie in osu!) */
+    beatmapHitsoundsErlaubt() {
+        return Nutzerspeicher.getSetting('osuBeatmapHitsounds', true) !== false;
+    },
+
+    setBeatmapHitsounds(an) {
+        Nutzerspeicher.setSetting('osuBeatmapHitsounds', Boolean(an));
+        this._einstellungenZeigen();
+        window.dispatchEvent(new CustomEvent('astrie-hitsounds', { detail: { beatmap: Boolean(an) } }));
+    },
+
+    /** URL eines Standard-Hitsounds (z. B. „normal-hitclap“) oder null bei „Klick (alt)“ */
+    standardUrl(name, set = this.standardSet()) {
+        const ordner = this.HITSOUND_SETS[set]?.ordner;
+        // Argon hat kein drum-sliderwhistle – dann ArgonPro
+        if (ordner && set === 'argon' && name === 'drum-sliderwhistle') return `${this.HITSOUND_SETS.argonpro.ordner}${name}.wav`;
+        return ordner ? `${ordner}${name}.wav` : null;
+    },
+
+    _standardSound(name) {
+        const url = this.standardUrl(name);
+        return url ? this._staticBuffer(url) : null;
+    },
+
+    _einstellungenZeigen() {
+        const set = document.getElementById('Osu-hitsound-set');
+        const name = this.HITSOUND_SETS[this.standardSet()].name;
+        if (set && set.textContent !== name) set.textContent = name;
+        const beatmap = document.getElementById('Osu-beatmap-hitsounds');
+        const text = this.beatmapHitsoundsErlaubt() ? 'an' : 'aus';
+        if (beatmap && beatmap.textContent !== text) beatmap.textContent = text;
+    },
+
+    _einstellungenBinden() {
+        const binden = (id, los) => {
+            const knopf = document.getElementById(id)?.closest('.Placeholder-btn');
+            if (!knopf || knopf.dataset.hitsoundBinden) return;
+            knopf.dataset.hitsoundBinden = '1';
+            knopf.addEventListener('click', () => {
+                los();
+                // Kurz anspielen, wie es jetzt klingt
+                const url = this.standardUrl('normal-hitclap');
+                if (url) this._playBuffer(this._staticBuffer(url), Math.max(0.15, this.hitsoundVolume()));
+                else if (typeof Sound !== 'undefined') Sound.play('cursor-tap');
+            });
+        };
+        binden('Osu-hitsound-set', () => {
+            const sets = Object.keys(this.HITSOUND_SETS);
+            this.setStandardSet(sets[(sets.indexOf(this.standardSet()) + 1) % sets.length]);
+        });
+        binden('Osu-beatmap-hitsounds', () => this.setBeatmapHitsounds(!this.beatmapHitsoundsErlaubt()));
+        this._einstellungenZeigen();
+    },
+
     _skinSound(name) {
         const skin = typeof Mediaplayer !== 'undefined' ? Mediaplayer.activeSkin : null;
         const sounds = skin?.assets?.hitSounds || {};
@@ -799,14 +874,14 @@ const Osu = {
         return asset ? this._blobBuffer(`track:${track.id}:${asset.name}`, asset.blob || asset) : null;
     },
 
-    // Beatmap-Samples (mit Sample-Index) haben Vorrang vor dem Skin, wie in osu!.
+    // Reihenfolge wie in osu!: Beatmap-Samples (mit Sample-Index, wenn erlaubt) → Skin → Standard-Set (ArgonPro/Argon).
     _findSample(track, set, type, sampleIndex) {
         const base = `${set}-${type}`;
-        if (sampleIndex > 0) {
+        if (sampleIndex > 0 && this.beatmapHitsoundsErlaubt()) {
             const beatmapSample = this._beatmapSound(track, sampleIndex > 1 ? `${base}${sampleIndex}` : base);
             if (beatmapSample) return beatmapSample;
         }
-        return this._skinSound(base);
+        return this._skinSound(base) || this._standardSound(base);
     },
 
     _playHitEvent(track, event, delay) {
@@ -823,7 +898,7 @@ const Osu = {
         }
 
         let played = false;
-        if (event.kind === 'head' && object.customSample) {
+        if (event.kind === 'head' && object.customSample && this.beatmapHitsoundsErlaubt()) {
             const custom = this._beatmapSound(track, object.customSample.toLowerCase().split('/').pop().replace(/\.(wav|ogg|mp3)$/, ''));
             if (custom) {
                 this._playBuffer(custom, volume, { delay });
@@ -854,11 +929,20 @@ const Osu = {
         });
         if (!this.options().enabled) return;
         Object.keys(skin?.assets?.hitSounds || {}).forEach(name => this._skinSound(name.toLowerCase().replace(/\.(wav|ogg|mp3)$/, '')));
+        // Standard-Set vorladen (nur die Töne, die der Skin nicht selbst hat), damit die ersten Treffer nicht stumm sind
+        ['normal', 'soft', 'drum'].forEach(set => ['hitnormal', 'hitclap', 'hitwhistle', 'hitfinish', 'slidertick'].forEach(type => {
+            if (!this._skinSound(`${set}-${type}`)) this._standardSound(`${set}-${type}`);
+        }));
+        if (!this.beatmapHitsoundsErlaubt()) return this._kiaiVorladen();
         (track.files || []).forEach(asset => {
             if (/\.(wav|ogg|mp3)$/i.test(asset.name) && asset.name !== track.beatmap?.audioFilename) {
                 this._blobBuffer(`track:${track.id}:${asset.name}`, asset.blob || asset);
             }
         });
+        this._kiaiVorladen();
+    },
+
+    _kiaiVorladen() {
         if (this.effect('kiaiSound')) {
             this._staticBuffer(this.ASSETS.shoot);
             this._staticBuffer(this.ASSETS.loop);
@@ -1441,3 +1525,6 @@ const Osu = {
 };
 
 window.Osu = Osu;
+document.addEventListener('settings-template-ready', () => Osu._einstellungenBinden());
+document.addEventListener('DOMContentLoaded', () => Osu._einstellungenBinden(), { once: true });
+window.addEventListener('astrie-account-changed', () => Osu._einstellungenZeigen());

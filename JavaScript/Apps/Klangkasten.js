@@ -140,6 +140,8 @@
             signal.addEventListener('abort', () => design.disconnect());
             const modsNeu = () => { this.zeichnen(s); this._tonLaden(s); };
             window.addEventListener('astrie-klang-instrumente', modsNeu, { signal });
+            // Standard-Hitsounds (ArgonPro/Argon/Klick) in den Einstellungen gewechselt
+            window.addEventListener('astrie-hitsounds', modsNeu, { signal });
             app.addEventListener('keydown', event => {
                 if (event.target.closest('input, textarea, [data-kk="menue"]')) return;
                 if (event.key === ' ') { event.preventDefault(); this.umschalten(s); }
@@ -370,7 +372,7 @@
             if (document.activeElement !== q('bpm')) q('bpm').value = String(s.p.bpm);
             if (document.activeElement !== q('swing')) q('swing').value = String(s.p.swing);
             ['bpm', 'swing'].forEach(name => { q(name).style.width = `${Math.max(1, q(name).value.length) + 0.4}ch`; });
-            q('skin').querySelector('b').textContent = this._skin(s)?.name?.slice(0, 18) || 'Standard';
+            q('skin').querySelector('b').textContent = this._skin(s)?.name?.slice(0, 18) || K.standardName() || 'Standard';
             q('takt').querySelector('b').textContent = `${s.p.takt}/4`;
             const box = q('muster');
             const knoepfe = Object.keys(s.p.muster).sort().map(b => {
@@ -436,7 +438,7 @@
                 const text = el('span', null, spur.name);
                 const unter = spur === KIAI ? 'Blitz + Sternfontäne'
                     : spur.id === 'aufnahme' ? (s.aufnahme ? `Mikrofon · ${zahl(s.aufnahme.duration)} s` : 'Mikrofon · noch leer')
-                    : spur.unter || (this._skin(s) && spur.datei ? spur.datei : spur.datei ? `${spur.datei} · Synth` : '');
+                    : spur.unter || (this._skin(s) && spur.datei ? spur.datei : spur.datei ? `${spur.datei} · ${K.standardName() || 'Synth'}` : '');
                 text.append(el('small', null, unter));
                 name.append(punkt, text);
                 name.title = spur === KIAI ? 'Kiai ausprobieren' : `${spur.name} anhören`;
