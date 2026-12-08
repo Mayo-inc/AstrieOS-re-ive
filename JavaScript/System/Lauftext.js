@@ -21,13 +21,14 @@
         { sel: '.Fensterleiste-preview-title', modus: 'immer' },
         // Nutzernamen: Topbar, Sperrbildschirm, aktives Konto, Konto-Wechsel, Erfolge-Profil
         { sel: '.Nutzerui > p, .Gretter-btn > p, .Placeholder-user-btn.aktiv > p, .Account-switch-copy strong, .Achievement-profile-identity h1', modus: 'immer' },
+        // osu! Beatmaps: lange Titel, Künstler und Mapper laufen von selbst (auch am Handy ohne Zeiger)
+        { sel: '.Osu-titel, .Osu-kuenstler, .Osu-mapper, .Osu-zeile-titel, .Osu-zeile-unter, .Osu-mini-titel, .Osu-mini-unter, .Osu-dl-titel, .Osu-diff-name strong', modus: 'immer' },
         { sel: '[data-lauftext="immer"]', modus: 'immer' },
         // beim Drüberfahren
         { sel: '.Gretter-dropdown-btn > span', modus: 'hover', bereich: '.Gretter-dropdown-btn' },
         { sel: '.Placeholder-user-btn > p', modus: 'hover', bereich: '.Placeholder-user-btn' },
         { sel: '.Mediaplayer-btn-title, .Mediaplayer-btn-artour', modus: 'hover', bereich: '.Mediaplayer-btn' },
-        { sel: '.Osu-titel, .Osu-kuenstler, .Osu-mapper', modus: 'hover', bereich: '.Osu-karte' },
-        { sel: '.Osu-diff-name strong', modus: 'hover', bereich: '.Osu-diff-zeile' },
+
         { sel: '.Br-zeile-titel, .Br-zeile-unter', modus: 'hover', bereich: '.Br-zeile' },
         { sel: '.Br-tab-titel', modus: 'hover', bereich: '.Br-tab' },
         { sel: '.Br-kachel-titel', modus: 'hover', bereich: '.Br-kachel' },

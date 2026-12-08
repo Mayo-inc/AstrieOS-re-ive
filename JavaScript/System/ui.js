@@ -541,7 +541,7 @@ AstrieRuntime
         templateUrl: '/ui/Browser.html',
         templateId: 'Browser-ui',
         styleUrl: '/ui/Ui_css/Browser.css',
-        scriptUrls: ['/JavaScript/Apps/Browser.js'],
+        scriptUrls: ['/JavaScript/Apps/Browser.js', '/JavaScript/Apps/Browser_osu.js'],
         width: 1120,
         height: 740,
         mount: ({ root, signal }) => window.AstrieBrowser.mount(root, signal)
