@@ -1,0 +1,220 @@
+/* Unnötige Intro-Animation („Mayo-inc präsentiert“) – JavaScript/System/Intro.js.
+ * Liegt über dem Ladebildschirm. data-intro: stempel | sternenstaub | hitcircle | kanal.
+ * Gerät als Klasse: io-desktop | io-tv | io-touch. --u ist die Größeneinheit (Desktop/TV nach Höhe, Touch nach Breite). */
+.Intro {
+    --u: min(1vh, 0.6vw);
+    --io-skip: #fff;
+    position: fixed;
+    inset: 0;
+    z-index: 1000000001; /* knapp über .Ladenoverlay */
+    overflow: hidden;
+    font-family: Google-sans, system-ui, sans-serif;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: opacity 0.35s ease;
+}
+.Intro.io-touch { --u: min(1vw, 0.55vh); }
+.Intro.io-weg { opacity: 0; pointer-events: none; }
+.Intro *, .Intro *::before, .Intro *::after { box-sizing: border-box; }
+/* Klicks gehen an .Intro selbst (überspringen) – nur der Hitcircle fängt sie, um getroffen zu werden */
+.Intro * { pointer-events: none; }
+.Intro .Io-kreis { pointer-events: auto; }
+
+/* ------------------------------------------------------------------ gemeinsam */
+.Io-logo { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 62); translate: -50% -50%; }
+.io-tv .Io-logo { width: calc(var(--u) * 70); }
+.io-touch .Io-logo { width: calc(var(--u) * 78); top: 46%; }
+.Io-logo svg { display: block; width: 100%; height: auto; overflow: visible; }
+.Io-logo .Io-b { transform-box: fill-box; transform-origin: 50% 100%; }
+.Io-logo .Io-punkt { transform-origin: 50% 50%; }
+
+.Io-neu { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 60); translate: -50% -50%; z-index: 5; }
+.io-tv .Io-neu { width: calc(var(--u) * 66); }
+.io-touch .Io-neu { width: calc(var(--u) * 88); top: 46%; }
+.Io-neu svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.Io-skip { position: absolute; z-index: 6; font-weight: 500; letter-spacing: 0.02em; opacity: 0.55; display: flex; align-items: center; gap: 0.6em; color: var(--io-skip); }
+.Io-skip kbd { font: inherit; font-weight: 700; border: 1.5px solid currentColor; border-radius: 0.35em; padding: 0.05em 0.45em; font-size: 0.85em; }
+.io-desktop .Io-skip { right: 3vw; bottom: 4vh; font-size: max(12px, calc(var(--u) * 1.6)); }
+.io-tv .Io-skip { right: 6vw; bottom: 7vh; font-size: calc(var(--u) * 2.4); opacity: 0.75; }
+.io-tv .Io-skip kbd { border-radius: 50%; width: 1.7em; height: 1.7em; display: grid; place-items: center; padding: 0; background: #3ccf6e; color: #06210f; border: 0; }
+.io-touch .Io-skip { left: 0; right: 0; bottom: 6vh; justify-content: center; font-size: calc(var(--u) * 3.6); }
+
+.Io-unnoetig { position: absolute; z-index: 6; opacity: 0.35; font-weight: 500; color: var(--io-skip); font-size: max(11px, calc(var(--u) * 1.5)); }
+.io-desktop .Io-unnoetig { left: 3vw; bottom: 4vh; }
+.io-tv .Io-unnoetig { left: 6vw; bottom: 7vh; font-size: calc(var(--u) * 2); }
+.io-touch .Io-unnoetig { left: 0; right: 0; top: 5vh; text-align: center; font-size: calc(var(--u) * 3); }
+
+.Io-funke { position: absolute; color: #796EFF; font-size: calc(var(--u) * 4); line-height: 0; }
+.Io-funke svg { width: 1em; height: 1em; }
+
+/* Ton-Hinweis (nur Hitcircle, wenn der Browser ohne Klick keinen Ton erlaubt) */
+.Io-ton { position: absolute; z-index: 6; left: 50%; translate: -50% 0; bottom: calc(4vh + var(--u) * 4.5); font-size: max(11px, calc(var(--u) * 1.5)); opacity: 0; transition: opacity 0.3s; color: #cfc8ff; white-space: nowrap; }
+.io-touch .Io-ton { bottom: calc(6vh + var(--u) * 7); font-size: calc(var(--u) * 3); }
+.Intro.io-stumm .Io-ton { opacity: 0.6; }
+
+/* ------------------------------------------------------------------ 1 Stempel */
+.Intro[data-intro="stempel"] { background: #f3f1ff; --io-skip: #3a3280; }
+.Intro[data-intro="stempel"]::before { content: ""; position: absolute; inset: 0; background: radial-gradient(#d9d4ff 1.5px, transparent 1.6px) 0 0 / calc(var(--u) * 4) calc(var(--u) * 4); opacity: 0.8; }
+[data-intro="stempel"] .Io-logo { animation: io-fallen 0.55s cubic-bezier(.5, 0, .9, .6) both, io-stauchen 0.5s 0.55s ease-out forwards, io-zoom 0.6s 2.75s cubic-bezier(.6, 0, .9, .4) forwards; }
+@keyframes io-fallen { from { transform: translateY(-120vh) rotate(-8deg) scale(1.3); } to { transform: none; } }
+@keyframes io-stauchen { 0% { transform: scale(1.12, .82); } 45% { transform: scale(.95, 1.06); } 100% { transform: none; } }
+@keyframes io-zoom { to { transform: scale(9); } }
+[data-intro="stempel"] .Io-logo .Io-block { filter: drop-shadow(0 18px 0 #2e2780); }
+[data-intro="stempel"] .Io-logo svg { filter: drop-shadow(0 calc(var(--u) * 1.4) 0 #4b40c9); }
+[data-intro="stempel"] .Io-b { animation: io-hoch 0.45s calc(0.75s + var(--i) * 0.07s) cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes io-hoch { from { transform: translateY(60%) scale(.2, .4); opacity: 0; } to { transform: none; opacity: 1; } }
+[data-intro="stempel"] .Io-b.Io-punkt { animation: io-punkt 1s 1.35s both; }
+@keyframes io-punkt {
+    0% { transform: translateY(-900%); animation-timing-function: cubic-bezier(.5, 0, 1, .5); }
+    35% { transform: translateY(0) scale(1.4, .6); animation-timing-function: cubic-bezier(0, .5, .5, 1); }
+    55% { transform: translateY(-250%) scale(.9, 1.15); animation-timing-function: cubic-bezier(.5, 0, 1, .5); }
+    72% { transform: translateY(0) scale(1.2, .8); }
+    82% { transform: translateY(-60%); }
+    100% { transform: none; }
+}
+.Io-staub { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.io-touch .Io-staub { top: 46%; }
+.Io-staub i { position: absolute; width: calc(var(--u) * var(--s)); height: calc(var(--u) * var(--s)); margin: calc(var(--u) * var(--s) / -2); border-radius: 50%; background: #fff; border: 2px solid #c9c2ff; animation: io-puff 0.9s 0.5s ease-out both; }
+@keyframes io-puff { 0% { transform: translate(calc(var(--x) * .2), calc(var(--u) * 10)) scale(.3); opacity: 0; } 15% { opacity: 1; } 100% { transform: translate(var(--x), calc(var(--u) * 13 + var(--y))) scale(1); opacity: 0; } }
+[data-intro="stempel"] .Io-praes { position: absolute; left: 50%; top: calc(50% + var(--u) * 24); translate: -50% 0; font-family: Fredoka, Google-sans, sans-serif; font-weight: 600; font-size: calc(var(--u) * 4.2); color: #3a3280; letter-spacing: 0.04em; white-space: nowrap; }
+.io-touch[data-intro="stempel"] .Io-praes { top: calc(46% + var(--u) * 24); font-size: calc(var(--u) * 6.5); }
+.io-tv[data-intro="stempel"] .Io-praes { top: calc(50% + var(--u) * 25); }
+[data-intro="stempel"] .Io-praes span { display: inline-block; animation: io-buchst 0.3s calc(1.75s + var(--j) * 0.045s) cubic-bezier(.3, 1.8, .5, 1) both; }
+@keyframes io-buchst { from { transform: translateY(80%) rotate(-12deg); opacity: 0; } }
+[data-intro="stempel"] .Io-funke { animation: io-funke 0.7s var(--d) ease-out both; }
+@keyframes io-funke { 0% { transform: scale(0) rotate(-90deg); opacity: 0; } 50% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(1) rotate(20deg); opacity: 1; } }
+.Io-vorhang { position: absolute; inset: 0; z-index: 4; background: #796EFF; opacity: 0; animation: io-auf 0.25s 3.1s forwards; }
+@keyframes io-auf { to { opacity: 1; } }
+[data-intro="stempel"] .Io-neu { animation: io-plopp 0.55s 3.4s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes io-plopp { from { transform: scale(0) rotate(-12deg); opacity: 0; } }
+[data-intro="stempel"] .Io-neu svg { filter: drop-shadow(0 calc(var(--u) * 1) 0 #4b40c9); }
+
+/* ------------------------------------------------------------------ 2 Sternenstaub */
+.Intro[data-intro="sternenstaub"] { background: radial-gradient(ellipse at 50% 46%, #2a1f4a 0%, #0d0b1a 55%, #05040b 100%); }
+.Intro[data-intro="sternenstaub"]::before,
+.Intro[data-intro="sternenstaub"]::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(1px 1px at 20px 30px, #fff, transparent), radial-gradient(1.5px 1.5px at 140px 90px, #cfc8ff, transparent), radial-gradient(1px 1px at 230px 170px, #fff, transparent), radial-gradient(1px 1px at 80px 210px, #fff, transparent); background-size: 260px 240px; opacity: 0.6; }
+.Intro[data-intro="sternenstaub"]::after { background-size: 337px 293px; background-position: 71px 37px; opacity: 0.35; }
+.Io-wrap { position: absolute; inset: 0; }
+[data-intro="sternenstaub"] .Io-wrap { animation: io-sog 0.55s 2.85s cubic-bezier(.7, 0, .9, .5) forwards; }
+.io-touch .Io-wrap { transform-origin: 50% 46%; }
+@keyframes io-sog { to { transform: scale(.02); opacity: 0; } }
+[data-intro="sternenstaub"] .Io-logo { z-index: 2; }
+[data-intro="sternenstaub"] .Io-b { opacity: 0; animation: io-fuellen 0.7s calc(1.15s + var(--i) * 0.06s) ease-out both; }
+@keyframes io-fuellen { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: drop-shadow(0 0 14px #9b8fff) drop-shadow(0 0 40px #796EFF); } }
+.Io-p { position: absolute; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 1px #b9b0ff; animation: io-flug var(--dur) var(--d) cubic-bezier(.2, .7, .25, 1) both; }
+.io-tv .Io-p { width: 4px; height: 4px; }
+@keyframes io-flug { 0% { transform: translate(var(--x), var(--y)) scale(.4); opacity: 0; } 20% { opacity: 1; } 85% { opacity: 1; } 100% { transform: none; opacity: 0; } }
+.Io-bahn { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 92); height: calc(var(--u) * 33); translate: -50% -50%; rotate: -14deg; z-index: 1; }
+.io-touch .Io-bahn { top: 46%; width: calc(var(--u) * 98); height: calc(var(--u) * 35); }
+.Io-bahn svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.Io-bahn ellipse { fill: none; stroke: #8d82ff; stroke-width: 0.25; }
+.Io-bahn .Io-ganz { opacity: 0; animation: io-da 0.6s 1.5s forwards; }
+@keyframes io-da { from { opacity: 0; } to { opacity: 0.4; } }
+.Io-bahn .Io-bogen { stroke: #d9d4ff; stroke-width: 0.55; stroke-linecap: round; stroke-dasharray: 446 446; stroke-dashoffset: 446; animation: io-zeichnen 1s 1.5s ease-in-out both; }
+@keyframes io-zeichnen { to { stroke-dashoffset: 0; } }
+.Io-mond { position: absolute; left: 0; top: 0; offset-rotate: 0deg; offset-anchor: 50% 50%; width: calc(var(--u) * 2.4); height: calc(var(--u) * 2.4); border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #bdb5ff 60%, #796EFF); box-shadow: 0 0 18px #9b8fff; animation: io-kreisen 2.4s 1.5s linear both, io-ein 0.4s 1.5s both; }
+@keyframes io-kreisen { from { offset-distance: 0%; } to { offset-distance: 115%; } }
+@keyframes io-ein { from { opacity: 0; } }
+[data-intro="sternenstaub"] .Io-praes { position: absolute; left: 50%; top: calc(50% + var(--u) * 25); translate: -50% 0; font-size: calc(var(--u) * 2); letter-spacing: 0.6em; text-transform: uppercase; font-weight: 500; color: #cfc8ff; white-space: nowrap; animation: io-sperren 1s 1.9s ease both; }
+.io-touch[data-intro="sternenstaub"] .Io-praes { top: calc(46% + var(--u) * 30); font-size: calc(var(--u) * 3.4); letter-spacing: 0.3em; animation-name: io-sperren-touch; }
+@keyframes io-sperren { from { opacity: 0; letter-spacing: 1.4em; } }
+@keyframes io-sperren-touch { from { opacity: 0; letter-spacing: 0.8em; } }
+.Io-kern { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 9); height: calc(var(--u) * 9); translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle at 40% 38%, #fff 0%, #d6d0ff 25%, #796EFF 65%, #3a2f9e 100%); box-shadow: 0 0 calc(var(--u) * 6) #796EFF; animation: io-kern 0.7s 3.15s cubic-bezier(.3, 1.6, .5, 1) both, io-kernweg 0.4s 3.55s forwards; }
+.io-touch .Io-kern { top: 46%; width: calc(var(--u) * 16); height: calc(var(--u) * 16); }
+@keyframes io-kern { from { transform: scale(0); } }
+@keyframes io-kernweg { to { opacity: 0; scale: 0.2; } }
+[data-intro="sternenstaub"] .Io-neu { animation: io-neuauf 0.8s 3.55s ease-out both; }
+@keyframes io-neuauf { from { opacity: 0; transform: scale(.8); filter: blur(10px); } }
+[data-intro="sternenstaub"] .Io-neu svg { filter: drop-shadow(0 0 24px #796EFF88); }
+.Io-weiter { position: absolute; left: 50%; top: calc(50% + var(--u) * 22); translate: -50% 0; font-size: calc(var(--u) * 1.8); color: #b9b0ff; opacity: 0; animation: io-weiter 0.5s 3.8s forwards; white-space: nowrap; }
+.io-touch .Io-weiter { top: calc(46% + var(--u) * 34); font-size: calc(var(--u) * 3.4); }
+@keyframes io-weiter { to { opacity: 0.8; } }
+
+/* ------------------------------------------------------------------ 3 Hitcircle */
+.Intro[data-intro="hitcircle"] { background: linear-gradient(160deg, #241a48, #140f2a 60%, #0e0a1e); }
+.Io-dreieck { position: absolute; width: calc(var(--u) * var(--s)); aspect-ratio: 1 / .87; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: linear-gradient(#796EFF, #4b40c9); opacity: 0.12; animation: io-treiben 6s linear both; }
+@keyframes io-treiben { to { transform: translateY(calc(var(--u) * -14)); } }
+[data-intro="hitcircle"] .Io-logo { --dx: 68.36%; --dy: 32.89%; animation: io-raus 0.3s 2.95s ease-in forwards; }
+[data-intro="hitcircle"] .Io-logo svg { clip-path: circle(0% at var(--dx) var(--dy)); animation: io-aufklappen 0.55s 0.95s cubic-bezier(.3, .9, .4, 1) forwards, io-takt 0.4s 1.6s 4 ease-out; }
+@keyframes io-aufklappen { to { clip-path: circle(120% at var(--dx) var(--dy)); } }
+@keyframes io-takt { 0% { transform: scale(1.035); } 100% { transform: none; } }
+@keyframes io-raus { to { opacity: 0; scale: 0.6; } }
+[data-intro="hitcircle"] .Io-b { animation: io-hit 0.3s calc(1.05s + var(--i) * 0.07s) cubic-bezier(.3, 1.7, .5, 1) both; }
+[data-intro="hitcircle"] .Io-b.Io-punkt { animation: none; }
+@keyframes io-hit { from { transform: scale(.3); opacity: 0; } }
+/* Der Hitcircle sitzt genau auf dem i-Punkt des Logos */
+.Io-hc { position: absolute; left: calc(50% + var(--u) * 11.4); top: calc(50% - var(--u) * 3.6); width: 0; height: 0; z-index: 3; }
+.io-tv .Io-hc { left: calc(50% + var(--u) * 12.86); top: calc(50% - var(--u) * 4.07); }
+.io-touch .Io-hc { left: calc(50% + var(--u) * 14.32); top: calc(46% - var(--u) * 4.53); }
+.Io-kreis, .Io-anfl, .Io-burst { position: absolute; border-radius: 50%; width: calc(var(--u) * 13); height: calc(var(--u) * 13); margin: calc(var(--u) * -6.5); }
+.Io-kreis { background: radial-gradient(circle at 40% 35%, #9b8fff, #796EFF 55%, #5a4fe0); border: calc(var(--u) * .7) solid #fff; box-shadow: 0 0 calc(var(--u) * 3) #796EFF88; display: grid; place-items: center; font-family: Fredoka, Google-sans, sans-serif; font-weight: 600; font-size: calc(var(--u) * 6); animation: io-rein 0.3s both, io-kreisweg 0.3s 0.8s ease-out forwards; }
+@keyframes io-rein { from { opacity: 0; transform: scale(.6); } }
+@keyframes io-kreisweg { to { opacity: 0; transform: scale(1.5); } }
+.Io-anfl { border: calc(var(--u) * .45) solid #cfc8ff; pointer-events: none; animation: io-anflug 0.8s linear both; }
+@keyframes io-anflug { from { transform: scale(3.2); opacity: 0; } 25% { opacity: .9; } 99% { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1); } }
+.Io-burst { border: 2px solid #fff; opacity: 0; pointer-events: none; animation: io-burst 0.6s 0.8s ease-out forwards; }
+@keyframes io-burst { from { transform: scale(1); opacity: .8; } to { transform: scale(2.6); opacity: 0; } }
+.Io-300 { position: absolute; left: 0; top: calc(var(--u) * -12); translate: -50% 0; font-family: Fredoka, Google-sans, sans-serif; font-weight: 600; font-size: calc(var(--u) * 5.5); color: #8ff0ff; text-shadow: 0 0 calc(var(--u) * 2) #4fd7ff88; pointer-events: none; animation: io-dreih 1.1s 0.82s ease-out both; }
+@keyframes io-dreih { 0% { opacity: 0; transform: scale(.4); } 20% { opacity: 1; transform: scale(1.15); } 35% { transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(calc(var(--u) * -4)); } }
+.Io-zeiger { position: absolute; width: calc(var(--u) * 2.6); height: calc(var(--u) * 2.6); margin: calc(var(--u) * -1.3); border-radius: 50%; pointer-events: none; background: radial-gradient(#fff 30%, #ffd36e 60%, transparent 70%); box-shadow: 0 0 calc(var(--u) * 2) #ffd36e; animation: io-zeig 0.75s 0.05s cubic-bezier(.4, 0, .2, 1) both, io-tipp 0.15s 0.78s both, io-aus 1s 1.4s forwards; }
+.Intro.io-selbst .Io-zeiger { display: none; } /* selbst getroffen: kein Auto-Cursor */
+@keyframes io-zeig { from { transform: translate(calc(var(--u) * 30), calc(var(--u) * 24)); } }
+@keyframes io-tipp { 50% { scale: 0.7; } }
+@keyframes io-aus { to { opacity: 0; } }
+.Io-hud { position: absolute; font-family: Fredoka, Google-sans, sans-serif; font-weight: 600; color: #fff; z-index: 6; }
+.Io-score { right: 3vw; top: 3vh; text-align: right; font-size: calc(var(--u) * 4.5); letter-spacing: 0.05em; font-variant-numeric: tabular-nums; }
+.Io-score small { display: block; font-size: 0.45em; opacity: 0.7; }
+.Io-combo { left: 3vw; bottom: 9vh; font-size: calc(var(--u) * 6.5); }
+.Io-combo small { font-size: 0.5em; opacity: 0.7; }
+.io-tv .Io-score { right: 6vw; top: 6vh; }
+.io-tv .Io-combo { left: 6vw; bottom: 13vh; }
+.io-touch .Io-score { top: 3vh; font-size: calc(var(--u) * 7); }
+.io-touch .Io-combo { bottom: 13vh; font-size: calc(var(--u) * 10); }
+.io-touch[data-intro="hitcircle"] .Io-unnoetig { top: auto; bottom: 10vh; }
+[data-intro="hitcircle"] .Io-praes { position: absolute; left: 50%; top: calc(50% + var(--u) * 24); translate: -50% 0; font-family: Fredoka, Google-sans, sans-serif; font-weight: 600; font-size: calc(var(--u) * 3.4); color: #cfc8ff; white-space: nowrap; animation: io-hochda 0.5s 2s both, io-raus 0.3s 2.95s ease-in forwards; }
+.io-touch[data-intro="hitcircle"] .Io-praes { top: calc(46% + var(--u) * 25); font-size: calc(var(--u) * 5.5); }
+@keyframes io-hochda { from { opacity: 0; transform: translateY(40%); } }
+.Io-balken { position: absolute; left: 0; top: 0; height: calc(var(--u) * .6); background: linear-gradient(90deg, #796EFF, #8ff0ff); width: 100%; transform-origin: 0 0; z-index: 6; animation: io-balken 3.9s linear both; }
+@keyframes io-balken { from { transform: scaleX(0); } }
+.Io-ring2 { position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 40); height: calc(var(--u) * 40); margin: calc(var(--u) * -20); border-radius: 50%; border: 3px solid #cfc8ff; opacity: 0; animation: io-burst 0.6s 3s ease-out forwards; }
+.io-touch .Io-ring2 { top: 46%; }
+[data-intro="hitcircle"] .Io-neu { animation: io-hit 0.4s 3.05s cubic-bezier(.3, 1.7, .5, 1) both, io-takt 0.4s 3.2s 2 ease-out; }
+
+/* ------------------------------------------------------------------ 4 Kanal 01 */
+.Intro[data-intro="kanal"] { background: #000; }
+.Io-roehre { position: absolute; inset: 0; background: #141022; overflow: hidden; border-radius: calc(var(--u) * 3); animation: io-roehre 0.45s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes io-roehre { 0% { transform: scale(.02, .004); filter: brightness(1.8); } 45% { transform: scale(1, .006); } 100% { transform: none; filter: none; } }
+.Io-balken7 { position: absolute; inset: 0; display: flex; animation: io-bars 0.55s 0.45s steps(1) both; }
+.Io-balken7 i { flex: 1; }
+@keyframes io-bars { 0% { opacity: 1; } 100% { opacity: 0; } }
+.Io-ebene { position: absolute; inset: 0; opacity: 0; animation: io-schnitt 0.01s 1s forwards, io-rollen 0.5s 1s cubic-bezier(.2, .9, .3, 1) both, io-schnitt-weg 0.01s 2.9s forwards; }
+@keyframes io-schnitt { to { opacity: 1; } }
+@keyframes io-schnitt-weg { to { opacity: 0; } }
+@keyframes io-rollen { 0% { transform: translateY(-35%); } 70% { transform: translateY(2%); } 100% { transform: none; } }
+.Io-logo.Io-rot { translate: calc(-50% - var(--u) * .5) -50%; opacity: 0.55; mix-blend-mode: screen; }
+.Io-logo.Io-blau { translate: calc(-50% + var(--u) * .5) -50%; opacity: 0.55; mix-blend-mode: screen; }
+.Io-ebene > .Io-logo:last-of-type { z-index: 1; }
+.Io-scan { position: absolute; inset: 0; z-index: 3; background: repeating-linear-gradient(#0000 0 2px, #0006 2px 4px); pointer-events: none; }
+.io-tv .Io-scan { background: repeating-linear-gradient(#0000 0 3px, #0006 3px 6px); }
+.Io-vign { position: absolute; inset: 0; z-index: 3; box-shadow: inset 0 0 calc(var(--u) * 18) #000c; border-radius: inherit; }
+.Io-osd { position: absolute; z-index: 4; font-family: Monocraft, Jetbrains-mono, monospace; color: #7dffa0; text-shadow: 0 0 8px #3dff7a99; font-size: calc(var(--u) * 3.4); letter-spacing: 0.06em; }
+.io-touch .Io-osd { font-size: calc(var(--u) * 5); }
+.Io-osd.Io-l { left: 5%; top: 6%; }
+.Io-osd.Io-r { right: 5%; top: 6%; text-align: right; }
+.io-touch .Io-osd.Io-l, .io-touch .Io-osd.Io-r { top: 9%; }
+.Io-osd.Io-u { left: 5%; bottom: 11%; font-size: calc(var(--u) * 2.4); }
+.io-touch .Io-osd.Io-u { font-size: calc(var(--u) * 3.8); bottom: 12%; }
+.Io-k1 { animation: io-schnitt-weg 0.01s 2.75s forwards; }
+.Io-k2 { position: absolute; right: 0; white-space: nowrap; opacity: 0; animation: io-schnitt 0.01s 2.75s forwards; }
+[data-intro="kanal"] .Io-praes { position: absolute; left: 50%; top: calc(50% + var(--u) * 21); translate: -50% 0; font-family: Monocraft, Jetbrains-mono, monospace; color: #e9e6ff; font-size: calc(var(--u) * 2.8); white-space: nowrap; letter-spacing: 0.1em; }
+.io-touch[data-intro="kanal"] .Io-praes { top: calc(46% + var(--u) * 24); font-size: calc(var(--u) * 4.2); }
+[data-intro="kanal"] .Io-praes span { opacity: 0; animation: io-schnitt 0.01s calc(1.6s + var(--j) * 0.05s) forwards; }
+.Io-rauschen { position: absolute; inset: -50%; z-index: 2; opacity: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .8 0 0 0 0 .85 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"); animation: io-rausch 0.35s 2.6s steps(1) forwards, io-flimmern 0.35s 2.6s steps(4) forwards; }
+@keyframes io-rausch { 0% { opacity: .5; } 100% { opacity: 0; } }
+@keyframes io-flimmern { to { transform: translate(7%, -11%); } }
+.Io-kanal2 { position: absolute; inset: 0; opacity: 0; animation: io-schnitt 0.01s 2.95s forwards; }
+.Io-kanal2 .Io-neu { filter: drop-shadow(0 0 20px #796EFF88); }

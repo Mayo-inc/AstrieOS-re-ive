@@ -38,6 +38,8 @@
           finden: nie },
         { id: 'display', name: 'Display', icon: ICON('EInstellungen', 'monitor'), info: 'Web-Render, Grafikqualität, Animationen und Bildrate.', farbe: ['#5fb8ff', '#2f6fe0'],
           finden: n => n.id === 'Settings_display' },
+        { id: 'ladebildschirm', name: 'Ladebildschirm', icon: ICON('EInstellungen', 'monitor'), info: 'Die unnötige Intro-Animation: Mayo-inc präsentiert das neue AstrieOS-Logo.', farbe: ['#9d93ff', '#796EFF'],
+          finden: nie },
         { id: 'materialyou', name: 'Material You', icon: ICON('EInstellungen', 'palette'), info: 'Farben für Leisten, Fenster und Orbit – aus deinem Hintergrund oder dem Cover.', farbe: ['#e0a0ff', '#9b55d8'],
           finden: nie },
         { id: 'desktop', name: 'Desktop', icon: ICON('EInstellungen', 'desktop_windows'), info: 'Desktop-Manager, Menü-Stil, Hintergrund und Orbit.', farbe: ['#8b6cf0', '#5d3fc4'],
@@ -65,6 +67,7 @@
     const TEILEN = [
         ['allgemein', /^daten$/i, 'daten'],
         ['allgemein', /^benachrichtigungen$/i, 'benachrichtigungen'],
+        ['display', /^ladebildschirm$/i, 'ladebildschirm'],
         ['display', /^material you$/i, 'materialyou'],
         ['display', /^desktop$/i, 'desktop'],
         ['audio', /^musikplayer$/i, 'musik']
@@ -74,6 +77,7 @@
         allgemein: [['#Nutzersprache', ''], ['#Nutzerzeitzone', '']],
         benachrichtigungen: [['#Bn-schalter-musik', 'Jetzt läuft'], ['#Bn-schalter-stille', 'Nicht stören'], ['#Bn-schalter-erfolg', 'Erfolge']],
         display: [['#data-render-main', ''], ['[data-render-quality-label]', ''], ['#Animationen-stufe', 'Animationen']],
+        ladebildschirm: [['#Intro-stil', 'Intro'], ['#Intro-ton', 'Ton']],
         materialyou: [['#Materialyou', ''], ['#Materialyou-color', 'Quelle'], ['#Palette-name', '']],
         desktop: [['#Orbit-schalter', ''], ['#Menue-stil', 'Menü']],
         audio: [['#Volume', 'Gesamt'], ['#Volume-effekt', 'Effekte'], ['#Untertitel-modus', 'Untertitel']],
