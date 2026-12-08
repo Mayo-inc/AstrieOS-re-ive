@@ -72,6 +72,7 @@ const Mediaplayer = {
                 this.audio.hidden = true;
                 this.audio.playsInline = true;
                 this.updateVolume();
+                this.applyGameplayHintergrund();
                 document.body.appendChild(this.audio);
                 this.libraryReady = this.loadLibrary();
             }
@@ -1482,6 +1483,20 @@ const Mediaplayer = {
         this.gameplaySliderPaths.set(index, group);
     },
 
+    HINTERGRUND_DIM: 40, // % Abdunkeln, solange Hit-Circles laufen (Einstellungen → osu!)
+
+    // Abdunkeln und Unschärfe für Hintergrund, Video und Storyboard hinter dem Gameplay (CSS: .Mediaplayer-cover:has(.Mediaplayer-gameplay)).
+    applyGameplayHintergrund() {
+        const zahl = (key, fallback, max) => Math.max(0, Math.min(max, Number(Nutzerspeicher.getSetting(key, fallback)) || 0));
+        const dim = zahl('osuHintergrundDim', this.HINTERGRUND_DIM, 100);
+        const blur = zahl('osuHintergrundBlur', 0, 20);
+        const root = document.documentElement.style;
+        root.setProperty('--osu-hintergrund-dim', String(dim / 100));
+        root.setProperty('--osu-hintergrund-blur', `${blur}px`);
+        // Unscharfe Ränder würden durchsichtig: etwas hineinzoomen
+        root.setProperty('--osu-hintergrund-zoom', String(1 + blur * 0.008));
+    },
+
     // Ohne Beatmap- und Skin-Farben wechseln sich die Standard-Farben pro Combo ab.
     DEFAULT_COMBO_COLORS: ['#dd69b9', '#6b9eff', '#9b77ed', '#ffb45c'],
 
@@ -2615,12 +2630,14 @@ const Mediaplayer = {
             ['Audio-slider-id', 'playerVolume', 'Audio-nummer', Nutzerspeicher.AUDIO_DEFAULTS.playerVolume, () => this.updateVolume()],
             ['crossfaded-id', 'crossfadeSeconds', 'crossfaded-nummer', 8, value => {}],
             ['osu-betamap-hitsound-id', 'osuHitsoundVolume', 'osu-beatmap-hitsounds-nummer', 24, value => Osu.setHitsoundVolume(value)],
+            ['osu-hintergrund-dim-id', 'osuHintergrundDim', 'osu-hintergrund-dim-nummer', this.HINTERGRUND_DIM, () => this.applyGameplayHintergrund()],
+            ['osu-hintergrund-blur-id', 'osuHintergrundBlur', 'osu-hintergrund-blur-nummer', 0, () => this.applyGameplayHintergrund(), ' px'],
             ['Visualizer-bass-id', 'visualizerBass', 'Visualizer-bass-nummer', 100, value => this.setVisualizerBand('bass', value)],
             ['Visualizer-mid-id', 'visualizerMid', 'Visualizer-mid-nummer', 100, value => this.setVisualizerBand('mid', value)],
             ['Visualizer-treble-id', 'visualizerTreble', 'Visualizer-treble-nummer', 100, value => this.setVisualizerBand('treble', value)]
         ];
         Osu.bindSettings();
-        sliders.forEach(([id, key, outputId, fallback, apply]) => {
+        sliders.forEach(([id, key, outputId, fallback, apply, einheit = '%']) => {
             const slider = document.getElementById(id);
             const output = document.getElementById(outputId);
             if (!slider || slider.dataset.bound) return;
@@ -2628,13 +2645,14 @@ const Mediaplayer = {
             const value = Math.max(Number(slider.min) || 0, Math.min(Number(slider.max) || 100, Number(Nutzerspeicher.getSetting(key, fallback))));
             slider.value = String(value);
             if (key === 'crossfadeSeconds') Nutzerspeicher.setSetting(key, value);
-            if (output) output.textContent = key === 'crossfadeSeconds' ? `${value} Sekunden` : `${value}%`;
+            if (output) output.textContent = key === 'crossfadeSeconds' ? `${value} Sekunden` : `${value}${einheit}`;
             apply(value);
             slider.addEventListener('input', () => {
                 const next = Number(slider.value);
-                if (output) output.textContent = key === 'crossfadeSeconds' ? `${next} Sekunden` : `${next}%`;
-                apply(next);
+                if (output) output.textContent = key === 'crossfadeSeconds' ? `${next} Sekunden` : `${next}${einheit}`;
+                // Erst speichern, dann anwenden (applyGameplayHintergrund liest den gespeicherten Wert)
                 Nutzerspeicher.setSetting(key, next);
+                apply(next);
             });
         });
     },

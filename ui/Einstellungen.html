@@ -206,6 +206,16 @@
                     <button class="Placeholder-btn" type="button" data-osu-setting="gameplay_autoplay_standard" aria-pressed="false"><p>Standard-Autoplay: <span id="osu-beatmap-gameplay-autobot">Aus</span></p></button>
                     <button class="Placeholder-btn" type="button" data-osu-setting="wallpaper-override" aria-pressed="false"><p>Beatmap-Hintergrund als Desktop-Hintergrund: <span id="osu-beatmap-desktopoverride">Aus</span></p></button>
                 </div>
+                <div class="Einstellungen-links">
+                    <div class="Placeholder-btn" title="Dunkelt Hintergrund, Video und Storyboard im Mediaplayer ab, solange Hit-Circles laufen – damit Kreise und Slider gut zu sehen sind.">
+                        <p>Hintergrund abdunkeln: <span id="osu-hintergrund-dim-nummer">40%</span></p>
+                        <input id="osu-hintergrund-dim-id" class="osu-beatmap-hitsounds" type="range" value="40" min="0" max="100" aria-label="Beatmap-Hintergrund beim Spielen abdunkeln">
+                    </div>
+                    <div class="Placeholder-btn" title="Zeichnet Hintergrund, Video und Storyboard unscharf, solange Hit-Circles laufen.">
+                        <p>Hintergrund unscharf: <span id="osu-hintergrund-blur-nummer">0 px</span></p>
+                        <input id="osu-hintergrund-blur-id" class="osu-beatmap-hitsounds" type="range" value="0" min="0" max="20" aria-label="Beatmap-Hintergrund beim Spielen weichzeichnen">
+                    </div>
+                </div>
                 <div class="osu-skin-overview">
                     <div class="osu-skin-header"><p>osu!-Skin</p></div>
                     <div class="osu-skin-overview-preview">

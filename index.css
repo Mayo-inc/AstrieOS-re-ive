@@ -2331,6 +2331,20 @@ button.Placeholder-d-btn {
 .Mediaplayer-spinner svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .Mediaplayer-spinner .is-keks { filter: drop-shadow(0 2px 4px rgb(0 0 0 / .4)); }
 .Mediaplayer-spinner.is-hit { opacity: 0; transition: opacity .2s ease-out; }
+/* Hintergrund, Video und Storyboard abdunkeln/weichzeichnen, solange Hit-Circles laufen (Einstellungen → osu!) */
+.Mediaplayer-cover:has(> .Mediaplayer-gameplay) .cover-overlay {
+    filter: blur(var(--osu-hintergrund-blur, 0px));
+    transform: scale(var(--osu-hintergrund-zoom, 1));
+}
+.Mediaplayer-cover:has(> .Mediaplayer-gameplay) .cover-overlay::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: rgb(0 0 0 / var(--osu-hintergrund-dim, .4));
+    pointer-events: none;
+}
+
 /* Treffer als Chips: 300 / 100 / 50 / Verfehlt */
 .Mediaplayer-urteil {
     position: absolute;
