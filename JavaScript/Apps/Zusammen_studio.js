@@ -6,6 +6,8 @@
  *  - Bilder gehen nicht als ID mit (die ist nur auf diesem Gerät gültig), sondern als Inhalts-Hash „h<32 hex>“.
  *    Wer das Bild noch nicht hat, holt es über dieselben Leitungen wie den Hintergrund und speichert es neu
  *    (ohne EXIF). Private Bilder gehen nie mit – bei den anderen bleibt die Stelle leer.
+ *  - System-Teile eines Bildschirms (Phase 3) stehen zusammen in „studio:<bildschirm>:_sys“, Schriften in „studio:_schrift“
+ *    (eigene Schriftdateien gehen nicht mit – dort greift die Standardschrift).
  *  - Zeiger: „zeiger“-Nachrichten (nicht gespeichert) – wo jemand gerade auf der Leinwand ist und was er gewählt hat.
  *  - „Mit dem Handy bearbeiten“ (Big Screen, Studio_tv.js): Der QR-Code enthält Raum-Code und einen Einlass-Schlüssel.
  *    Wer mit diesem Schlüssel klopft, kommt ohne Nachfrage rein; das Handy öffnet dann das Studio für den Big Screen.
@@ -14,7 +16,8 @@
     'use strict';
 
     const SCHIRME = ['desktop', 'handy', 'tv'];
-    const SCHLUESSEL = /^studio:(desktop|handy|tv):([a-z0-9]{4,24}|_reihe)$/i;
+    const SCHLUESSEL = /^studio:(desktop|handy|tv):([a-z0-9]{4,24}|_reihe|_sys)$/i;
+    const SCHRIFT_K = 'studio:_schrift';
     const ELEMENT_ID = /^[a-z0-9]{4,24}$/i;
     const HASH_REF = /^h[0-9a-f]{32}$/;
 
@@ -112,13 +115,18 @@
                     }
                     Object.keys(this.doc).forEach(k => {
                         const m = SCHLUESSEL.exec(k);
-                        if (!m || m[1] !== schirm || m[2] === '_reihe') return;
+                        if (!m || m[1] !== schirm || m[2] === '_reihe' || m[2] === '_sys') return;
                         if (!ids.has(m[2]) && this.doc[k].w !== null) this._lokalSetzen(k, null);
                     });
                     const rk = `studio:${schirm}:_reihe`;
                     const reihe = liste.map(e => e.id);
                     if (!gleich(this.doc[rk]?.w ?? null, reihe)) this._lokalSetzen(rk, reihe);
+                    const sk = `studio:${schirm}:_sys`;
+                    if (!gleich(this.doc[sk]?.w ?? null, d.system[schirm]) && (this.doc[sk] || Object.keys(d.system[schirm]).length)) this._lokalSetzen(sk, klon(d.system[schirm]));
                 }
+                const schrift = { ...klon(d.schrift), schriften: d.schriften.filter(f => f.id.startsWith('g:')) };
+                const leer = !schrift.alles && !Object.keys(schrift.widgets).length;
+                if (!gleich(this.doc[SCHRIFT_K]?.w ?? null, schrift) && (this.doc[SCHRIFT_K] || !leer)) this._lokalSetzen(SCHRIFT_K, schrift);
             },
 
             // ---------------------------------------------- Raum → Studio
@@ -139,7 +147,7 @@
                     if (!reihe) continue;
                     const pos = id => { const i = reihe.w.indexOf(id); return i < 0 ? 1e6 : i; };
                     const els = Object.entries(this.doc)
-                        .filter(([k, e]) => { const m = SCHLUESSEL.exec(k); return m && m[1] === schirm && m[2] !== '_reihe' && e.w; })
+                        .filter(([k, e]) => { const m = SCHLUESSEL.exec(k); return m && m[1] === schirm && m[2] !== '_reihe' && m[2] !== '_sys' && e.w; })
                         .map(([, e]) => ({ w: klon(e.w), g: e.g }))
                         .sort((a, b) => pos(a.w.id) - pos(b.w.id) || (a.w.id < b.w.id ? -1 : 1));
                     const liste = [];
@@ -151,6 +159,18 @@
                         liste.push(w);
                     }
                     if (!gleich(d.bildschirme[schirm].elemente, liste)) { d.bildschirme[schirm].elemente = liste; anders = true; }
+                }
+                for (const schirm of SCHIRME) {
+                    const sys = this.doc[`studio:${schirm}:_sys`]?.w;
+                    if (sys && !gleich(d.system[schirm], sys)) { d.system[schirm] = klon(sys); anders = true; }
+                }
+                const schrift = this.doc[SCHRIFT_K]?.w;
+                if (schrift) {
+                    const s = { alles: schrift.alles, widgets: schrift.widgets };
+                    if (!gleich(d.schrift, s)) { d.schrift = klon(s); anders = true; }
+                    const bekannt = new Set(d.schriften.map(f => f.id));
+                    const dazu = (schrift.schriften || []).filter(f => !bekannt.has(f.id));
+                    if (dazu.length) { d.schriften = [...d.schriften, ...klon(dazu)]; anders = true; }
                 }
                 if (!anders) return;
                 this._studioFremd++;
@@ -173,10 +193,14 @@
 
             _eintragOk(k, e) {
                 const m = SCHLUESSEL.exec(k);
-                if (!m) return orig.eintragOk.call(this, k, e);
+                if (!m && k !== SCHRIFT_K) return orig.eintragOk.call(this, k, e);
                 if (!e || typeof e !== 'object' || !Number.isInteger(e.t) || e.t < 0 || e.t > 1e12 || !/^[A-Za-z0-9_-]{6,40}$/.test(e.g || '')) return null;
                 let w;
-                if (m[2] === '_reihe') w = Array.isArray(e.w) ? e.w.filter(id => ELEMENT_ID.test(id)).slice(0, S.MAX_ELEMENTE) : undefined;
+                if (!m) {
+                    const x = e.w && typeof e.w === 'object' ? S.saeubern({ schrift: e.w, schriften: e.w.schriften }) : null;
+                    w = x ? { ...x.schrift, schriften: x.schriften.filter(f => f.id.startsWith('g:')) } : undefined;
+                } else if (m[2] === '_sys') w = e.w && typeof e.w === 'object' ? S.saeubern({ system: { [m[1]]: e.w } }).system[m[1]] : undefined;
+                else if (m[2] === '_reihe') w = Array.isArray(e.w) ? e.w.filter(id => ELEMENT_ID.test(id)).slice(0, S.MAX_ELEMENTE) : undefined;
                 else if (e.w === null) w = null;
                 else {
                     const x = S.elementSaeubern(e.w, m[1]);
@@ -187,7 +211,7 @@
             },
 
             _anwenden(k, w) {
-                if (SCHLUESSEL.test(k)) { this._studioProjizieren(); return; }
+                if (SCHLUESSEL.test(k) || k === SCHRIFT_K) { this._studioProjizieren(); return; }
                 return orig.anwenden.call(this, k, w);
             },
 
@@ -249,9 +273,11 @@
             },
 
             name(k) {
+                if (k === SCHRIFT_K) return T('Studio: Schriften');
                 const m = SCHLUESSEL.exec(k);
                 if (!m) return orig.name.call(this, k);
                 if (m[2] === '_reihe') return T('Studio: Reihenfolge');
+                if (m[2] === '_sys') return T('Studio: System-Teile');
                 const w = this.doc?.[k]?.w;
                 return T('Studio: {1}', w ? S.name(w) : T('Element'));
             }

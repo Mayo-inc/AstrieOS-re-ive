@@ -83,6 +83,19 @@
         sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
         hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14c0 4-2.5 7-6 7-2.5 0-4-1.5-5.5-4L4 13.5a1.6 1.6 0 0 1 2.6-1.8L8 13"/>',
         mag: '<path d="M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3"/>',
+        sys: '<rect x="3" y="3" width="18" height="4" rx="1.5"/><rect x="3" y="17" width="18" height="4" rx="1.5"/><rect x="7" y="9.5" width="10" height="5" rx="1.5"/>',
+        topbar: '<rect x="3" y="4" width="18" height="5" rx="2"/><path d="M3 14h18M3 19h12" opacity=".45"/>',
+        taskleiste: '<rect x="3" y="15" width="18" height="5" rx="2"/><path d="M3 5h18M3 10h12" opacity=".45"/>',
+        orbit: '<ellipse cx="12" cy="12" rx="10" ry="4.5"/><circle cx="12" cy="12" r="3"/>',
+        bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+        fenster: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M6.5 6.5h.01M9 6.5h.01"/>',
+        blitz: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+        font: '<path d="M4 20 10 4h1l6 16M6.5 14h8"/><path d="M17 8h4M19 6v4"/>',
+        anim: '<path d="M4 18c3 0 4-12 8-12s5 12 8 12"/><circle cx="4" cy="18" r="1.5"/><circle cx="20" cy="18" r="1.5"/>',
+        reset: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+        globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+        diamond: '<path d="m12 3 9 9-9 9-9-9z"/>',
+        down: '<path d="M12 4v12M6 10l6 6 6-6"/><path d="M4 20h16"/>',
         logo: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
     };
     const svg = (name, groesse) => {
@@ -110,15 +123,18 @@
     let dbVersprechen = null;
     const req = r => new Promise((ok, nein) => { r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); });
     const db = () => (dbVersprechen ||= new Promise((ok, nein) => {
-        const r = indexedDB.open(DB, 1);
+        const r = indexedDB.open(DB, 2);
         r.onupgradeneeded = () => {
-            const s = r.result.createObjectStore(STORE, { keyPath: 'id' });
-            s.createIndex('konto', 'konto');
+            // v1: Bilder · v2: Schriften (Google Fonts lokal gespeichert und eigene Dateien)
+            [STORE, 'schriften'].forEach(name => {
+                if (r.result.objectStoreNames.contains(name)) return;
+                r.result.createObjectStore(name, { keyPath: 'id' }).createIndex('konto', 'konto');
+            });
         };
         r.onsuccess = () => ok(r.result);
         r.onerror = () => { dbVersprechen = null; nein(r.error); };
     }));
-    const store = async modus => (await db()).transaction(STORE, modus).objectStore(STORE);
+    const store = async (modus, name = STORE) => (await db()).transaction(name, modus).objectStore(name);
 
     const Bilder = {
         _urls: new Map(),
@@ -549,7 +565,57 @@
     };
 
     // ------------------------------------------------------------------ Daten
-    const leer = () => ({ v: 1, bildschirme: { desktop: { elemente: [] }, handy: { elemente: [] }, tv: { elemente: [] } }, einrasten: true });
+    const leer = () => ({ v: 1, bildschirme: { desktop: { elemente: [] }, handy: { elemente: [] }, tv: { elemente: [] } }, einrasten: true, system: { desktop: {}, handy: {}, tv: {} }, schrift: { alles: '', widgets: {} }, schriften: [] });
+
+    // Schriften: „g:Familie“ (Google Fonts, lokal gespeichert), „d:Name“ (in AstrieOS dabei), „f:id“ (eigene Datei)
+    const SCHRIFT_ID = /^(g:[A-Za-z0-9 ]{1,60}|d:[A-Za-z0-9-]{1,30}|f:[a-z0-9]{4,24})$/;
+    const schriftId = wert => (typeof wert === 'string' && SCHRIFT_ID.test(wert) ? wert : '');
+
+    // Animationen: Spuren mit Keyframes [Zeit 0…1, Wert]
+    const AUSLOESER = ['start', 'hover', 'klick', 'kiai', 'beat', 'mitteilung', 'immer'];
+    const KURVEN = ['sanft', 'federnd', 'linear', 'snap'];
+    const SPUREN = { skal: [20, 300, 100], drehung: [-360, 360, 0], x: [-400, 400, 0], y: [-400, 400, 0], deckkraft: [0, 100, 100], leuchten: [0, 60, 0] };
+    const animSaeubern = roh => {
+        if (!roh || typeof roh !== 'object') return null;
+        const spuren = {};
+        Object.entries(SPUREN).forEach(([k, [min, max]]) => {
+            const liste = Array.isArray(roh.spuren?.[k]) ? roh.spuren[k] : [];
+            const punkte = liste.slice(0, 16)
+                .filter(p => Array.isArray(p) && p.length >= 2)
+                .map(([t, v]) => [Math.round(zahl(t, 0, 1, 0) * 1000) / 1000, Math.round(zahl(v, min, max, 0) * 10) / 10])
+                .sort((a, b) => a[0] - b[0]);
+            if (punkte.length) spuren[k] = punkte;
+        });
+        if (!Object.keys(spuren).length) return null;
+        return {
+            ausloeser: AUSLOESER.includes(roh.ausloeser) ? roh.ausloeser : 'start',
+            dauer: Math.round(zahl(roh.dauer, 100, 5000, 600)),
+            kurve: KURVEN.includes(roh.kurve) ? roh.kurve : 'sanft',
+            takt: roh.takt === true,
+            ruhigBlenden: roh.ruhigBlenden !== false,
+            vorlage: text(roh.vorlage, 20),
+            spuren
+        };
+    };
+
+    /** Einstellungen eines System-Teils (Topbar, Taskleiste …). null-Werte = Aussehen des Systems. */
+    const teilSaeubern = roh => {
+        if (!roh || typeof roh !== 'object') return null;
+        const t = {
+            x: Math.round(zahl(roh.x, -3000, 3000, 0)),
+            y: Math.round(zahl(roh.y, -3000, 3000, 0)),
+            skal: Math.round(zahl(roh.skal, 0.6, 1.6, 1) * 100) / 100,
+            glas: roh.glas == null ? null : zahl(roh.glas, 0, 40, 14),
+            ecken: roh.ecken == null ? null : zahl(roh.ecken, 0, 60, 18),
+            farbe: FARBE.test(roh.farbe || '') ? roh.farbe : '',
+            deckkraft: zahl(roh.deckkraft, 0.35, 1, 1),
+            schrift: schriftId(roh.schrift),
+            anim: animSaeubern(roh.anim),
+            aus: roh.aus === true
+        };
+        const leerWie = !t.x && !t.y && t.skal === 1 && t.glas == null && t.ecken == null && !t.farbe && t.deckkraft === 1 && !t.schrift && !t.anim && !t.aus;
+        return leerWie ? null : t;
+    };
 
     /** Prüft und begrenzt alles (auch Daten aus geteilten Dateien): unbekannte Arten fallen weg. */
     const elementSaeubern = (roh, schirm) => {
@@ -582,8 +648,12 @@
                 ecken: zahl(stil.ecken, 0, 60, 18),
                 farbe: FARBE.test(stil.farbe || '') ? stil.farbe : 'auto',
                 kiai: stil.kiai !== false,
-                deckkraft: zahl(stil.deckkraft, 0.15, 1, 1)
+                deckkraft: zahl(stil.deckkraft, 0.15, 1, 1),
+                schrift: schriftId(stil.schrift),
+                gewicht: Number(stil.gewicht) > 0 ? Math.round(zahl(stil.gewicht, 100, 900, 400) / 100) * 100 : 0,
+                schriftGroesse: Math.round(zahl(stil.schriftGroesse, 60, 180, 100))
             },
+            anim: animSaeubern(roh.anim),
             daten
         };
     };
@@ -600,13 +670,31 @@
                 ids.add(e.id);
                 return true;
             });
+            const sys = roh.system?.[schirm];
+            if (sys && typeof sys === 'object') {
+                Object.entries(sys).slice(0, 24).forEach(([teil, wert]) => {
+                    if (!/^[a-z]{2,20}$/.test(teil)) return;
+                    const t = teilSaeubern(wert);
+                    if (t) d.system[schirm][teil] = t;
+                });
+            }
+            const w = schriftId(roh.schrift?.widgets?.[schirm]);
+            if (w) d.schrift.widgets[schirm] = w;
         });
+        d.schrift.alles = schriftId(roh.schrift?.alles);
+        const ids = new Set();
+        d.schriften = (Array.isArray(roh.schriften) ? roh.schriften : []).slice(0, 40).map(f => {
+            const id = schriftId(f?.id);
+            if (!id || ids.has(id)) return null;
+            ids.add(id);
+            return { id, name: text(f.name, 60), gewichte: text(f.gewichte, 40) };
+        }).filter(Boolean);
         return d;
     };
 
     // ------------------------------------------------------------------ Studio
     const Studio = {
-        BILDSCHIRME, TYPEN, FARBEN, Bilder, PFADE, svg, el, T, MAX_ELEMENTE, saeubern, elementSaeubern,
+        BILDSCHIRME, TYPEN, FARBEN, Bilder, PFADE, svg, el, T, MAX_ELEMENTE, saeubern, elementSaeubern, animSaeubern, teilSaeubern, schriftId, AUSLOESER, KURVEN, SPUREN, db, store, req, kontoId,
         _daten: null,
 
         daten() {
@@ -650,13 +738,21 @@
             const t = TYPEN[e.typ];
             const node = el('div', `As-el As-t-${e.typ}${e.stil.flaeche ? ' As-flaeche' : ''}${t.klickbar && !ctx.editor ? ' klickbar' : ''}`);
             node.dataset.id = e.id;
-            if (e.stil.kiai) node.dataset.kiai = '';
+            if (e.stil.kiai && e.anim?.ausloeser !== 'kiai') node.dataset.kiai = '';
             const farbe = e.stil.farbe === 'auto' ? 'var(--material-you-primary, #d7b6ff)' : e.stil.farbe;
             node.style.cssText = `--as-glas:${e.stil.glas}px;--as-ecken:${e.stil.ecken}px;--as-farbe:${farbe};--as-b:${e.b}px;--as-h:${e.h}px;width:${e.b}px;height:${e.h}px;opacity:${e.stil.deckkraft};`;
             if (e.drehung) node.style.setProperty('--as-drehung', `${e.drehung}deg`);
+            // Schrift: eigene des Elements, sonst die für alle Widgets dieses Bildschirms (Studio_system.js lädt sie)
+            const schirm = ctx.schirm || window.StudioEditor?.schirm || this._sichtbarAuf();
+            const schrift = e.stil.schrift || this.daten().schrift.widgets[schirm] || '';
+            const familie = schrift && window.StudioSystem?.Schriften?.familie(schrift);
+            if (familie) { node.dataset.schrift = schrift; node.style.setProperty('--as-schrift', familie); }
+            if (e.stil.gewicht) { node.dataset.gewicht = ''; node.style.setProperty('--as-gewicht', e.stil.gewicht); }
+            if (e.stil.schriftGroesse !== 100) { node.dataset.sg = ''; node.style.setProperty('--as-sg', e.stil.schriftGroesse / 100); }
             const inhalt = el('div', 'As-inhalt');
             node.append(inhalt);
             this._inhalt(node, e, ctx);
+            if (e.anim && !ctx.editor) window.StudioSystem?.Anim?.binden(node, e.anim, `e:${e.id}`);
             return node;
         },
 
@@ -793,6 +889,7 @@
         zeichnen() {
             ['desktop', 'tv'].forEach(schirm => this._ebeneZeichnen(schirm));
             this._handyZeichnen();
+            window.StudioSystem?.anwenden?.();
             window.StudioEditor?._vonAussen?.();
             window.StudioTV?._vonAussen?.();
         },

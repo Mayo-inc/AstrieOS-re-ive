@@ -46,6 +46,7 @@
                 bewegen: richtung => this._bewegen(richtung)
             });
             ton('menu-open');
+            window.StudioSystem?.Schriften.alle().then(liste => { this._schriften = liste; });
             this._zeichnen();
             this._handy();
             window.setTimeout(() => window.Controller?.fokussieren?.(this.root.querySelector('.Ast-buehne .As-el') || this.root.querySelector('.Ast-neu button')), 60);
@@ -81,6 +82,15 @@
             this._eigen = true;
             try { S().speichern(d); } finally { this._eigen = false; }
             this._zeichnen();
+        },
+
+        /** Einen System-Teil des Big Screens ändern (Studio_system.js). */
+        _sysAendern(teil, fn) {
+            this._aendern(d => {
+                const c = { x: 0, y: 0, skal: 1, glas: null, ecken: null, farbe: '', deckkraft: 1, schrift: '', anim: null, aus: false, ...(d.system.tv[teil] || {}) };
+                fn(c);
+                d.system.tv[teil] = c;
+            });
         },
 
         // ------------------------------------------------------------------ Aufbau
@@ -161,6 +171,7 @@
             });
             this.buehne.style.setProperty('--k', k);
             const fokusId = document.activeElement?.closest?.('.Ast-buehne .As-el')?.dataset.id;
+            const fokusSys = document.activeElement?.closest?.('.Ast-buehne .Ast-sys')?.dataset.sys;
             const kinder = this._liste().filter(e => e.sichtbar).map(e => {
                 const n = S().elementBauen(e, { schirm: 'tv', editor: true });
                 n.style.left = `${e.x}px`;
@@ -180,6 +191,27 @@
                 }
                 return n;
             });
+            // System-Teile (Mockup e4): die Kopfzeile des TV-Modus – greifen und verschieben wie ein Widget
+            const sys = window.StudioSystem;
+            (sys?.teile('tv') || []).filter(t => t.ref).forEach(t => {
+                const c = S().daten().system.tv[t.id] || {};
+                const [x, y, b, h] = t.ref;
+                const skal = c.skal || 1;
+                const n = el('button', `Ast-sys${this.griff?.sys === t.id ? ' gegriffen' : ''}`);
+                n.type = 'button';
+                n.dataset.sys = t.id;
+                Object.assign(n.style, { left: `${x + (c.x || 0) - b * (skal - 1) / 2}px`, top: `${y + (c.y || 0) - h * (skal - 1) / 2}px`, width: `${b * skal}px`, height: `${h * skal}px` });
+                if (c.schrift) n.style.fontFamily = `${sys.Schriften.familie(c.schrift)}, Google-sans, sans-serif`;
+                const name = window.Nutzerspeicher?.getAktivesKonto?.()?.name || '';
+                n.append(S().svg('star'), el('span', 'Ast-sys-gruss', name ? T('Guten Abend, {1}', name) : T('Guten Abend')), el('span', 'Ast-sp'), el('span', '', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })));
+                n.append(el('span', 'Ast-sys-tag', `${T('System')} · ${T(t.name)}${c.schrift ? ` · ${sys.Schriften.name(c.schrift)}` : ''}`));
+                n.setAttribute('aria-label', `${T('System')}: ${T(t.name)}`);
+                n.addEventListener('click', () => this._greifen(`sys:${t.id}`));
+                if (this.griff?.sys === t.id) {
+                    n.append(el('span', 'Ast-pille', T(this.modus === 'groesse' ? 'Größe' : 'Gegriffen')));
+                }
+                kinder.push(n);
+            });
             if (!kinder.length) {
                 const leer = el('div', 'Ast-leer');
                 leer.append(el('b', '', T('Noch leer')), el('span', '', T('Wähle unten ein Widget oder bearbeite mit dem Handy.')));
@@ -190,6 +222,11 @@
             const ziel = this.griff?.id || fokusId;
             if (ziel && this.offen) {
                 const n = this.buehne.querySelector(`.As-el[data-id="${CSS.escape(ziel)}"]`);
+                if (n) window.Controller?.fokussieren?.(n);
+            }
+            const sysFokus = this.griff?.sys || fokusSys;
+            if (sysFokus && this.offen) {
+                const n = this.buehne.querySelector(`.Ast-sys[data-sys="${CSS.escape(sysFokus)}"]`);
                 if (n) window.Controller?.fokussieren?.(n);
             }
             this.chips.schieben.classList.toggle('an', this.modus === 'schieben');
@@ -212,7 +249,11 @@
 
         // ------------------------------------------------------------------ Steuerung
 
-        _fokusId() { return document.activeElement?.closest?.('.Ast-buehne .As-el')?.dataset.id || null; },
+        _fokusId() {
+            const a = document.activeElement;
+            const sys = a?.closest?.('.Ast-buehne .Ast-sys')?.dataset.sys;
+            return sys ? `sys:${sys}` : a?.closest?.('.Ast-buehne .As-el')?.dataset.id || null;
+        },
 
         _taste(name) {
             if (this.root.classList.contains('vorschau')) { this.root.classList.remove('vorschau'); return true; }
@@ -224,12 +265,12 @@
             }
             if (name === 'A' && this.griff) { this._loslassen(false); return true; }
             if (name === 'START' || name === 'Y') {
-                const id = this.griff?.id || this._fokusId();
+                const id = (this.griff?.sys ? `sys:${this.griff.sys}` : this.griff?.id) || this._fokusId();
                 if (id) { if (this.griff) this._loslassen(false); this._panelAuf(id); return true; }
             }
             if (name === 'X') {
                 const id = this._fokusId();
-                if (id && !this.griff) { this._entfernen(id); return true; }
+                if (id && !id.startsWith('sys:') && !this.griff) { this._entfernen(id); return true; }
             }
             return false; // A auf Knöpfen/Widgets: Controller klickt
         },
@@ -238,6 +279,15 @@
             if (!this.griff) return false;
             const [dx, dy] = { hoch: [0, -1], runter: [0, 1], links: [-1, 0], rechts: [1, 0] }[richtung];
             const bs = S().BILDSCHIRME.tv;
+            if (this.griff.sys) {
+                const teil = this.griff.sys;
+                this._sysAendern(teil, c => {
+                    if (this.modus === 'groesse') c.skal = Math.max(0.6, Math.min(1.6, Math.round((c.skal + (dx || -dy) * 0.05) * 100) / 100));
+                    else { c.x = Math.max(-bs.breite, Math.min(bs.breite, c.x + dx * SCHRITT)); c.y = Math.max(-80, Math.min(bs.hoehe - 120, c.y + dy * SCHRITT)); }
+                });
+                ton('default-hover');
+                return true;
+            }
             const id = this.griff.id;
             this._aendern((d, liste) => {
                 const e = liste.find(x => x.id === id);
@@ -256,6 +306,15 @@
         },
 
         _greifen(id) {
+            if (String(id).startsWith('sys:')) {
+                const teil = id.slice(4);
+                if (this.griff?.sys === teil) { this._loslassen(false); return; }
+                if (this.griff) this._loslassen(false);
+                this.griff = { sys: teil, vorher: klon(S().daten().system.tv[teil] || null) };
+                ton('default-select');
+                this._zeichnen();
+                return;
+            }
             if (this.griff?.id === id) { this._loslassen(false); return; }
             if (this.griff) this._loslassen(false);
             const e = this._e(id);
@@ -269,7 +328,8 @@
         _loslassen(abbrechen) {
             const g = this.griff;
             this.griff = null;
-            if (abbrechen && g) this._aendern((d, liste) => { const i = liste.findIndex(x => x.id === g.id); if (i >= 0) liste[i] = g.vorher; });
+            if (abbrechen && g?.sys) this._aendern(d => { if (g.vorher) d.system.tv[g.sys] = g.vorher; else delete d.system.tv[g.sys]; });
+            else if (abbrechen && g) this._aendern((d, liste) => { const i = liste.findIndex(x => x.id === g.id); if (i >= 0) liste[i] = g.vorher; });
             else this._zeichnen();
             ton(abbrechen ? 'menu-close' : 'default-select');
             if (this._aussenWartet) { this._aussenWartet = false; this._zeichnen(); }
@@ -326,23 +386,59 @@
         _panelZu() {
             this.panel.hidden = true;
             this.root.classList.remove('mit-panel');
-            const n = this.buehne.querySelector(`.As-el[data-id="${CSS.escape(this._panelId || '')}"]`);
+            const pid = this._panelId || '';
+            const n = pid.startsWith('sys:') ? this.buehne.querySelector(`.Ast-sys[data-sys="${CSS.escape(pid.slice(4))}"]`) : this.buehne.querySelector(`.As-el[data-id="${CSS.escape(pid)}"]`);
             window.Controller?.fokussieren?.(n || this.buehne.querySelector('.As-el'));
         },
 
         _panel() {
-            const e = this._e(this._panelId);
-            if (!e) { this._panelZu(); return; }
             const fokusIndex = [...this.panel.querySelectorAll('button')].indexOf(document.activeElement);
-            const zeile = (titel, wert, { los, schritt, gefahr } = {}) => {
-                const b = el('button', `Ast-zeile${gefahr ? ' gefahr' : ''}`);
+            const zeile = (titel, wert, { los, schritt, gefahr, unter, icon } = {}) => {
+                const b = el('button', `Ast-zeile${gefahr ? ' gefahr' : ''}${unter ? ' mit-unter' : ''}`);
                 b.type = 'button';
-                b.append(el('span', '', titel));
+                if (icon) b.append(S().svg(icon));
+                const t = el('span', 'Ast-zeile-t', titel);
+                if (unter) t.append(el('small', '', unter));
+                b.append(t);
                 if (wert != null) b.append(el('b', '', schritt ? `◀ ${wert} ▶` : wert));
                 if (los) b.addEventListener('click', los);
                 if (schritt) b.tvSchritt = r => schritt(r);
                 return b;
             };
+            const fokusWieder = () => {
+                const ziel = this.panel.querySelectorAll('button')[Math.max(0, fokusIndex)];
+                if (ziel && fokusIndex >= 0) window.Controller?.fokussieren?.(ziel);
+            };
+            // Schrift und Animation mit ◀ ▶ durchblättern (Feinarbeit am Handy)
+            const SY = window.StudioSystem;
+            const schriften = ['', ...(SY?.Schriften.DABEI.map(f => f.id) || []), ...(this._schriften || []).map(f => f.schrift)];
+            const vorlagen = ['', ...Object.keys(SY?.Anim.VORLAGEN || {})];
+            const blaettern = (liste, jetzt, r) => liste[(Math.max(0, liste.indexOf(jetzt)) + r + liste.length) % liste.length];
+            const animName = a => (!a ? T('Keine') : a.vorlage && SY.Anim.VORLAGEN[a.vorlage] ? T(SY.Anim.VORLAGEN[a.vorlage].name) : T('Eigene'));
+            const feiner = zeile(T('Am Handy feiner einstellen'), null, { icon: 'phone', unter: T('Zeitleiste und eigene Schriften'), los: () => { this._panelZu(); window.Controller?.fokussieren?.(this.qrKarte); this._toast(T('Scanne den QR-Code – am Handy gibt es die Zeitleiste und eigene Schriften.')); } });
+
+            if (String(this._panelId).startsWith('sys:')) {
+                const teil = this._panelId.slice(4);
+                const t = SY?.teil('tv', teil);
+                if (!t) { this._panelZu(); return; }
+                const c = S().daten().system.tv[teil] || {};
+                const zeilen = [
+                    zeile(T('Platz'), c.x || c.y ? `${c.x >= 0 ? '+' : ''}${c.x || 0} / ${c.y >= 0 ? '+' : ''}${c.y || 0}` : T('Standard'), { icon: 'move', unter: T('OK greift – dann mit ◀ ▶ ▲ ▼ verschieben'), los: () => { this._panelZu(); this._greifen(`sys:${teil}`); } }),
+                    zeile(T('Schrift'), c.schrift ? SY.Schriften.name(c.schrift) : T('Standard'), { icon: 'font', schritt: r => { this._sysAendern(teil, x => { x.schrift = blaettern(schriften, x.schrift || '', r); }); this._panel(); } }),
+                    zeile(T('Animation'), animName(c.anim), { icon: 'anim', schritt: r => { this._sysAendern(teil, x => { const v = blaettern(vorlagen, x.anim?.vorlage || '', r); x.anim = v ? { ...klon(SY.Anim.VORLAGEN[v].anim), vorlage: v } : null; }); this._panel(); } }),
+                    feiner,
+                    zeile(T('Auf Standard'), null, { icon: 'reset', los: () => { this._aendern(d => { delete d.system.tv[teil]; }); this._panel(); this._toast(T('„{1}“ ist wieder auf Standard', T(t.name))); } })
+                ];
+                const kopf = el('div', 'Ast-panel-kopf');
+                const titel = el('b', '', T(t.name));
+                titel.append(el('small', 'Ast-sys-marke', T('SYSTEM')));
+                kopf.append(titel, el('small', '', T('◀ ▶ ändern · Zurück schließt')));
+                this.panel.replaceChildren(kopf, ...zeilen);
+                fokusWieder();
+                return;
+            }
+            const e = this._e(this._panelId);
+            if (!e) { this._panelZu(); return; }
             const stil = (fn) => this._aendern((d, liste) => { const x = liste.find(y => y.id === e.id); if (x) fn(x); });
             const neu = () => { this._panel(); };
             const farben = ['auto', ...S().FARBEN];
@@ -353,6 +449,9 @@
                 zeile(T('Deckkraft'), `${Math.round(e.stil.deckkraft * 100)} %`, { schritt: r => { stil(x => { x.stil.deckkraft = Math.max(0.15, Math.min(1, Math.round((x.stil.deckkraft + r * 0.05) * 100) / 100)); }); neu(); } }),
                 zeile(T('Farbe'), farbName(e.stil.farbe), { schritt: r => { stil(x => { const i = farben.indexOf(x.stil.farbe); x.stil.farbe = farben[(Math.max(0, i) + r + farben.length) % farben.length]; }); neu(); } }),
                 zeile(T('Im Kiai pulsieren'), T(e.stil.kiai ? 'An' : 'Aus'), { los: () => { stil(x => { x.stil.kiai = !x.stil.kiai; }); neu(); } }),
+                zeile(T('Schrift'), e.stil.schrift ? SY.Schriften.name(e.stil.schrift) : T('Standard'), { schritt: r => { stil(x => { x.stil.schrift = blaettern(schriften, x.stil.schrift || '', r); }); neu(); } }),
+                zeile(T('Animation'), animName(e.anim), { schritt: r => { stil(x => { const v = blaettern(vorlagen, x.anim?.vorlage || '', r); x.anim = v ? { ...klon(SY.Anim.VORLAGEN[v].anim), vorlage: v } : null; }); neu(); } }),
+                feiner,
                 zeile(T('Ganz nach vorn'), null, { los: () => { this._aendern((d, liste) => { const i = liste.findIndex(x => x.id === e.id); if (i >= 0) liste.push(...liste.splice(i, 1)); }); neu(); } }),
                 zeile(T('Duplizieren'), null, {
                     los: () => {
@@ -368,8 +467,7 @@
             const kopf = el('div', 'Ast-panel-kopf');
             kopf.append(el('b', '', S().name(e)), el('small', '', T('◀ ▶ ändern · Zurück schließt')));
             this.panel.replaceChildren(kopf, ...zeilen);
-            const ziel = this.panel.querySelectorAll('button')[Math.max(0, fokusIndex)];
-            if (ziel && fokusIndex >= 0) window.Controller?.fokussieren?.(ziel);
+            fokusWieder();
         },
 
         // ------------------------------------------------------------------ Mit dem Handy bearbeiten

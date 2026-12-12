@@ -61,6 +61,20 @@
             aus.bildschirme[schirm].elemente = liste;
         });
         aus.einrasten = mein.einrasten;
+        // System-Teile und Schriften: was ich geändert habe, gilt
+        const gleich = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+        Object.keys(aus.system || {}).forEach(schirm => {
+            const teile = new Set([...Object.keys(basis.system?.[schirm] || {}), ...Object.keys(mein.system?.[schirm] || {})]);
+            teile.forEach(teil => {
+                const m = mein.system?.[schirm]?.[teil];
+                if (gleich(m, basis.system?.[schirm]?.[teil])) return;
+                if (m) aus.system[schirm][teil] = m; else delete aus.system[schirm][teil];
+            });
+            const w = mein.schrift?.widgets?.[schirm];
+            if (!gleich(w, basis.schrift?.widgets?.[schirm])) { if (w) aus.schrift.widgets[schirm] = w; else delete aus.schrift.widgets[schirm]; }
+        });
+        if (!gleich(mein.schrift?.alles, basis.schrift?.alles)) aus.schrift.alles = mein.schrift.alles;
+        (mein.schriften || []).forEach(f => { if (!aus.schriften.some(x => x.id === f.id)) aus.schriften.push(f); });
         return aus;
     };
     const BIBLIOTHEK = {
@@ -130,7 +144,7 @@
             this._aussenWartet = false;
             this.d = klon(S().daten());
             this._basis = klon(this.d);
-            if (this.auswahl && !this._e(this.auswahl)) this.auswahl = null;
+            if (this.auswahl && !this._gibt(this.auswahl)) this.auswahl = null;
             this._alles();
         },
 
@@ -138,6 +152,8 @@
 
         _liste(schirm = this.schirm) { return this.d.bildschirme[schirm].elemente; },
         _e(id) { return this._liste().find(e => e.id === id) || null; },
+        /** Gibt es die Auswahl noch? (Element oder System-Teil „sys:…“) */
+        _gibt(id) { return String(id).startsWith('sys:') ? Boolean(window.StudioSystem?.teil(this.schirm, id.slice(4))) : Boolean(this._e(id)); },
 
         _merken() {
             this.verlauf.push(JSON.stringify(this.d));
@@ -154,7 +170,7 @@
             this.d = klon(S().daten());
             this._basis = klon(this.d);
             this._aussenWartet = false;
-            if (this.auswahl && !this._e(this.auswahl)) this.auswahl = null;
+            if (this.auswahl && !this._gibt(this.auswahl)) this.auswahl = null;
         },
 
         /** Eine Änderung: merken (für Rückgängig), ausführen, speichern, neu zeichnen. */
@@ -593,9 +609,7 @@
                     this._zieht = false;
                     if (this._aussenWartet) window.setTimeout(() => this._vonAussen(), 0);
                     if (ev && ev.type === 'pointerup' && this._ueberBuehne(ev.clientX, ev.clientY)) {
-                        const p = this._ref(ev.clientX, ev.clientY);
-                        const was = wasFn();
-                        if (was.bild) this._bildElement(was.bild, p); else this.hinzufuegen(was.typ, p);
+                        this._ablegen(wasFn(), ev.clientX, ev.clientY);
                     }
                     k._asGezogen = true;
                     window.setTimeout(() => { k._asGezogen = false; }, 50);
@@ -608,9 +622,18 @@
             k.addEventListener('contextmenu', event => { if (this.touch) event.preventDefault(); });
         },
 
+        /** Aus der Bibliothek auf die Leinwand gezogen (Studio_editor_system.js erweitert das um Animations-Vorlagen). */
+        _ablegen(was, x, y) {
+            const p = this._ref(x, y);
+            if (was.bild) this._bildElement(was.bild, p); else if (was.typ) this.hinzufuegen(was.typ, p);
+        },
+
         _geist(was) {
             const g = el('div', 'As-geist');
-            if (was.bild) {
+            if (was.vorlage) {
+                g.classList.add('As-geist-chip');
+                g.append(svg('anim'), el('span', '', T(window.StudioSystem?.Anim.VORLAGEN[was.vorlage]?.name || '')));
+            } else if (was.bild) {
                 const i = el('div', 'As-geist-bild');
                 S().Bilder.url(was.bild.id).then(url => { i.style.backgroundImage = `url("${url}")`; });
                 g.append(i);
@@ -628,7 +651,7 @@
 
         _ablageZeigen(p) {
             this.buehne.querySelector('.As-ablage-ziel')?.remove();
-            if (!p) return;
+            if (!p || p.was.vorlage) return;
             const [b, h] = p.was.bild ? [180, 130] : S().TYPEN[p.was.typ].groesse[this.schirm === 'handy' ? 1 : 0];
             const z = el('div', 'As-ablage-ziel');
             Object.assign(z.style, { left: `${p.x - b / 2 - 12}px`, top: `${p.y - h / 2 - 12}px`, width: `${b + 24}px`, height: `${h + 24}px` });
@@ -1581,5 +1604,6 @@
         }
     };
 
+    E.hilfen = { knopf, schalter, klon, ton, BIBLIOTHEK };
     window.StudioEditor = E;
 })();
