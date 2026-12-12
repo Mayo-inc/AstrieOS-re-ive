@@ -74,7 +74,7 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Window-content, .Ein
 
 /* ------------------------------------------------------------------ Einstellungen: wie am Android-Handy
  * Übersicht = Liste der Bereiche, Tippen öffnet einen Bereich, ← geht zurück zur Übersicht (Touch.zurueckInApp). */
-html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content { background: var(--tm-s) !important; color: var(--tm-t); box-shadow: none; grid-template-rows: 64px auto minmax(0, 1fr) !important; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content { background: var(--tm-s) !important; color: var(--tm-t); box-shadow: none; backdrop-filter: none; grid-template-rows: 64px auto minmax(0, 1fr) !important; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Einstellungen-placeholder > .Placeholder-close { display: none !important; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Os-kopf { gap: 4px; padding: 0 12px 0 4px; border: 0; background: var(--tm-s); font-size: 22px; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Os-kopf > :is(img, span) { display: none; }
@@ -112,16 +112,34 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-a
 
 /* Regler, Auswahl, Chips */
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="regler"] { flex-wrap: wrap; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="regler"] input[type="range"] { flex: 1 1 100%; width: 100%; height: 16px; background: var(--tm-s3); order: 5; }
-html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="regler"] input[type="range"]::-moz-range-progress { height: 16px; background: var(--tm-p); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="regler"] input[type="range"]::-moz-range-thumb { width: 6px; height: 34px; border-radius: 3px; background: var(--tm-p); box-shadow: 0 0 0 4px var(--tm-s1); }
-html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="regler"] input[type="range"]::-webkit-slider-thumb { width: 6px; height: 34px; border-radius: 3px; background: var(--tm-p); box-shadow: 0 0 0 4px var(--tm-s1); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="regler"] input[type="range"] { flex: 1 1 100%; width: 100%; height: 40px; order: 5; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] select { min-height: 44px; border: 0; border-radius: 14px; background: var(--tm-s2); color: var(--tm-t); color-scheme: var(--tm-schema); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn { min-height: 40px; border: 1px solid color-mix(in srgb, var(--tm-t2) 45%, transparent); border-radius: 10px; background: transparent; color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn:hover { background: transparent; color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn[aria-pressed="true"] { border-color: transparent; background: var(--tm-pc); color: var(--tm-onpc); font-weight: 500; }
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Os-chips-titel small, html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Os-held-text small { color: var(--tm-t2); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Os-farben i:first-child { box-shadow: 0 0 0 3px var(--tm-s1), 0 0 0 5px var(--tm-t); }
+
+/* Display-Block (Osd, Orbit_einstellungen_display.js) und Regler: alle Farben aus den Touch-Farben */
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Einstellungen-placeholder {
+    --osd-a: var(--tm-p); --osd-ona: var(--tm-onp); --osd-t: var(--tm-t); --osd-t2: var(--tm-t2);
+    --osd-f1: var(--tm-s1); --osd-f2: var(--tm-s2); --osd-f3: var(--tm-s3); --osd-r: color-mix(in srgb, var(--tm-t2) 18%, transparent);
+    --osd-k1: var(--tm-pc); --osd-onk1: var(--tm-onpc); --osd-wahl: var(--tm-pc); --osd-onwahl: var(--tm-onpc); --osd-offen: var(--tm-s3);
+    --osd-menue: var(--tm-karte); --osd-menue-rand: transparent; --osd-menue-schatten: 0 -6px 40px rgb(0 0 0 / .22); --osd-schleier: rgb(0 0 0 / .4);
+    --osd-regler-griff: var(--tm-p); --osd-regler-luecke: var(--tm-s1); --osd-regler-leer: var(--tm-s3);
+    --osd-unten: 24px; /* über dem Heimbalken */
+}
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-rechts { display: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-karte { padding: 6px 20px 2px; border: 0; border-radius: 24px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-karte h3 { color: var(--tm-p); font-weight: 600; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-label { font-size: 16px; white-space: normal; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-kachel { border-radius: 24px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-pille { min-height: 44px; border: 0; border-radius: 14px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-schalter { height: 32px; box-sizing: border-box; border: 2px solid var(--tm-t2); background: var(--tm-s3); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-schalter::after { left: 6px; top: 6px; width: 16px; height: 16px; background: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-schalter[aria-checked="true"] { border-color: var(--tm-p); background: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-schalter[aria-checked="true"]::after { left: 2px; top: 2px; width: 24px; height: 24px; transform: translateX(20px); background: var(--tm-onp); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Osd-hg-knopf { flex: 0 1 56px; height: 42px; }
 
 /* Übersicht: Schnellschalter als Material-Kacheln, Bereiche als Liste mit runden Symbolen */
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Einstellungen-placeholder .Os-schnell { grid-template-columns: 1fr 1fr; }

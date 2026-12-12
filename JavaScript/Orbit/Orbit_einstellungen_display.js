@@ -50,22 +50,28 @@
 
         // ------------------------------------------------------------------ Aufklapp-Liste (Kachel oder Pille)
 
-        /** def: { id, art: 'kachel'|'pille', titel, optionen: () => [{ id, name, info, punkte, mini }], wert: () => id, setzen, lage, spalten } */
+        /** def: { id, art: 'kachel'|'pille', titel, optionen: () => [{ id, name, info, punkte, mini }], wert: () => id, setzen, spalten, gross } */
         dropdown(def) {
             const huelle = el('div', `Osd-dd Osd-dd-${def.art}`);
             const knopf = el('button', def.art === 'kachel' ? 'Osd-kachel' : 'Osd-pille');
             knopf.type = 'button';
             knopf.setAttribute('aria-haspopup', 'listbox');
             knopf.setAttribute('aria-expanded', 'false');
-            const liste = el('div', `Osd-liste Osd-liste-${def.lage || 'unten'}${def.spalten === 2 ? ' zwei' : ''}${def.gross ? ' gross' : ''}`);
+            const liste = el('div', `Osd-liste${def.spalten === 2 ? ' zwei' : ''}${def.gross ? ' gross' : ''}`);
             liste.setAttribute('role', 'listbox');
-            liste.setAttribute('aria-label', def.titel);
+            liste.setAttribute('aria-label', tr(def.titel));
             liste.hidden = true;
-            huelle.append(knopf, liste);
-            knopf.addEventListener('click', () => this.umschalten(def.id));
+            // Schleier: nur sichtbar, wenn die Liste als Blatt von unten kommt (schmal/Handy)
+            const schleier = el('div', 'Osd-schleier');
+            schleier.addEventListener('click', () => this.zu(true));
+            huelle.append(knopf, schleier, liste);
+            // Per Tastatur geöffnet (Enter/Leertaste → detail 0): gleich die gewählte Option fokussieren
+            knopf.addEventListener('click', event => this.umschalten(def.id, event.detail === 0));
             knopf.addEventListener('keydown', event => {
-                if (event.key === 'ArrowDown' && this.offen !== def.id) { event.preventDefault(); this.umschalten(def.id, true); }
+                if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && this.offen !== def.id) { event.preventDefault(); this.umschalten(def.id, true); }
             });
+            let suche = '';
+            let sucheZeit = 0;
             liste.addEventListener('keydown', event => {
                 const opts = [...liste.querySelectorAll('[role="option"]')];
                 const i = opts.indexOf(document.activeElement);
@@ -73,6 +79,18 @@
                 if (schritt) {
                     event.preventDefault();
                     opts[Math.max(0, Math.min(opts.length - 1, i + schritt))]?.focus();
+                } else if (event.key === 'Home' || event.key === 'End') {
+                    event.preventDefault();
+                    opts[event.key === 'Home' ? 0 : opts.length - 1]?.focus();
+                } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key !== ' ') {
+                    // Schnellsuche: Anfangsbuchstaben tippen springt zur passenden Option
+                    const jetzt = Date.now();
+                    suche = (jetzt - sucheZeit < 700 ? suche : '') + event.key.toLowerCase();
+                    sucheZeit = jetzt;
+                    const name = o => (o.querySelector('b')?.textContent || '').toLowerCase();
+                    const ab = suche.length === 1 ? i + 1 : i;
+                    const treffer = [...opts.slice(ab), ...opts.slice(0, ab)].find(o => name(o).startsWith(suche));
+                    if (treffer) { event.preventDefault(); treffer.focus(); }
                 } else if (event.key === 'Escape' || event.key === 'Tab') {
                     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
                     this.zu(true);
@@ -109,8 +127,10 @@
                 knopf.setAttribute('aria-label', `${tr(def.titel)}: ${tr(aktiv?.name || '')}`);
             }
             liste.hidden = !offen;
-            if (!offen) { liste.replaceChildren(); return; }
-            liste.replaceChildren(...opts.map(o => {
+            if (!offen) { liste.replaceChildren(); liste.classList.remove('nach-oben'); return; }
+            const kopf = el('div', 'Osd-liste-kopf', tr(def.titel));
+            kopf.setAttribute('aria-hidden', 'true');
+            liste.replaceChildren(kopf, ...opts.map(o => {
                 const an = o.id === wert;
                 const opt = el('button', `Osd-opt${o.mini ? ' mit-mini' : ''}${o.breit ? ' breit' : ''}`);
                 opt.type = 'button';
@@ -137,11 +157,30 @@
             this.offen = this.offen === id ? '' : id;
             ton(this.offen ? 'menu-open' : 'menu-close');
             this.dds.forEach(dd => this._ddZeichnen(dd));
-            if (this.offen && fokus !== null) {
-                const dd = this.dds.find(d => d.def.id === id);
-                const ziel = dd?.liste.querySelector('[aria-selected="true"]') || dd?.liste.querySelector('[role="option"]');
-                if (fokus) ziel?.focus();
-            }
+            const dd = this.offen && this.dds.find(d => d.def.id === id);
+            if (!dd) return;
+            this._platzieren(dd);
+            const ziel = dd.liste.querySelector('[aria-selected="true"]') || dd.liste.querySelector('[role="option"]');
+            // Gewählte Option sichtbar machen – nur in der Liste scrollen, nie die Seite dahinter
+            if (ziel) dd.liste.scrollTop = Math.max(0, ziel.offsetTop - (dd.liste.clientHeight - ziel.offsetHeight) / 2);
+            if (fokus) ziel?.focus({ preventScroll: true });
+        },
+
+        // Am Desktop: dorthin aufklappen, wo im Einstellungen-Fenster mehr Platz ist, und nur so hoch wie Platz da ist.
+        // Schmal/Handy kommt die Liste per CSS als Blatt von unten (dann nichts messen).
+        _platzieren(dd) {
+            const { liste, knopf } = dd;
+            liste.classList.remove('nach-oben');
+            liste.style.removeProperty('--osd-max');
+            if (getComputedStyle(liste).position === 'fixed') return;
+            const rahmen = (Orbit.osScroll || document.documentElement).getBoundingClientRect();
+            const k = knopf.getBoundingClientRect();
+            const unten = Math.min(rahmen.bottom, window.innerHeight) - k.bottom - 16;
+            const oben = k.top - Math.max(rahmen.top, 0) - 16;
+            const hoehe = liste.scrollHeight;
+            const nachOben = unten < Math.min(hoehe, 280) && oben > unten;
+            liste.classList.toggle('nach-oben', nachOben);
+            liste.style.setProperty('--osd-max', `${Math.max(160, Math.round(nachOben ? oben : unten))}px`);
         },
 
         zu(fokusZurueck = false) {
@@ -241,15 +280,15 @@
                 const p = sp?._createMaterialYouPalette?.(sp.laden().materialYouColor || sp.MATERIAL_YOU_DEFAULT, name);
                 return p ? `conic-gradient(${p.accent} 0 50%, ${p.dark} 0)` : '';
             };
-            const quelle = this.dropdown({ id: 'quelle', art: 'pille', titel: 'Farbe synchronisieren', lage: 'rechts',
+            const quelle = this.dropdown({ id: 'quelle', art: 'pille', titel: 'Farbe synchronisieren',
                 optionen: () => QUELLE.map(([id, name, info]) => ({ id, name, info })),
                 wert: () => (speicher()?.laden().materialYouSource === 'cover' ? 'cover' : 'wallpaper'),
                 setzen: id => speicher()?.setMaterialYouSource(id) });
-            const palette = this.dropdown({ id: 'palette', art: 'pille', titel: 'Matugen Palette', lage: 'rechts', spalten: 2, gross: true,
+            const palette = this.dropdown({ id: 'palette', art: 'pille', titel: 'Matugen Palette', spalten: 2, gross: true,
                 optionen: () => PALETTEN.map(n => ({ id: n, name: n, punkte: palPunkte(n) })),
                 wert: () => speicher()?.laden().materialYouPaletteName || 'Farbenfroh',
                 setzen: id => speicher()?.setMaterialYouPalette(id) });
-            const menue = this.dropdown({ id: 'menue', art: 'pille', titel: 'Menü-Stil', lage: 'oben', spalten: 2, gross: true,
+            const menue = this.dropdown({ id: 'menue', art: 'pille', titel: 'Menü-Stil', spalten: 2, gross: true,
                 optionen: () => MENUES.map(([id, name, info]) => ({ id, name, info, mini: () => this.mini(id, 'menue') })),
                 wert: () => window.Menue?.stil() || 'start',
                 setzen: id => { window.Menue?.setzen(id); this.ansicht = 'menue'; } });
@@ -307,6 +346,13 @@
             document.addEventListener('pointerdown', event => {
                 if (this.offen && !event.target.closest?.('.Osd-dd.offen')) this.zu();
             }, true);
+            // Scrollen oder Größe ändern schließt eine aufgeklappte Liste (am Desktop hängt sie am Knopf)
+            const zuBeimScrollen = () => {
+                const liste = this.offen && this.dds.find(d => d.def.id === this.offen)?.liste;
+                if (liste && getComputedStyle(liste).position !== 'fixed') this.zu();
+            };
+            Orbit.osScroll?.addEventListener('scroll', zuBeimScrollen, { passive: true });
+            window.addEventListener('resize', zuBeimScrollen);
             Orbit.osRoot?.addEventListener('keydown', event => {
                 if (event.key === 'Escape' && this.offen) { event.preventDefault(); event.stopPropagation(); this.zu(true); }
             }, true);
