@@ -1,0 +1,96 @@
+/* Setup teilen (JavaScript/Apps/Setup_teilen.js) – baut auf dem Sicherung-Dialog (.Sg) auf. */
+
+.St .Sg-box { width: min(660px, 100%); }
+.St-schild { display: grid; place-items: center; width: 52px; height: 52px; flex: none; border-radius: 17px; background: rgb(245 198 107 / 0.18); color: #ffcf7a; }
+.St-schild svg, .St-ico svg, .St-haken svg, .St-abdruck svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Vorschau oben */
+.St-vorschau, .St-karte { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 12px; border: 1px solid rgb(255 255 255 / 0.08); border-radius: 18px; background: rgb(0 0 0 / 0.18); }
+.St-bild { position: relative; width: 150px; height: 92px; flex: none; border-radius: 12px; background: center / cover no-repeat, linear-gradient(135deg, #2c2433, #1a1520); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
+.St-bild.leer::after { content: "Standard"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: rgb(255 255 255 / 0.45); }
+.St-farbe { position: absolute; right: 8px; bottom: 8px; width: 22px; height: 22px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 2px 8px rgb(0 0 0 / 0.5); }
+.St-name { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.St-name small { font-size: 12px; color: rgb(255 255 255 / 0.6); }
+.St-name input { height: 42px; padding: 0 14px; border: 1px solid rgb(255 255 255 / 0.14); border-radius: 12px; background: rgb(255 255 255 / 0.06); font: inherit; font-size: 15px; color: #fff; outline: none; }
+.St-name input:focus { border-color: var(--orbit-akzent, #bd82eb); }
+.St-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; color: rgb(255 255 255 / 0.7); }
+.St-info b { font-size: 15px; color: #fff; }
+
+/* Fingerabdruck */
+.St-abdruck { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font: 12px ui-monospace, monospace; color: rgb(255 255 255 / 0.55); }
+.St-abdruck svg { width: 15px; height: 15px; }
+
+/* Teilen-Dialog */
+.St .Sg-liste + .Sg-presets { margin-top: 12px; }
+.Sg-teil.St-immer { cursor: default; }
+.Sg-teil.St-immer input { opacity: .8; }
+
+/* Prüfliste */
+.St-pruef { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 18px; background: rgb(0 0 0 / 0.18); }
+.St-ck { display: flex; align-items: center; gap: 13px; padding: 10px 11px; border-radius: 13px; }
+.St-ico { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 50%; }
+.St-ico svg { width: 19px; height: 19px; }
+.St-t { flex: 1; min-width: 0; }
+.St-t b { display: block; font-size: 14px; font-weight: 600; }
+.St-t small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: rgb(255 255 255 / 0.58); }
+.St-t small.rot { color: #ffb4ab; }
+.St-haken { display: grid; color: #8fd8a8; }
+.St-haken svg { width: 20px; height: 20px; }
+.St-ck.ok .St-ico { background: rgb(143 216 168 / 0.16); color: #8fd8a8; }
+.St-ck.achtung { background: rgb(245 198 107 / 0.07); }
+.St-ck.achtung .St-ico { background: rgb(245 198 107 / 0.18); color: #ffcf7a; }
+.St-ck.achtung .St-haken { color: #ffcf7a; }
+.St-ck.heikel { background: rgb(255 107 127 / 0.08); }
+.St-ck.heikel .St-ico { background: rgb(255 107 127 / 0.2); color: #ffb4ab; }
+.St-ck.nein .St-ico { background: rgb(255 107 127 / 0.2); color: #ffb4ab; }
+.St-ck.nein b { color: #ffc2cb; }
+.St-ck.schutz .St-ico { background: rgb(255 107 127 / 0.16); color: #ffb4ab; }
+
+/* Mod: Blockieren · Aus mitnehmen · Einschalten */
+.St-wahl { display: flex; flex: none; overflow: hidden; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 11px; }
+.St-wahl button { height: 32px; padding: 0 10px; border: 0; border-left: 1px solid rgb(255 255 255 / 0.12); background: transparent; font: inherit; font-size: 12px; font-weight: 600; color: rgb(255 255 255 / 0.7); cursor: pointer; }
+.St-wahl button:first-child { border-left: 0; }
+.St-wahl button:hover { background: rgb(255 255 255 / 0.07); }
+.St-wahl button.an { background: color-mix(in srgb, var(--orbit-akzent, #bd82eb) 30%, transparent); color: #fff; }
+.St-wahl button:focus-visible { outline: 2px solid var(--orbit-akzent, #bd82eb); outline-offset: -2px; }
+.St-tipp { margin: 12px 2px 4px; font-size: 12.5px; color: rgb(255 255 255 / 0.6); }
+
+/* Link + QR */
+.St-link { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 6px; text-align: center; }
+.St-ok { font-size: 18px; color: #8fe3a8; }
+.St-reihe { display: flex; gap: 8px; width: 100%; }
+.St-linkfeld { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid rgb(255 255 255 / 0.14); border-radius: 12px; background: rgb(255 255 255 / 0.06); font: 12.5px ui-monospace, monospace; color: #fff; }
+.St-qr { width: min(240px, 70vw); height: auto; border-radius: 16px; image-rendering: pixelated; box-shadow: 0 10px 30px rgb(0 0 0 / 0.4); }
+.St-leise { font-size: 12.5px; color: rgb(255 255 255 / 0.6); }
+.St-link .St-abdruck { margin: 0; }
+
+/* Vorschau-Leiste nach dem Neuladen */
+.St-vorschauleiste { position: fixed; left: 50%; top: 18px; z-index: 8600001; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 18px; border-radius: 99px; background: linear-gradient(90deg, #57357c, #7a2950); color: #fff; font-family: Google-sans, system-ui, sans-serif; font-size: 14px; box-shadow: 0 14px 40px rgb(0 0 0 / 0.5); transform: translate(-50%, -160%); transition: transform .3s cubic-bezier(.2, .9, .3, 1); }
+.St-vorschauleiste.Open { transform: translate(-50%, 0); }
+.St-vorschauleiste span { min-width: 70px; color: #f1dbff; font-variant-numeric: tabular-nums; }
+.St-vorschauleiste button { height: 36px; padding: 0 16px; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 99px; background: transparent; font: inherit; font-weight: 600; color: #fff; cursor: pointer; }
+.St-vorschauleiste button.haupt { border-color: transparent; background: #fff; color: #3f1b63; }
+
+/* Handy: als Blatt von unten, Mod-Wahl unter den Text */
+@media (max-width: 760px) {
+    .St.Sg { place-items: end stretch; padding: 0; }
+    .St .Sg-box { width: 100%; max-height: 92vh; border-radius: 28px 28px 0 0; border-bottom: 0; }
+    .St .Sg-kopf { padding-top: 22px; }
+    .St-schild { width: 44px; height: 44px; border-radius: 14px; }
+    .St-ck:has(.St-wahl) { flex-wrap: wrap; }
+    .St-wahl { width: calc(100% - 49px); margin-left: 49px; }
+    .St-wahl button { flex: 1; height: 38px; }
+    .St-bild { width: 110px; height: 70px; }
+    .St-vorschau { flex-direction: column; align-items: stretch; }
+    .St-vorschau .St-bild { width: 100%; height: 120px; }
+    .St .Sg-fuss { flex-wrap: wrap; }
+    .St .Sg-fuss .Sg-summe { flex-basis: 100%; }
+    .St .Sg-fuss .Sg-knopf { flex: 1; white-space: nowrap; }
+    .St .Sg-fuss .Sg-knopf.haupt { flex-basis: 100%; order: 3; }
+    .St-vorschauleiste { top: calc(env(safe-area-inset-top, 0px) + 10px); left: 12px; right: 12px; transform: translateY(-160%); flex-wrap: wrap; border-radius: 22px; }
+    .St-vorschauleiste.Open { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .St-vorschauleiste { transition: none; }
+}

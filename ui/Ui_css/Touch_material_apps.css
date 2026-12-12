@@ -464,6 +464,44 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-action-primary { b
 html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-action-primary:hover { background: var(--tm-p); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.popup-action-danger, .popup-action-hold) { background: var(--tm-fehler); color: var(--tm-onfehler); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-action-hold::before { background: var(--tm-fehler-tief); }
+/* Sicherung + Setup teilen (Sg/St, Sicherung.js + Setup_teilen.js): Blatt in den Touch-Farben */
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg { color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg.Open { background: rgb(0 0 0 / .32); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-box { border: 0; background: var(--tm-s2); box-shadow: 0 -6px 40px rgb(0 0 0 / .22); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Sg-titel span, .Sg-teil-text small, .Sg-summe, .Sg-leise, .Sg-hinweis p, .Sg-fd, .Sg-teil em, .Sg-ergebnis p, .St-t small, .St-info, .St-tipp, .St-leise, .St-abdruck, .St-name small) { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Sg-summe b, .St-info b, .Sg-nicht summary) { color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-zu { background: var(--tm-s3); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-knopf { min-height: 44px; border: 1px solid color-mix(in srgb, var(--tm-t2) 45%, transparent); background: transparent; color: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-knopf.haupt { border-color: transparent; background: var(--tm-p); color: var(--tm-onp); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-knopf.halten::before { background: color-mix(in srgb, var(--tm-onp) 30%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Sg-liste, .Sg-nicht, .Sg-preset, .St-pruef, .St-vorschau, .St-karte) { border-color: transparent; background: var(--tm-s1); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-preset.an { background: var(--tm-pc); color: var(--tm-onpc); box-shadow: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-preset span { color: inherit; opacity: .75; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-teil { border-top-color: color-mix(in srgb, var(--tm-t2) 15%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-teil input { accent-color: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-fuss { border-top-color: color-mix(in srgb, var(--tm-t2) 18%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Sg-balken, .Sg-platz-balken) { background: var(--tm-s3); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Sg-balken i, .Sg-platz-balken i) { background: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Sg-ergebnis b, .St-ok) { color: var(--tm-ok); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-ergebnis.fehler b { color: var(--tm-fehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Sg-warnung { border-color: transparent; background: var(--tm-warnc); color: var(--tm-onwarnc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.St-name input, .St-linkfeld) { border-color: transparent; background: var(--tm-s3); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-schild { background: var(--tm-warnc); color: var(--tm-onwarnc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-ck.ok .St-ico { background: var(--tm-okc); color: var(--tm-onokc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-haken { color: var(--tm-ok); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-ck.achtung { background: color-mix(in srgb, var(--tm-warnc) 45%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-ck.achtung :is(.St-ico) { background: var(--tm-warnc); color: var(--tm-onwarnc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-ck.achtung .St-haken { color: var(--tm-warnung); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-ck.heikel { background: color-mix(in srgb, var(--tm-fehlerc) 45%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-ck:is(.heikel, .nein, .schutz) .St-ico { background: var(--tm-fehlerc); color: var(--tm-onfehlerc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.St-ck.nein b, .St-t small.rot) { color: var(--tm-fehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-wahl { border-color: color-mix(in srgb, var(--tm-t2) 45%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-wahl button { border-left-color: color-mix(in srgb, var(--tm-t2) 30%, transparent); color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-wahl button.an { background: var(--tm-pc); color: var(--tm-onpc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-vorschauleiste { background: var(--tm-inv); color: var(--tm-oninv); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-vorschauleiste span { color: color-mix(in srgb, var(--tm-oninv) 75%, transparent); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-vorschauleiste button { border-color: color-mix(in srgb, var(--tm-oninv) 40%, transparent); color: var(--tm-oninv); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .St-vorschauleiste button.haupt { border-color: transparent; background: var(--tm-p); color: var(--tm-onp); }
 /* Kleine Meldungen unten über dem Heimbalken, wie eine Snackbar */
 html:is(.touch-material, .touch-orbit, .touch-sticker) .popup-toast { border: 0; border-radius: 16px; background: var(--tm-inv); color: var(--tm-oninv); box-shadow: 0 6px 18px rgb(0 0 0 / .2); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.popup-toast-title) { color: var(--tm-oninv); }
