@@ -453,6 +453,9 @@ body {
     visibility: hidden;
     transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
+/* visibility: hidden hält CSS-Animationen nicht an – das „Atmen“ des Orbit-Kerns lief nach dem Laden jedes Bild weiter
+   (Style-Neuberechnung in jedem Frame). Beim Ausblenden einfrieren; man sieht davon nichts mehr. */
+.Ladenoverlay.fertig *, .Ladenoverlay.fertig *::before, .Ladenoverlay.fertig *::after { animation-play-state: paused !important; }
 
 /* ------------------------------------------------------------------ Ladebildschirm-Stile
  * data-stil am .Ladenoverlay (gesetzt im Inline-Skript in index.html): klassisch | orbit | bootlog.

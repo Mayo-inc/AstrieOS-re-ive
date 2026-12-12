@@ -783,6 +783,8 @@ const Mediaplayer = {
         cover?.classList.toggle('is-playing', playing);
         const video = cover?.querySelector('.Mediaplayer-beatmap-video');
         if (!video) return;
+        // Player zu oder verdeckt: Video nicht dekodieren (der Video-Wächter setzt es fort, sobald man es sieht)
+        if (playing && window.AstrieVideoWaechter && !AstrieVideoWaechter.darfLaufen(video)) return;
         if (video.readyState >= 1) {
             const track = this.tracks[this.currentIndex];
             const offset = track?.type === 'osu' ? (track.beatmap?.videoOffset || 0) / 1000 : 0;

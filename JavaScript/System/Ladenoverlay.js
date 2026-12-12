@@ -6,7 +6,7 @@
         'Osu.js': 'osu!-Engine', 'Gretter.js': 'Gretter', 'Orbit.js': 'Orbit', 'Orbit_sternbilder.js': 'Sternbilder',
         'Orbit_takt.js': 'Kern im Takt', 'Orbit_wurf.js': 'Fenster werfen', 'Wurfphysik.js': 'Wurfphysik', 'Sicherung.js': 'Sicherung (.astrie)', 'Hosting.js': 'Hosting',
         'Benachrichtigen.js': 'Benachrichtigungen', 'Debug-menu.js': 'Debug-Menü', 'Nutzerkonto.js': 'Konten',
-        'Main_render.js': '<lila>Astrie framework</lila> · Render', 'Messung.js': '<lila>Astrie framework</lila> · Messung',
+        'Main_render.js': '<lila>Astrie framework</lila> · Render', 'Video_waechter.js': '<lila>Astrie framework</lila> · Video-Wächter', 'Messung.js': '<lila>Astrie framework</lila> · Messung',
         'Mod_kern.js': '<lila>Astrie framework</lila> · Mod-Kern (Lua, Java, C#)', 'font.css': 'Schriften'
     };
     // Lore: pro Boot zwei bis drei davon, zufällig verteilt

@@ -694,6 +694,8 @@ const Nutzerspeicher = {
                     videoElement.style.display = 'block';
                     videoElement.load();
                     videoElement.play().catch(e => {
+                        // Vom Video-Wächter pausiert (Hintergrund gerade verdeckt) – kein Fehler
+                        if (e?.name === 'AbortError') return;
                         console.error('[Nutzerspeicher] Video Playback Fehler:', e);
                         videoElement.style.display = 'none';
                         if (imgElement) {

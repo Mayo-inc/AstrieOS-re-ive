@@ -443,13 +443,21 @@
                 if (!db) continue;
                 try {
                     for (const store of [...db.objectStoreNames]) {
-                        const werte = await new Promise(resolve => {
-                            const a = db.transaction(store).objectStore(store).getAll();
-                            a.onsuccess = () => resolve(a.result || []);
-                            a.onerror = () => resolve([]);
+                        // Eintrag für Eintrag (Cursor) statt getAll(): Bei vielen Beatmaps hielt getAll() den
+                        // Bildschirm ~130 ms am Stück an (Handy); so ist jeder Eintrag ein eigener kleiner Schritt.
+                        const summe = await new Promise(resolve => {
+                            let bytes = 0;
+                            const a = db.transaction(store).objectStore(store).openCursor();
+                            a.onsuccess = () => {
+                                const zeiger = a.result;
+                                if (!zeiger) return resolve(bytes);
+                                bytes += groesse(zeiger.value, 1);
+                                zeiger.continue();
+                            };
+                            a.onerror = () => resolve(bytes);
                         });
                         const art = store === 'osu-skins' ? 'skins' : (zuordnung[name] || 'sonst');
-                        kategorien[art] += groesse(werte);
+                        kategorien[art] += summe;
                     }
                 } catch { /* ignorieren */ } finally { db.close(); }
             }

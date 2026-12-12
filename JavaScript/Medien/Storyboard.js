@@ -10,6 +10,8 @@
  * alle 35 Easings. Trigger (T) brauchen Gameplay und werden übersprungen, Samples ebenso.
  * Koordinaten: 640×480, Breitbild bis −107…747 („WidescreenStoryboard“). */
 (() => {
+    // Eigene Adresse merken (geht nur beim ersten Ausführen) – der Einlese-Worker lädt dieselbe Datei.
+    const SKRIPT_URL = (typeof document !== 'undefined' && document.currentScript?.src) || '';
     const EBENEN = { background: 0, fail: 1, pass: 2, foreground: 3, overlay: 4 };
     const EBENE_NUMMER = ['background', 'fail', 'pass', 'foreground', 'overlay'];
     const URSPRUNG = {
@@ -523,14 +525,54 @@
             const osus = liste.filter(d => /\.osu$/i.test(d.name));
             const name = beatmap?.difficultyName ? `[${beatmap.difficultyName}].osu`.toLowerCase() : '';
             const osu = (name && osus.find(d => d.name.toLowerCase().endsWith(name))) || osus[0];
-            const [osbText, osuText] = await Promise.all([osb?.blob.text() || '', osu?.blob.text() || '']);
-            const szene = lesen(osbText, osuText);
-            if (!szene.objekte.length) return null;
+            // Gleiche Map (Mediaplayer + Handy-Startseite + Orbit-Bühne): nur einmal einlesen.
+            const schluessel = osu?.blob || osb?.blob;
+            let laden = schluessel && this._cache.get(schluessel);
+            if (!laden || laden.osb !== osb?.blob) {
+                laden = this._einlesen(osb?.blob, osu?.blob);
+                laden.osb = osb?.blob;
+                if (schluessel) this._cache.set(schluessel, laden);
+            }
+            const szene = await laden;
+            if (!szene?.objekte.length) return null;
             szene.dateien = new Map(liste.map(d => [pfadNormal(d.name), d.blob]));
             // Ordner aus Zip-Namen wie „Map/sb/bild.png“ abschneiden, falls die Pfade so nicht passen.
             szene.dateienKurz = new Map(liste.map(d => [pfadNormal(d.name).split('/').pop(), d.blob]));
             return szene;
         },
+
+        _cache: new WeakMap(),
+
+        /**
+         * Text lesen und in Objekte übersetzen – im Worker, damit große Storyboards den Bildschirm nicht anhalten
+         * (gemessen am Galaxy S10+: 830 ms am Stück im Haupt-Thread = fast eine Sekunde Standbild beim Start der Map).
+         * Ohne Worker (oder wenn er scheitert) wie bisher direkt hier.
+         */
+        async _einlesen(osbBlob, osuBlob) {
+            const [osbText, osuText] = await Promise.all([osbBlob?.text() || '', osuBlob?.text() || '']);
+            if (typeof Worker !== 'undefined' && typeof document !== 'undefined') {
+                try {
+                    return await new Promise((fertig, fehler) => {
+                        const skript = SKRIPT_URL || new URL('/JavaScript/Medien/Storyboard.js', location.href).href;
+                        const url = URL.createObjectURL(new Blob([
+                            `importScripts(${JSON.stringify(skript)});`,
+                            'onmessage = e => postMessage(self.Storyboard._lesen(e.data[0], e.data[1]));'
+                        ], { type: 'text/javascript' }));
+                        const worker = new Worker(url);
+                        URL.revokeObjectURL(url);
+                        const ende = () => worker.terminate();
+                        worker.onmessage = e => { ende(); fertig(e.data); };
+                        worker.onerror = e => { ende(); fehler(e); };
+                        worker.postMessage([osbText, osuText]);
+                    });
+                } catch (fehler) {
+                    console.info('[Storyboard] Worker nicht nutzbar – lese im Haupt-Thread.', fehler?.message || fehler);
+                }
+            }
+            return lesen(osbText, osuText);
+        },
+
+        _lesen: lesen,
 
         /** Zeichenfläche für eine Szene. Lädt die Bilder im Hintergrund nach. */
         erstellen(canvas, szene, { aufBildGeladen = null } = {}) {
@@ -546,6 +588,7 @@
             let letzteGroesse = '';
             let neuZeichnen = true;
             const statistik = { sprites: 0, bilder: 0, fehlend: 0, zeichnungen: 0 };
+            const wartend = [];
 
             (async () => {
                 for (const pfad of szene.pfade) {
@@ -566,10 +609,9 @@
                             bitmap.close?.();
                             bitmap = klein;
                         }
-                        bild.textur(pfad, bitmap);
-                        statistik.bilder += 1;
-                        neuZeichnen = true;
-                        aufBildGeladen?.();
+                        // Noch nicht hochladen: erst wenn gezeichnet wird (siehe zeichnen) – ein Storyboard, das
+                        // gerade niemand sieht (Player zu), kostet so keine GPU-Uploads (40–50 ms je großem Bild).
+                        wartend.push([pfad, bitmap]);
                     } catch { /* kaputtes Bild – Sprite bleibt unsichtbar */ }
                 }
             })();
@@ -581,7 +623,15 @@
                 /** Zeichnet, wenn sich Zeit, Größe oder Bilder geändert haben. */
                 zeichnen(zeitMs) {
                     if (zerstoert) return;
-                    const dpr = Math.min(2, window.devicePixelRatio || 1);
+                    // Höchstens ein Bild pro Frame auf die GPU (große Hintergründe brauchen am Handy ~40 ms).
+                    if (wartend.length) {
+                        const [pfad, bitmap] = wartend.shift();
+                        bild.textur(pfad, bitmap);
+                        statistik.bilder += 1;
+                        neuZeichnen = true;
+                        aufBildGeladen?.();
+                    }
+                    const dpr = Math.min(2, self.devicePixelRatio || 1);
                     const breite = Math.max(1, Math.round(canvas.clientWidth * dpr));
                     const hoehe = Math.max(1, Math.round(canvas.clientHeight * dpr));
                     const groesse = `${breite}x${hoehe}`;
@@ -599,11 +649,12 @@
                 },
                 zerstoeren() {
                     zerstoert = true;
+                    wartend.splice(0).forEach(([, bitmap]) => bitmap.close?.());
                     bild.zerstoeren();
                 }
             };
         }
     };
 
-    window.Storyboard = Storyboard;
+    self.Storyboard = Storyboard;
 })();

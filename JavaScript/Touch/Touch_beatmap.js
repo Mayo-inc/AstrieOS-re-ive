@@ -125,7 +125,16 @@ const TouchBeatmap = {
     /** Startseite zu sehen? (keine App offen, Tab sichtbar, kein Vollbild-Blatt darüber egal) */
     _sichtbar() {
         const T = this.T();
-        return Boolean(T?.aktiv && !T.appOffen?.() && !document.hidden && this._ziel?.isConnected);
+        if (!(T?.aktiv && !T.appOffen?.() && !document.hidden && this._ziel?.isConnected)) return false;
+        // Hintergrund im Design überhaupt an? (Material ohne Hintergrundbild: .Tm-hg ist display: none –
+        // sonst würde das Storyboard jedes Bild unsichtbar weitergezeichnet, gemessen 56 statt 60 FPS am S10+.)
+        // Alle 250 ms neu prüfen statt in jedem Frame (checkVisibility rechnet Styles nach).
+        const jetzt = performance.now();
+        if (jetzt - (this._sichtGeprueft || 0) > 250) {
+            this._sichtGeprueft = jetzt;
+            this._hgSichtbar = this._ziel.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true;
+        }
+        return this._hgSichtbar;
     },
 
     _schleife() {

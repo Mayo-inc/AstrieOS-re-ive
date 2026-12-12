@@ -18,7 +18,7 @@ const DebugMenu = {
         'Desktop/Hintergrund-tracking.js', 'System/Ladenoverlay.js', 'System/Nutzerkonto.js', 'System/Nutzerspeicher.js',
         'Desktop/Nutzeruhr.js', 'System/Soundeffekt.js', 'Desktop/toggle.js', 'System/ui.js', 'Desktop/Untertitel_system.js',
         'System/Update_herunterladen.js', 'System/Hosting.js', 'System/Window_system.js', 'System/popup.js', 'System/Render_kern.js', 'Medien/Osu.js', 'Medien/Storyboard.js', 'Medien/Mediaplayer.js', 'Desktop/Fensterleiste.js', 'Medien/Fenster_player.js',
-        'Astrie framework/Main_render.js', 'Astrie framework/Messung.js'
+        'Astrie framework/Main_render.js', 'Astrie framework/Video_waechter.js', 'Astrie framework/Messung.js'
     ].map((name) => `/JavaScript/${name}`),
 
     init() {

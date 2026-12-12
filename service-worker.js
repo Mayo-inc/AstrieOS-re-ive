@@ -14,7 +14,7 @@ const APP_SHELL = [
     '/JavaScript/Desktop/Hintergrund-tracking.js', '/JavaScript/Desktop/Nutzeruhr.js', '/JavaScript/Desktop/Untertitel_system.js',
     '/JavaScript/Desktop/Benachrichtigen.js', '/JavaScript/Desktop/Erfolg_animation.js', '/JavaScript/System/Animationen.js', '/JavaScript/Orbit/Orbit_takt.js', '/JavaScript/System/Wurfphysik.js', '/JavaScript/System/Lauftext.js', '/JavaScript/Orbit/Orbit.js', '/JavaScript/Orbit/Orbit_hilfe.js', '/JavaScript/Orbit/Orbit_sternbilder.js', '/JavaScript/Orbit/Orbit_desktop.js', '/JavaScript/Orbit/Orbit_buehne.js', '/JavaScript/Orbit/Orbit_gretter.js', '/JavaScript/Orbit/Orbit_panel.js', '/JavaScript/Orbit/Orbit_wurf.js', '/JavaScript/Orbit/Orbit_einstellungen.js', '/JavaScript/Orbit/Orbit_nutzercenter.js', '/JavaScript/Orbit/Orbit_fenster.js', '/JavaScript/Apps/Sicherung.js', '/JavaScript/Apps/Browser.js', '/JavaScript/Apps/Browser_osu.js', '/JavaScript/System/Update_herunterladen.js', '/JavaScript/Apps/Markdown_changelog.js', '/JavaScript/Apps/Einstellungen.js',
     '/JavaScript/Medien/Mediaplayer.js', '/JavaScript/Medien/Osu.js', '/JavaScript/Medien/Storyboard.js', '/JavaScript/Desktop/Fensterleiste.js', '/JavaScript/Medien/Fenster_player.js',
-    '/JavaScript/Astrie framework/Main_render.js', '/JavaScript/Astrie framework/Messung.js',
+    '/JavaScript/Astrie framework/Main_render.js', '/JavaScript/Astrie framework/Video_waechter.js', '/JavaScript/Astrie framework/Messung.js',
     '/JavaScript/Astrie framework/Mod_kern.js', '/JavaScript/Astrie framework/Mod_worker.js',
     '/JavaScript/Astrie framework/Mod_fenster.js', '/JavaScript/Astrie framework/Szene3d.js',
     '/JavaScript/Astrie framework/Mod_desktop.js', '/JavaScript/Astrie framework/Avatar.js',

@@ -5,6 +5,9 @@
     visibility: hidden;
     transition: opacity 0.18s ease, visibility 0s linear 0.18s;
 }
+/* Nach dem Anmelden: Animationen einfrieren. visibility: hidden stoppt sie nicht – das Atmen des Orbit-Kerns
+   (box-shadow mit 240 px Leuchten) wurde sonst jedes Bild weiterberechnet. */
+.Gretter-ui.fertig *, .Gretter-ui.fertig *::before, .Gretter-ui.fertig *::after { animation-play-state: paused !important; }
 
 .Gretter-ui {
     top: 0;

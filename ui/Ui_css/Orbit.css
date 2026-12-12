@@ -623,7 +623,7 @@ body.orbit-lebendig .Orbit-dt-buehne { opacity: 1; }
 .Orbit-widget { pointer-events: auto; padding: 16px 18px; border: 1px solid var(--orbit-rand); border-radius: 22px; background: rgb(18 13 26 / 0.5); backdrop-filter: var(--ui-backdrop-override, blur(calc(22px * var(--ui-blur-scale, 1))) saturate(1.3)); box-shadow: 0 16px 40px rgb(0 0 0 / 0.35); }
 .Orbit-widget h5 { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgb(255 255 255 / 0.55); }
 .Orbit-w-balken { height: 5px; margin-top: 12px; overflow: hidden; border-radius: 3px; background: rgb(255 255 255 / 0.15); }
-.Orbit-w-balken i { display: block; height: 100%; background: linear-gradient(90deg, var(--orbit-akzent), var(--material-you-secondary, #ff7ac6)); transform: scaleX(0); transform-origin: left; }
+.Orbit-w-balken i { display: block; height: 100%; background: linear-gradient(90deg, var(--orbit-akzent), var(--material-you-secondary, #ff7ac6)); transform: scaleX(0); transform-origin: left; will-change: transform; } /* eigene Ebene: der Fortschritt ändert sich jedes Bild, ohne Neumalen */
 .Orbit-w-balken.gold i { background: #f5c66b; transition: transform .6s ease; }
 
 .Orbit-w-musik { display: flex; align-items: center; gap: 16px; padding: 14px; }
@@ -634,7 +634,8 @@ body.orbit-lebendig .Orbit-dt-buehne { opacity: 1; }
 .Orbit-w-cover:has(img:not([hidden]))::after { display: none; }
 .Orbit-w-musik-text { flex: 1; min-width: 0; }
 .Orbit-w-musik-text small { display: flex; align-items: center; gap: 6px; color: var(--orbit-akzent); font-size: 11px; font-weight: 700; letter-spacing: .07em; }
-.Orbit-w-musik.spielt .Orbit-w-musik-text small::before { content: ""; width: 12px; height: 10px; background: linear-gradient(var(--orbit-akzent), var(--orbit-akzent)) 0 100% / 3px 60% no-repeat, linear-gradient(var(--orbit-akzent), var(--orbit-akzent)) 4.5px 100% / 3px 100% no-repeat, linear-gradient(var(--orbit-akzent), var(--orbit-akzent)) 9px 100% / 3px 40% no-repeat; animation: Orbit-eq .9s ease-in-out infinite alternate; }
+.Orbit-w-musik.spielt .Orbit-w-musik-text small::before { content: ""; width: 12px; height: 10px; background: linear-gradient(var(--orbit-akzent), var(--orbit-akzent)) 0 100% / 3px 60% no-repeat, linear-gradient(var(--orbit-akzent), var(--orbit-akzent)) 4.5px 100% / 3px 100% no-repeat, linear-gradient(var(--orbit-akzent), var(--orbit-akzent)) 9px 100% / 3px 40% no-repeat; animation: Orbit-eq .9s steps(5) infinite alternate; }
+/* steps(5): background-size lässt sich nur durch Neumalen animieren – so ~11× statt 60× pro Sekunde, sieht gleich lebendig aus */
 @keyframes Orbit-eq { to { background-size: 3px 100%, 3px 35%, 3px 90%; } }
 .Orbit-w-musik-text b { display: block; margin-top: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 19px; }
 .Orbit-w-musik-text > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--orbit-leise); font-size: 13px; }
@@ -696,17 +697,31 @@ body.orbit-lebendig .Orbit-dt-buehne { opacity: 1; }
 .Orbit-w-mods-leer:hover { color: #fff; text-decoration: underline; }
 
 .Orbit-dt-kiai { position: absolute; right: 56px; bottom: 104px; padding: 10px 18px; border: 1px solid rgb(255 255 255 / 0.25); border-radius: 99px; background: linear-gradient(90deg, rgb(255 122 198 / 0.4), color-mix(in srgb, var(--orbit-akzent) 45%, transparent)); backdrop-filter: blur(12px); font-size: 13px; font-weight: 700; letter-spacing: .06em; opacity: 0; transform: translateY(10px) scale(.95); transition: opacity .3s, transform .35s cubic-bezier(.2, .9, .3, 1.4); }
-.Orbit-dt-kiai.an { opacity: 1; transform: none; animation: Orbit-kiai 0.9s ease-in-out infinite alternate; }
-@keyframes Orbit-kiai { to { box-shadow: 0 0 30px rgb(255 122 198 / 0.55); } }
+.Orbit-dt-kiai.an { opacity: 1; transform: none; }
+/* Leuchten als eigene Ebene, die nur ihre Deckkraft ändert: läuft auf dem Compositor. Vorher wurde box-shadow
+   animiert – das zwang den Browser jedes Bild zum Neumalen (in Helium eine bildschirmgroße Fläche). */
+.Orbit-dt-kiai::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 30px rgb(255 122 198 / 0.55); opacity: 0; pointer-events: none; }
+.Orbit-dt-kiai.an::after { animation: Orbit-kiai 0.9s ease-in-out infinite alternate; }
+@keyframes Orbit-kiai { to { opacity: 1; } }
 .Orbit-desktop.kiai .Orbit-dt-vignette { animation: Orbit-kiai-licht 0.45s ease-in-out infinite alternate; }
 @keyframes Orbit-kiai-licht { to { opacity: .75; } }
+/* Fliegen Kiai-Sterne (Osu.js setzt astrie-effekt-laeuft), ruhen die zwei Vollbild-Animationen des Hintergrunds:
+   Jede davon ändert jedes Bild den ganzen Bildschirm unter allen Glas-Widgets (gemessen in Helium: Orbit-Kiai
+   28–45 statt 60 FPS). Den Beat zeigen schon Sterne, Blitz und Randglühen; Ken Burns läuft danach nahtlos weiter. */
+html.astrie-effekt-laeuft .Orbit-dt-bild { animation-play-state: paused; }
+/* Ken Burns allein kostete auf schwacher Grafik ~20 FPS (Helium, Intel JasperLake: 40 statt 60 mit laufender Musik):
+   Das Bild bewegt sich jedes Bild minimal, alle Glas-Widgets darüber müssen neu weichzeichnen. Schaltet die
+   automatische Qualität herunter (Render_kern.js), bleibt das Bild stehen – ohne Sprung, nur angehalten. */
+html:is(.quality-ausgewogen, .quality-leistung) .Orbit-dt-bild { animation-play-state: paused; }
+html.astrie-effekt-laeuft .Orbit-desktop.kiai .Orbit-dt-vignette,
+html:is(.quality-ausgewogen, .quality-leistung) .Orbit-desktop.kiai .Orbit-dt-vignette { animation: none; }
 
 @media (max-width: 900px) {
     .Orbit-dt-spalte.rechts { display: none; }
     .Orbit-dt-spalte.links { left: 20px; right: 20px; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .Orbit-dt-bild, .Orbit-dt-kiai.an, .Orbit-desktop.kiai .Orbit-dt-vignette, .Orbit-w-musik.spielt .Orbit-w-musik-text small::before { animation: none; }
+    .Orbit-dt-bild, .Orbit-dt-kiai.an::after, .Orbit-desktop.kiai .Orbit-dt-vignette, .Orbit-w-musik.spielt .Orbit-w-musik-text small::before { animation: none; }
 }
 
 /* ------------------------------------------------------------------ Mediaplayer-Bühne */
@@ -1238,14 +1253,27 @@ body.is-orbit .Einstellungen-placeholder.Of-im-fenster .Os-kopf { visibility: hi
 
 /* ------------------------------------------------------------------ Kern im Takt (JavaScript/Orbit/Orbit_takt.js)
  * --takt (0…1) kommt jedes Bild aus dem Beat der Map bzw. dem Bass. `scale` addiert sich zu transform (Hover bleibt). */
-.Orbit-kern.im-takt { scale: calc(1 + var(--takt, 0) * 0.09); transition: transform .2s cubic-bezier(.2, .9, .3, 1.4); }
-.Orbit-kern.im-takt::before { animation: none; scale: calc(0.78 + var(--takt, 0) * 0.4); }
-/* Kiai: --takt-blitz (0…1) ist der weiße Blitz beim Kiai-Start und auf jedem Beat – weich, kein Stroboskop */
+/* Alles, was sich hier jedes Bild ändert, ist scale oder opacity auf eigenen Ebenen (will-change) – das erledigt der
+ * Compositor ohne Neumalen. Vorher änderten box-shadow und filter: brightness() jedes Bild ihre Werte (und die
+ * box-shadow-Transition startete dabei jedes Mal neu): Die ganze Leiste wurde 60× pro Sekunde neu gemalt –
+ * gemessen in Helium: Orbit mit Kiai 32 statt 42+ FPS nur dadurch. */
+.Orbit-kern.im-takt { scale: calc(1 + var(--takt, 0) * 0.09); transition: transform .2s cubic-bezier(.2, .9, .3, 1.4); will-change: scale; }
+.Orbit-kern.im-takt::before { animation: none; scale: calc(0.78 + var(--takt, 0) * 0.4); will-change: scale; }
+/* Kiai: festes, kräftigeres Leuchten; --takt-blitz (0…1) ist der weiße Blitz beim Kiai-Start und auf jedem Beat –
+   weich, kein Stroboskop – als eigene Ebene, die nur ihre Deckkraft ändert. */
 .Orbit-kern.im-takt.takt-kiai {
-    box-shadow: 0 0 calc(22px + var(--takt, 0) * 26px) color-mix(in srgb, var(--orbit-akzent) 85%, transparent),
-                0 0 calc(var(--takt-blitz, 0) * 28px) rgb(255 255 255 / calc(var(--takt-blitz, 0) * 0.85)),
-                inset 0 0 calc(8px + var(--takt-blitz, 0) * 12px) rgb(255 255 255 / calc(0.5 + var(--takt-blitz, 0) * 0.5));
-    filter: brightness(calc(1 + var(--takt-blitz, 0) * 0.45));
+    box-shadow: 0 0 36px color-mix(in srgb, var(--orbit-akzent) 85%, transparent), inset 0 0 12px rgb(255 255 255 / 0.7);
+}
+.Orbit-kern.im-takt.takt-kiai::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.15) 60%, transparent 72%);
+    box-shadow: 0 0 28px rgb(255 255 255 / 0.85), inset 0 0 20px #fff;
+    opacity: var(--takt-blitz, 0);
+    will-change: opacity;
 }
 .Og-kern.im-takt.takt-kiai { filter: brightness(calc(1 + var(--takt-blitz, 0) * 0.35)) drop-shadow(0 0 calc(var(--takt-blitz, 0) * 22px) rgb(255 255 255 / calc(var(--takt-blitz, 0) * 0.7))); }
 .Og-kern.im-takt { scale: calc(1 + var(--takt, 0) * 0.06); }
