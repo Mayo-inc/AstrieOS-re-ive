@@ -349,18 +349,14 @@ body.is-orbit .Osd-tipp { display: none; }
 .Osd-opt.mit-mini[aria-selected="true"] { border-color: var(--osd-a); background: var(--osd-wahl); }
 .Osd-opt.mit-mini .Osd-opt-text { padding: 7px 4px 4px; }
 
-/* Schmal oder am Handy: die Liste kommt als Blatt von unten, mit Titel, Griff und Schleier */
+/* Schmal oder am Handy: auch hier klappt die Liste direkt am Knopf auf (kein Blatt von unten – das wurde zu hoch),
+ * nur so breit wie der Bildschirm und mit größeren Zeilen für den Finger. */
 @media (max-width: 760px) {
-    .Osd-dd.offen .Osd-schleier { display: block; position: fixed; inset: 0; z-index: 40; background: var(--osd-schleier); animation: Osd-schleier .2s ease; }
-    .Osd-dd .Osd-liste, .Osd-dd .Osd-liste.nach-oben, .Osd-dd-pille .Osd-liste, .Osd-dd-pille .Osd-liste.gross {
-        position: fixed; z-index: 41; left: 8px; right: 8px; top: auto; bottom: calc(8px + var(--osd-unten, 0px) + env(safe-area-inset-bottom, 0px)); width: auto; max-height: min(72vh, 620px); max-height: min(72dvh, 620px);
-        padding: 8px 10px 12px; border-radius: 28px; transform-origin: bottom center; animation: Osd-blatt .26s cubic-bezier(.2, .9, .3, 1);
-    }
+    .Osd-dd-pille .Osd-liste, .Osd-dd-pille .Osd-liste.gross { width: min(310px, calc(100vw - 32px)); }
+    .Osd-liste { max-height: min(var(--osd-max, 420px), 50vh); max-height: min(var(--osd-max, 420px), 50dvh); }
     .Osd-dd .Osd-liste.gross.zwei:not(:has(.mit-mini)) { grid-template-columns: minmax(0, 1fr); }
-    .Osd-liste-kopf { display: flex; flex-direction: column; align-items: center; gap: 10px; grid-column: 1 / -1; padding: 2px 8px 8px; font-size: 16px; font-weight: 600; }
-    .Osd-liste-kopf::before { content: ""; width: 36px; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--osd-t) 35%, transparent); }
-    .Osd-opt { min-height: 56px; padding: 10px 14px; }
-    .Osd-opt-text b { font-size: 15.5px; }
+    .Osd-opt { min-height: 50px; padding: 9px 13px; }
+    .Osd-opt-text b { font-size: 15px; }
 }
 @keyframes Osd-blatt { from { transform: translateY(40%); opacity: 0; } }
 
@@ -389,6 +385,8 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] 
 .Aw-ebene.blatt .Osd-liste-kopf:empty { padding: 2px 0 6px; }
 .Aw-ebene.blatt .Osd-liste-kopf::before { content: ""; width: 36px; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--osd-t) 35%, transparent); }
 .Aw-ebene.blatt .Osd-opt { min-height: 56px; padding: 10px 14px; }
+.Aw-ebene.schmal .Osd-opt { min-height: 50px; padding: 9px 13px; }
+.Aw-ebene.schmal .Osd-opt-text b { font-size: 15px; }
 .Aw-ebene.blatt .Osd-opt-text b { font-size: 15.5px; }
 @keyframes Osd-schleier { from { opacity: 0; } }
 

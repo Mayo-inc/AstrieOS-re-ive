@@ -4,13 +4,13 @@
  * „change“ und füllen Optionen wie bisher. Daneben sitzt ein Knopf (.Aw-knopf, bekommt die Klassen des <select> mit),
  * die Liste wird beim Öffnen in eine Ebene direkt unter <body> gelegt – so schneidet kein Fenster sie ab.
  *  - Desktop: klappt unter oder über dem Knopf auf, je nachdem wo Platz ist, scrollt wenn sie zu lang ist.
- *  - Schmal/Handy (≤ 760px): Blatt von unten mit Titel, Griff und Schleier.
+ *  - Schmal/Handy: genauso am Knopf (früher ein Blatt von unten – das wurde zu hoch), Zeilen etwas größer für den Finger.
  *  - Tastatur: Pfeile, Pos1/Ende, Anfangsbuchstaben, Enter/Leertaste, Escape/Tab.
  * Farben kommen aus --osd-* (Desktop: dunkles Glas, Touch: Touch-Farben --tm-… und --ts-…), die Ebene übernimmt sie vom Knopf.
  * Ausnahme: <select multiple>, <select size="…">, oder data-aw="aus". */
 (() => {
     if (window.Auswahl) return;
-    const BLATT = window.matchMedia('(max-width: 760px)');
+    const SCHMAL = window.matchMedia('(max-width: 760px)');
     const PFEIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
     const HAKEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
     const VARS = ['--osd-a', '--osd-ona', '--osd-t', '--osd-t2', '--osd-f1', '--osd-f2', '--osd-f3', '--osd-r', '--osd-wahl', '--osd-onwahl',
@@ -130,7 +130,7 @@
             const weg = event => {
                 if (!liste.contains(event.target) && !info.knopf.contains(event.target)) this.zu();
             };
-            const scroll = event => { if (!liste.contains(event.target) && !BLATT.matches) this.zu(); };
+            const scroll = event => { if (!liste.contains(event.target)) this.zu(); };
             const esc = event => {
                 if (event.key !== 'Escape') return;
                 event.preventDefault();
@@ -214,10 +214,8 @@
         _platzieren() {
             const o = this.offen;
             if (!o) return;
-            const blatt = BLATT.matches;
-            o.ebene.classList.toggle('blatt', blatt);
             const { liste, knopf } = o;
-            if (blatt) return;
+            o.ebene.classList.toggle('schmal', SCHMAL.matches);
             const k = knopf.getBoundingClientRect();
             const breite = Math.min(window.innerWidth - 16, Math.max(k.width, 260));
             // rechte Hälfte: an der rechten Knopfkante ausrichten (wie im Mockup), sonst an der linken
@@ -233,7 +231,7 @@
                 width: `${Math.round(breite)}px`,
                 top: nachOben ? 'auto' : `${Math.round(k.bottom + 6)}px`,
                 bottom: nachOben ? `${Math.round(window.innerHeight - k.top + 6)}px` : 'auto',
-                maxHeight: `${Math.max(140, Math.min(420, Math.round(nachOben ? oben : unten)))}px`
+                maxHeight: `${Math.max(140, Math.min(SCHMAL.matches ? Math.round(window.innerHeight * 0.5) : 420, Math.round(nachOben ? oben : unten)))}px`
             });
         },
 
@@ -274,7 +272,7 @@
     };
 
     window.Auswahl = A;
-    BLATT.addEventListener?.('change', () => A.zu());
+    SCHMAL.addEventListener?.('change', () => A.zu());
     const start = () => {
         A.alle(document);
         new MutationObserver(eintraege => {
