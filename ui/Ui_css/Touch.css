@@ -78,6 +78,8 @@ html.touch-app-offen .Touch-heimbalken { display: grid; }
 .Touch-dimmer { position: fixed; inset: 0; z-index: 2147483000; background: #000; pointer-events: none; }
 
 /* ------------------------------------------------------------------ Overlays füllen den Bildschirm */
+/* oben anheften wie die anderen Apps (am Desktop sitzt das Einstellungen-Fenster mittig) */
+html.touch body:not(.Einstellungen-alt) .Einstellungen-placeholder:not(.Of-im-fenster) { align-items: flex-start; }
 html.touch .Einstellungen-placeholder:not(.Of-im-fenster) > .PLaceholder-content,
 html.touch body:not(.Einstellungen-alt) .Einstellungen-placeholder:not(.Of-im-fenster) > .PLaceholder-content {
     width: 100vw !important; height: calc(100dvh - 22px) !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important;
