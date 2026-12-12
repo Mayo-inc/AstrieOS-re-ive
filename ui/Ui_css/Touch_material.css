@@ -194,9 +194,16 @@
     position: relative; flex: none; height: 56px; margin-bottom: 10px; border-radius: 28px; overflow: hidden;
     display: flex; align-items: center; padding-left: 18px; background: var(--tm-s3); font-size: 14px; touch-action: none; cursor: pointer;
 }
-.Tm-regler-fuell { position: absolute; inset: 0 auto 0 0; width: var(--w, 50%); min-width: 56px; border-radius: 28px; background: var(--tm-p); transition: width .12s ease; }
+/* Füllung = ganze Fläche, per clip-path auf den Wert gekürzt (kein Layout pro Frame beim Ziehen).
+ * Der Text liegt zweimal da: darunter in Textfarbe auf --tm-s3, in der Füllung in --tm-onp auf --tm-p –
+ * so bleibt er bei jedem Wert lesbar (vorher weiß auf hellem Lila, Kontrast 1,3:1). */
+.Tm-regler-fuell {
+    position: absolute; inset: 0; display: flex; align-items: center; padding-left: 18px; border-radius: 28px; background: var(--tm-p);
+    clip-path: inset(0 min(calc(100% - var(--w, 50%)), calc(100% - 56px)) 0 0 round 28px); transition: clip-path .12s ease;
+}
 .Tm-regler.zieht .Tm-regler-fuell { transition: none; }
-.Tm-regler-text { position: relative; display: flex; align-items: center; gap: 10px; color: var(--tm-onp); mix-blend-mode: normal; }
+.Tm-regler-text { position: relative; display: flex; align-items: center; gap: 10px; color: var(--tm-t); white-space: nowrap; }
+.Tm-regler-fuell .Tm-regler-text { color: var(--tm-onp); }
 .Tm-regler-text svg { width: 18px; height: 18px; }
 .Tm-regler:focus-visible { outline: 3px solid var(--tm-p); outline-offset: 2px; }
 

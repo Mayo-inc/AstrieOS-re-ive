@@ -526,7 +526,7 @@
 
         /** Jede Sekunde: Uhr, Netz, Akku und Jetzt läuft. */
         _takt() {
-            if (!this.root || this.root.hidden) return;
+            if (!this.root || this.root.hidden || document.hidden) return;
             const jetzt = new Date();
             const hm = jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
             if (this.uhr.textContent !== hm) this.uhr.textContent = hm;
@@ -540,8 +540,10 @@
             if (this.datum.textContent !== datum) this.datum.textContent = datum;
 
             const online = navigator.onLine !== false;
-            this.netzIcon.querySelector('path').setAttribute('d', SVG[online ? 'wlan' : 'offline']);
-            this.netzIcon.classList.toggle('aus', !online);
+            if (this.netzIcon.classList.contains('aus') === online) {
+                this.netzIcon.querySelector('path').setAttribute('d', SVG[online ? 'wlan' : 'offline']);
+                this.netzIcon.classList.toggle('aus', !online);
+            }
             const akku = this._akku ? `${Math.round(this._akku.level * 100)} %` : '';
             if (this.akkuText.textContent !== akku) this.akkuText.textContent = akku;
 
@@ -735,10 +737,13 @@
             r.setAttribute('aria-valuemin', String(min));
             r.setAttribute('aria-valuemax', '100');
             r.tabIndex = 0;
-            const fuell = el('i', 'Tm-regler-fuell');
+            const fuell = el('div', 'Tm-regler-fuell');
             const text = el('span', 'Tm-regler-text');
             text.append(svg(pfad), el('span', null, name));
-            r.append(fuell, text);
+            const kopie = text.cloneNode(true);
+            fuell.setAttribute('aria-hidden', 'true');
+            fuell.append(kopie);
+            r.append(text, fuell);
             r._zeigen = () => {
                 const wert = Math.round(lesen());
                 r.style.setProperty('--w', `${Math.max(min, wert)}%`);
