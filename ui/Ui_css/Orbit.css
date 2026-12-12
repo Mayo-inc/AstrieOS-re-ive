@@ -82,6 +82,10 @@ body.is-orbit .Untertitel-ui { bottom: 104px; }
     animation: Orbit-puls 3.2s ease-in-out infinite;
 }
 @keyframes Orbit-puls { 50% { transform: scale(.72); opacity: .75; } }
+/* Liegt eine Vollbild-Unschärfe darüber (Kern-Palette, Einstellungen/Nutzercenter als Overlay), ruht der Puls in
+   der Leiste: Sonst zeichnet der Browser für den 14-px-Punkt jedes Bild den ganzen Bildschirm neu weich (28 → 56 FPS).
+   Dieselbe Liste steht in AstrieRender.VERDECKT. */
+html:has(:is(.Orbit-kern-ebene.Open, .On.Open:not(.Of-im-fenster), .Einstellungen-placeholder.Open:not(.Of-im-fenster), .PLaceholder-nutzercenter.Open:not(.Of-im-fenster))) .Orbit-leiste .Orbit-kern::before { animation-play-state: paused; }
 .Orbit-kern:hover, .Orbit-leiste.is-kern-offen .Orbit-kern { transform: scale(1.08); box-shadow: 0 0 34px color-mix(in srgb, var(--orbit-akzent) 85%, transparent), inset 0 0 8px rgb(255 255 255 / 0.5); }
 .Orbit-kern:active { transform: scale(.94); }
 
@@ -391,7 +395,9 @@ body.is-orbit .Untertitel-ui { bottom: 104px; }
 .Orbit-tour.Open { opacity: 1; }
 .Orbit-tour.versteckt { opacity: 0; visibility: hidden; }
 .Orbit-tour-schleier { position: absolute; inset: 0; background: rgb(6 3 12 / 0.72); opacity: 0; transition: opacity .25s; }
-.Orbit-tour.ohne-ziel .Orbit-tour-schleier { opacity: 1; pointer-events: auto; backdrop-filter: blur(6px); }
+/* Ohne backdrop-filter: Unter 72 % Abdunkelung sah man die 6 px Unschärfe kaum, sie kostete aber mit dem pulsierenden
+   Kern im Dialog jedes Bild ein Vollbild-Weichzeichnen (Orbit mit Tour: 28 → 59 FPS). */
+.Orbit-tour.ohne-ziel .Orbit-tour-schleier { opacity: 1; pointer-events: auto; background: rgb(6 3 12 / 0.78); }
 .Orbit-tour-loch {
     position: absolute;
     border-radius: 16px;

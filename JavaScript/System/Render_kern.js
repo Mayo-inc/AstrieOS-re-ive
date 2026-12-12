@@ -361,6 +361,8 @@ const RenderQualitaet = {
     // Wird vom Kern mit dem Abstand zum letzten Frame aufgerufen.
     sample(interval, now) {
         if (this.mode !== 'auto' || !this._initialized || now - this._startedAt < this.WARMUP_MS) return;
+        // Der GPU-Selbsttest (Astrie framework) ruckelt absichtlich kurz – das ist kein Grund herabzustufen.
+        if (window.AstrieRender?.selbsttestLaeuft?.()) return;
         this._samples.push(interval);
         if (this._samples.length < this.WINDOW) return;
 

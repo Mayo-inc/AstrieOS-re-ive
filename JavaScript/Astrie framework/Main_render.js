@@ -52,6 +52,15 @@ const AstrieRender = {
     _ohneGpuGrund: '',
     _barLayers: new WeakMap(),
     _colors: new Map(),
+    // Vollbild-Ebenen mit backdrop-filter. Ist eine davon offen, muss der Browser bei JEDER Änderung darunter den
+    // ganzen Bildschirm neu weichzeichnen (gemessen: Kiai-Sterne unter offenen Einstellungen 24 statt 59 FPS). Effekte fragen verdeckt() und zeichnen solange nicht.
+    VERDECKT: [
+        '.Einstellungen-placeholder.Open:not(.Of-im-fenster)',
+        '.PLaceholder-nutzercenter.Open:not(.Of-im-fenster)',
+        '.On.Open:not(.Of-im-fenster)',
+        '.Orbit-kern-ebene.Open'
+    ],
+    _verdeckt: { frame: -1, zeit: 0, wert: false },
 
     init() {
         this._uebergabeLaden();
@@ -63,6 +72,7 @@ const AstrieRender = {
         });
         document.addEventListener('settings-template-ready', () => this._renderControls());
         this._renderControls();
+        if (window.RenderKern?.nachStart) RenderKern.nachStart(() => this.uebergabeVorabTesten(), 1500);
     },
 
     setMode(mode) {
@@ -75,6 +85,7 @@ const AstrieRender = {
         }
         window.dispatchEvent(new CustomEvent('astrie-render-change', { detail: { mode: this.mode, gpu: this.useGpu() } }));
         this._renderControls();
+        if (this.mode === 'astrie') window.setTimeout(() => this.uebergabeVorabTesten(), 300);
     },
 
     /** Für Debug-Menü und Messung: Wie geht es der GPU-Ebene? */
@@ -92,6 +103,20 @@ const AstrieRender = {
             verluste: this._verlusteGesamt,
             grund: this._ohneGpuGrund
         };
+    },
+
+    /**
+     * Liegt gerade eine Vollbild-Unschärfe über dem Desktop (Einstellungen, Nutzercenter, Kern-Palette)?
+     * Einmal pro Frame geprüft. Mods und eigene Effekte können weitere Selektoren in VERDECKT eintragen.
+     */
+    verdeckt() {
+        const frame = window.RenderKern?.stats?.frames ?? -1;
+        const jetzt = performance.now();
+        if (this._verdeckt.frame === frame && jetzt - this._verdeckt.zeit < 50) return this._verdeckt.wert;
+        let wert = false;
+        try { wert = Boolean(document.querySelector(this.VERDECKT.join(', '))); } catch { /* ungültiger Selektor */ }
+        this._verdeckt = { frame, zeit: jetzt, wert };
+        return wert;
     },
 
     /** Pixeldichte für Vollbild-Effekte: so scharf wie der Bildschirm, aber gedeckelt nach Grafikqualität. */
@@ -181,6 +206,58 @@ const AstrieRender = {
             this._uebergabeEntschieden = true;
             if (gemerkt.langsam) this._gemeinsamAus = `Bildübergabe zu langsam (${Number(gemerkt.median).toFixed(1)} ms pro Bild)`;
         } catch { /* kein localStorage → einfach messen */ }
+    },
+
+    /** Läuft der Selbsttest gerade? Dann zählen Ruckler nicht für die automatische Grafikqualität. */
+    selbsttestLaeuft() {
+        return Boolean(this._vorabTest) || (!this._uebergabeEntschieden && this._uebergabe.length > 0);
+    },
+
+    /**
+     * Selbsttest VOR dem ersten Effekt: nach dem Start, wenn der Browser Luft hat, 35 Übergaben in Vollbildgröße auf
+     * ein unsichtbares Canvas. Früher lief der Test im ersten echten Effekt (meist dem ersten Kiai) – in Firefox
+     * hieß das ~1 s Ruckeln (bis 28 ms pro Bild) und die automatische Grafikqualität stufte dauerhaft herunter.
+     */
+    uebergabeVorabTesten() {
+        if (this._uebergabeEntschieden || this._vorabTest || !this.useGpu() || !this._gemeinsamMoeglich()) return;
+        const gpu = this._gemeinsamerKontext();
+        if (!gpu) return;
+        const canvas = document.createElement('canvas');
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+        let ziel;
+        try {
+            document.body.append(canvas);
+            ziel = new AstrieZielGemeinsam(canvas, gpu);
+        } catch { /* egal */ }
+        if (!ziel?.gl) {
+            canvas.remove();
+            return;
+        }
+        this._vorabTest = true;
+        const ende = () => {
+            this._vorabTest = false;
+            RenderKern.stop('astrie-uebergabe-test');
+            canvas.remove();
+        };
+        RenderKern.run('astrie-uebergabe-test', () => {
+            // Ein echter Effekt hat übernommen oder der Test ist entschieden → aufhören.
+            if (this._uebergabeEntschieden || ziel.verloren || this.mode !== 'astrie') {
+                ende();
+                return false;
+            }
+            const dpr = this.effektDpr();
+            ziel.vorbereiten(window.innerWidth * dpr, window.innerHeight * dpr);
+            const gl = ziel.gl;
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+            ziel.abgeben();
+            if (this._uebergabeEntschieden) {
+                ende();
+                return false;
+            }
+            return true;
+        }, { priority: 95 });
     },
 
     /** Von AstrieZielGemeinsam nach jeder Übergabe aufgerufen, bis entschieden ist. */

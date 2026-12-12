@@ -2308,12 +2308,18 @@ const Mediaplayer = {
         const render = time => {
             const config = this.visualizerConfig;
             if (!config.enabled) return false;
-            const canvases = [...document.querySelectorAll('[data-visualizer-player]:not([hidden]) canvas, [data-visualizer-desktop]:not([hidden]) canvas:not([hidden])')]
+            // Desktop-Balken unter einer Vollbild-Unschärfe (offene Einstellungen …) nicht neu zeichnen: Jedes Bild dort
+            // zwänge den Browser, den ganzen Bildschirm neu weichzuzeichnen. Die Schleife läuft weiter (true) und zeichnet,
+            // sobald die Ebene wieder zu ist.
+            const verdeckt = Boolean(window.AstrieRender?.verdeckt?.());
+            const alle = [...document.querySelectorAll('[data-visualizer-player]:not([hidden]) canvas, [data-visualizer-desktop]:not([hidden]) canvas:not([hidden])')];
+            const canvases = alle
                 .filter(canvas => {
+                    if (verdeckt && canvas.closest('[data-visualizer-desktop]')) return false;
                     const size = this.visualizerCanvasSize(canvas);
                     return size.width && size.height;
                 });
-            if (!canvases.length) return false;
+            if (!canvases.length) return verdeckt && alle.length > 0;
 
             const dpr = window.devicePixelRatio || 1;
             const gap = Math.max(1, Math.round(2 * dpr));

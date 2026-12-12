@@ -1389,7 +1389,13 @@ const Osu = {
     _startFx() {
         if (RenderKern.isActive('osu-kiai-fx')) return;
         this._ensureLayer();
-        RenderKern.run('osu-kiai-fx', (time, delta) => this._renderFx(Math.min(0.05, delta)), { priority: 70 });
+        // Solange Sterne fliegen, verzichten Fenster auf ihr Glas (siehe index.css „astrie-effekt-laeuft“).
+        document.documentElement.classList.add('astrie-effekt-laeuft');
+        RenderKern.run('osu-kiai-fx', (time, delta) => {
+            const weiter = this._renderFx(Math.min(0.05, delta));
+            if (!weiter) document.documentElement.classList.remove('astrie-effekt-laeuft');
+            return weiter;
+        }, { priority: 70 });
     },
 
     // Läuft im Render-Kern; true = weiterzeichnen.
@@ -1447,7 +1453,11 @@ const Osu = {
         const flash = fx.flash > 0.002 ? fx.flash : 0;
         const edgeLeft = fx.edges.left > 0.002 ? fx.edges.left : 0;
         const edgeRight = fx.edges.right > 0.002 ? fx.edges.right : 0;
-        this._lichtSetzen({ blitz: flash, left: edgeLeft, right: edgeRight }, fx.flashColor);
+        // Unter einer Vollbild-Unschärfe (offene Einstellungen, Orbit-Tour …) nur rechnen, nicht zeichnen: Jedes neue
+        // Bild hier unten zwänge den Browser, den ganzen Bildschirm neu weichzuzeichnen (siehe AstrieRender.verdeckt).
+        const verdeckt = Boolean(window.AstrieRender?.verdeckt?.());
+        if (verdeckt) this._lichtSetzen({ blitz: 0, left: 0, right: 0 }, fx.flashColor);
+        else this._lichtSetzen({ blitz: flash, left: edgeLeft, right: edgeRight }, fx.flashColor);
         if (!gpu) context.globalCompositeOperation = 'lighter';
         fx.flash = flash ? flash * Math.exp(-delta * 9) : 0;
         fx.edges.left = edgeLeft ? edgeLeft * Math.exp(-delta * 6) : 0;
@@ -1472,6 +1482,7 @@ const Osu = {
             particle.x += particle.vx * delta;
             particle.y += particle.vy * delta;
             particle.rotation += particle.spin * delta;
+            if (verdeckt) return particle.y < height + 60 * dpr;
             // Seitliches Schlängeln („gerade-wellen“), weich eingeblendet.
             const wobble = particle.wobble
                 ? Math.sin(particle.age * particle.wobble.frequency + particle.wobble.phase) * particle.wobble.amplitude * Math.min(1, particle.age * 3)

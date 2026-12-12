@@ -7,7 +7,7 @@ je Schnitt drei Stück (siehe `Res/Font/font.css`):
 |---|---|---|
 | `-latein.woff2` | Latein, Satzzeichen, Pfeile, Symbole | ~42 KB, wird immer geladen |
 | `-griechisch-kyrillisch.woff2` | Griechisch, Kyrillisch | ~28 KB, nur bei Bedarf |
-| `-weitere.woff2` | Armenisch, Hebräisch, Indische Schriften, Thai, Äthiopisch … | ~400 KB, nur bei Bedarf |
+| `-weitere.woff2` | Armenisch, Hebräisch, Indische Schriften, Thai, Äthiopisch … (ohne Kannada und Malayalam, die nur in Kaomojis vorkommen) | ~400 KB, nur bei Bedarf |
 
 Neu erzeugen (z. B. nach einem Schrift-Update):
 

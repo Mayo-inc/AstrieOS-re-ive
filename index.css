@@ -449,7 +449,9 @@ body {
 .Ladenoverlay.fertig {
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.2s ease;
+    /* Nach dem Ausblenden ganz aus dem Bild: Sonst lief z. B. der blinkende Boot-Log-Cursor unsichtbar ewig weiter. */
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
 
 /* ------------------------------------------------------------------ Ladebildschirm-Stile
@@ -979,6 +981,13 @@ body {
     transition-duration: 0.2s;
     transition-timing-function: ease;
     pointer-events: none;
+}
+
+/* Geschlossen nach dem Ausblenden ganz aus dem Bild (wie der Anmeldebildschirm): Eine unsichtbare Vollbild-Ebene
+   mit backdrop-filter liegt sonst über allem, und jede Animation darunter kostet ein neues Weichzeichnen. */
+.PLaceholder-nutzercenter:not(.Open), .Einstellungen-placeholder:not(.Open) {
+    visibility: hidden;
+    transition: opacity 0.2s ease, backdrop-filter 0.2s ease, background-color 0.2s ease, visibility 0s linear 0.2s;
 }
 
 .Placeholder-close {
@@ -2635,6 +2644,12 @@ button.Placeholder-d-btn {
     object-fit: cover;
     opacity: 0.72;
 }
+
+/* Während Vollbild-Effekte laufen (Kiai-Sterne), verzichten Fenster auf backdrop-filter: Bei 90 % Deckkraft sieht man
+   das Glas kaum, aber jeder Stern darunter zwang den Browser, die ganze Fensterfläche neu weichzuzeichnen
+   (Kiai hinter einem Fenster: 35 statt 59 FPS). */
+html.astrie-effekt-laeuft .Window-content { backdrop-filter: none; }
+html.astrie-effekt-laeuft:not(.material-you-enabled) .Window-content { background-color: rgb(22 23 34 / 0.95); }
 
 /* osu! Kiai-Time */
 .Osu-kiai-layer {

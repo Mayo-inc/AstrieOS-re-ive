@@ -191,6 +191,9 @@ const TurlolAnimation = {
             image.dataset.animationReady = 'true';
 
             const showFrame = () => {
+                // Nur weiterblättern, wenn die Einstellungen offen sind: sonst lud und dekodierte das versteckte
+                // Bild 8× pro Sekunde ein neues PNG (auch schon während des Ladebildschirms).
+                if (!image.isConnected || !image.closest('.Open') || (image.checkVisibility && !image.checkVisibility())) return;
                 image.src = `/Res/Bild/pixel animation/untitled_${String(this.frame).padStart(4, '0')}.png`;
                 this.frame = this.frame % this.frameCount + 1;
             };
