@@ -129,6 +129,14 @@
         return [h[0] >> 4, h[0] & 15, h[1] >> 4, h[1] & 15];
     }
 
+    /** Gemeinsamer Wert beider Seiten einer Leitung (aus den DTLS-Fingerabdrücken) – daran hängt der Freundes-Ausweis. */
+    async function leitungsHash(pc) {
+        const a = fpAus(pc?.localDescription?.sdp);
+        const b = fpAus(pc?.remoteDescription?.sdp);
+        if (!a || !b) return null;
+        return hex(await sha(new TextEncoder().encode(`astrie-leitung|${[a, b].sort().join('|')}`)));
+    }
+
     // ------------------------------------------------------------------ Kern
 
     const Zusammen = {
@@ -408,6 +416,7 @@
                     if (bildNeu && !neu) this._melde('leute');
                     if (Array.isArray(n.erlaubt) && darf) n.erlaubt.forEach(x => ID.test(x) && this.erlaubt.add(x));
                     if (neu) this._melde('leute', { neu: p });
+                    if (ueber === n.o) this._ausweisSenden(n.o);
                     // Direkte Leitung aufbauen (über den Server vermittelt): das Gerät mit der kleineren ID fängt an
                     if (this.raum?.art === 'server' && this.serverLeute.has(n.o) && this.id < n.o) this._vielleichtVerbinden(n.o);
                     break;
@@ -449,6 +458,19 @@
                 case 'sig':
                     this._signal(n.o, n.sdp);
                     break;
+                case 'ausweis':
+                    this._ausweisPruefen(p, n, ueber);
+                    break;
+                case 'freund?':
+                    if (p.karte && ueber === n.o) this._melde('freundFrage', { person: p });
+                    break;
+                case 'freund!':
+                    if (!this._freundAnfragen.has(n.o)) break;
+                    this._freundAnfragen.delete(n.o);
+                    if (n.ja && p.karte && window.Freunde) {
+                        Freunde.hinzufuegen(p.karte, { bild: p.bild }).then(f => { p.freund = f; this._melde('freundNeu', { person: p }); this._melde('leute'); }).catch(() => {});
+                    } else this._melde('freundNein', { person: p });
+                    break;
                 case 'tschuess':
                     p.ging = true;
                     this.leute.delete(n.o);
@@ -457,6 +479,61 @@
                     break;
                 default:
             }
+        },
+
+        // -------------------------------------------------- Freunde (Freunde.js)
+
+        _freundAnfragen: new Set(),
+
+        _ausweisText(von, an, hash) { return `astrie-ausweis|${this.raum?.code}|${von}|${an}|${hash}`; },
+
+        /** Einmal pro Leitung: „ich bin der mit diesem Schlüssel“ – unterschrieben für genau diese Verbindung. */
+        async _ausweisSenden(id) {
+            const l = this.leitungen.get(id);
+            if (!window.Freunde || !l?.offen || l.ausweis) return;
+            l.ausweis = true;
+            try {
+                const h = await leitungsHash(l.pc);
+                if (!h) { l.ausweis = false; return; }
+                const a = await Freunde.ausweis(this._ausweisText(this.id, id, h));
+                if (this.leitungen.get(id) === l && l.offen) this._senden('ausweis', a, id);
+            } catch (fehler) { console.warn('[Zusammen] Ausweis:', fehler); }
+        },
+
+        async _ausweisPruefen(p, n, ueber) {
+            // Nur direkt: über den Server oder über andere weitergereicht zählt nicht
+            if (!window.Freunde || ueber !== n.o || !this.raum) return;
+            const l = this.leitungen.get(n.o);
+            if (!l?.offen) return;
+            const h = await leitungsHash(l.pc);
+            if (!h) return;
+            const karte = await Freunde.ausweisPruefen(n.karte, this._ausweisText(n.o, this.id, h), n.sig);
+            if (!karte || this.leitungen.get(n.o) !== l) return;
+            p.karte = karte;
+            p.freund = Freunde.finden(karte.id);
+            if (p.freund) Freunde.gesehen(karte.id, { n: karte.n, bild: p.bild }).catch(() => {});
+            if (p.freund && !this.erlaubt.has(p.id) && this._binGastgeber() && Freunde.autoRein()) {
+                this.reinlassen(p.id);
+                this._melde('freundRein', { person: p });
+            }
+            this._melde('leute');
+        },
+
+        freundWerden(id) {
+            const p = this.leute.get(id);
+            if (!p?.karte || !this.leitungen.get(id)?.offen) return false;
+            this._freundAnfragen.add(id);
+            this._senden('freund?', {}, id);
+            return true;
+        },
+
+        async freundAntworten(id, ja) {
+            const p = this.leute.get(id);
+            if (ja && p?.karte && window.Freunde) {
+                p.freund = await Freunde.hinzufuegen(p.karte, { bild: p.bild });
+                this._melde('leute');
+            }
+            this._senden('freund!', { ja: Boolean(ja) }, id);
         },
 
         _person(id) {

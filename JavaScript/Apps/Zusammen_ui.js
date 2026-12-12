@@ -193,6 +193,7 @@
                 const r = el('div', `Zm-person ${klasse}`);
                 const t = el('div', 'Zm-person-t');
                 const name = el('b', '', p.id === z.id ? T('{1} (du)', p.name) : p.name);
+                if (p.freund) name.append(el('span', 'Zm-freund', T('Freund')));
                 t.append(name, el('small', '', unter));
                 r.append(avatar(p), t);
                 if (p.banner) { r.classList.add('mit-banner'); r.style.setProperty('--zm-banner', `url("${p.banner}")`); }
@@ -223,6 +224,15 @@
                 if (g === p.id) rechts = badge();
                 else if (p.weg) { rechts = el('span', 'Zm-dreh'); rechts.innerHTML = ICON.rad; }
                 else rechts = el('i', 'Zm-punkt');
+                // Freund werden: nur wer sich über die direkte Leitung ausgewiesen hat
+                if (p.karte && !p.freund && !p.weg && window.FreundeUI) {
+                    const box = el('div', 'Zm-aktionen');
+                    const gefragt = z._freundAnfragen.has(p.id);
+                    const k = knopf(gefragt ? T('Gefragt …') : T('Freund werden'), 'Sg-knopf klein', () => { if (z.freundWerden(p.id)) { k.textContent = T('Gefragt …'); k.disabled = true; } });
+                    k.disabled = gefragt;
+                    box.append(k, rechts);
+                    rechts = box;
+                }
                 zeilen.push(reihe(p, unter, rechts, p.weg ? 'weg' : ''));
             }
             if (alle.some(p => p.weg && z.erlaubt.has(p.id))) {
@@ -475,9 +485,10 @@
                 scanner = await QRLesen.starten(video, {
                     rueckseite: true,
                     gefunden: t => {
-                        const m = t.match(/#(zusammen|raum|setup)=.+$/);
+                        const m = t.match(/#(zusammen|raum|setup|freund)=.+$/);
                         if (!m) return;
                         stop();
+                        if (m[1] === 'freund') { window.FreundeUI?.linkOeffnen?.(m[0]); return; }
                         if (m[1] === 'setup') { S()._schliessen(); window.SetupTeilen?.ausLink?.(m[0].slice(7)); return; }
                         this.linkOeffnen(m[0]);
                     }
@@ -723,6 +734,23 @@
                         this._neustartGemeldet = true;
                         this._meldung(T('Manches wirkt erst nach dem Neuladen'), T('Zum Beispiel Desktop oder Orbit. Der Raum bleibt dabei offen.'), [{ text: T('Neu laden'), run: () => location.reload() }]);
                     }
+                    break;
+                case 'freundFrage': {
+                    const p = d.person;
+                    this._meldung(T('{1} möchte dein Freund sein', p.name), T('Dann kann {1} dir verschlüsselte Setups schicken und kommt ohne Klopfen in deine Räume.', p.name), [
+                        { text: T('Ansehen'), run: () => window.FreundeUI?.annehmenFragen(p.karte, { bild: p.bild, fertig: ja => z.freundAntworten(p.id, ja) }) },
+                        { text: T('Ablehnen'), run: () => z.freundAntworten(p.id, false) }
+                    ]);
+                    break;
+                }
+                case 'freundNeu':
+                    this._meldung(T('{1} ist jetzt dein Freund ✓', d.person.name), T('Ihr findet euch unter Einstellungen → Freunde.'));
+                    break;
+                case 'freundNein':
+                    this._meldung(T('{1} möchte gerade nicht', d.person.name), T('Ihr könnt es später nochmal versuchen.'));
+                    break;
+                case 'freundRein':
+                    this._meldung(T('{1} ist reingekommen', d.person.name), T('Freund – Unterschrift geprüft, ohne Klopfen.'));
                     break;
                 case 'gesperrt':
                     this._meldung(T('Direkte Verbindung blockiert'), T('Dein Browser sperrt WebRTC (das machen manche Datenschutz-Browser wie Helium). Über den Heimnetz-Server läuft trotzdem alles, nur etwas langsamer.'));

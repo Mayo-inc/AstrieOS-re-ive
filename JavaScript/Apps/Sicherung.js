@@ -668,6 +668,7 @@
                 manifest = await leser.json('manifest.json');
                 // Ein geteiltes Setup (Setup_teilen.js) hat sein eigenes Sicherheits-Popup
                 if (manifest?.format === 'astrie-setup' && window.SetupTeilen) return window.SetupTeilen.ausDatei(leser, manifest, datei);
+                if (manifest?.format === 'astrie-setup-geschuetzt' && window.SetupTeilen) return window.SetupTeilen.ausGeschuetzt(leser, manifest, datei);
                 if (manifest?.format !== FORMAT) throw new Error('In dieser Datei fehlt das AstrieOS-Manifest.');
                 if (manifest.version > VERSION) throw new Error('Diese Sicherung stammt von einer neueren AstrieOS-Version.');
             } catch (fehler) {

@@ -208,7 +208,8 @@
                 name: konto?.username ? T('Setup von {1}', konto.username) : T('Mein Setup'),
                 weg: 'datei',
                 hintergrund: Boolean(hintergrund),
-                mods: new Set(alleMods.filter(m => m.aktiv).map(m => m.id))
+                mods: new Set(alleMods.filter(m => m.aktiv).map(m => m.id)),
+                freunde: new Set()
             };
 
             const kopf = el('div', 'St-vorschau');
@@ -235,7 +236,10 @@
 
             const liste = el('div', 'Sg-liste');
             const wege = el('div', 'Sg-presets');
-            [['datei', 'Als Datei', '.astrie – mit Bild und Mods, zum Verschicken'], ['link', 'Als Link', 'Kurz, auch als QR-Code – ohne eigenes Bild und Mods']].forEach(([id, name, info]) => {
+            const wegListe = [['datei', 'Als Datei', '.astrie – mit Bild und Mods, zum Verschicken'], ['link', 'Als Link', 'Kurz, auch als QR-Code – ohne eigenes Bild und Mods']];
+            if (window.Freunde && window.crypto?.subtle) wegListe.unshift(['freunde', 'Bestimmte Leute', 'Nur deine gewählten Freunde können es öffnen – verschlüsselt und unterschrieben']);
+            wege.classList.toggle('St-drei', wegListe.length === 3);
+            wegListe.forEach(([id, name, info]) => {
                 const k = el('button', 'Sg-preset');
                 k.type = 'button';
                 k.dataset.weg = id;
@@ -246,7 +250,8 @@
             const hinweis = el('div', 'Sg-hinweis');
             const nicht = el('details', 'Sg-nicht');
             nicht.innerHTML = `<summary>${T('Wird <b>nie</b> geteilt')}</summary><p>${T('🔒 Konto, Passwort, Profilbild · Musik, Maps, Dateien · Browser-Verlauf · was Mods für sich speichern · Lautstärken und osu!-Optionen')}</p>`;
-            d.inhalt.append(kopf, liste, wege, hinweis, nicht);
+            const freundeWahl = window.FreundeUI ? FreundeUI.auswahl(zustand.freunde, () => zeichnen()) : el('div');
+            d.inhalt.append(kopf, liste, wege, freundeWahl, hinweis, nicht);
             const summe = el('span', 'Sg-summe');
             const los = S._knopf('Datei erstellen', 'haupt', () => this._erstellen(zustand, { einstellungen, hintergrund, alleMods }));
             d.fuss.append(summe, S._knopf('Abbrechen', 'leise', () => S._abbrechenOderSchliessen()), los);
@@ -267,6 +272,8 @@
             const zeichnen = () => {
                 wege.querySelectorAll('.Sg-preset').forEach(k => k.classList.toggle('an', k.dataset.weg === zustand.weg));
                 const link = zustand.weg === 'link';
+                const freunde = zustand.weg === 'freunde';
+                freundeWahl.hidden = !freunde;
                 const zeilen = [zeile(true, true, T('Farben & Aussehen'), Object.keys(einstellungen).length
                     ? (Object.keys(einstellungen).length === 1 ? T('1 Einstellung: {1}', gruppenText(einstellungen)) : T('{1} Einstellungen: {2}', Object.keys(einstellungen).length, gruppenText(einstellungen))) : T('Noch alles auf Standard'), '')];
                 if (hintergrund) {
@@ -288,10 +295,13 @@
                 const modGroesse = link ? 0 : alleMods.filter(m => zustand.mods.has(m.id)).reduce((s, m) => s + m.groesse, 0);
                 const gesamt = JSON.stringify(einstellungen).length + (mitBild ? hintergrund.blob.size : 0) + modGroesse;
                 summe.innerHTML = link ? T('Nur Einstellungen – passt in einen Link') : T('Größe: <b>{1}</b>', mb(gesamt));
-                los.textContent = T(link ? 'Link erstellen' : 'Datei erstellen');
+                los.textContent = link ? T('Link erstellen') : freunde
+                    ? (zustand.freunde.size === 1 ? T('An 1 Person senden') : T('An {1} Leute senden', zustand.freunde.size)) : T('Datei erstellen');
+                los.disabled = freunde && !zustand.freunde.size;
                 const h = [];
                 if (!link && zustand.mods.size) h.push(T('🧩 Wer das Setup öffnet, entscheidet für jede Mod selbst: blockieren, aus mitnehmen oder einschalten.'));
                 if (link) h.push(T('🔗 Wer den Link öffnet, sieht zuerst ein Sicherheits-Popup. Es wird nichts geändert, bevor er zustimmt.'));
+                if (freunde) h.push(T('🔒 Nur die Gewählten (und du) können die Datei öffnen. Sie sehen „Von deinem Freund {1}“ – mit deinem Schlüssel unterschrieben.', ns()?.getAktivesKonto?.()?.username?.replace(/!$/, '') || T('Gast')));
                 hinweis.innerHTML = h.map(x => `<p>${x}</p>`).join('');
             };
             zeichnen();
@@ -341,7 +351,17 @@
                     }
                 }
                 const abdruck = await fingerabdruck(teile);
-                const datei = zip.abschliessen();
+                let datei = zip.abschliessen();
+                let fuer = 0;
+                if (zustand.weg === 'freunde') {
+                    f.setzen(1, T('Verschlüssele …'));
+                    const { kopf, inhalt, fuer: n } = await Freunde.einpacken(datei, [...zustand.freunde], name);
+                    const huelle = new S._ZipSchreiber(S._signal);
+                    await huelle.hinzufuegen('manifest.json', JSON.stringify(kopf));
+                    await huelle.hinzufuegen('inhalt', inhalt);
+                    datei = huelle.abschliessen();
+                    fuer = n;
+                }
                 const dateiname = `setup-${name.replace(/[^\w\-äöüÄÖÜß]+/g, '_').slice(0, 30) || 'astrie'}.astrie`;
                 const url = URL.createObjectURL(datei);
                 const a = el('a');
@@ -355,7 +375,9 @@
                 if (typeof Sound !== 'undefined') Sound.play('notification-done');
                 const teilenKnopf = navigator.canShare?.({ files: [new File([datei], dateiname)] })
                     ? [S._knopf('Teilen …', '', () => navigator.share({ files: [new File([datei], dateiname, { type: 'application/zip' })], title: name }).catch(() => {}))] : [];
-                S._fertig(T('Setup erstellt ✓'), T('„{1}“ · {2} – liegt in deinen Downloads. Fingerabdruck: {3}. Wer es öffnet, sieht denselben – so könnt ihr vergleichen.', dateiname, mb(datei.size), abdruck), false, teilenKnopf);
+                if (fuer) S._fertig(T('Setup verschlüsselt ✓'), T('„{1}“ · {2} – liegt in deinen Downloads. Schick die Datei auf irgendeinem Weg – öffnen können sie nur {3} und du.', dateiname, mb(datei.size),
+                    [...zustand.freunde].map(id => Freunde.finden(id)?.n).filter(Boolean).join(', ')), false, teilenKnopf);
+                else S._fertig(T('Setup erstellt ✓'), T('„{1}“ · {2} – liegt in deinen Downloads. Fingerabdruck: {3}. Wer es öffnet, sieht denselben – so könnt ihr vergleichen.', dateiname, mb(datei.size), abdruck), false, teilenKnopf);
             } catch (fehler) {
                 S._laeuft = false;
                 if (fehler.abbruch) return S._fertig(T('Abgebrochen'), T('Es wurde keine Datei erstellt.'));
@@ -405,7 +427,31 @@
         // ------------------------------------------------------------------ Öffnen (Import)
 
         /** Aus einer .astrie-Datei (Sicherung.importieren erkennt das Format und ruft das hier). */
-        async ausDatei(leser, manifest, datei) {
+        /** Verschlüsseltes Setup („Bestimmte Leute“): entschlüsseln, Unterschrift prüfen, dann das normale Popup. */
+        async ausGeschuetzt(leser, manifest, datei) {
+            const S = sg();
+            const d = S._dialog('Setup entschlüsseln …', datei?.name || 'Setup');
+            d.huelle.classList.add('St');
+            d.inhalt.append(el('p', 'Sg-leise', T('Astrie prüft die Unterschrift und entschlüsselt – es wird noch nichts geändert.')));
+            try {
+                if (!window.Freunde) throw new Error(T('Freunde sind hier nicht verfügbar.'));
+                const inhalt = await leser.blob('inhalt');
+                if (!inhalt) throw new Error(T('Die Datei ist kaputt.'));
+                const { blob, absender } = await Freunde.auspacken(manifest, inhalt);
+                const innen = await new S._ZipLeser(blob).oeffnen();
+                const m = await innen.json('manifest.json');
+                if (m?.format !== FORMAT) throw new Error(T('Die Datei ist kaputt.'));
+                return this.ausDatei(innen, m, datei, { absender });
+            } catch (fehler) {
+                if (fehler.nichtFuerMich) {
+                    return S._fertig(T('Nicht für dich'), T('Dieses Setup hat {1} nur für bestimmte Leute verschlüsselt – du bist nicht dabei. Bitte {1}, dich als Freund hinzuzufügen und es nochmal zu schicken.', fehler.absender?.n || '?'), true);
+                }
+                console.warn('[Setup] Geschützt:', fehler);
+                return S._fertig(T('Das hat nicht geklappt'), fehler.message || String(fehler), true);
+            }
+        },
+
+        async ausDatei(leser, manifest, datei, { absender = null } = {}) {
             const S = sg();
             const d = S._dialog('Setup prüfen …', datei?.name || 'Setup');
             d.huelle.classList.add('St');
@@ -468,6 +514,7 @@
                     modell.mods.push(eintrag);
                 }
                 modell.abdruck = await fingerabdruck(teile);
+                if (absender) { modell.absender = absender; modell.von = absender.n; }
                 this._popup(modell);
             } catch (fehler) {
                 console.error('[Setup] Prüfen fehlgeschlagen:', fehler);
@@ -551,6 +598,14 @@
             const zeichnen = () => {
                 const zeilen = [];
                 const n = Object.keys(m.einstellungen).length;
+                const a = m.absender;
+                if (a) {
+                    const fuer = Math.max(1, (a.fuer || 1) - 1);
+                    const unter = fuer === 1 ? T('Verschlüsselt für 1 Person · nur sie kann es öffnen') : T('Verschlüsselt für {1} Leute · nur sie können es öffnen', fuer);
+                    if (a.freund) zeilen.push(reihe('ok', 'schloss', T('Von deinem Freund {1} · Unterschrift geprüft', a.freund.n || a.n), unter, haken()));
+                    else if (a.ich) zeilen.push(reihe('ok', 'schloss', T('Von dir selbst · Unterschrift geprüft'), unter, haken()));
+                    else zeilen.push(reihe('achtung', 'schloss', T('Unterschrieben von „{1}“ – nicht in deinen Freunden', a.n), T('Die Unterschrift ist echt, aber du kennst diesen Schlüssel noch nicht. Sicher ist es nur, wenn ihr eure Freundes-Codes vergleicht.')));
+                }
                 zeilen.push(reihe('ok', 'pinsel', n === 1 ? T('1 Aussehen-Einstellung') : n ? T('{1} Aussehen-Einstellungen', n) : T('Keine Einstellungen'),
                     [n ? gruppenText(m.einstellungen) : '', m.ignoriert ? T('{1} unbekannte oder zu große Werte werden ignoriert', m.ignoriert) : ''].filter(Boolean).join(' · '), haken()));
                 const h = m.hintergrund;

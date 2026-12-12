@@ -94,3 +94,6 @@
 @media (prefers-reduced-motion: reduce) {
     .St-vorschauleiste { transition: none; }
 }
+/* „Bestimmte Leute“ als dritter Weg (Freunde.js) */
+.Sg-presets.St-drei { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 760px) { .Sg-presets.St-drei { grid-template-columns: 1fr; } }
