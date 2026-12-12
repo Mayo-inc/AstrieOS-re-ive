@@ -353,3 +353,9 @@ html.touch-sticker :is(.Kk.handy .Kk-menue-eintrag, .Mw.handy .Mw-menue-eintrag,
 html.touch-sticker .Mw.handy .Mw-wahl button.an { background: var(--ts-gelb); color: var(--ts-tinte); }
 html.touch-sticker .Mw.handy .Mw-eingabe { border: 2.5px solid var(--ts-linie); border-radius: 14px; background: var(--ts-papier); box-shadow: none; }
 html.touch-sticker :is(.Kk.handy .Kk-menue-zu, .Mw.handy .Mw-menue-zu) { border: 2.5px solid var(--ts-linie); background: var(--ts-gelb); color: var(--ts-tinte); font-weight: 600; box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+
+/* Astrie Studio: Sticker-Ränder für Editor-Blätter, Knöpfe und Widgets auf der Startseite */
+html.touch-sticker :is(.As-blatt, .As-fab, .As-aktionen .As-chip, .As-toast, .As-menue) { border: var(--ts-rand) !important; box-shadow: var(--ts-schatten) !important; }
+html.touch-sticker .As-blatt { border-bottom: 0 !important; }
+html.touch-sticker :is(.As-handy-platz, .As-buehne[data-schirm="handy"]) .As-el.As-flaeche { border: var(--ts-rand); box-shadow: var(--ts-schatten); }
+html.touch-sticker .As .As-btn.f, html.touch-sticker .As-fab { background: var(--ts-gelb); color: var(--ts-tinte) !important; }

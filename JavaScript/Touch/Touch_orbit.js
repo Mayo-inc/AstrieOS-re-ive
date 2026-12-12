@@ -311,7 +311,9 @@
             this.wMeldung.addEventListener('click', () => this.schnellAuf());
             widgets.append(this.wErfolge, this.wMeldung);
 
-            seite.append(oben, this.laeuft, widgets);
+            const studio = el('div', 'As-handy-platz');   // Astrie Studio
+            studio.hidden = true;
+            seite.append(oben, this.laeuft, studio, widgets);
 
             // Leiste mit Kern
             this.leiste = el('div', 'To-karte To-leiste');
@@ -407,6 +409,7 @@
 
         aktualisieren() {
             if (!this.root || this.root.hidden) return;
+            window.Studio?._handyZeichnen?.();
             const apps = this._apps();
             this.leiste.replaceChildren(...LEISTE.map(id => {
                 if (!id) return this.kern;

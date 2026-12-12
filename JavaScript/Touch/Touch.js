@@ -36,7 +36,8 @@ const Touch = {
           leiste: el => el.querySelector('.On-fenster'), zu: () => window.Orbit?.nutzercenterSchliessen?.() },
         { sel: '.Changelogmd_overlay', offen: el => !el.hidden, leiste: el => el.querySelector('.Changelogmd_content'), titel: 'Neuigkeiten',
           zu: () => window.Changelog?.close?.() },
-        { sel: '[data-debug-root]', offen: el => el.isConnected, zu: () => window.DebugMenu?.close?.() }
+        { sel: '[data-debug-root]', offen: el => el.isConnected, zu: () => window.DebugMenu?.close?.() },
+        { sel: '.As', offen: el => el.classList.contains('Open'), zu: () => window.StudioEditor?.schliessen?.() }
     ],
     HEIMBALKEN: 22,
 

@@ -231,7 +231,9 @@
             this.fertig.addEventListener('click', () => this._wackelnAus());
 
             this.weiter.append(this.aufkleber);
-            s.append(hallo, this.weiter, this.gitter, this.modsTitel, this.modsReihe, this.fertig);
+            const studio = el('div', 'As-handy-platz');   // Astrie Studio
+            studio.hidden = true;
+            s.append(hallo, this.weiter, studio, this.gitter, this.modsTitel, this.modsReihe, this.fertig);
             return s;
         },
 
@@ -401,6 +403,7 @@
 
         aktualisieren() {
             if (!this.root || this.root.hidden) return;
+            window.Studio?._handyZeichnen?.();
             const apps = this._apps();
             if (!this._ziehen) {
                 this.gitter.replaceChildren(...this._reihenfolge().map((id, i) => this._kachel(apps.find(app => app.id === id), i)));

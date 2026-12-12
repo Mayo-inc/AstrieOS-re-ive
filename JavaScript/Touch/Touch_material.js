@@ -305,7 +305,10 @@
             });
 
             const inhalt = el('div', 'Tm-inhalt');
-            inhalt.append(blick, this.pille, kacheln, this.raster, luft, this.suche);
+            // Astrie Studio: frei gestaltete Widgets (Studio.js füllt die Fläche, lange drücken = bearbeiten)
+            const studio = el('div', 'As-handy-platz');
+            studio.hidden = true;
+            inhalt.append(blick, this.pille, kacheln, studio, this.raster, luft, this.suche);
             // Hintergrund (Bild oder Video) – derselbe wie am Desktop, mit Schleier für lesbaren Text
             const hg = el('div', 'Tm-hg');
             this.hgBild = el('img');
@@ -492,6 +495,7 @@
 
         aktualisieren() {
             if (!this.root || this.root.hidden) return;
+            window.Studio?._handyZeichnen?.();
             // App-Raster
             const apps = this._apps();
             this.raster.replaceChildren(...START.map(id => apps.find(app => app.id === id)).filter(Boolean).map(app => this._appIcon(app)));

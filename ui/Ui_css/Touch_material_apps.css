@@ -740,3 +740,17 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-eingabe:foc
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-chip { background: var(--tm-s1); color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Mw.handy .Mw-code { background: var(--tm-s3); color: var(--tm-t); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Kk, .Mw, .Rb, .Sw) :focus-visible { outline-color: var(--tm-p); }
+
+/* ------------------------------------------------------------------ Astrie Studio (Studio_editor.js): Editor in den Farben des Touch-Designs */
+html.touch .As {
+    --as-p: var(--tm-p); --as-onp: var(--tm-onp); --as-pc: var(--tm-pc); --as-onpc: var(--tm-onpc);
+    --as-s: var(--tm-s); --as-s1: var(--tm-s1); --as-s2: var(--tm-s2); --as-s3: var(--tm-s3);
+    --as-s4: color-mix(in srgb, var(--tm-s3) 85%, var(--tm-t)); --as-t: var(--tm-t); --as-t2: var(--tm-t2);
+    --as-t3: color-mix(in srgb, var(--tm-t2) 80%, transparent); --as-ol: color-mix(in srgb, var(--tm-t2) 38%, transparent);
+    --as-tert: var(--tm-tert2); --as-ontert: var(--tm-s); --as-leinwand: var(--tm-s); --as-linie: color-mix(in srgb, var(--tm-t) 8%, transparent);
+    --as-err: var(--tm-fehler); --as-errc: var(--tm-fehler-tief); --as-ok: var(--tm-erfolg); --as-okc: color-mix(in srgb, var(--tm-erfolg) 18%, transparent);
+}
+html.touch .As-geist { --as-p: var(--tm-p); }
+html.touch .As .As-btn.f { background: var(--tm-p); color: var(--tm-onp) !important; }
+html.touch .As-buehne.mit-raster::before { background-image: linear-gradient(color-mix(in srgb, var(--tm-t) 7%, transparent) calc(1px / var(--z, 1)), transparent 0), linear-gradient(90deg, color-mix(in srgb, var(--tm-t) 7%, transparent) calc(1px / var(--z, 1)), transparent 0); }
+html.touch .As-weg { background: var(--tm-s3); color: var(--tm-t); border-color: var(--tm-s); }
