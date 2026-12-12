@@ -271,16 +271,17 @@ body.is-orbit .Osd-tipp { display: none; }
 }
 
 /* ------------------------------------------------------------------ Display: Kacheln, Karten, Vorschau (Orbit_einstellungen_display.js)
- * Alle Farben über --osd-*: am Desktop dunkles Glas, am Handy aus den Touch-Farben (Touch_material_apps.css, Sticker: Touch_sticker.css). */
-.Einstellungen-placeholder {
+ * Alle Farben über --osd-*: am Desktop dunkles Glas, am Handy aus den Touch-Farben (Touch_material_apps.css, Sticker: Touch_sticker.css).
+ * Dieselben Farben gelten für jedes <select> außerhalb der Einstellungen (.Aw, JavaScript/System/Auswahl.js). */
+:where(.Einstellungen-placeholder, .Aw:not(.Einstellungen-placeholder .Aw)) {
     --osd-a: var(--orbit-akzent); --osd-ona: var(--orbit-auf-akzent);
     --osd-t: #fff; --osd-t2: #c9bed6;
     --osd-f1: rgb(255 255 255 / 0.04); --osd-f2: rgb(255 255 255 / 0.07); --osd-f3: rgb(255 255 255 / 0.12);
     --osd-r: rgb(255 255 255 / 0.08);
     --osd-k1: color-mix(in srgb, var(--osd-a) 22%, transparent); --osd-onk1: var(--osd-t);
     --osd-wahl: color-mix(in srgb, var(--osd-a) 24%, transparent); --osd-onwahl: var(--osd-t);
-    --osd-offen: color-mix(in srgb, var(--osd-a) 14%, #2e2638);
-    --osd-menue: #2a2234; --osd-menue-rand: color-mix(in srgb, var(--osd-a) 45%, transparent); --osd-menue-schatten: 0 24px 60px rgb(0 0 0 / 0.6);
+    --osd-offen: color-mix(in srgb, var(--osd-a) 14%, #26222b);
+    --osd-menue: color-mix(in srgb, #1c1821 84%, var(--osd-a)); --osd-menue-rand: color-mix(in srgb, var(--osd-a) 45%, transparent); --osd-menue-schatten: 0 24px 60px rgb(0 0 0 / 0.6);
     --osd-schleier: rgb(8 5 12 / 0.55);
 }
 .Osd { display: flex; flex-direction: column; gap: 16px; margin-bottom: 14px; color: var(--osd-t); }
@@ -362,6 +363,33 @@ body.is-orbit .Osd-tipp { display: none; }
     .Osd-opt-text b { font-size: 15.5px; }
 }
 @keyframes Osd-blatt { from { transform: translateY(40%); opacity: 0; } }
+
+/* ------------------------------------------------------------------ Jedes <select>: neues Aufklapp-Menü (JavaScript/System/Auswahl.js)
+ * Das <select> bleibt unsichtbar stehen, daneben ein Knopf; die Liste liegt beim Öffnen in einer eigenen Ebene unter <body>. */
+.Aw-quelle { display: none !important; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art][hidden] { display: none; }
+.Aw { display: inline-flex; vertical-align: middle; max-width: 100%; }
+.Aw[hidden] { display: none; }
+.Aw-knopf { justify-content: space-between; max-width: 100%; }
+.Aw-wert { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.Aw-knopf:disabled { opacity: .5; cursor: default; transform: none; }
+.Aw-knopf:focus-visible { outline: 2px solid var(--osd-a); outline-offset: 2px; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] .Aw { margin-left: auto; }
+.Aw-ebene { position: fixed; inset: 0; z-index: 2147482000; pointer-events: none; color: var(--osd-t); }
+.Aw-ebene .Aw-liste { position: fixed; pointer-events: auto; width: auto; }
+.Aw-schleier, .Aw-ebene .Osd-liste-kopf { display: none; }
+.Aw-gruppe { grid-column: 1 / -1; padding: 8px 12px 2px; color: var(--osd-t2); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.Aw-ebene .Osd-opt:disabled { opacity: .45; cursor: default; background: transparent; }
+.Aw-ebene.blatt .Aw-schleier { display: block; position: fixed; inset: 0; pointer-events: auto; background: var(--osd-schleier); animation: Osd-schleier .2s ease; }
+.Aw-ebene.blatt .Aw-liste {
+    left: 8px; right: 8px; top: auto; bottom: calc(8px + var(--osd-unten, 0px) + env(safe-area-inset-bottom, 0px)); max-height: min(72vh, 620px); max-height: min(72dvh, 620px);
+    padding: 8px 10px 12px; border-radius: 28px; transform-origin: bottom center; animation: Osd-blatt .26s cubic-bezier(.2, .9, .3, 1);
+}
+.Aw-ebene.blatt .Osd-liste-kopf { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 2px 8px 8px; font-size: 16px; font-weight: 600; }
+.Aw-ebene.blatt .Osd-liste-kopf:empty { padding: 2px 0 6px; }
+.Aw-ebene.blatt .Osd-liste-kopf::before { content: ""; width: 36px; height: 4px; border-radius: 99px; background: color-mix(in srgb, var(--osd-t) 35%, transparent); }
+.Aw-ebene.blatt .Osd-opt { min-height: 56px; padding: 10px 14px; }
+.Aw-ebene.blatt .Osd-opt-text b { font-size: 15.5px; }
 @keyframes Osd-schleier { from { opacity: 0; } }
 
 .Osd-spalten { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 440px); gap: 20px; align-items: start; }
@@ -442,9 +470,9 @@ body.is-orbit .Osd-tipp { display: none; }
     .Osd-hg { flex: 1 1 100%; justify-content: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .Osd-liste, .Osd-schleier, .Osd-schalter::after, :is(.Osd-rund, .Osd-pfeil) svg { animation: none !important; transition: none; }
+    .Osd-liste, .Osd-schleier, .Aw-schleier, .Osd-schalter::after, :is(.Osd-rund, .Osd-pfeil) svg { animation: none !important; transition: none; }
 }
-:root.anim-ruhig :is(.Osd-liste, .Osd-schleier) { animation: none !important; }
+:root.anim-ruhig :is(.Osd-liste, .Osd-schleier, .Aw-schleier) { animation: none !important; }
 :root.anim-ruhig .Osd-schalter::after { transition: none; }
 @media (max-width: 860px) {
     body:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content { grid-template-columns: minmax(0, 1fr); grid-template-rows: 52px auto minmax(0, 1fr); }

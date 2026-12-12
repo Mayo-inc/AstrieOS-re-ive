@@ -280,7 +280,7 @@ html.touch-sticker :is(.popup-action-primary, .Modb-knopf, .wallhaven-button, .B
 html.touch-sticker :is(.popup-action-danger, .popup-action-hold) { border: var(--ts-rand) !important; box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
 html.touch-sticker .Os-blase { border: 2.5px solid var(--ts-linie); }
 /* Display-Block als Sticker: Karten, Kacheln, Pillen und Listen mit Tinte-Rand */
-html.touch-sticker .Einstellungen-placeholder { --osd-menue: var(--ts-papier); --osd-wahl: var(--ts-gelb); --osd-onwahl: var(--ts-tinte); --osd-k1: var(--ts-gelb); --osd-onk1: var(--ts-tinte); }
+html.touch-sticker :is(.Einstellungen-placeholder, .Aw) { --osd-menue: var(--ts-papier); --osd-wahl: var(--ts-gelb); --osd-onwahl: var(--ts-tinte); --osd-k1: var(--ts-gelb); --osd-onk1: var(--ts-tinte); }
 html.touch-sticker :is(.Osd-karte, .Osd-kachel, .Osd-liste) { border: var(--ts-rand) !important; box-shadow: var(--ts-schatten) !important; }
 html.touch-sticker .Osd-pille { border: 2px solid var(--ts-linie); }
 html.touch-sticker :is(.Osd-kachel, .Osd-pille):active { transform: none; translate: 3px 3px; box-shadow: none !important; }

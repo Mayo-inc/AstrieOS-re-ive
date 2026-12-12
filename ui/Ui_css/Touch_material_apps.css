@@ -121,7 +121,7 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-a
 html:is(.touch-material, .touch-orbit, .touch-sticker) body:not(.Einstellungen-alt) .Os-farben i:first-child { box-shadow: 0 0 0 3px var(--tm-s1), 0 0 0 5px var(--tm-t); }
 
 /* Display-Block (Osd, Orbit_einstellungen_display.js) und Regler: alle Farben aus den Touch-Farben */
-html:is(.touch-material, .touch-orbit, .touch-sticker) .Einstellungen-placeholder {
+html:is(.touch-material, .touch-orbit, .touch-sticker) :is(.Einstellungen-placeholder, .Aw) {
     --osd-a: var(--tm-p); --osd-ona: var(--tm-onp); --osd-t: var(--tm-t); --osd-t2: var(--tm-t2);
     --osd-f1: var(--tm-s1); --osd-f2: var(--tm-s2); --osd-f3: var(--tm-s3); --osd-r: color-mix(in srgb, var(--tm-t2) 18%, transparent);
     --osd-k1: var(--tm-pc); --osd-onk1: var(--tm-onpc); --osd-wahl: var(--tm-pc); --osd-onwahl: var(--tm-onpc); --osd-offen: var(--tm-s3);

@@ -527,7 +527,7 @@
             };
             scroll.addEventListener('click', event => {
                 const zeile = event.target.closest('[data-os-art]');
-                if (zeile && !event.target.closest('input, select')) merken(zeile);
+                if (zeile && !event.target.closest('input, select, .Aw')) merken(zeile);
                 const chip = event.target.closest('.Os-chips .Placeholder-f-btn');
                 if (chip) {
                     const titel = chip.closest('.Os-chips')?.previousElementSibling?.querySelector('b')?.textContent;
@@ -640,7 +640,7 @@
                 zeile.classList.remove('Os-blitz');
                 void zeile.offsetWidth;
                 zeile.classList.add('Os-blitz');
-                const feld = zeile.querySelector('input, select');
+                const feld = zeile.querySelector('.Aw-knopf, input, select:not(.Aw-quelle)');
                 (feld || zeile).focus?.({ preventScroll: true });
             }, 120);
         },
