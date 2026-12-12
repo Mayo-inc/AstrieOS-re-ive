@@ -251,6 +251,7 @@
             return q;
         }
     };
+    QR._intern = { EC_JE_BLOCK, BLOECKE, FORMAT_BITS, rohModule }; // für QR_lesen.js
     if (typeof window !== 'undefined') window.QR = QR;
     if (typeof module !== 'undefined') module.exports = QR;
 })();

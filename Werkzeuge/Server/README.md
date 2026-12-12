@@ -160,6 +160,22 @@ selbst** (IndexedDB). Darum:
 - `localhost:8080`, `192.168.1.20:8080` und Netlify zählen als **verschiedene** Seiten mit eigenen Daten.
 - Umziehen geht mit **Sicherung**: Einstellungen → Allgemein → „Sicherung exportieren“ (`.astrie`-Datei), auf dem anderen Gerät „Sicherung importieren“.
 
+### Zusammen gestalten (Raum-Code)
+
+Der Server vermittelt auch die Räume für **Einstellungen → Zusammen gestalten**. Dafür gibt es `/__raum/…`:
+
+| Weg | Was |
+|---|---|
+| `GET /__raum/ping` | Ist der Server da? |
+| `POST /__raum/neu` | Neuer Raum, Antwort `{"code": "STERN-42"}` |
+| `GET /__raum/<code>/strom?geraet=<id>` | Server-Sent Events: wer da ist und Nachrichten an dieses Gerät |
+| `POST /__raum/<code>/senden` | `{"von", "an", "daten"}` an ein Gerät oder alle (`an` leer) |
+
+Der Server sieht nur, wer welchem Raum beitritt, und hilft beim Aufbau der Verbindung. Danach reden die Geräte direkt per WebRTC miteinander.
+Sperrt ein Browser WebRTC (z. B. Helium), leitet der Server die Nachrichten weiter.
+Räume liegen nur im Arbeitsspeicher: höchstens 64 Räume mit je 12 Leuten. Leere Räume verschwinden nach 15 Minuten.
+Ohne Server geht es auch, dann per QR-Code von Gerät zu Gerät.
+
 ### Ins Internet stellen?
 
 Geht, aber besser nicht direkt mit diesem Server. Er ist für zu Hause gebaut. Fürs Internet einen

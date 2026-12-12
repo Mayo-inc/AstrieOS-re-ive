@@ -10,6 +10,8 @@ Dazu:
   - Header „X-Astrie-Hosting“ (docker | handy | lokal), damit das Early-access-Wasserzeichen zeigt, woher AstrieOS kommt
   - Range-Anfragen (Spulen in Audio/Video)
   - optional HTTPS mit selbst erstelltem Zertifikat (--https), damit andere Geräte im Heimnetz alles nutzen können
+  - Räume für „Zusammen gestalten“ (/__raum/…): vermittelt nur, bis sich die Geräte direkt (WebRTC) sehen;
+    klappt das nicht, reicht er die Nachrichten weiter. Nichts wird gespeichert, alles liegt nur im Arbeitsspeicher.
 
 Aufruf:  python3 Werkzeuge/Server/astrie_server.py [--port 8080] [--https] [--nur-dieses-geraet]
 Anleitung: Werkzeuge/Server/README.md
@@ -17,13 +19,18 @@ Anleitung: Werkzeuge/Server/README.md
 import argparse
 import http.server
 import ipaddress
+import json
 import os
+import queue
+import random
 import re
 import shutil
 import socket
 import ssl
 import subprocess
 import sys
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -43,6 +50,78 @@ CACHE = {
 GITHUB = re.compile(r'^/__mod-quelle/github/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})/zip/refs/tags/([A-Za-z0-9_.~%+-][A-Za-z0-9_.~%+/-]{0,250})$')
 GITLAB = re.compile(r'^/__mod-quelle/gitlab/([0-9]{1,12})/([A-Za-z0-9_.~%+-]{1,250})$')
 BLOCK = 256 * 1024
+
+# Räume für „Zusammen gestalten“
+RAUM_CODE = re.compile(r'^[A-Z]{3,8}-[0-9]{2}$')
+GERAET_ID = re.compile(r'^[A-Za-z0-9_-]{6,40}$')
+RAUM_WOERTER = ['STERN', 'MOND', 'KOMET', 'ORBIT', 'NEBEL', 'PLANET', 'SONNE', 'NOVA', 'LUNA', 'VEGA', 'ATLAS', 'POLAR']
+RAUM_MAX, RAUM_LEUTE, NACHRICHT_MAX = 64, 12, 4 * 1024 * 1024
+
+
+class Raeume:
+    """Raum-Code → { geraet-id: Queue }. Nur im Arbeitsspeicher; leere Räume verschwinden nach 15 Minuten."""
+
+    def __init__(self):
+        self.sperre = threading.Lock()
+        self.raeume = {}  # code → {'leute': {id: Queue}, 'leer_seit': float|None}
+
+    def aufraeumen(self):
+        jetzt = time.time()
+        for code in [c for c, r in self.raeume.items() if not r['leute'] and r['leer_seit'] and jetzt - r['leer_seit'] > 900]:
+            del self.raeume[code]
+
+    def neu(self):
+        with self.sperre:
+            self.aufraeumen()
+            if len(self.raeume) >= RAUM_MAX:
+                return None
+            while True:
+                code = f'{random.choice(RAUM_WOERTER)}-{random.randint(10, 99)}'
+                if code not in self.raeume:
+                    self.raeume[code] = {'leute': {}, 'leer_seit': time.time()}
+                    return code
+
+    def betreten(self, code, geraet):
+        with self.sperre:
+            raum = self.raeume.get(code)
+            if raum is None or (geraet not in raum['leute'] and len(raum['leute']) >= RAUM_LEUTE):
+                return None
+            alt = raum['leute'].get(geraet)
+            if alt:
+                alt.put(None)  # alte Verbindung desselben Geräts beenden
+            q = queue.Queue(maxsize=512)
+            raum['leute'][geraet] = q
+            raum['leer_seit'] = None
+            andere = [g for g in raum['leute'] if g != geraet]
+        self.senden(code, '_server', None, {'typ': 'da', 'geraet': geraet}, ausser=geraet)
+        return q, andere
+
+    def verlassen(self, code, geraet, q):
+        with self.sperre:
+            raum = self.raeume.get(code)
+            if not raum or raum['leute'].get(geraet) is not q:
+                return
+            del raum['leute'][geraet]
+            if not raum['leute']:
+                raum['leer_seit'] = time.time()
+        self.senden(code, '_server', None, {'typ': 'weg', 'geraet': geraet})
+
+    def senden(self, code, von, an, daten, ausser=None):
+        with self.sperre:
+            raum = self.raeume.get(code)
+            if not raum or (von != '_server' and von not in raum['leute']):
+                return False
+            ziele = [q for g, q in raum['leute'].items() if g != von and g != ausser and (an is None or g == an)]
+        zeile = json.dumps({'von': von, 'daten': daten}, separators=(',', ':'))
+        for q in ziele:
+            try:
+                q.put_nowait(zeile)
+            except queue.Full:
+                pass  # Gerät hängt hinterher – es holt sich den Stand beim Wiederverbinden
+        return True
+
+
+RAEUME = Raeume()
 
 
 def hosting_art():
@@ -90,7 +169,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Cache-Control', CACHE[pfad])
         elif pfad.startswith('/Res/'):
             self.send_header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800')
-        elif not pfad.startswith('/__mod-quelle/'):
+        elif not pfad.startswith(('/__mod-quelle/', '/__raum/')):
             self.send_header('Cache-Control', 'no-cache')
         if pfad == '/JavaScript/Astrie framework/Mod_worker.js':
             self.send_header('Content-Security-Policy', MOD_WORKER_CSP)
@@ -110,6 +189,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return any(teil.startswith('.') for teil in self._pfad().split('/') if teil)
 
     def do_GET(self):
+        if self.path.startswith('/__raum/'):
+            return self._raum_get()
         if self.path.startswith('/__mod-quelle/'):
             return self._mod_quelle()
         if self._versteckt():
@@ -117,6 +198,80 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.headers.get('Range') and self._bereich():
             return
         super().do_GET()
+
+    def do_POST(self):
+        if self.path.startswith('/__raum/'):
+            return self._raum_post()
+        self.send_error(405)
+
+    # ------------------------------------------------------------------ Räume (Zusammen gestalten)
+
+    def _json(self, code, daten):
+        roh = json.dumps(daten).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(roh)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(roh)
+
+    def _raum_get(self):
+        teile = urllib.parse.urlsplit(self.path)
+        pfad, frage = teile.path, urllib.parse.parse_qs(teile.query)
+        if pfad == '/__raum/ping':
+            return self._json(200, {'ok': True, 'version': 1})
+        t = re.fullmatch(r'/__raum/([A-Z0-9-]{1,12})/strom', pfad)
+        geraet = (frage.get('geraet') or [''])[0]
+        if not t or not RAUM_CODE.match(t[1]) or not GERAET_ID.match(geraet):
+            return self.send_error(404)
+        drin = RAEUME.betreten(t[1], geraet)
+        if not drin:
+            return self._json(404, {'fehler': 'raum'})
+        q, andere = drin
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Connection', 'close')
+        self.send_header('X-Accel-Buffering', 'no')
+        self.end_headers()
+        self.close_connection = True
+        try:
+            self.wfile.write(f'data: {json.dumps({"von": "_server", "daten": {"typ": "hallo", "andere": andere}})}\n\n'.encode())
+            self.wfile.flush()
+            while True:
+                try:
+                    zeile = q.get(timeout=15)
+                except queue.Empty:
+                    self.wfile.write(b': warte\n\n')  # Lebenszeichen, damit nichts dazwischen die Leitung kappt
+                    self.wfile.flush()
+                    continue
+                if zeile is None:
+                    break
+                self.wfile.write(f'data: {zeile}\n\n'.encode())
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+        finally:
+            RAEUME.verlassen(t[1], geraet, q)
+
+    def _raum_post(self):
+        pfad = urllib.parse.urlsplit(self.path).path
+        if pfad == '/__raum/neu':
+            code = RAEUME.neu()
+            return self._json(200, {'code': code}) if code else self._json(503, {'fehler': 'voll'})
+        t = re.fullmatch(r'/__raum/([A-Z0-9-]{1,12})/senden', pfad)
+        laenge = int(self.headers.get('Content-Length') or 0)
+        if not t or not RAUM_CODE.match(t[1]) or laenge <= 0 or laenge > NACHRICHT_MAX:
+            return self.send_error(400)
+        try:
+            n = json.loads(self.rfile.read(laenge))
+            von, an = n['von'], n.get('an')
+            if not GERAET_ID.match(von) or (an is not None and not GERAET_ID.match(an)):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            return self.send_error(400)
+        ok = RAEUME.senden(t[1], von, an, n.get('daten'))
+        self._json(200 if ok else 404, {'ok': ok})
 
     def do_HEAD(self):
         if self._versteckt():
