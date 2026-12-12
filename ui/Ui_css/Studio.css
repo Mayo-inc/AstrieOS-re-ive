@@ -431,3 +431,20 @@ html.touch:not(.touch-hg) :is(.As-handy-platz, .As-buehne[data-schirm="handy"]) 
 .Ts-start .As-handy-platz { flex-shrink: 0; }
 .As-platz-linie { position: absolute; left: 0; right: 0; z-index: 3; border-top: calc(2px / var(--z)) dashed var(--as-tert); pointer-events: none; }
 .As-platz-linie span { position: absolute; right: calc(8px / var(--z)); top: calc(6px / var(--z)); transform: scale(calc(1 / var(--z))); transform-origin: 100% 0; padding: 2px 8px; border-radius: 6px; background: var(--as-tert); color: var(--as-ontert); font: 600 11px Google-sans, system-ui, sans-serif; white-space: nowrap; }
+
+/* ------------------------------------------------------------------ Zusammen gestalten im Studio: Leute, Teilen, Zeiger */
+.As:not(.touch) .As-fertig { background: var(--as-pc); color: var(--as-onpc) !important; }
+.As-leute { display: flex; align-items: center; padding: 0 4px; border: 0; background: transparent; cursor: pointer; }
+.As-leute[hidden] { display: none; }
+.As-ava { display: grid; place-items: center; width: 28px; height: 28px; margin-left: -7px; overflow: hidden; border: 2px solid var(--as-s); border-radius: 50%; background: var(--c, #888); color: #1a1020; font: 700 12px Google-sans, system-ui, sans-serif; font-style: normal; }
+.As-ava:first-child { margin-left: 0; }
+.As-ava img { width: 100%; height: 100%; object-fit: cover; }
+.As-ava.mehr { background: var(--as-s3); color: var(--as-t); }
+.As.touch .As-teilen-k { width: 38px; height: 38px; padding: 0; justify-content: center; background: var(--as-s3); color: var(--as-t) !important; }
+.As.touch .As-teilen-k span { display: none; }
+.As.touch .As-leute .As-ava:nth-child(n+3) { display: none; }
+
+.As-cursor { position: absolute; z-index: 6; pointer-events: none; transform: scale(calc(1 / var(--z, 1))); transform-origin: 0 0; transition: left .09s linear, top .09s linear; }
+.As-cursor svg { display: block; width: 20px; height: 20px; fill: var(--c); stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .35)); }
+.As-cursor span { position: absolute; left: 16px; top: 16px; padding: 2px 8px; border-radius: 8px; background: var(--c); color: #1a1020; font: 600 12px Google-sans, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 6px rgb(0 0 0 / .25); }
+.As-buehne .As-el.fremd { outline: calc(2px / var(--z, 1)) solid var(--fremd); outline-offset: calc(3px / var(--z, 1)); }

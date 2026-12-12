@@ -36,6 +36,33 @@
         return b;
     };
     const klon = d => structuredClone(d);
+
+    /** Drei-Wege-Abgleich: was ich seit „basis“ geändert habe, auf den neuen Stand der anderen („ihr“) legen. */
+    const umbasieren = (basis, mein, ihr) => {
+        const aus = klon(ihr);
+        Object.keys(aus.bildschirme).forEach(schirm => {
+            const vorher = basis.bildschirme[schirm]?.elemente || [];
+            const b = new Map(vorher.map(e => [e.id, JSON.stringify(e)]));
+            const m = mein.bildschirme[schirm]?.elemente || [];
+            const meine = new Set(m.map(e => e.id));
+            const liste = aus.bildschirme[schirm].elemente.filter(e => !(b.has(e.id) && !meine.has(e.id)));
+            m.forEach(e => {
+                if (b.get(e.id) === JSON.stringify(e)) return;
+                const i = liste.findIndex(x => x.id === e.id);
+                if (i >= 0) liste[i] = e; else liste.push(e);
+            });
+            // Habe ich umsortiert? Dann gilt meine Reihenfolge (Neues von den anderen bleibt hinten)
+            const altOrd = vorher.map(e => e.id).filter(id => meine.has(id)).join();
+            const neuOrd = m.map(e => e.id).filter(id => b.has(id)).join();
+            if (altOrd !== neuOrd) {
+                const pos = id => { const i = m.findIndex(e => e.id === id); return i < 0 ? 1e6 : i; };
+                liste.sort((x, y) => pos(x.id) - pos(y.id));
+            }
+            aus.bildschirme[schirm].elemente = liste;
+        });
+        aus.einrasten = mein.einrasten;
+        return aus;
+    };
     const BIBLIOTHEK = {
         widgets: ['uhr', 'musik', 'wetter', 'kalender', 'osu', 'sternbild', 'systemlast', 'lua', 'erfolge'],
         elemente: ['text', 'notiz', 'form', 'app']
@@ -66,6 +93,7 @@
             this.touch = r.contains('touch') || window.innerWidth < 760;
             this.schirm = S().BILDSCHIRME[schirm] ? schirm : (r.contains('touch') ? 'handy' : r.contains('tv-modus') ? 'tv' : 'desktop');
             this.d = klon(S().daten());
+            this._basis = klon(this.d);
             this.auswahl = null;
             this.verlauf = [];
             this.zukunft = [];
@@ -77,7 +105,9 @@
             document.documentElement.classList.add('studio-offen');
             ton('menu-open');
             this._bilderLaden();
+            this._zusammenBinden();
             this._alles();
+            this._leuteZeigen();
             window.Menue?.zuletztMerken?.({ id: 'studio', name: 'Astrie Studio' }, 'app');
         },
 
@@ -95,8 +125,11 @@
 
         /** Daten wurden von außen geändert (Konto gewechselt, geteiltes Setup übernommen …). */
         _vonAussen() {
-            if (!this.offen || this._eigen || this._zieht) return;
+            if (!this.offen || this._eigen) return;
+            if (this._zieht) { this._aussenWartet = true; return; }
+            this._aussenWartet = false;
             this.d = klon(S().daten());
+            this._basis = klon(this.d);
             if (this.auswahl && !this._e(this.auswahl)) this.auswahl = null;
             this._alles();
         },
@@ -113,9 +146,14 @@
         },
 
         _speichern() {
+            // Haben andere (Zusammen gestalten) inzwischen etwas geändert? Dann nur meine Änderungen darüberlegen
+            const ihr = S().daten();
+            const neu = this._basis && JSON.stringify(ihr) !== JSON.stringify(this._basis) ? umbasieren(this._basis, this.d, ihr) : this.d;
             this._eigen = true;
-            try { S().speichern(this.d); } finally { this._eigen = false; }
+            try { S().speichern(neu); } finally { this._eigen = false; }
             this.d = klon(S().daten());
+            this._basis = klon(this.d);
+            this._aussenWartet = false;
             if (this.auswahl && !this._e(this.auswahl)) this.auswahl = null;
         },
 
@@ -250,8 +288,20 @@
             this.zoomText = el('span', 'As-zoom');
             const vorschau = knopf('As-btn o', 'eye', T('Vorschau'), () => this.vorschau(true));
             const fertig = knopf('As-btn f As-fertig', 'check', T('Fertig'), () => this.schliessen());
+            this.leuteRoot = el('button', 'As-leute');
+            this.leuteRoot.type = 'button';
+            this.leuteRoot.hidden = true;
+            this.leuteRoot.addEventListener('click', () => window.ZusammenUI?.raumDialog?.());
+            const teilen = knopf('As-btn f As-teilen-k', 'share', T('Teilen'), () => {
+                const r = teilen.getBoundingClientRect();
+                const imRaum = Boolean(window.Zusammen?.raum);
+                this._menue(r.right, r.bottom + 6, [
+                    { icon: 'share', text: T('Als Datei, Link oder QR-Code …'), los: () => window.SetupTeilen?.teilen?.() },
+                    { icon: 'users', text: imRaum ? T('Raum {1} · Leute ansehen', Zusammen.raum.code) : T('Zusammen gestalten (live) …'), los: () => window.ZusammenUI?.raumDialog?.() }
+                ], true);
+            });
             const zu = knopf('As-ib As-zu', 'x', T('Schließen'), () => this.schliessen());
-            kopf.append(zu, logo, titel, this.seg, this.kUndo, this.kRedo, this.kRaster, el('span', 'As-sp'), this.zoomText, vorschau, fertig);
+            kopf.append(zu, logo, titel, this.seg, this.kUndo, this.kRedo, this.kRaster, el('span', 'As-sp'), this.leuteRoot, this.zoomText, vorschau, teilen, fertig);
 
             // Links: Bibliothek
             const links = el('div', 'As-links');
@@ -541,6 +591,7 @@
                     k.classList.remove('zieht');
                     this._ablageZeigen(null);
                     this._zieht = false;
+                    if (this._aussenWartet) window.setTimeout(() => this._vonAussen(), 0);
                     if (ev && ev.type === 'pointerup' && this._ueberBuehne(ev.clientX, ev.clientY)) {
                         const p = this._ref(ev.clientX, ev.clientY);
                         const was = wasFn();
@@ -683,6 +734,7 @@
                 kinder.push(leer);
             }
             this.buehne.replaceChildren(...kinder);
+            this._zeigerWieder();
             this._rahmen();
             this._lineal();
             this.root.classList.toggle('touch-handy', this.touch && this.schirm === 'handy');
@@ -923,6 +975,7 @@
                 window.removeEventListener('pointerup', ende);
                 window.removeEventListener('pointercancel', ende);
                 this._zieht = false;
+                if (this._aussenWartet) window.setTimeout(() => this._vonAussen(), 0);
                 this.root.classList.remove('zieht');
                 this.muell.classList.remove('drueber');
                 this.buehne.querySelectorAll('.As-linie, .As-abstand').forEach(n => n.remove());
@@ -1223,6 +1276,98 @@
                 k.addEventListener('click', () => this.schirmWaehlen(id));
                 return k;
             }));
+        },
+
+        // ------------------------------------------------------------------ Zusammen gestalten: Leute und Zeiger
+
+        _zusammenBinden() {
+            if (this._zusammenGebunden) return;
+            this._zusammenGebunden = true;
+            this._zeiger = new Map();
+            let zuletzt = 0;
+            let raus = false;
+            this.sicht.addEventListener('pointermove', ev => {
+                if (!window.Zusammen?.raum || Date.now() - zuletzt < 70) return;
+                zuletzt = Date.now();
+                raus = false;
+                const p = this._ref(ev.clientX, ev.clientY);
+                Zusammen.studioZeiger?.({ s: this.schirm, x: p.x, y: p.y, w: this.auswahl });
+            });
+            this.sicht.addEventListener('pointerleave', () => {
+                if (!window.Zusammen?.raum || raus) return;
+                raus = true;
+                Zusammen.studioZeiger?.({ s: this.schirm, x: null, y: null, w: this.auswahl });
+            });
+            window.addEventListener('astrie-zusammen', ev => {
+                const d = ev.detail || {};
+                if (d.typ === 'zeiger') this._fremdZeiger(d);
+                else if (['leute', 'raum', 'rein', 'verlassen'].includes(d.typ)) this._leuteZeigen();
+            });
+        },
+
+        _leuteZeigen() {
+            if (!this.leuteRoot) return;
+            const Z = window.Zusammen;
+            const leute = Z?.raum ? Z.anwesend() : [];
+            this.leuteRoot.hidden = !leute.length;
+            if (!leute.length) { this._zeiger?.forEach(z => z.node.remove()); this._zeiger?.clear(); this._fremdWahl(); return; }
+            const alle = [Z.ich(), ...leute];
+            const ava = p => {
+                const a = el('i', 'As-ava');
+                a.style.setProperty('--c', p.farbe || '#888');
+                if (p.bild) { const img = el('img'); img.src = p.bild; img.alt = ''; a.append(img); } else a.textContent = String(p.name || '?').slice(0, 1).toUpperCase();
+                return a;
+            };
+            this.leuteRoot.replaceChildren(...alle.slice(0, 3).map(ava), ...(alle.length > 3 ? [el('i', 'As-ava mehr', `+${alle.length - 3}`)] : []));
+            this.leuteRoot.title = T('Zusammen gestalten · Raum {1}', Z.raum.code);
+            this.leuteRoot.setAttribute('translate', 'no');
+        },
+
+        _fremdZeiger(d) {
+            if (!this.offen || !this._zeiger) return;
+            let z = this._zeiger.get(d.id);
+            const weg = () => { z?.node.remove(); this._zeiger.delete(d.id); this._fremdWahl(); };
+            if (!d.s || d.x == null) { if (z) { z.x = null; z.w = d.w; z.node.remove(); } }
+            if (!z) {
+                const node = el('div', 'As-cursor');
+                node.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 3l7 18 2.5-7.5L21 11z"/></svg>';
+                const name = el('span', '', d.name);
+                name.setAttribute('translate', 'no');
+                node.append(name);
+                z = { node };
+                this._zeiger.set(d.id, z);
+            }
+            Object.assign(z, { s: d.s, x: d.x, y: d.y, w: d.w, farbe: d.farbe, name: d.name });
+            z.node.style.setProperty('--c', d.farbe);
+            z.node.lastChild.textContent = d.name;
+            window.clearTimeout(z.timer);
+            z.timer = window.setTimeout(weg, 8000);
+            this._zeigerWieder();
+        },
+
+        _zeigerWieder() {
+            if (!this._zeiger) return;
+            this._zeiger.forEach(z => {
+                const hier = z.s === this.schirm && z.x != null && !this.root.classList.contains('vorschau');
+                if (!hier) { z.node.remove(); return; }
+                z.node.style.left = `${z.x}px`;
+                z.node.style.top = `${z.y}px`;
+                if (z.node.parentNode !== this.buehne) this.buehne.append(z.node);
+            });
+            this._fremdWahl();
+        },
+
+        /** Was die anderen gerade gewählt haben: Rahmen in ihrer Farbe. */
+        _fremdWahl() {
+            if (!this.buehne) return;
+            this.buehne.querySelectorAll('.As-el.fremd').forEach(n => { n.classList.remove('fremd'); n.style.removeProperty('--fremd'); });
+            this._zeiger?.forEach(z => {
+                if (z.s !== this.schirm || !z.w) return;
+                const n = this.buehne.querySelector(`.As-el[data-id="${CSS.escape(z.w)}"]`);
+                if (!n) return;
+                n.classList.add('fremd');
+                n.style.setProperty('--fremd', z.farbe);
+            });
         },
 
         _toast(text, mitRueck = false) {

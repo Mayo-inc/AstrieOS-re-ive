@@ -9,6 +9,7 @@
  *   setup.json           { einstellungen: { schluessel: wert } }   – nur Aussehen (Liste unten)
  *   hintergrund          das Bild/Video, ohne EXIF
  *   mods/<id>.json       mod.json der Mod, mods/<id>/<pfad> ihre Dateien – nie, was die Mod gespeichert hat
+ *   studio.json          { daten, bilder: [{ id, name }] } – Astrie-Studio-Layout; studio/<id> die Bilder (nie private)
  *
  * Sicherheit:
  *   - Vor der Zustimmung wird nichts gespeichert. Übernommen werden nur bekannte Aussehen-Einstellungen,
@@ -203,12 +204,14 @@
             const einstellungen = aussehenJetzt();
             const hintergrund = await hintergrundJetzt();
             const alleMods = modsJetzt();
+            const studio = await window.Studio?.teilenPaket?.().catch(() => null) || null;
             const konto = ns()?.getAktivesKonto?.();
             const zustand = {
                 name: konto?.username ? T('Setup von {1}', konto.username) : T('Mein Setup'),
                 weg: 'datei',
                 hintergrund: Boolean(hintergrund),
                 mods: new Set(alleMods.filter(m => m.aktiv).map(m => m.id)),
+                studio: Boolean(studio?.elemente),
                 freunde: new Set()
             };
 
@@ -253,7 +256,7 @@
             const freundeWahl = window.FreundeUI ? FreundeUI.auswahl(zustand.freunde, () => zeichnen()) : el('div');
             d.inhalt.append(kopf, liste, wege, freundeWahl, hinweis, nicht);
             const summe = el('span', 'Sg-summe');
-            const los = S._knopf('Datei erstellen', 'haupt', () => this._erstellen(zustand, { einstellungen, hintergrund, alleMods }));
+            const los = S._knopf('Datei erstellen', 'haupt', () => this._erstellen(zustand, { einstellungen, hintergrund, alleMods, studio }));
             d.fuss.append(summe, S._knopf('Abbrechen', 'leise', () => S._abbrechenOderSchliessen()), los);
 
             const zeile = (an, gesperrt, titel, unter, groesse, aendern) => {
@@ -284,6 +287,12 @@
                             : eigenes ? T('Dein Bild · ohne Ort und Kameradaten (EXIF)') : hintergrund.quelle === 'astrie' ? T('Ein Hintergrund aus AstrieOS') : T('Von {1}', hintergrund.quelle),
                         eigenes ? mb(hintergrund.blob.size) : '', an => { zustand.hintergrund = an; }));
                 }
+                if (studio?.elemente) {
+                    zeilen.push(zeile(zustand.studio, false, T('Astrie Studio'), [studio.elemente === 1 ? T('1 Element') : T('{1} Elemente', studio.elemente),
+                        studio.bilder.length ? (link ? T('ohne eigene Bilder – die passen nicht in einen Link') : (studio.bilder.length === 1 ? T('1 Bild · ohne Ort und Kameradaten') : T('{1} Bilder · ohne Ort und Kameradaten', studio.bilder.length))) : '',
+                        studio.privat ? T('private Bilder bleiben weg') : ''].filter(Boolean).join(' · '),
+                    link ? '' : mb(studio.bilder.reduce((n, b) => n + b.blob.size, 0)), an => { zustand.studio = an; }));
+                }
                 alleMods.forEach(m => {
                     zeilen.push(zeile(zustand.mods.has(m.id) && !link, link, `🧩 ${m.name}`,
                         link ? T('Mods passen nicht in einen Link – nimm „Als Datei“')
@@ -293,7 +302,8 @@
                 liste.replaceChildren(...zeilen);
                 const mitBild = zustand.hintergrund && hintergrund?.art === 'datei' && !link;
                 const modGroesse = link ? 0 : alleMods.filter(m => zustand.mods.has(m.id)).reduce((s, m) => s + m.groesse, 0);
-                const gesamt = JSON.stringify(einstellungen).length + (mitBild ? hintergrund.blob.size : 0) + modGroesse;
+                const studioGroesse = zustand.studio && studio ? JSON.stringify(studio.daten).length + (link ? 0 : studio.bilder.reduce((n, b) => n + b.blob.size, 0)) : 0;
+                const gesamt = JSON.stringify(einstellungen).length + (mitBild ? hintergrund.blob.size : 0) + modGroesse + studioGroesse;
                 summe.innerHTML = link ? T('Nur Einstellungen – passt in einen Link') : T('Größe: <b>{1}</b>', mb(gesamt));
                 los.textContent = link ? T('Link erstellen') : freunde
                     ? (zustand.freunde.size === 1 ? T('An 1 Person senden') : T('An {1} Leute senden', zustand.freunde.size)) : T('Datei erstellen');
@@ -307,11 +317,12 @@
             zeichnen();
         },
 
-        async _erstellen(zustand, { einstellungen, hintergrund, alleMods }) {
+        async _erstellen(zustand, { einstellungen, hintergrund, alleMods, studio }) {
             const S = sg();
             const von = ns()?.getAktivesKonto?.()?.username || 'Gast!';
             const name = String(zustand.name).slice(0, 40);
-            if (zustand.weg === 'link') return this._linkErstellen(name, von, einstellungen, zustand.hintergrund && hintergrund?.art === 'url' ? hintergrund : null);
+            const mitStudio = zustand.studio && studio?.elemente ? studio : null;
+            if (zustand.weg === 'link') return this._linkErstellen(name, von, einstellungen, zustand.hintergrund && hintergrund?.art === 'url' ? hintergrund : null, mitStudio ? Studio.ohneBilder(mitStudio.daten) : null);
 
             S._signal = { abgebrochen: false };
             S._laeuft = true;
@@ -329,12 +340,14 @@
                     inhalt: {
                         einstellungen: Object.keys(einstellungen).length,
                         hintergrund: mitBild ? { art: mitBild.art, type: mitBild.type, groesse: bildBlob?.size || 0 } : null,
-                        mods: gewaehlt.map(m => ({ id: m.id, name: m.name, version: m.version, sprache: m.sprache, erlaubnisse: m.erlaubnisse, groesse: m.groesse }))
+                        mods: gewaehlt.map(m => ({ id: m.id, name: m.name, version: m.version, sprache: m.sprache, erlaubnisse: m.erlaubnisse, groesse: m.groesse })),
+                        studio: mitStudio ? { elemente: mitStudio.elemente, bilder: mitStudio.bilder.length } : null
                     }
                 };
                 const teile = [setupJson];
                 if (bildBlob) teile.push(bildBlob);
-                const gesamt = (bildBlob?.size || 0) + gewaehlt.reduce((s, m) => s + m.groesse, 0) + setupJson.length;
+                const gesamt = (bildBlob?.size || 0) + gewaehlt.reduce((s, m) => s + m.groesse, 0) + setupJson.length
+                    + (mitStudio ? mitStudio.bilder.reduce((n, b) => n + b.blob.size, 0) : 0);
                 let fertig = 0;
                 const weiter = n => { fertig += n; f.setzen(fertig / Math.max(1, gesamt), `${mb(fertig)} / ${mb(gesamt)}`); };
                 await zip.hinzufuegen('manifest.json', JSON.stringify(manifest, null, 1));
@@ -348,6 +361,15 @@
                         if (!(blob instanceof Blob)) continue;
                         teile.push(blob);
                         await zip.hinzufuegen(`mods/${m.id}/${pfad}`, blob, weiter);
+                    }
+                }
+                if (mitStudio) {
+                    const sj = JSON.stringify({ daten: mitStudio.daten, bilder: mitStudio.bilder.map(b => ({ id: b.id, name: b.name })) });
+                    teile.push(sj);
+                    await zip.hinzufuegen('studio.json', sj);
+                    for (const b of mitStudio.bilder) {
+                        teile.push(b.blob);
+                        await zip.hinzufuegen(`studio/${b.id}`, b.blob, weiter);
                     }
                 }
                 const abdruck = await fingerabdruck(teile);
@@ -386,9 +408,10 @@
             }
         },
 
-        async _linkErstellen(name, von, einstellungen, hintergrund) {
+        async _linkErstellen(name, von, einstellungen, hintergrund, studio = null) {
             const S = sg();
             const daten = { f: LINK_FORMAT, v: VERSION, name, von, erstellt: new Date().toISOString(), e: einstellungen, h: hintergrund ? { url: hintergrund.url, type: hintergrund.type } : null };
+            if (studio) daten.s = studio;
             let link;
             try {
                 link = `${location.origin}/${LINK_PRAEFIX}${await packen(JSON.stringify(daten))}`;
@@ -513,6 +536,17 @@
                     }
                     modell.mods.push(eintrag);
                 }
+                // Astrie Studio
+                const studioText = await (await leser.blob('studio.json'))?.text();
+                if (studioText && window.Studio) {
+                    if (studioText.length > 3e6) throw new Error(T('studio.json ist zu groß.'));
+                    teile.push(studioText);
+                    modell.studio = await this._studioPruefen(JSON.parse(studioText), async id => {
+                        const b = await leser.blob(`studio/${id}`);
+                        if (b) teile.push(b);
+                        return b;
+                    });
+                }
                 modell.abdruck = await fingerabdruck(teile);
                 if (absender) { modell.absender = absender; modell.von = absender.n; }
                 this._popup(modell);
@@ -541,11 +575,30 @@
                 }
                 this._popup({
                     quelle: 'link', name: String(daten.name || 'Setup').slice(0, 40), von: String(daten.von || '?').slice(0, 30), erstellt: daten.erstellt,
-                    einstellungen: ok, ignoriert, hintergrund, mods: [], groesse: teil.length, abdruck: await fingerabdruck([text])
+                    einstellungen: ok, ignoriert, hintergrund, mods: [], groesse: teil.length, abdruck: await fingerabdruck([text]),
+                    studio: daten.s && window.Studio ? await this._studioPruefen({ daten: daten.s, bilder: [] }) : null
                 });
             } catch (fehler) {
                 S._fertig(T('Der Link ist kaputt'), T('Er wurde vielleicht nicht vollständig kopiert. ({1})', fehler.message || fehler), true);
             }
+        },
+
+        /** Studio-Layout aus einem Setup: Elemente geprüft (Studio.saeubern), Bilder am Format erkannt, nur echte Bilder. */
+        async _studioPruefen(roh, holen = null) {
+            const daten = Studio.saeubern(roh?.daten);
+            const liste = Array.isArray(roh?.bilder) ? roh.bilder.slice(0, 60) : [];
+            const bilder = [];
+            let kaputt = 0;
+            for (const info of liste) {
+                const id = String(info?.id || '');
+                if (!/^[a-z0-9]{4,40}$/i.test(id) || bilder.some(b => b.id === id)) continue;
+                const blob = holen ? await holen(id) : null;
+                const f = blob && blob.size <= 40e6 ? await formatErkennen(blob) : null;
+                if (!f || f.type !== 'static') { kaputt++; continue; }
+                bilder.push({ id, name: String(info.name || 'Bild').slice(0, 80), blob: new Blob([blob], { type: f.mime }) });
+            }
+            const z = Studio.zaehlen(daten);
+            return z.elemente ? { daten, bilder, kaputt, wahl: 'an', ...z } : null;
         },
 
         // ------------------------------------------------------------------ Sicherheits-Popup
@@ -571,7 +624,7 @@
                 bild.append(farbe);
             }
             const info = el('div', 'St-info');
-            const zahlen = [Object.keys(m.einstellungen).length ? (Object.keys(m.einstellungen).length === 1 ? T('1 Einstellung') : T('{1} Einstellungen', Object.keys(m.einstellungen).length)) : '', m.hintergrund && !m.hintergrund.kaputt ? T('Hintergrund') : '', m.mods.length ? (m.mods.length === 1 ? T('1 Mod') : T('{1} Mods', m.mods.length)) : ''].filter(Boolean).join(' · ');
+            const zahlen = [m.studio ? T('Astrie Studio') : '', Object.keys(m.einstellungen).length ? (Object.keys(m.einstellungen).length === 1 ? T('1 Einstellung') : T('{1} Einstellungen', Object.keys(m.einstellungen).length)) : '', m.hintergrund && !m.hintergrund.kaputt ? T('Hintergrund') : '', m.mods.length ? (m.mods.length === 1 ? T('1 Mod') : T('{1} Mods', m.mods.length)) : ''].filter(Boolean).join(' · ');
             info.append(el('b', '', zahlen || T('Leer')),
                 el('span', '', `${m.quelle === 'link' ? T('Aus einem Link') : T('Als Datei · {1}', mb(m.groesse))}${m.erstellt ? ' · ' + T('erstellt am {1}', datum(m.erstellt)) : ''}`));
             const abdruck = el('span', 'St-abdruck');
@@ -613,6 +666,23 @@
                 else if (h?.art === 'datei') zeilen.push(reihe('ok', 'bild', T('Hintergrund ({1}, {2})', h.format.name, mb(h.groesse)), T('Format geprüft · Ort und Kameradaten (EXIF) entfernt'), haken()));
                 else if (h?.art === 'url' && h.quelle === 'astrie') zeilen.push(reihe('ok', 'bild', T('Hintergrund aus AstrieOS'), T('Ein Bild, das schon dabei ist'), haken()));
                 else if (h?.art === 'url') zeilen.push(reihe('achtung', 'netz', T('Hintergrund von {1}', h.quelle), T('Wird von dort geladen – die Seite sieht dabei deine IP-Adresse'), haken()));
+                const st = m.studio;
+                if (st) {
+                    const wahl = el('div', 'St-wahl');
+                    [['weg', 'Weglassen'], ['an', 'Übernehmen']].forEach(([id, text]) => {
+                        const k = el('button', st.wahl === id ? 'an' : '', T(text));
+                        k.type = 'button';
+                        k.addEventListener('click', () => { st.wahl = id; zeichnen(); });
+                        wahl.append(k);
+                    });
+                    const schirme = st.schirme.map(x => T({ desktop: 'Desktop', handy: 'Handy', tv: 'Big Screen' }[x])).join(', ');
+                    zeilen.push(reihe('ok', 'studio', st.elemente === 1 ? T('Astrie Studio · 1 Element') : T('Astrie Studio · {1} Elemente', st.elemente),
+                        [schirme, st.bilder.length === 1 ? T('1 Bild · Format geprüft, wird ohne Ort und Kameradaten neu gespeichert') : st.bilder.length ? T('{1} Bilder · Format geprüft, werden ohne Ort und Kameradaten neu gespeichert', st.bilder.length) : '',
+                            T('ersetzt dein jetziges Studio-Layout')].filter(Boolean).join(' · '), wahl));
+                    if (st.kaputt) zeilen.push(reihe('nein', 'bild', st.kaputt === 1 ? T('1 Bild wird weggelassen') : T('{1} Bilder werden weggelassen', st.kaputt), T('Kein gültiges Bild')));
+                    if (st.lua && st.wahl === 'an') zeilen.push(reihe('achtung', 'code', st.lua === 1 ? T('1 Lua-Widget') : T('{1} Lua-Widgets', st.lua),
+                        T('Zeigen nur, was eine deiner eigenen Mods zeichnet – ohne passende Mod bleiben sie leer')));
+                }
                 m.mods.forEach(mod => {
                     if (mod.kaputt) { zeilen.push(reihe('nein', 'code', T('Mod „{1}“ wird weggelassen', mod.name), T('Kaputt oder unsicher: {1}', mod.kaputt))); return; }
                     const heikel = mod.erlaubnisse.filter(e => HEIKEL.has(e));
@@ -640,9 +710,10 @@
                 const mussHalten = m.mods.some(x => x.wahl === 'an' && x.erlaubnisse?.some(e => HEIKEL.has(e)));
                 los.classList.toggle('muss-halten', mussHalten);
                 los.querySelector('span').textContent = T(mussHalten ? 'Halten zum Übernehmen' : 'Übernehmen');
-                const leer = !Object.keys(m.einstellungen).length && !(m.hintergrund && !m.hintergrund.kaputt) && !m.mods.some(x => x.wahl !== 'weg');
+                const mitStudio = m.studio?.wahl === 'an';
+                const leer = !Object.keys(m.einstellungen).length && !(m.hintergrund && !m.hintergrund.kaputt) && !m.mods.some(x => x.wahl !== 'weg') && !mitStudio;
                 los.disabled = leer;
-                probe.disabled = leer || (!Object.keys(m.einstellungen).length && !(m.hintergrund && !m.hintergrund.kaputt));
+                probe.disabled = leer || (!Object.keys(m.einstellungen).length && !(m.hintergrund && !m.hintergrund.kaputt) && !mitStudio);
             };
 
             const tipp = el('p', 'St-tipp', T('Dein jetziges Aussehen wird vorher gesichert – du kannst es danach mit einem Klick zurückholen.'));
@@ -687,7 +758,13 @@
                 const jetzt = N.laden();
                 Object.entries(m.einstellungen).forEach(([k, v]) => { jetzt[k] = v; });
                 N.speichern(jetzt);
-                // 3. Mods (nicht in der Vorschau)
+                // 3. Astrie Studio (Layout ersetzen; das alte kommt in „vorher“)
+                if (m.studio?.wahl === 'an' && window.Studio) {
+                    f.setzen(0.6, T('Astrie Studio …'));
+                    vorher.studio = structuredClone(Studio.daten());
+                    vorher.neueStudioBilder = await Studio.uebernehmen(m.studio.daten, m.studio.bilder);
+                }
+                // 4. Mods (nicht in der Vorschau)
                 const uebernommen = [];
                 if (!vorschau) {
                     for (const mod of m.mods) {
@@ -744,7 +821,12 @@
             const jetzt = N.laden();
             Object.keys(jetzt).forEach(k => { if (istAussehen(k) || HINTERGRUND_SCHLUESSEL.includes(k)) delete jetzt[k]; });
             Object.entries(vorher.einstellungen).forEach(([k, v]) => { jetzt[k] = v; });
+            if (vorher.studio) jetzt.astrieStudio = vorher.studio;
             N.speichern(jetzt);
+            if (vorher.studio && window.Studio) {
+                Studio._daten = null;
+                for (const id of vorher.neueStudioBilder || []) { try { await Studio.Bilder.entfernen(id); } catch { /* schon weg */ } }
+            }
             if (vorher.neuesWallpaper && vorher.neuesWallpaper !== vorher.einstellungen.hintergrundWallpaperId) {
                 try { await N.entferneWallpaper(vorher.neuesWallpaper); } catch { /* egal */ }
             }
@@ -843,7 +925,8 @@
         bild: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
         netz: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>',
         code: '<svg viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></svg>',
-        schloss: '<svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+        schloss: '<svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+        studio: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg>'
     };
 
     // Für „Zusammen gestalten“ (Zusammen.js): dieselben Prüfungen, dieselbe Liste

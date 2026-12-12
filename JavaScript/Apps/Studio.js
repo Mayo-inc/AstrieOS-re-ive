@@ -817,6 +817,70 @@
             return null;
         },
 
+        // -------------------------------------------------- Teilen (Setup_teilen.js) und Zusammen (Zusammen.js)
+
+        /** Bild-IDs, auf die ein Element zeigt. */
+        bildRefs(e) {
+            if (e.typ === 'bild') return e.daten.bild ? [e.daten.bild] : [];
+            if (e.typ === 'collage') return Array.isArray(e.daten.bilder) ? e.daten.bilder : [];
+            return [];
+        },
+
+        /** Verweise umschreiben: abb(id) → neue ID oder null (fällt weg). */
+        bildRefsSetzen(e, abb) {
+            if (e.typ === 'bild') { const n = e.daten.bild ? abb(e.daten.bild) : null; if (n) e.daten.bild = n; else delete e.daten.bild; }
+            if (e.typ === 'collage') e.daten.bilder = (e.daten.bilder || []).map(abb).filter(Boolean);
+            return e;
+        },
+
+        zaehlen(d) {
+            const z = { elemente: 0, lua: 0, schirme: [] };
+            Object.entries(d?.bildschirme || {}).forEach(([schirm, s]) => {
+                const n = s.elemente?.length || 0;
+                z.elemente += n;
+                z.lua += (s.elemente || []).filter(e => e.typ === 'lua').length;
+                if (n) z.schirme.push(schirm);
+            });
+            return z;
+        },
+
+        /** Layout + Bilder zum Teilen. Private Bilder bleiben immer zu Hause. */
+        async teilenPaket() {
+            const d = structuredClone(this.daten());
+            const alle = new Map((await Bilder.liste().catch(() => [])).map(b => [b.id, b]));
+            const bilder = new Map();
+            let privat = 0;
+            Object.values(d.bildschirme).forEach(s => s.elemente.forEach(e => this.bildRefsSetzen(e, id => {
+                const b = alle.get(id);
+                if (!b) return null;
+                if (b.privat) { privat++; return null; }
+                bilder.set(id, b);
+                return id;
+            })));
+            return { daten: d, bilder: [...bilder.values()].map(b => ({ id: b.id, name: b.name, blob: b.blob })), privat, ...this.zaehlen(d) };
+        },
+
+        ohneBilder(d) {
+            const kopie = structuredClone(d);
+            Object.values(kopie.bildschirme).forEach(s => s.elemente.forEach(e => this.bildRefsSetzen(e, () => null)));
+            return kopie;
+        },
+
+        /** Geteiltes Layout übernehmen: Bilder neu speichern (wieder ohne EXIF), Verweise auf die neuen IDs. */
+        async uebernehmen(daten, bilder = []) {
+            const neu = new Map();
+            for (const b of bilder.slice(0, 60)) {
+                try {
+                    const e = await Bilder.hinzufuegen(new File([b.blob], `${b.name || 'Bild'}.img`, { type: b.blob.type || 'image/webp' }));
+                    neu.set(b.id, e.id);
+                } catch (fehler) { console.warn('[Studio] Bild aus Setup:', fehler); }
+            }
+            const d = saeubern(daten);
+            Object.values(d.bildschirme).forEach(s => s.elemente.forEach(e => this.bildRefsSetzen(e, id => neu.get(id) || null)));
+            this.speichern(d);
+            return [...neu.values()];
+        },
+
         oeffnen(optionen = {}) {
             if (!window.StudioEditor) { console.warn('[Studio] Editor fehlt'); return; }
             window.StudioEditor.oeffnen(optionen);
