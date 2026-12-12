@@ -23,7 +23,8 @@
     const PULS_MS = 2000;                      // Lebenszeichen
     const WEG_MS = 7000;                       // so lange still = „Verbindung weg“
     const VERGESSEN_MS = 10 * 60000;           // so lange weg = aus der Liste
-    const STUECK = 48000;                      // Bytes je Bild-Teil
+    const STUECK = 48000;
+    const PROFIL_MAX = 12e6;                      // Bytes je Bild-Teil
     const MAX_BILD = 40e6;
     const EINLADUNG_MS = 2 * 60000;
     const ID = /^[A-Za-z0-9_-]{6,40}$/;
@@ -145,6 +146,8 @@
         _gesehen: new Map(),
         _bekannt: {},
         _bilder: new Map(),  // Hash → Blob
+        _urls: new Map(),    // Hash → Object-URL (Profilbilder im Raum)
+        _profil: {},         // eigenes Profilbild/Banner: { pb: {schluessel, hash}, bn: … }
         _teile: new Map(),
         _wartet: new Map(),  // Einladungen ohne Server: einladungId → Leitung
         _allein: null,       // { seit, basis: Map, eigene: Set }
@@ -158,9 +161,52 @@
 
         ich() {
             const N = ns();
-            const name = String(N?.getSetting?.('username', '') || N?.getAktivesKonto?.()?.name || T('Gast')).slice(0, 32);
+            const konto = N?.getAktivesKonto?.();
+            const name = String(konto?.username || N?.getSetting?.('username', '') || T('Gast')).replace(/!$/, '').slice(0, 32) || T('Gast');
             const farbe = String(N?.getSetting?.('materialYouColor', '') || '#bd82eb').slice(0, 16);
-            return { name, farbe };
+            const pb = this._profil.pb?.hash || null, bn = this._profil.bn?.hash || null;
+            return { name, farbe, pb, bn, bild: pb ? this._bildUrl(pb) : null, banner: bn ? this._bildUrl(bn) : null };
+        },
+
+        /**
+         * Eigenes Profilbild und Banner für die anderen im Raum: nur eigene Bilder (data:), keine Standardbilder.
+         * Der Hash geht mit jedem Puls mit; wer ihn noch nicht kennt, holt das Bild einmal ab.
+         */
+        async _profilPruefen() {
+            const konto = ns()?.getAktivesKonto?.();
+            for (const [art, url] of [['pb', konto?.profilbildUrl], ['bn', konto?.bannerUrl]]) {
+                const eigen = typeof url === 'string' && /^data:(image\/|application\/octet-stream)/.test(url);
+                const schluessel = eigen ? `${url.length}:${url.slice(0, 40)}:${url.slice(-120)}` : '';
+                if (this._profil[art]?.schluessel === schluessel) continue;
+                if (!eigen) { this._profil[art] = { schluessel }; continue; }
+                try {
+                    const blob = await (await fetch(url)).blob();
+                    if (blob.size > PROFIL_MAX) { this._profil[art] = { schluessel }; continue; }
+                    const hash = hex((await sha(await blob.arrayBuffer())).slice(0, 16));
+                    this._bilder.set(hash, blob);
+                    this._profil[art] = { schluessel, hash };
+                } catch { this._profil[art] = { schluessel }; }
+            }
+        },
+
+        /** Profilbild/Banner einer Person aus dem Puls übernehmen (und fehlende Bilder bei ihr abholen). */
+        _profilVon(p, art, hash) {
+            hash = /^[0-9a-f]{32}$/.test(hash || '') ? hash : null;
+            const feld = art === 'pb' ? 'bild' : 'banner';
+            if ((p[`${feld}Hash`] || null) === hash) return false;
+            p[`${feld}Hash`] = hash;
+            p[feld] = hash ? this._bildUrl(hash) : null;
+            if (hash && !p[feld]) this._bildHolen(hash, p.id);
+            return true;
+        },
+
+        _bildUrl(hash) {
+            if (this._urls.has(hash)) return this._urls.get(hash);
+            const blob = this._bilder.get(hash);
+            if (!blob) return null;
+            const url = URL.createObjectURL(blob);
+            this._urls.set(hash, url);
+            return url;
         },
 
         aktiv() { return Boolean(this.raum); },
@@ -358,6 +404,8 @@
                     p.name = String(n.name || '').slice(0, 32) || '?';
                     p.farbe = /^#[0-9a-f]{3,8}$/i.test(n.farbe) ? n.farbe : '#888';
                     p.beitritt = Number(n.beitritt) || Date.now();
+                    const bildNeu = this._profilVon(p, 'pb', n.pb) | this._profilVon(p, 'bn', n.bn);
+                    if (bildNeu && !neu) this._melde('leute');
                     if (Array.isArray(n.erlaubt) && darf) n.erlaubt.forEach(x => ID.test(x) && this.erlaubt.add(x));
                     if (neu) this._melde('leute', { neu: p });
                     // Direkte Leitung aufbauen (über den Server vermittelt): das Gerät mit der kleineren ID fängt an
@@ -395,7 +443,7 @@
                     this._bildSchicken(n.h, n.o);
                     break;
                 case 'bild':
-                    if (!darf) break;
+                    if (!darf && !this._teile.has(n.h)) break;
                     this._bildTeil(n);
                     break;
                 case 'sig':
@@ -419,8 +467,9 @@
 
         _puls() {
             if (!this.raum) return;
-            const { name, farbe } = this.ich();
-            this._senden('puls', { name, farbe, beitritt: this.raum.beitritt, erlaubt: this.erlaubt.has(this.id) ? [...this.erlaubt] : [] });
+            this._profilPruefen().catch(() => {});
+            const { name, farbe, pb, bn } = this.ich();
+            this._senden('puls', { name, farbe, pb, bn, beitritt: this.raum.beitritt, erlaubt: this.erlaubt.has(this.id) ? [...this.erlaubt] : [] });
             const jetzt = Date.now();
             let geaendert = false;
             for (const p of [...this.leute.values()]) {
@@ -616,6 +665,13 @@
                 return r;
             };
             window.addEventListener('astrie-background-changed', () => { if (this.raum) this._hintergrundLokal(); });
+            // Neues Profilbild/Banner oder neuer Name: sofort an alle, nicht erst beim nächsten Puls
+            window.addEventListener('astrie-account-changed', async () => {
+                if (!this.raum) return;
+                await this._profilPruefen().catch(() => {});
+                this._puls();
+                this._melde('leute');
+            });
         },
 
         _hgSchluessel() {
@@ -752,10 +808,10 @@
             }
         },
 
-        _bildHolen(hash) {
+        _bildHolen(hash, bei = null) {
             if (this._teile.has(hash) && Date.now() - this._teile.get(hash).seit < 20000) return;
             this._teile.set(hash, { seit: Date.now(), teile: [], n: 0 });
-            const von = this.doc.hintergrund?.g;
+            const von = bei || this.doc.hintergrund?.g;
             this._senden('bild?', { h: hash }, von && von !== this.id && this.leute.get(von) && !this.leute.get(von).weg ? von : null);
         },
 
@@ -788,6 +844,12 @@
             if (hash !== m.h) return; // unterwegs verändert – wegwerfen
             this._bilder.set(hash, blob);
             if (this.doc.hintergrund?.w?.hash === hash) this._hintergrundAnwenden(this.doc.hintergrund.w);
+            let profil = false;
+            for (const p of this.leute.values()) {
+                if (p.bildHash === hash) { p.bild = this._bildUrl(hash); profil = true; }
+                if (p.bannerHash === hash) { p.banner = this._bildUrl(hash); profil = true; }
+            }
+            if (profil) this._melde('leute');
         },
 
         // -------------------------------------------------- WebRTC

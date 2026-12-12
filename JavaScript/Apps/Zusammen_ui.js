@@ -45,8 +45,9 @@
     // Jede Person eine eigene Farbe (aus der Geräte-ID) – die Akzentfarbe teilen ja alle im Raum
     const personFarbe = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `hsl(${h % 360} 70% 68%)`; };
     const avatar = p => {
-        const a = el('span', `Zm-av${p.weg ? ' weg' : ''}`, (p.name || '?').trim().charAt(0).toUpperCase());
+        const a = el('span', `Zm-av${p.weg ? ' weg' : ''}${p.bild ? ' bild' : ''}`, p.bild ? '' : (p.name || '?').trim().charAt(0).toUpperCase());
         a.style.setProperty('--zm-av', personFarbe(p.id));
+        if (p.bild) { const img = el('img'); img.src = p.bild; img.alt = ''; img.draggable = false; a.append(img); }
         if (p.weg) a.insertAdjacentHTML('beforeend', `<i>${ICON.wlanAus}</i>`);
         return a;
     };
@@ -194,6 +195,7 @@
                 const name = el('b', '', p.id === z.id ? T('{1} (du)', p.name) : p.name);
                 t.append(name, el('small', '', unter));
                 r.append(avatar(p), t);
+                if (p.banner) { r.classList.add('mit-banner'); r.style.setProperty('--zm-banner', `url("${p.banner}")`); }
                 if (rechts) r.append(rechts);
                 return r;
             };
