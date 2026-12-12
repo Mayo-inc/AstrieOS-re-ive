@@ -10,7 +10,7 @@ const Nutzerkonto = {
     kontoDashboard: null,
     cropDialog: null,
     accountNoticeTimer: null,
-    maxProfileImageBytes: 20 * 1024 * 1024,
+    maxProfileImageBytes: 120 * 1024 * 1024,
 
     /**
      * Initialisiert das Nutzerkonto-System
@@ -357,7 +357,7 @@ const Nutzerkonto = {
             : window.alert(message);
 
         if (file.size > this.maxProfileImageBytes) {
-            await alert('Die Bilddatei darf höchstens 20 MB groß sein.');
+            await alert('Die Bilddatei darf höchstens 120 MB groß sein.');
             return false;
         }
         if (file.type && !file.type.startsWith('image/')) {
