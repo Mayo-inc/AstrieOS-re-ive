@@ -372,7 +372,10 @@ const Controller = {
 
     /** Räumliche Navigation: nächstes Element in Blickrichtung, quer Versetztes zählt doppelt. */
     bewegen(richtung) {
-        const { el: root } = this.ebene();
+        const oben = this.ebene();
+        // Eigene Ebenen dürfen die Pfeile selbst nehmen (z. B. Studio: gegriffenes Widget verschieben)
+        if (oben.def?.bewegen?.(richtung)) return;
+        const root = oben.el;
         const aktuell = this._aktuell(root);
         // Regler, Auswahllisten und Auswahl-Zeilen der Einstellungen: ◀ ▶ ändern den Wert
         if (aktuell && (richtung === 'links' || richtung === 'rechts')) {

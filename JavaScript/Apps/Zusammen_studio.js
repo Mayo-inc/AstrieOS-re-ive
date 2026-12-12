@@ -7,6 +7,8 @@
  *    Wer das Bild noch nicht hat, holt es über dieselben Leitungen wie den Hintergrund und speichert es neu
  *    (ohne EXIF). Private Bilder gehen nie mit – bei den anderen bleibt die Stelle leer.
  *  - Zeiger: „zeiger“-Nachrichten (nicht gespeichert) – wo jemand gerade auf der Leinwand ist und was er gewählt hat.
+ *  - „Mit dem Handy bearbeiten“ (Big Screen, Studio_tv.js): Der QR-Code enthält Raum-Code und einen Einlass-Schlüssel.
+ *    Wer mit diesem Schlüssel klopft, kommt ohne Nachfrage rein; das Handy öffnet dann das Studio für den Big Screen.
  */
 (function () {
     'use strict';
@@ -31,6 +33,12 @@
         const orig = {
             eintragOk: Z._eintragOk, anwenden: Z._anwenden, docAnlegen: Z._docAnlegen, verarbeiten: Z._verarbeiten,
             bildTeil: Z._bildTeil, bildSchicken: Z._bildSchicken, start: Z._start, verlassen: Z.verlassen, name: Z.name
+        };
+
+        const sendenOrig = Z._senden;
+        Z._senden = function (typ, daten, an) {
+            if (typ === 'klopf' && this._studioKlopf) daten = { ...daten, t: this._studioKlopf };
+            return sendenOrig.call(this, typ, daten, an);
         };
 
         Object.assign(Z, {
@@ -72,6 +80,7 @@
                         await S.Bilder.setzen(neu.id, { herkunft: h });
                         this._studioHashes.set(neu.id, h);
                         this._studioWartet.delete(h);
+                        if (this.raum) { (this.raum.neueStudioBilder = this.raum.neueStudioBilder || []).push(neu.id); this._sichern(); }
                         return neu.id;
                     } catch (fehler) { console.warn('[Zusammen] Studio-Bild:', fehler); return ref; }
                 }
@@ -189,6 +198,14 @@
             },
 
             _verarbeiten(n, ueber) {
+                // Einlass per QR-Code vom Fernseher: richtiger Schlüssel → rein, ohne Nachfrage
+                // Schon erlaubtes Gerät klopft neu (z. B. nach Neuladen ohne Raum-Stand): einfach wieder rein
+                if (n?.typ === 'klopf' && this._binGastgeber() && ((this.raum?.studioEinlass && n.t === this.raum.studioEinlass) || this.erlaubt.has(n.o))) {
+                    const p = this._person(n.o);
+                    p.zuletzt = Date.now();
+                    this.reinlassen(n.o);
+                    return;
+                }
                 if (n?.typ !== 'zeiger') return orig.verarbeiten.call(this, n, ueber);
                 if (!this.erlaubt.has(n.o)) return;
                 const p = this._person(n.o);
@@ -202,11 +219,13 @@
             },
 
             async _bildSchicken(hash, an) {
-                if (!this._bilder.has(hash)) {
-                    for (const [id, h] of this._studioHashes) {
-                        if (h !== hash) continue;
-                        const b = await S.Bilder.holen(id);
-                        if (b?.blob && !b.privat) { this._bilder.set(hash, b.blob); break; }
+                if (!this._bilder.has(hash) && /^[0-9a-f]{32}$/.test(hash)) {
+                    // Nach dem Neuladen kennt diese Seite die Hashes nicht mehr: einmal alle eigenen Bilder durchrechnen
+                    for (const b of await S.Bilder.liste()) {
+                        if (b.privat || !b.blob) continue;
+                        let h = this._studioHashes.get(b.id);
+                        if (!h) { h = b.herkunft || await hashVon(b.blob); this._studioHashes.set(b.id, h); }
+                        if (h === hash) { this._bilder.set(hash, b.blob); break; }
                     }
                 }
                 return orig.bildSchicken.call(this, hash, an);
@@ -223,6 +242,8 @@
                 if (raum && o.behalten === false && raum.vorherStudio) {
                     this._studioFremd++;
                     try { S.speichern(raum.vorherStudio, { still: true }); } finally { this._studioFremd--; }
+                    // Bilder, die nur über den Raum kamen, wieder weg
+                    for (const id of raum.neueStudioBilder || []) { try { await S.Bilder.entfernen(id); } catch { /* schon weg */ } }
                 }
                 return orig.verlassen.call(this, o);
             },
@@ -244,6 +265,36 @@
         });
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', einhaengen, { once: true });
-    else einhaengen();
+    // Handy: Link aus dem QR-Code des Fernsehers (#studio-tv=CODE.SCHLUESSEL)
+    function linkPruefen() {
+        const m = /^#studio-tv=([A-Z]{3,8}-[0-9]{2})\.([A-Za-z0-9_-]{8,40})$/.exec(location.hash);
+        if (!m) return;
+        history.replaceState(null, '', location.pathname + location.search);
+        const gesperrt = () => { const g = document.querySelector('.Gretter-ui'); return Boolean(g && !g.classList.contains('fertig') && g.getClientRects().length > 0); };
+        const los = async () => {
+            if (gesperrt()) { window.addEventListener('astrie-session-started', () => window.setTimeout(los, 600), { once: true }); return; }
+            const Z = window.Zusammen;
+            if (!Z) return;
+            Z._studioKlopf = m[2];
+            const drin = ev => {
+                if (ev.detail?.typ !== 'rein') return;
+                window.removeEventListener('astrie-zusammen', drin);
+                Z._studioKlopf = null;
+                window.setTimeout(() => window.openStudio?.({ schirm: 'tv' }), 300);
+            };
+            window.addEventListener('astrie-zusammen', drin);
+            try {
+                await Z.beitreten(m[1]);
+                window.Benachrichtigungen?.zeigen?.({ titel: T('Verbinde mit dem Fernseher …'), text: T('Raum {1}', m[1]), typ: 'info', quelle: 'Astrie Studio', ton: false });
+            } catch (fehler) {
+                window.removeEventListener('astrie-zusammen', drin);
+                window.Benachrichtigungen?.zeigen?.({ titel: T('Verbinden hat nicht geklappt'), text: fehler.message || String(fehler), typ: 'fehler', quelle: 'Astrie Studio' });
+            }
+        };
+        window.setTimeout(los, 900);
+    }
+
+    const start = () => { einhaengen(); linkPruefen(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+    else start();
 })();

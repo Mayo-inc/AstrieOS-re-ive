@@ -56,6 +56,9 @@
         pause: '<path d="M7 4h3v16H7zM14 4h3v16h-3z"/>',
         undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
         redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
+        move: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+        resize: '<path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6"/>',
+        pfeil: '<path d="M12 19V5M6 11l6-6 6 6"/>',
         share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
         eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
         eyeoff: '<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.9M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
@@ -791,6 +794,7 @@
             ['desktop', 'tv'].forEach(schirm => this._ebeneZeichnen(schirm));
             this._handyZeichnen();
             window.StudioEditor?._vonAussen?.();
+            window.StudioTV?._vonAussen?.();
         },
 
         /** Live-Widgets im Takt neu zeichnen (nur sichtbare). */
@@ -882,6 +886,8 @@
         },
 
         oeffnen(optionen = {}) {
+            // Im TV-Modus: Editor für Fernbedienung und Controller (Studio_tv.js)
+            if (document.documentElement.classList.contains('tv-modus') && window.StudioTV && !optionen.maus) { window.StudioTV.oeffnen(); return; }
             if (!window.StudioEditor) { console.warn('[Studio] Editor fehlt'); return; }
             window.StudioEditor.oeffnen(optionen);
         },
