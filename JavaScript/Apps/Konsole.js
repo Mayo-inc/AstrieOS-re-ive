@@ -507,12 +507,18 @@
                 b.ganzUnten = b.aus.scrollHeight - b.aus.scrollTop - b.aus.clientHeight < 24;
             }, { signal, passive: true });
             // Klick in den Bereich: Eingabe fokussieren – außer man markiert gerade Text zum Kopieren
-            b.el.addEventListener('pointerup', event => {
+            const antippen = event => {
                 if (event.button !== 0) return;
                 const auswahl = window.getSelection();
                 if (auswahl && !auswahl.isCollapsed && b.el.contains(auswahl.anchorNode)) return;
                 this.fokus(s, b);
                 ein.focus({ preventScroll: true });
+            };
+            b.el.addEventListener('pointerup', antippen, { signal });
+            // Touch: Nach pointerup schickt der Browser noch ein nachgemachtes mousedown. Das würde den Fokus auf .Ks
+            // (tabindex) legen und die Bildschirmtastatur sofort wieder schließen. Markieren per langem Druck bleibt.
+            b.el.addEventListener('mousedown', event => {
+                if (event.sourceCapabilities?.firesTouchEvents || (s.handy && matchMedia('(pointer: coarse)').matches)) event.preventDefault();
             }, { signal });
         },
 
