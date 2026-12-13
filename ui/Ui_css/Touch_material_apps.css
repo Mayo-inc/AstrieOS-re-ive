@@ -779,3 +779,29 @@ html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-menue-punkt
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-menue-punkt:active { background: var(--tm-pc); color: var(--tm-onpc); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-taste { color: var(--tm-p); }
 html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-hinweis { background: var(--tm-s3); color: var(--tm-t); }
+
+/* ------------------------------------------------------------------ Astrie Code: Code-Fläche bleibt dunkel (wie die Konsole),
+ * Kopf, Blatt unten, Zusatztasten, Menüs und Dialoge kommen aus dem Design. */
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy { background: var(--tm-s); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy :is(.Ac-rund:not(.Ac-start), .Ac-zt) { background: var(--tm-s2); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-start { background: var(--tm-p); color: var(--tm-onp); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-stopp:not(:disabled) { color: var(--tm-fehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-logo { background: var(--tm-p); color: var(--tm-onp); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-unten { background: var(--tm-s1); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-unten::before { background: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-unten-tabs button { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-unten-tabs button.an { background: var(--tm-pc); color: var(--tm-onpc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy :is(.Ac-klein, .Ac-leer, .Ac-z.leise, .Ac-leise, .Ac-problem small) { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-z.kopf { color: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-z.fehler { color: var(--tm-fehler); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-ort { color: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-b.an { background: var(--tm-pc); color: var(--tm-onpc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-b-pfeil { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-handy-lauf .Ac-knopf { background: var(--tm-s3); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-handy-lauf .Ac-knopf.voll { background: var(--tm-p); color: var(--tm-onp); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy :is(.Ac-menue, .Ac-palette, .Ac-dialog) { background: var(--tm-s2); color: var(--tm-t); border-color: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy :is(.Ac-palette > input, .Ac-feld input) { background: var(--tm-s); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy :is(.Ac-menue-z:hover:not(:disabled), .Ac-palette-z.an) { background: var(--tm-pc); color: var(--tm-onpc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy :is(.Ac-knopf.voll, .Ac-wahl button.an, .Ac-palette-reiter button.an) { background: var(--tm-p); color: var(--tm-onp); border-color: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy :is(.Ac-dialog p, .Ac-feld > span, .Ac-palette-kopf, .Ac-palette-fuss, .Ac-menue-z small, .Ac-palette-z small) { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ac.handy .Ac-dialog-hinweis { color: var(--tm-p) !important; }

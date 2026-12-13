@@ -90,6 +90,7 @@ const Menue = {
             { id: 'modloader', name: 'Mod Loader', icon: I('handyman'), farbe: 'b1', art: 'mods', worte: 'mods loader an aus', info: 'Mods an- und ausschalten', los: () => window.openModLoader?.() },
             { id: 'modwerkstatt', name: 'Mod-Werkstatt', icon: I('modwerkstatt'), farbe: 'b6', art: 'mods', worte: 'mods bauen ohne code wenn dann blöcke lua werkstatt baukasten', info: 'Mods aus Wenn-dann-Blöcken', los: () => window.openModwerkstatt?.() },
             { id: 'konsole', name: 'Konsole', icon: I('konsole'), farbe: 'b1', art: 'system', worte: 'konsole terminal shell kitty bash zsh befehle cli apk pacman lua kommandozeile', info: 'Terminal mit apk und Lua', los: () => window.openKonsole?.() },
+            { id: 'code', name: 'Astrie Code', icon: I('code'), farbe: 'b3', art: 'system', worte: 'code ide editor programmieren mod lua java javascript c# csharp jetbrains rider vscode vscodium entwickeln', info: 'Mods schreiben und testen', los: () => window.openCode?.() },
             { id: 'changelog', name: 'Changelog', icon: E('description'), farbe: 'b9', art: 'system', worte: 'neu updates version was ist neu', info: 'Was ist neu?', los: () => window.open_Changelogmk?.() },
             { id: 'debug', name: 'Debug-Menü', icon: E('bug_report'), farbe: 'b7', art: 'system', worte: 'debug leistung fps entwickler', info: 'Leistung und Render-Kern', los: () => window.DebugMenu?.open?.() }
         ];

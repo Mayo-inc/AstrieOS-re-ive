@@ -26,6 +26,7 @@
         { id: 'studio', name: 'Astrie Studio', icon: ICON('studio'), worte: 'studio widgets editor desktop gestalten anpassen uhr wetter kalender bilder',
           offen: () => Boolean(window.StudioEditor?.offen), starten: () => window.openStudio?.() },
         { id: 'klangkasten', name: 'Klangkasten', icon: ICON('klangkasten'), worte: 'beat beats musik drum pads hitsounds sequencer kiai', fenster: 'klangkasten', starten: () => window.openKlangkasten?.() },
+        { id: 'code', name: 'Astrie Code', icon: ICON('code'), worte: 'ide editor programmieren mod lua java c# jetbrains', fenster: 'code', starten: () => window.openCode?.() },
         { id: 'konsole', name: 'Konsole', icon: ICON('konsole'), worte: 'terminal shell kitty bash befehle apk lua', fenster: 'konsole', starten: () => window.openKonsole?.() },
         { id: 'mod-bibliothek', name: 'Modding Bibliothek', icon: ICON('local_library'), worte: 'mods bibliothek', fenster: 'mod-bibliothek', starten: () => window.openModBibliothek?.() },
         { id: 'mod-loader', name: 'Mod Loader', icon: ICON('handyman'), worte: 'mods laden', fenster: 'mod-loader', starten: () => window.openModLoader?.() }

@@ -364,3 +364,9 @@ html.touch-sticker .As .As-btn.f, html.touch-sticker .As-fab { background: var(-
 html.touch-sticker .Ks.handy :is(.Ks-chip, .Ks-zt, .Ks-menue-punkt) { border: 2.5px solid var(--ts-linie); background: var(--ts-papier); color: var(--ts-text); box-shadow: 2px 2px 0 var(--ts-schatten-farbe); }
 html.touch-sticker .Ks.handy :is(.Ks-chip.an, .Ks-zt.an, .Ks-zt.zenit) { background: var(--ts-gelb); color: var(--ts-tinte); }
 html.touch-sticker .Ks.handy :is(.Ks-chip, .Ks-zt, .Ks-menue-punkt):active { translate: 2px 2px; box-shadow: none; }
+
+/* Astrie Code: Knöpfe und Blatt als Aufkleber */
+html.touch-sticker .Ac.handy :is(.Ac-zt, .Ac-rund, .Ac-handy-lauf .Ac-knopf) { border: 2.5px solid var(--ts-linie); background: var(--ts-papier); color: var(--ts-text); box-shadow: 2px 2px 0 var(--ts-schatten-farbe); }
+html.touch-sticker .Ac.handy :is(.Ac-start, .Ac-handy-lauf .Ac-knopf.voll) { background: var(--ts-gelb); color: var(--ts-tinte); }
+html.touch-sticker .Ac.handy .Ac-unten { border: 2.5px solid var(--ts-linie); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+html.touch-sticker .Ac.handy :is(.Ac-zt, .Ac-rund, .Ac-knopf):active { translate: 2px 2px; box-shadow: none; }

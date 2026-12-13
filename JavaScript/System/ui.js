@@ -313,6 +313,16 @@ function openKonsole() {
 
 window.openKonsole = openKonsole;
 
+/** Astrie Code: IDE für Mods (JavaScript/Apps/Code.js). pfad = Datei oder Ordner wie in der Konsole (~/Projekte/x) */
+async function openCode(pfad = null) {
+    const schonOffen = Boolean(window.WindowManager?.windows?.code);
+    const win = await AstrieRuntime.open('code', pfad ? { pfad } : {});
+    if (schonOffen && pfad) await window.AstrieCode?.pfadOeffnen?.(pfad);
+    return win;
+}
+
+window.openCode = openCode;
+
 function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
@@ -617,6 +627,19 @@ AstrieRuntime.register({
     width: 900,
     height: 560,
     mount: ({ root, signal }) => window.Konsole.mount(root, signal)
+});
+
+AstrieRuntime.register({
+    id: 'code',
+    title: 'Astrie Code',
+    icon: '/Res/Bild/Icon/Topbar/code_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+    templateUrl: '/ui/Code.html',
+    templateId: 'Code-ui',
+    styleUrl: '/ui/Ui_css/Code.css',
+    scriptUrls: ['/JavaScript/Apps/Konsole_befehle.js', '/JavaScript/Apps/Code_editor.js', '/JavaScript/Apps/Code.js'],
+    width: 1180,
+    height: 740,
+    mount: ({ root, signal, params }) => window.AstrieCode.mount(root, signal, params)
 });
 
 AstrieRuntime.register({

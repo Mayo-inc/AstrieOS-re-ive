@@ -4,7 +4,8 @@
  * gerechnet und ausprobiert. print() und Fehler gehen als Nachricht zurück an die Konsole.
  * Hängt ein Skript (Endlosschleife), beendet die Konsole den Worker bei Strg+C und startet einen neuen.
  *
- * Nachrichten:  → { id, code, name }           ← { id, art: 'aus', text } · { id, art: 'fertig', wert, fehler } · { art: 'bereit' } */
+ * Nachrichten:  → { id, code, name }           ← { id, art: 'aus', text } · { id, art: 'fertig', wert, fehler } · { art: 'bereit' }
+ *               → { id, pruefen, name } (Astrie Code: nur Syntax prüfen)  ← { id, art: 'pruefung', fehler } */
 'use strict';
 self.setImmediate ??= fn => setTimeout(fn, 0);
 importScripts('/Res/Laufzeit/Lua/wasmoon.js');
@@ -32,8 +33,20 @@ const bereit = (async () => {
 })();
 
 self.onmessage = async event => {
-    const { id, code, name } = event.data || {};
+    const { id, code, name, pruefen } = event.data || {};
     await bereit;
+    // Astrie Code: nur übersetzen, nicht ausführen → Syntaxfehler mit Zeile („main.lua:12: … near 'end'“)
+    if (typeof pruefen === 'string') {
+        try {
+            engine.global.set('__pruef_code', pruefen);
+            engine.global.set('__pruef_name', `=${String(name || 'datei').slice(0, 80)}`);
+            const fehler = await engine.doString('local f, e = load(__pruef_code, __pruef_name, "t") __pruef_code = nil return e');
+            self.postMessage({ id, art: 'pruefung', fehler: fehler ?? null });
+        } catch (fehler) {
+            self.postMessage({ id, art: 'pruefung', fehler: String(fehler?.message || fehler) });
+        }
+        return;
+    }
     aktuell = id;
     try {
         // Wie die echte Lua-REPL: erst als Ausdruck versuchen („1 + 2“ zeigt 3), sonst als Anweisung

@@ -715,8 +715,31 @@
             return 0;
         }
         if (!knoten.e) { io.fehler(`open: ${ziel}: ${T('Dateien aus Mods kann man nur mit cat lesen')}`); return 1; }
+        // Code und Text öffnet Astrie Code, alles andere die passende App
+        if (/\.(lua|js|mjs|java|cs|csproj|json|md|txt|kts|gradle|xml|css|html?|ya?ml|toml|ini|sh)$/i.test(knoten.e.name) && window.openCode) {
+            await window.openCode(FS.text(knoten.segs));
+            return 0;
+        }
         const dm = await FS.dm();
         await dm.openFile(knoten.e);
+        return 0;
+    });
+
+    befehl(['code', 'idea', 'rider', 'codium', 'vim', 'nvim', 'nano', 'vi'], 'Datei oder Projekt in Astrie Code öffnen (code . = dieser Ordner)', 'code [pfad]', async (args, io, s) => {
+        if (!window.openCode) { io.fehler(`code: ${T('Astrie Code ist nicht verfügbar')}`); return 1; }
+        const segs = FS.normal(s.cwd, args[0] || '.');
+        const knoten = await FS.finden(segs);
+        if (!knoten && args[0]) {
+            // neue Datei wie bei vim/nano: anlegen und öffnen
+            const ziel = await FS.elternUndName(s.cwd, args[0]);
+            await FS.schreiben(ziel, '');
+            await FS.geaendert();
+        } else if (!knoten || !['wurzel', 'ordner', 'datei'].includes(knoten.art)) {
+            io.fehler(`code: ${args[0] || '.'}: ${T('gibt es nicht')}`);
+            return 1;
+        }
+        if (knoten?.art === 'wurzel') { await window.openCode(); return 0; }
+        await window.openCode(FS.text(segs));
         return 0;
     });
 
@@ -1173,7 +1196,7 @@
         if (bester && bester[1] <= 2) return ` – ${T('meintest du')} „${bester[0]}“?`;
         if (/^(sudo|doas)$/.test(name)) return ` – ${T('hier bist du schon der Chef :)')}`;
         if (/^(pip|npm|apt|apt-get|dnf|yay|paru|brew)$/.test(name)) return ` – ${T('Pakete gibt es hier mit')} apk`;
-        if (/^(vim|nvim|nano|vi|emacs|code|codium)$/.test(name)) return ` – ${T('ein Editor kommt mit Astrie Code')}`;
+        if (/^(emacs|micro|helix|hx|kate|gedit|subl)$/.test(name)) return ` – ${T('Editor')}: code ${T('(Astrie Code)')}`;
         return ` – ${T('alle Befehle')}: help`;
     }
 

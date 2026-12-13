@@ -1,0 +1,111 @@
+<template id="Code-ui">
+    <main class="Ac" aria-label="Astrie Code" tabindex="-1">
+        <header class="Ac-kopf">
+            <button type="button" class="Ac-pille Ac-projekt" data-ac="projekt" title="Projekt wechseln">
+                <b class="Ac-logo" translate="no">AC</b><span data-ac="projekt-name" translate="no">Kein Projekt</span><i class="Ac-pfeil">▾</i>
+            </button>
+            <span class="Ac-pille Ac-art" data-ac="art" hidden></span>
+            <span class="Ac-handy-titel" data-ac="handy-titel" translate="no"></span>
+            <span class="Ac-luecke"></span>
+            <button type="button" class="Ac-pille Ac-ziel" data-ac="ziel" title="Wo die Mod läuft">
+                <span data-ac="ziel-text">Test-Mod in AstrieOS</span>
+            </button>
+            <button type="button" class="Ac-rund Ac-start" data-ac="start" title="Ausführen (Strg+Enter)" aria-label="Ausführen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+            </button>
+            <button type="button" class="Ac-rund Ac-stopp" data-ac="stopp" title="Stoppen" aria-label="Stoppen" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg>
+            </button>
+            <button type="button" class="Ac-rund" data-ac="suche" title="Überall suchen (Umschalt zweimal)" aria-label="Überall suchen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5a6.5 6.5 0 0 1 5.2 10.4l5 5-1.4 1.4-5-5A6.5 6.5 0 1 1 10 3.5zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>
+            </button>
+            <button type="button" class="Ac-rund" data-ac="mehr" title="Mehr" aria-label="Mehr">⋮</button>
+        </header>
+
+        <div class="Ac-mitte">
+            <nav class="Ac-streifen" aria-label="Werkzeuge">
+                <button type="button" class="Ac-werkzeug an" data-ac="w-projekt" title="Projekt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></button>
+                <button type="button" class="Ac-werkzeug" data-ac="w-suche" title="Im Projekt suchen (Strg+Umschalt+F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5a6.5 6.5 0 0 1 5.2 10.4l5 5-1.4 1.4-5-5A6.5 6.5 0 1 1 10 3.5zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg></button>
+                <button type="button" class="Ac-werkzeug" data-ac="w-probleme" title="Probleme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 20H2zm-1 6v5h2V9zm0 7v2h2v-2z"/></svg></button>
+                <button type="button" class="Ac-werkzeug" data-ac="w-api" title="Astrie API 4"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.6 6.9L22 9.3l-5.8 4.6 2.1 7.1L12 17l-6.3 4 2.1-7.1L2 9.3l7.4-.4z"/></svg></button>
+                <span class="Ac-luecke"></span>
+                <button type="button" class="Ac-werkzeug" data-ac="w-konsole" title="In der Konsole öffnen"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M4.5 3.5h15A2.5 2.5 0 0 1 22 6v12a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 18V6a2.5 2.5 0 0 1 2.5-2.5zm1.7 5.2 3.6 3.3-3.6 3.3 1.2 1.3 5-4.6-5-4.6zm6.3 7.4V18h5.8v-1.9z"/></svg></button>
+            </nav>
+
+            <section class="Ac-insel Ac-baum" data-ac="baum" aria-label="Projekt">
+                <div class="Ac-insel-kopf"><b data-ac="baum-titel">Projekt</b><span class="Ac-luecke"></span>
+                    <button type="button" class="Ac-klein" data-ac="neue-datei" title="Neue Datei">＋</button>
+                    <button type="button" class="Ac-klein" data-ac="baum-neu-laden" title="Neu laden">↻</button>
+                </div>
+                <div class="Ac-baum-liste" data-ac="baum-liste" role="tree" translate="no"></div>
+            </section>
+
+            <div class="Ac-rechts">
+                <section class="Ac-insel Ac-editor" aria-label="Editor">
+                    <div class="Ac-tabs" data-ac="tabs" role="tablist" translate="no"></div>
+                    <div class="Ac-finden" data-ac="finden" hidden>
+                        <input type="search" data-ac="finden-ein" placeholder="Suchen" spellcheck="false" aria-label="Suchen">
+                        <span class="Ac-finden-zahl" data-ac="finden-zahl"></span>
+                        <button type="button" class="Ac-klein" data-ac="finden-hoch" title="Vorheriger Treffer (Umschalt+Enter)">↑</button>
+                        <button type="button" class="Ac-klein" data-ac="finden-runter" title="Nächster Treffer (Enter)">↓</button>
+                        <input type="text" data-ac="ersetzen-ein" placeholder="Ersetzen durch" spellcheck="false" aria-label="Ersetzen durch">
+                        <button type="button" class="Ac-klein Ac-text" data-ac="ersetzen-alle">Alle ersetzen</button>
+                        <button type="button" class="Ac-klein" data-ac="finden-zu" title="Schließen (Esc)">✕</button>
+                    </div>
+                    <div class="Ac-editoren" data-ac="editoren"></div>
+                    <div class="Ac-willkommen" data-ac="willkommen">
+                        <div class="Ac-willkommen-karte">
+                            <b class="Ac-logo gross" translate="no">AC</b>
+                            <h2>Astrie Code</h2>
+                            <p>Mods für AstrieOS schreiben – in Lua, JavaScript, Java oder C#.</p>
+                            <div class="Ac-willkommen-knoepfe">
+                                <button type="button" class="Ac-knopf voll" data-ac="w-neu">Neues Projekt</button>
+                                <button type="button" class="Ac-knopf" data-ac="w-oeffnen">Projekt öffnen</button>
+                                <button type="button" class="Ac-knopf" data-ac="w-beispiel">Beispiel: Sternregen</button>
+                            </div>
+                            <div class="Ac-zuletzt" data-ac="zuletzt" translate="no"></div>
+                            <p class="Ac-tipp">Umschalt zweimal sucht überall · Strg+Enter führt aus · Strg+S speichert (passiert aber auch von selbst)</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="Ac-insel Ac-unten" data-ac="unten" aria-label="Ausgabe">
+                    <div class="Ac-unten-kopf">
+                        <div class="Ac-unten-tabs" data-ac="unten-tabs" role="tablist">
+                            <button type="button" class="an" data-unten="lauf" role="tab"><i class="Ac-lauf-punkt" data-ac="lauf-punkt"></i><span data-ac="lauf-titel">Ausführen</span></button>
+                            <button type="button" data-unten="probleme" role="tab">Probleme <span data-ac="probleme-zahl"></span></button>
+                            <button type="button" data-unten="modlog" role="tab">Mod-Log</button>
+                            <button type="button" data-unten="dateien" role="tab" class="nur-handy">Dateien</button>
+                        </div>
+                        <span class="Ac-luecke"></span>
+                        <button type="button" class="Ac-klein" data-ac="unten-leeren" title="Leeren">⌫</button>
+                        <button type="button" class="Ac-klein" data-ac="unten-klappen" title="Ein- und ausklappen">▾</button>
+                    </div>
+                    <div class="Ac-unten-inhalt" data-ac="unten-inhalt" translate="no">
+                        <div class="Ac-ausgabe" data-unten-seite="lauf" data-ac="lauf"></div>
+                        <div class="Ac-ausgabe" data-unten-seite="probleme" data-ac="probleme" hidden></div>
+                        <div class="Ac-ausgabe" data-unten-seite="modlog" data-ac="modlog" hidden></div>
+                        <div class="Ac-ausgabe Ac-baum-liste" data-unten-seite="dateien" data-ac="handy-dateien" hidden></div>
+                    </div>
+                    <div class="Ac-handy-lauf" data-ac="handy-lauf">
+                        <button type="button" class="Ac-knopf voll" data-ac="h-start">▶ Neu starten</button>
+                        <button type="button" class="Ac-knopf" data-ac="h-stopp">■ Stopp</button>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <div class="Ac-tasten" data-ac="tasten" role="toolbar" aria-label="Zusatztasten" hidden translate="no"></div>
+
+        <footer class="Ac-status">
+            <span class="Ac-pfad" data-ac="pfad" translate="no"></span>
+            <span class="Ac-luecke"></span>
+            <button type="button" class="Ac-status-knopf" data-ac="status-probleme" title="Probleme"></button>
+            <span data-ac="speicher-status"></span>
+            <span data-ac="position" translate="no"></span>
+            <span data-ac="sprache" translate="no"></span>
+        </footer>
+
+        <div class="Ac-schicht" data-ac="schicht" hidden></div>
+    </main>
+</template>

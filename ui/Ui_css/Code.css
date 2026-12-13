@@ -1,0 +1,373 @@
+/* Astrie Code – JetBrains-Inseln in Material-You-Farben. Vorlage: Mockup „Design 3 + 2 · Zenit mit Astrie Code“ (Dezember 2026).
+ * Code-Flächen bleiben immer dunkel (wie die Konsole); Leisten und Blatt folgen am Handy dem Touch-Design
+ * (Abschnitt „Astrie Code“ in Touch_material_apps.css). */
+.Ac {
+    --ac-akzent: var(--material-you-primary, #bd82eb);
+    --ac-auf-akzent: var(--material-you-on-primary, #21182b);
+    --ac-hell: var(--material-you-light, #e2b7ff);
+    --ac-grund: #15121b;
+    --ac-insel: #1d1924;
+    --ac-insel2: #241f2c;
+    --ac-flaeche: #2c2635;
+    --ac-linie: #ffffff0f;
+    --ac-text: #e8e0f0;
+    --ac-leise: #8f84a0;
+    --ac-gruen: #8ee08a;
+    --ac-rot: #ff6b81;
+    --ac-gelb: #ffd24d;
+    --ac-schrift: 14px;
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 6px;
+    overflow: hidden;
+    color: var(--ac-text);
+    background: var(--ac-grund);
+    font: 13px/1.4 Google-sans, "Google Sans", system-ui, sans-serif;
+    outline: none;
+}
+.Ac *, .Ac *::before, .Ac *::after { box-sizing: border-box; }
+.Ac :where(button) { font: inherit; color: inherit; cursor: pointer; }
+.Ac :where(button:disabled) { cursor: default; opacity: .45; }
+.Ac :focus-visible { outline: 2px solid var(--ac-akzent); outline-offset: 1px; }
+.Ac [hidden] { display: none !important; }
+.Ac-luecke { flex: 1; }
+.Ac-logo {
+    display: inline-grid; flex: none; place-items: center; min-width: 22px; height: 20px; padding: 0 4px; border-radius: 6px;
+    background: var(--ac-akzent); color: var(--ac-auf-akzent); font: 800 10.5px/1 Jetbrains-mono, "JetBrains Mono", monospace; font-style: normal; letter-spacing: -.02em;
+}
+.Ac-logo.gross { min-width: 64px; height: 56px; border-radius: 16px; font-size: 26px; }
+
+/* ---------------------------------------------------------------- Kopf (Projekt, Run-Widget) */
+.Ac-kopf { display: flex; flex: none; align-items: center; gap: 6px; min-width: 0; }
+.Ac-pille {
+    display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border: 0; border-radius: 10px;
+    background: var(--ac-insel2); white-space: nowrap; min-width: 0;
+}
+.Ac-pille:hover { background: var(--ac-flaeche); }
+.Ac-projekt { padding-left: 5px; font-weight: 600; }
+.Ac-projekt span { overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.Ac-pfeil { color: var(--ac-leise); font-style: normal; font-size: 11px; }
+.Ac-art { color: var(--ac-leise); font-size: 12px; }
+.Ac-art:hover { background: var(--ac-insel2); }
+.Ac-ziel { font-size: 12.5px; }
+.Ac-ziel::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ac-akzent); }
+.Ac-rund {
+    display: grid; flex: none; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--ac-insel2); font-size: 16px; line-height: 1;
+}
+.Ac-rund:hover:not(:disabled) { background: var(--ac-flaeche); }
+.Ac-rund svg { width: 17px; height: 17px; fill: currentColor; }
+.Ac-start { background: var(--ac-akzent); color: var(--ac-auf-akzent); }
+.Ac-start:hover { background: var(--ac-hell) !important; }
+.Ac-start.laeuft { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac-akzent) 35%, transparent); }
+.Ac-stopp:not(:disabled) { color: var(--ac-rot); }
+.Ac-handy-titel { display: none; }
+
+/* ---------------------------------------------------------------- Mitte: Werkzeugstreifen, Inseln */
+.Ac-mitte { display: flex; flex: 1; gap: 6px; min-height: 0; }
+.Ac-streifen { display: flex; flex: none; flex-direction: column; align-items: center; gap: 6px; width: 36px; padding: 4px 0; }
+.Ac-werkzeug {
+    display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px;
+    background: transparent; color: var(--ac-leise);
+}
+.Ac-werkzeug svg { width: 17px; height: 17px; fill: currentColor; }
+.Ac-werkzeug:hover { background: var(--ac-insel2); color: var(--ac-text); }
+.Ac-werkzeug.an { background: color-mix(in srgb, var(--ac-akzent) 30%, var(--ac-insel2)); color: var(--ac-hell); }
+
+.Ac-insel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: 14px; background: var(--ac-insel); }
+.Ac-insel-kopf { display: flex; flex: none; align-items: center; gap: 4px; height: 36px; padding: 0 8px 0 14px; }
+.Ac-insel-kopf b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.Ac-klein {
+    display: inline-grid; flex: none; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border: 0; border-radius: 7px;
+    background: transparent; color: var(--ac-leise); font-size: 13px;
+}
+.Ac-klein:hover { background: var(--ac-flaeche); color: var(--ac-text); }
+.Ac-klein.Ac-text { padding: 0 9px; font-size: 12px; }
+
+.Ac-baum { flex: none; width: clamp(180px, 22%, 280px); }
+.Ac.ohne-baum .Ac-baum { display: none; }
+.Ac-baum-liste { flex: 1; min-height: 0; padding: 0 6px 10px; overflow: auto; scrollbar-width: thin; scrollbar-color: #ffffff22 transparent; }
+.Ac-b {
+    display: flex; align-items: center; gap: 6px; height: 27px; padding: 0 8px 0 calc(6px + var(--tiefe, 0) * 14px); border-radius: 8px;
+    cursor: pointer; white-space: nowrap; user-select: none; -webkit-user-select: none;
+}
+.Ac-b:hover { background: #ffffff09; }
+.Ac-b.an { background: color-mix(in srgb, var(--ac-akzent) 38%, var(--ac-insel)); color: #fff; }
+.Ac-b.wurzel { font-weight: 600; }
+.Ac-b-pfeil { flex: none; width: 10px; color: var(--ac-leise); font-size: 10px; font-style: normal; text-align: center; }
+.Ac-b-name { overflow: hidden; text-overflow: ellipsis; }
+.Ac-b.fehler .Ac-b-name { color: var(--ac-rot); text-decoration: wavy underline var(--ac-rot); text-underline-offset: 3px; }
+.Ac-b.warn .Ac-b-name { color: var(--ac-gelb); }
+.Ac-b-g { display: inline-grid; flex: none; place-items: center; min-width: 16px; font: 700 10.5px/1 Jetbrains-mono, "JetBrains Mono", monospace; font-style: normal; }
+.g-lua { color: #8cb4ff; } .g-js { color: #f2d47a; } .g-java { color: #ffb07a; } .g-cs { color: #b9a0ff; }
+.g-json { color: #e5a9cf; } .g-md { color: #9dc9ee; } .g-bild { color: #8ee08a; } .g-ton { color: #ff9ed1; }
+.g-bin { color: var(--ac-leise); } .g-text { color: var(--ac-leise); } .g-ordner { color: var(--ac-akzent); } .g-aktion { color: var(--ac-akzent); }
+.g-ordner.Ac-b-g { font-size: 12px; }
+.Ac-b.wurzel .g-ordner { min-width: 22px; height: 18px; border-radius: 5px; background: var(--ac-akzent); color: var(--ac-auf-akzent); font-size: 9px; }
+.Ac-leer { padding: 14px; color: var(--ac-leise); }
+.Ac-baum .Ac-knopf { margin: 0 14px; }
+
+.Ac-rechts { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
+.Ac-editor { position: relative; flex: 1; }
+
+/* Tabs (JetBrains New UI) */
+.Ac-tabs { display: flex; flex: none; gap: 2px; height: 38px; padding: 5px 6px 0; overflow-x: auto; scrollbar-width: none; }
+.Ac-tab {
+    display: inline-flex; flex: none; align-items: center; gap: 7px; max-width: 220px; height: 30px; padding: 0 6px 0 11px; border: 0; border-radius: 9px;
+    background: transparent; color: var(--ac-leise); white-space: nowrap;
+}
+.Ac-tab:hover { background: #ffffff08; color: var(--ac-text); }
+.Ac-tab.an { background: var(--ac-insel2); color: var(--ac-text); box-shadow: inset 0 -2px 0 var(--ac-akzent); }
+.Ac-tab-name { overflow: hidden; text-overflow: ellipsis; }
+.Ac-tab-name.fehler { color: var(--ac-rot); text-decoration: wavy underline; text-underline-offset: 3px; }
+.Ac-tab.geaendert .Ac-tab-name::after { content: " •"; color: var(--ac-akzent); }
+.Ac-tab-zu { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; font-size: 10px; font-style: normal; opacity: 0; }
+.Ac-tab:hover .Ac-tab-zu, .Ac-tab.an .Ac-tab-zu { opacity: .7; }
+.Ac-tab-zu:hover { background: var(--ac-flaeche); opacity: 1 !important; }
+
+.Ac-editoren { position: relative; flex: 1; min-height: 0; }
+.Ac-editoren > .Ce { position: absolute; inset: 0; }
+
+/* Suchen / Ersetzen */
+.Ac-finden { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 8px 0; padding: 5px; border-radius: 10px; background: var(--ac-insel2); }
+.Ac-finden input {
+    flex: 1 1 160px; min-width: 0; height: 26px; padding: 0 9px; border: 1px solid #ffffff14; border-radius: 7px; outline: 0;
+    background: var(--ac-grund); color: var(--ac-text); font: 12.5px Jetbrains-mono, "JetBrains Mono", monospace;
+}
+.Ac-finden input:focus { border-color: var(--ac-akzent); }
+.Ac-finden-zahl { min-width: 70px; color: var(--ac-leise); font-size: 12px; }
+.Ac-finden:not(.mit-ersetzen) [data-ac="ersetzen-ein"], .Ac-finden:not(.mit-ersetzen) [data-ac="ersetzen-alle"] { display: none; }
+
+/* Willkommen */
+.Ac-willkommen { display: grid; flex: 1; place-items: center; min-height: 0; padding: 20px; overflow: auto; }
+.Ac-willkommen-karte { display: flex; flex-direction: column; align-items: center; gap: 8px; max-width: 460px; text-align: center; }
+.Ac-willkommen-karte h2 { margin: 8px 0 0; font-size: 24px; }
+.Ac-willkommen-karte p { margin: 0; color: var(--ac-leise); }
+.Ac-willkommen-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 0 6px; }
+.Ac-knopf { height: 34px; padding: 0 16px; border: 0; border-radius: 17px; background: var(--ac-flaeche); font-weight: 600; white-space: nowrap; }
+.Ac-knopf:hover:not(:disabled) { filter: brightness(1.15); }
+.Ac-knopf.voll { background: var(--ac-akzent); color: var(--ac-auf-akzent); }
+.Ac-zuletzt { display: flex; flex-direction: column; gap: 3px; width: min(380px, 100%); margin-top: 6px; text-align: left; }
+.Ac-zuletzt > b { margin: 4px 8px; color: var(--ac-leise); font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.Ac-zuletzt-eintrag { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border: 0; border-radius: 10px; background: transparent; text-align: left; }
+.Ac-zuletzt-eintrag:hover { background: var(--ac-insel2); }
+.Ac-zuletzt-eintrag small { margin-left: auto; color: var(--ac-leise); }
+.Ac-tipp { margin-top: 14px !important; font-size: 12px; }
+
+/* ---------------------------------------------------------------- Unten: Ausführen / Probleme / Mod-Log */
+.Ac-unten { flex: none; height: clamp(120px, 30%, 260px); }
+.Ac-unten.zu { height: auto; }
+.Ac-unten.zu .Ac-unten-inhalt, .Ac-unten.zu .Ac-handy-lauf { display: none; }
+.Ac-unten-kopf { display: flex; flex: none; align-items: center; gap: 4px; height: 38px; padding: 0 8px; }
+.Ac-unten-tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.Ac-unten-tabs button {
+    display: inline-flex; flex: none; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 0; border-radius: 14px;
+    background: transparent; color: var(--ac-leise); white-space: nowrap;
+}
+.Ac-unten-tabs button:hover { color: var(--ac-text); }
+.Ac-unten-tabs button.an { background: color-mix(in srgb, var(--ac-akzent) 30%, var(--ac-insel2)); color: var(--ac-hell); }
+.Ac-unten-tabs .nur-handy { display: none; }
+.Ac-lauf-punkt { display: none; width: 8px; height: 8px; border-radius: 50%; }
+.Ac-lauf-punkt.laeuft { display: block; background: var(--ac-gruen); box-shadow: 0 0 8px var(--ac-gruen); }
+.Ac-lauf-punkt.fehler { display: block; background: var(--ac-rot); }
+.Ac-lauf-punkt.wartet { display: block; background: var(--ac-gelb); }
+[data-ac="probleme-zahl"]:empty { display: none; }
+[data-ac="probleme-zahl"] { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--ac-flaeche); font-size: 11px; }
+.Ac-unten-inhalt { position: relative; flex: 1; min-height: 0; }
+.Ac-ausgabe {
+    position: absolute; inset: 0; padding: 2px 14px 10px; overflow: auto;
+    font: 12.5px/1.55 Jetbrains-mono, "JetBrains Mono", ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+    scrollbar-width: thin; scrollbar-color: #ffffff22 transparent; user-select: text; -webkit-user-select: text;
+}
+.Ac-ausgabe.Ac-baum-liste { padding: 0 6px 10px; font: inherit; white-space: normal; }
+.Ac-z.kopf { color: var(--ac-akzent); font-weight: 700; }
+.Ac-z.ok { color: var(--ac-gruen); }
+.Ac-z.fehler { color: var(--ac-rot); }
+.Ac-z.warn { color: var(--ac-gelb); }
+.Ac-z.leise, .Ac-leise { color: var(--ac-leise); }
+.Ac-akzent { color: var(--ac-akzent); }
+.Ac-ort { color: var(--ac-hell); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.Ac-problem {
+    display: flex; align-items: baseline; gap: 9px; width: 100%; padding: 4px 8px; border: 0; border-radius: 7px;
+    background: transparent; text-align: left; font: inherit; white-space: normal;
+}
+.Ac-problem:hover { background: #ffffff09; }
+.Ac-problem i { font-style: normal; }
+.Ac-problem.fehler i { color: var(--ac-rot); }
+.Ac-problem.warn i { color: var(--ac-gelb); }
+.Ac-problem small { margin-left: auto; color: var(--ac-leise); white-space: nowrap; }
+.Ac-handy-lauf { display: none; }
+
+/* ---------------------------------------------------------------- Statusleiste */
+.Ac-status { display: flex; flex: none; align-items: center; gap: 14px; height: 22px; padding: 0 8px; color: var(--ac-leise); font-size: 12px; white-space: nowrap; }
+.Ac-pfad { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.Ac-status-knopf { padding: 0 6px; border: 0; border-radius: 6px; background: transparent; }
+.Ac-status-knopf:hover { background: var(--ac-insel2); }
+.Ac-status-knopf.fehler { color: var(--ac-rot); }
+.Ac-status-knopf.warn { color: var(--ac-gelb); }
+.Ac-status-knopf.ok { color: var(--ac-gruen); }
+
+/* ---------------------------------------------------------------- Schicht: Menüs, Dialoge, Überall suchen */
+.Ac-schicht { position: absolute; inset: 0; z-index: 20; }
+.Ac-schicht.dialog, .Ac-schicht.palette { display: grid; place-items: start center; padding-top: 70px; background: rgb(10 8 14 / .55); }
+.Ac-menue {
+    position: absolute; display: flex; flex-direction: column; gap: 1px; max-height: calc(100% - 16px); padding: 6px; overflow: auto;
+    border-radius: 14px; background: #2a2433; box-shadow: 0 18px 48px #000a, 0 0 0 1px #ffffff10; animation: Ac-auf .12s ease-out;
+}
+.Ac-menue hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: #ffffff12; }
+.Ac-menue-z {
+    display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 4px 10px; border: 0; border-radius: 9px;
+    background: transparent; text-align: left;
+}
+.Ac-menue-z:hover:not(:disabled), .Ac-menue-z:focus-visible { background: color-mix(in srgb, var(--ac-akzent) 26%, #2a2433); outline: none; }
+.Ac-menue-z.an { color: var(--ac-hell); }
+.Ac-menue-z.gefahr { color: var(--ac-rot); }
+.Ac-menue-z > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Ac-menue-z small { margin-left: auto; padding-left: 10px; overflow: hidden; color: var(--ac-leise); text-overflow: ellipsis; white-space: nowrap; }
+.Ac-menue-g { display: inline-grid; flex: none; place-items: center; width: 22px; color: var(--ac-akzent); font: 700 11.5px Jetbrains-mono, "JetBrains Mono", monospace; font-style: normal; }
+@keyframes Ac-auf { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+
+.Ac-palette, .Ac-dialog {
+    display: flex; flex-direction: column; width: min(640px, calc(100% - 24px)); max-height: calc(100% - 100px); overflow: hidden;
+    border: 2px solid var(--ac-akzent); border-radius: 18px; background: #221d2bf7;
+    box-shadow: 0 24px 60px #000c, 0 0 36px color-mix(in srgb, var(--ac-akzent) 25%, transparent); animation: Ac-auf .14s ease-out;
+}
+.Ac-palette-reiter { display: flex; gap: 4px; padding: 10px 12px 0; }
+.Ac-palette-reiter button { height: 26px; padding: 0 12px; border: 0; border-radius: 13px; background: transparent; color: var(--ac-leise); font-size: 12.5px; }
+.Ac-palette-reiter button.an { background: var(--ac-akzent); color: var(--ac-auf-akzent); font-weight: 700; }
+.Ac-palette > input {
+    margin: 10px 12px 6px; height: 38px; padding: 0 14px; border: 0; border-radius: 12px; outline: 0;
+    background: var(--ac-grund); color: var(--ac-text); font: 14px Jetbrains-mono, "JetBrains Mono", monospace;
+}
+.Ac-palette-liste { flex: 1; min-height: 0; padding: 0 6px 6px; overflow: auto; scrollbar-width: thin; }
+.Ac-palette-kopf { padding: 8px 10px 3px; color: var(--ac-leise); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.Ac-palette-z {
+    display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; padding: 3px 10px; border: 0; border-radius: 9px;
+    background: transparent; text-align: left;
+}
+.Ac-palette-z.an { background: color-mix(in srgb, var(--ac-akzent) 32%, #221d2b); }
+.Ac-palette-z > span { overflow: hidden; font-family: Jetbrains-mono, "JetBrains Mono", monospace; font-size: 12.5px; text-overflow: ellipsis; white-space: pre; }
+.Ac-palette-z small { margin-left: auto; padding-left: 12px; overflow: hidden; color: var(--ac-leise); text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; max-width: 45%; }
+.Ac-palette-fuss { padding: 7px 14px 9px; border-top: 1px solid #ffffff0d; color: var(--ac-leise); font-size: 11.5px; }
+
+.Ac-dialog { gap: 10px; width: min(460px, calc(100% - 24px)); padding: 18px 20px 16px; }
+.Ac-dialog h3 { margin: 0; font-size: 17px; }
+.Ac-dialog p { margin: 0; color: var(--ac-leise); }
+.Ac-dialog-hinweis { font: 12px Jetbrains-mono, "JetBrains Mono", monospace; color: var(--ac-hell) !important; overflow-wrap: anywhere; }
+.Ac-feld { display: flex; flex-direction: column; gap: 5px; }
+.Ac-feld > span { color: var(--ac-leise); font-size: 12px; }
+.Ac-feld input {
+    height: 36px; padding: 0 12px; border: 1px solid #ffffff18; border-radius: 10px; outline: 0;
+    background: var(--ac-grund); color: var(--ac-text); font: 14px Jetbrains-mono, "JetBrains Mono", monospace;
+}
+.Ac-feld input:focus { border-color: var(--ac-akzent); }
+.Ac-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
+.Ac-wahl button { height: 32px; padding: 0 14px; border: 1px solid #ffffff1c; border-radius: 16px; background: transparent; }
+.Ac-wahl button.an { border-color: var(--ac-akzent); background: var(--ac-akzent); color: var(--ac-auf-akzent); font-weight: 700; }
+.Ac-dialog-knoepfe { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+/* ---------------------------------------------------------------- Editor (Code_editor.js) */
+.Ce {
+    --t-kw: #c9a0ff; --t-str: #b5e08a; --t-zahl: #ffb07a; --t-kom: #7d7290; --t-fn: #8cc8ff; --t-eig: #e3d9ee;
+    --t-api: #ff9ed1; --t-konst: #ffb07a; --t-typ: #f2d47a; --t-anno: #e5c07b;
+    --ce-schrift: 14px; --ce-lh: 23px;
+    position: relative; display: flex; min-width: 0; min-height: 0; overflow: hidden; background: var(--ac-insel, #1d1924);
+}
+.Ce-scroll {
+    flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; min-width: 0; overflow: auto;
+    scrollbar-width: thin; scrollbar-color: #ffffff22 transparent; overscroll-behavior: contain;
+}
+.Ce-rinne, .Ce-farbe, .Ce-ein {
+    font: var(--ce-schrift)/var(--ce-lh) Jetbrains-mono, "JetBrains Mono", ui-monospace, monospace;
+    font-variant-ligatures: none; tab-size: 4; -moz-tab-size: 4; letter-spacing: 0;
+}
+.Ce-rinne {
+    position: sticky; left: 0; z-index: 2; min-height: 100%; padding: 8px 14px 40vh 12px; background: inherit;
+    background-color: var(--ac-insel, #1d1924); color: #5d5470; text-align: right; white-space: pre; user-select: none; -webkit-user-select: none;
+}
+.Ce-nr.an { color: var(--ac-hell, #e2b7ff); }
+.Ce-nr.f { color: var(--ac-rot, #ff6b81); }
+.Ce-nr.w { color: var(--ac-gelb, #ffd24d); }
+.Ce-code { position: relative; min-width: max-content; min-height: 100%; }
+.Ce-farbe, .Ce-ein { margin: 0; padding: 8px 48px 40vh 6px; white-space: pre; }
+.Ce-farbe { position: relative; z-index: 1; color: var(--ac-text, #e8e0f0); pointer-events: none; }
+.Ce-ein {
+    position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; border: 0; outline: 0; resize: none; overflow: hidden;
+    background: transparent; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--ac-hell, #e2b7ff);
+}
+.Ce-ein::selection { background: color-mix(in srgb, var(--ac-akzent, #bd82eb) 40%, transparent); -webkit-text-fill-color: transparent; }
+.Ce-zeile {
+    position: absolute; top: 8px; left: 0; right: 0; z-index: 0; height: var(--ce-lh);
+    background: #ffffff07; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--ac-akzent, #bd82eb) 60%, transparent); opacity: 0;
+}
+.Ce.fokus .Ce-zeile { opacity: 1; }
+.t-kw { color: var(--t-kw); }
+.t-str { color: var(--t-str); }
+.t-zahl { color: var(--t-zahl); }
+.t-kom { color: var(--t-kom); font-style: italic; }
+.t-fn { color: var(--t-fn); }
+.t-eig { color: var(--t-eig); }
+.t-api { color: var(--t-api); font-weight: 600; }
+.t-konst { color: var(--t-konst); }
+.t-typ { color: var(--t-typ); }
+.t-anno { color: var(--t-anno); }
+.t-fett { font-weight: 700; color: var(--t-kw); }
+.Ce-f { text-decoration: wavy underline var(--ac-rot, #ff6b81); text-decoration-skip-ink: none; text-underline-offset: 4px; }
+.Ce-w { text-decoration: wavy underline var(--ac-gelb, #ffd24d); text-decoration-skip-ink: none; text-underline-offset: 4px; }
+.Ce-inlay {
+    margin-left: 1.6ch; padding: 1px 7px; border-radius: 5px; background: #2d2738; color: #a99bbd;
+    font-size: .82em; font-style: italic;
+}
+.Ce-inlay.warn { background: #ffd24d1c; color: var(--ac-gelb, #ffd24d); }
+
+.Ce-vorschlaege {
+    position: absolute; z-index: 5; width: 330px; max-height: 260px; padding: 4px; overflow: auto;
+    border-radius: 12px; background: #2a2433; box-shadow: 0 14px 40px #000b, 0 0 0 1px #ffffff12; scrollbar-width: thin;
+}
+.Ce-v {
+    display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 7px; cursor: pointer;
+    font: 12.5px Jetbrains-mono, "JetBrains Mono", monospace; white-space: nowrap;
+}
+.Ce-v.an { background: color-mix(in srgb, var(--ac-akzent, #bd82eb) 35%, #2a2433); }
+.Ce-v b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; }
+.Ce-v b u { color: var(--ac-hell, #e2b7ff); font-weight: 700; text-decoration: none; }
+.Ce-v small { margin-left: auto; padding-left: 8px; overflow: hidden; color: var(--ac-leise, #8f84a0); font-size: 11px; text-overflow: ellipsis; }
+.Ce-v-art {
+    display: inline-grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 5px;
+    background: #ffffff10; font-size: 10px; font-style: normal; font-weight: 700;
+}
+.a-fn { color: var(--t-fn); } .a-ns { color: var(--t-api); } .a-ev { color: var(--ac-gelb, #ffd24d); } .a-kw { color: var(--t-kw); }
+.a-eig { color: var(--t-eig); } .a-wert { color: var(--t-str); } .a-wort { color: var(--ac-leise, #8f84a0); }
+
+/* ---------------------------------------------------------------- Handy */
+.Ac-tasten { display: flex; flex: none; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.Ac-zt {
+    flex: 1 0 auto; min-width: 36px; height: 38px; padding: 0 8px; border: 0; border-radius: 10px;
+    background: var(--ac-insel2); color: var(--ac-hell); font: 500 14px Jetbrains-mono, "JetBrains Mono", monospace;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.Ac-zt:active { filter: brightness(1.4); }
+
+.Ac.handy { gap: 6px; padding: 6px; }
+.Ac.handy .Ac-streifen, .Ac.handy .Ac-baum, .Ac.handy .Ac-ziel, .Ac.handy .Ac-art, .Ac.handy [data-ac="suche"], .Ac.handy .Ac-status, .Ac.handy .Ac-tabs { display: none; }
+.Ac.handy .Ac-projekt span, .Ac.handy .Ac-projekt .Ac-pfeil { display: none; }
+.Ac.handy .Ac-projekt { padding: 0 5px; background: transparent; }
+.Ac.handy .Ac-handy-titel { display: block; overflow: hidden; font-size: 17px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.Ac.handy .Ac-rund { width: 36px; height: 36px; }
+.Ac.handy .Ac-unten { height: auto; max-height: 55%; border-radius: 22px 22px 14px 14px; }
+.Ac.handy .Ac-unten:not(.zu) .Ac-unten-inhalt { height: min(34vh, 300px); flex: none; }
+.Ac.handy .Ac-unten::before { content: ""; display: block; flex: none; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--ac-leise); opacity: .6; }
+.Ac.handy .Ac-unten-tabs .nur-handy { display: inline-flex; }
+.Ac.handy .Ac-handy-lauf { display: flex; flex: none; gap: 8px; padding: 6px 10px 10px; }
+.Ac.handy .Ac-handy-lauf .Ac-knopf { flex: 1; height: 42px; border-radius: 21px; }
+.Ac.handy .Ac-editor { border-radius: 16px; }
+.Ac.handy .Ac-schicht.dialog, .Ac.handy .Ac-schicht.palette { padding-top: 24px; }
+.Ac.handy .Ac-b { height: 38px; }
+.Ac.handy .Ac-palette-z, .Ac.handy .Ac-menue-z { min-height: 42px; }
+.Ac-b-g svg { width: 15px; height: 15px; fill: currentColor; }
