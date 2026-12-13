@@ -280,7 +280,8 @@
                 const ws = this.flaechen.get(id);
                 this.flaechen.delete(id);
                 if (ws) this.reihen[ws] = this._reihe(ws).filter(x => x !== id);
-            } else if (art === 'restored' || art === 'focused') {
+            } else if ((art === 'restored' || art === 'focused') && !this._wechselt) {
+                // (während eines Wechsels holt der Fenster-Manager beim Minimieren selbst Fenster nach vorn – nicht zurückspringen)
                 const ws = this.flaechen.get(id);
                 const win = WM()?.windows[id];
                 if (ws && win && !win.minimized) {
@@ -333,15 +334,20 @@
             if (!wm) return;
             const vorher = this.ws;
             this.ws = n;
-            // Kacheln der anderen Flächen weglegen (laufen weiter, wie am Handy üblich)
-            Object.values(wm.windows).forEach(win => {
-                const ws = this.flaechen.get(win.id);
-                if (ws !== n && !win.minimized) wm.minimizeWindow(win.id);
-            });
-            const reihe = this._reihe(n).filter(x => wm.windows[x]);
-            const ziel = id && reihe.includes(id) ? id : reihe[reihe.length - 1];
-            if (ziel) this.zeigen(ziel);
-            else window.Touch?.heim?.();
+            this._wechselt = true;
+            try {
+                // Kacheln der anderen Flächen weglegen (laufen weiter, wie am Handy üblich)
+                Object.values(wm.windows).forEach(win => {
+                    const ws = this.flaechen.get(win.id);
+                    if (ws !== n && !win.minimized) wm.minimizeWindow(win.id);
+                });
+                const reihe = this._reihe(n).filter(x => wm.windows[x]);
+                const ziel = id && reihe.includes(id) ? id : reihe[reihe.length - 1];
+                if (ziel) this.zeigen(ziel);
+                else window.Touch?.heim?.();
+            } finally {
+                this._wechselt = false;
+            }
             if (vorher !== n) ton('default-select');
             this._zeichnen();
         },
