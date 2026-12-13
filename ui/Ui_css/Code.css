@@ -371,3 +371,12 @@
 .Ac.handy .Ac-b { height: 38px; }
 .Ac.handy .Ac-palette-z, .Ac.handy .Ac-menue-z { min-height: 42px; }
 .Ac-b-g svg { width: 15px; height: 15px; fill: currentColor; }
+
+/* ---------------------------------------------------------------- Terminal unten (eingebettete Konsole) */
+.Ac-unten.terminal:not(.zu) { height: clamp(180px, 40%, 380px); }
+.Ac-terminal { position: absolute; inset: 0 6px 6px; overflow: hidden; border-radius: 12px; }
+.Ac-terminal[hidden] { display: none; }
+.Ac .Ks.eingebettet { --ks-grund: var(--ac-grund, #15121b); --ks-leiste: var(--ac-grund, #15121b); border-radius: 12px; }
+.Ac .Ks.eingebettet .Ks-leiste { height: 30px; min-height: 30px; }
+.Ac.handy .Ac-unten.terminal:not(.zu) .Ac-unten-inhalt { height: min(46vh, 420px); }
+.Ac.handy .Ac-unten.terminal .Ac-handy-lauf { display: none; }

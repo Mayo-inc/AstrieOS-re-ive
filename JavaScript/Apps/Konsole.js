@@ -47,7 +47,8 @@
     let naechsteId = 1;
 
     const Konsole = {
-        async mount(root, signal) {
+        /** eingebettet (z. B. in Astrie Code): { cwd: [segs], leer: () => … } – kein eigenes Fenster, kein Fenstertitel */
+        async mount(root, signal, eingebettet = null) {
             const app = root.querySelector('.Ks');
             if (!app) return undefined;
             if (!window.KonsoleShell) await window.AstrieRuntime?.loadScript?.('/JavaScript/Apps/Konsole_befehle.js');
@@ -60,9 +61,11 @@
                 schrift: klemmen(Number(gespeichert.schrift) || 14, 9, 30),
                 layout: LAYOUTS.includes(gespeichert.layout) ? gespeichert.layout : 'tall',
                 handy: false, strgFest: false, altFest: false,
+                eingebettet,
                 strg: { runter: 0, letztesHoch: 0, andere: false }
             };
             app._konsole = s; // zum Nachsehen in den DevTools
+            app.classList.toggle('eingebettet', Boolean(eingebettet));
             app.style.setProperty('--ks-schrift', `${s.schrift}px`);
             this._leisteBinden(s);
             this._tastenBauen(s);
@@ -118,7 +121,11 @@
             tab.el.remove();
             const i = s.tabs.indexOf(tab);
             s.tabs.splice(i, 1);
-            if (!s.tabs.length) return this._fensterZu();
+            if (!s.tabs.length) {
+                if (!s.eingebettet) return this._fensterZu();
+                this.neuerTab(s); // eingebettet: nie leer, die IDE klappt das Terminal nur weg
+                return s.eingebettet.leer?.();
+            }
             this.tabWaehlen(s, s.tabs[Math.max(0, i - 1)]);
         },
 
@@ -135,6 +142,7 @@
                 verlaufPos: -1, entwurf: '', frage: null, taste: null, lua: null, titel: ''
             };
             if (von) { b.sitzung.cwd = [...von.sitzung.cwd]; }
+            else if (s.eingebettet?.cwd?.length) { b.sitzung.cwd = [...s.eingebettet.cwd]; }
             b.sitzung.verlaufGeaendert = () => this._speichernSpaeter(s);
             b.el.setAttribute('translate', 'no');
             b.aus.setAttribute('role', 'log');
@@ -725,6 +733,7 @@
         },
 
         _titel(s) {
+            if (s.eingebettet) return s.eingebettet.titel?.(s.aktiv?.aktiv);
             const header = window.WindowManager?.windows?.konsole?.header;
             const span = [...(header?.querySelectorAll('span') || [])].find(x => /^Konsole/.test(window.Sprache ? Sprache.roh(x) : x.textContent));
             const b = s.aktiv?.aktiv;

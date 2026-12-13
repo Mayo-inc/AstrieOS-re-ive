@@ -6,6 +6,9 @@
  * Ausführen:   Projekt mit mod.json → läuft sofort als Test-Mod „…-dev“ in AstrieOS (Log live unten); Speichern lädt neu
  *              (Hot-Reload). Einzelne .lua-Datei ohne Projekt → Lua 5.4 ohne API (wie `lua` in der Konsole).
  *              Java und C# lassen sich nicht im Browser übersetzen: Ausgeführt wird die gebaute mod.js bzw. .dll.
+ *              „Als Bau-Projekt exportieren“ packt Projekt + Gradle bzw. .csproj in ein ZIP zum Bauen auf dem PC;
+ *              „Gebaute Datei einlesen“ holt mod.js/.dll (oder das Paket-ZIP) zurück – läuft die Mod, lädt sie neu.
+ * Terminal:    Die echte Konsole als Tab unten (Konsole.js eingebettet), startet im Projektordner.
  * Prüfen:      Lua-Syntax (echte Lua-Engine), JavaScript-Syntax, JSON, mod.json wie beim Installieren,
  *              fehlende Erlaubnisse, unbenutzte locals. Hinweise am Zeilenende: Ereignis-Felder, Millisekunden in Sekunden.
  * Tasten:      Strg+S speichern · Strg+Enter ausführen · Strg+F suchen/ersetzen · Strg+P Datei · Strg+Umschalt+F im Projekt
@@ -15,7 +18,7 @@
 (() => {
     'use strict';
 
-    const T = text => window.Sprache?.t?.(text) ?? text;
+    const T = (text, ...werte) => window.Sprache?.t?.(text, ...werte) ?? werte.reduce((t, w, i) => t.replaceAll(`{${i + 1}}`, w), text);
     const Ed = () => window.CodeEditor;
     const FS = () => window.KonsoleShell.FS;
     const EINSTELLUNG = 'code';
@@ -29,6 +32,27 @@
     const VORLAGE = { lua: '/Res/Mods/hallo-lua.zip', js: '/Res/Mods/hallo-welt.zip', java: '/Res/Mods/hallo-java.zip', cs: '/Res/Mods/hallo-cs.zip' };
     const MOD_SPRACHE = { lua: 'Lua', js: 'JavaScript', java: 'Java', cs: 'C#' };
     const API_DOKU = '/JavaScript/Astrie framework/MODDING.md';
+    /** Bausatz zum Selberbauen (Java/C#): Dateien aus den offiziellen Vorlagen, die nicht im Projekt liegen */
+    const BAUSATZ = {
+        java: {
+            basis: '/Res/Mods/hallo-java/',
+            dateien: ['build.gradle.kts', 'settings.gradle.kts', 'gradlew', 'gradlew.bat', 'gradle/wrapper/gradle-wrapper.jar', 'gradle/wrapper/gradle-wrapper.properties'],
+            gitignore: 'build/\n.gradle/\n.kotlin/\n',
+            sdk: ['src/main/java/astrie/Astrie.java', 'src/main/java/astrie/AstrieFehler.java', 'src/main/java/astrie/Json.java', 'src/main/java/astrie/Wert.java'],
+            befehl: 'sh gradlew modPaket',
+            ergebnis: 'build/mod-paket/{1}.zip',
+            braucht: 'JDK 21'
+        },
+        cs: {
+            basis: '/Res/Mods/hallo-cs/',
+            dateien: ['HalloCs.csproj', 'lib/Astrie.Sdk.dll', 'lib/Astrie.Sdk.xml'],
+            gitignore: 'bin/\nobj/\n',
+            sdk: [],
+            befehl: 'dotnet build -c Release',
+            ergebnis: 'bin/mod-paket/{1}.zip',
+            braucht: '.NET 10 SDK'
+        }
+    };
 
     // ------------------------------------------------------------------ Astrie API (für Vorschläge und Prüfungen)
 
@@ -371,6 +395,7 @@
         _taste(s, event) {
             const strg = event.ctrlKey || event.metaKey;
             const m = s.modifikator;
+            if (event.target?.closest?.('.Ks')) { m.sauber = false; m.taste = null; return; } // Terminal: Strg zweimal = Konsolen-Menü
             if (event.key === 'Shift' || event.key === 'Control') {
                 if (!event.repeat) { m.gedrueckt = event.key; m.sauber = true; }
             } else {
@@ -398,6 +423,7 @@
         /** Umschalt zweimal = überall suchen, Strg zweimal = Aktionen */
         _tasteLos(s, event) {
             const m = s.modifikator;
+            if (event.target?.closest?.('.Ks')) return;
             if ((event.key !== 'Shift' && event.key !== 'Control') || !m.sauber || m.gedrueckt !== event.key) return;
             const jetzt = performance.now();
             if (m.taste === event.key && jetzt - m.zeit < DOPPEL_MS) {
@@ -503,7 +529,8 @@
                     // Java/C#: den Quelltext zeigen, nicht die gebaute mod.js/.dll
                     const sprache = s.manifest?.sprache;
                     const quelle = sprache === 'java' || sprache === 'cs'
-                        ? dateien.find(d => new RegExp(`\\.${sprache}$`, 'i').test(d.pfad) && !IGNORIEREN.test(d.pfad))
+                        ? dateien.filter(d => new RegExp(`\\.${sprache}$`, 'i').test(d.pfad) && !IGNORIEREN.test(d.pfad))
+                            .sort((a, b) => /\/astrie\//.test(a.pfad) - /\/astrie\//.test(b.pfad))[0] // eigener Code vor dem SDK
                         : null;
                     liste = [quelle?.pfad || s.manifest?.einstieg || 'main.lua'];
                 }
@@ -845,7 +872,7 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
                 wurzel ? null : { text: 'Umbenennen …', glyphe: '✎', los: () => this.umbenennen(s, e) },
                 wurzel ? null : { text: 'In den Papierkorb', glyphe: '🗑', gefahr: true, los: () => this.loeschen(s, e) },
                 '-',
-                { text: 'In der Konsole öffnen', glyphe: '›_', los: () => this.inKonsole(s, ordnerId) }
+                { text: 'Im Terminal öffnen', glyphe: '›_', los: () => this.inKonsole(s, ordnerId) }
             ].filter(Boolean));
         },
 
@@ -1213,6 +1240,59 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             if (seite === 'probleme') this._problemeZeichnen(s);
             if (seite === 'modlog') this._modLog(s);
             if (seite === 'dateien') this._baumZeichnen(s);
+            s.q('unten').classList.toggle('terminal', seite === 'terminal');
+            if (seite === 'terminal') this._terminal(s);
+        },
+
+        // ------------------------------------------------------------------ Terminal (die echte Konsole, unten eingebettet)
+
+        async _terminal(s) {
+            if (s.terminal) {
+                const b = s.terminal.ks?.aktiv?.aktiv;
+                if (b && !s.handy) b.ein.focus({ preventScroll: true });
+                return s.terminal.bereit;
+            }
+            const halter = s.q('terminal');
+            const ende = new AbortController();
+            s.signal.addEventListener('abort', () => ende.abort(), { once: true });
+            s.terminal = { ende, ks: null };
+            s.terminal.bereit = (async () => {
+                const rt = window.AstrieRuntime;
+                const [vorlage] = await Promise.all([
+                    rt.loadTemplate('/ui/Konsole.html', 'Konsole-ui'),
+                    rt.loadStyle('/ui/Ui_css/Konsole.css'),
+                    window.Konsole ? null : rt.loadScript('/JavaScript/Apps/Konsole.js')
+                ]);
+                halter.replaceChildren(vorlage);
+                await window.Konsole.mount(halter, ende.signal, {
+                    get cwd() { return s.projekt?.segs || null; },
+                    leer: () => this._untenZeigen(s, 'lauf'),
+                    titel: b => {
+                        const name = b?.laeuft ? b.titel : FS().text(b?.sitzung.cwd || []).split('/').pop() || '~';
+                        s.q('terminal-tab').textContent = `${T('Terminal')} · ${name}`;
+                    }
+                });
+                s.terminal.ks = halter.querySelector('.Ks')?._konsole || null;
+                return s.terminal.ks;
+            })().catch(fehler => {
+                s.terminal = null;
+                halter.textContent = `${T('Terminal konnte nicht starten')}: ${fehler.message || fehler}`;
+                return null;
+            });
+            return s.terminal.bereit;
+        },
+
+        /** Befehl im Terminal unten eintippen und abschicken (wie von Hand) */
+        async imTerminal(s, befehl) {
+            this._untenZeigen(s, 'terminal');
+            const ks = await this._terminal(s);
+            const b = ks?.aktiv?.aktiv;
+            if (!b?.ein) return;
+            if (b.laeuft) { window.Konsole.neuerBereich(ks, ks.aktiv, b); return this.imTerminal(s, befehl); }
+            b.ein.value = befehl;
+            b.ein.dispatchEvent(new Event('input'));
+            b.ein.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            if (!s.handy) b.ein.focus({ preventScroll: true });
         },
 
         _untenKlappen(s, zu) {
@@ -1484,17 +1564,137 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             }
         },
 
+        /** Terminal unten öffnen, im Projekt- oder angeklickten Ordner */
         async inKonsole(s, ordnerId = null) {
             let segs = s.projekt?.segs || [];
             if (ordnerId) segs = (await this._ordnerSegs(s, ordnerId)).segs;
-            await window.openKonsole?.();
-            const ks = document.querySelector('.Ks')?._konsole;
+            const ks = await this._terminal(s);
             const b = ks?.aktiv?.aktiv;
-            if (!b?.ein || !segs.length || b.laeuft) return;
+            const hier = b && FS().text(b.sitzung.cwd) === FS().text(segs);
+            if (!segs.length || hier) return this._untenZeigen(s, 'terminal');
             const pfad = FS().text(segs).replace(/([\s'"\\|;&>$*?])/g, '\\$1');
-            b.ein.value = `cd ${pfad}`;
-            b.ein.dispatchEvent(new Event('input'));
-            b.ein.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+            return this.imTerminal(s, `cd ${pfad}`);
+        },
+
+        // ------------------------------------------------------------------ Java/C#: selbst bauen
+
+        /** Projekt + Gradle/.csproj als ZIP – entpacken, auf dem PC bauen, fertig */
+        async bauProjektExport(s) {
+            const sprache = s.manifest?.sprache;
+            const satz = BAUSATZ[sprache];
+            if (!s.projekt || !satz) return;
+            try {
+                await this.alleSpeichern(s);
+                if (!window.ModwerkstattBloecke) await window.AstrieRuntime?.loadScript?.('/JavaScript/Apps/Modwerkstatt_bloecke.js');
+                const name = slug(s.projekt.name) || 'meine-mod';
+                const { dateien } = Dateien.unter(await FS().alle(), s.projekt.id);
+                const inhalt = {};
+                for (const d of dateien) {
+                    if (IGNORIEREN.test(d.pfad) || !d.e.blob) continue;
+                    inhalt[d.pfad] = new Uint8Array(await d.e.blob.arrayBuffer());
+                }
+                const laden = async pfad => {
+                    const antwort = await fetch(satz.basis + pfad);
+                    if (!antwort.ok) throw new Error(`${pfad}: ${antwort.status}`);
+                    return new Uint8Array(await antwort.arrayBuffer());
+                };
+                const text = u8 => new TextDecoder().decode(u8);
+                for (const pfad of [...satz.dateien, ...satz.sdk]) {
+                    if (satz.sdk.includes(pfad) && inhalt[pfad]) continue; // SDK im Projekt bleibt, wie es ist
+                    inhalt[pfad] = await laden(pfad);
+                }
+                if (sprache === 'java') {
+                    const haupt = this._javaHauptklasse(inhalt);
+                    inhalt['build.gradle.kts'] = text(inhalt['build.gradle.kts']).replace(/mainClass = "[^"]*"/, `mainClass = "${haupt}"`);
+                    inhalt['settings.gradle.kts'] = text(inhalt['settings.gradle.kts']).replace(/rootProject\.name = "[^"]*"/, `rootProject.name = "${name}"`);
+                } else {
+                    const assembly = String(s.manifest.einstieg || 'Mod.dll').replace(/\.dll$/i, '');
+                    let csproj = text(inhalt['HalloCs.csproj'])
+                        .replace(/<AssemblyName>[^<]*</, `<AssemblyName>${assembly}<`)
+                        .replace(/<ModPaketName>[^<]*</, `<ModPaketName>${name}<`);
+                    // Quellen liegen schon in src/ – im Paket nicht als src/src/ ablegen
+                    if (Object.keys(inhalt).filter(p => /\.cs$/i.test(p)).every(p => p.startsWith('src/'))) csproj = csproj.replace(`'$(ModStaging)src/%(RecursiveDir)`, `'$(ModStaging)%(RecursiveDir)`);
+                    delete inhalt['HalloCs.csproj'];
+                    inhalt[`${assembly}.csproj`] = csproj;
+                }
+                inhalt['.gitignore'] ||= satz.gitignore;
+                const ergebnis = satz.ergebnis.replace('{1}', name);
+                inhalt['BAUEN.md'] = [
+                    `# ${s.manifest.name || s.projekt.name}`,
+                    '',
+                    T('Exportiert aus Astrie Code. Zum Bauen brauchst du {1} auf dem PC.', satz.braucht),
+                    '',
+                    '```sh',
+                    satz.befehl,
+                    '```',
+                    '',
+                    `- \`${s.manifest.einstieg}\`: ${T('die gebaute Mod – in Astrie Code mit „Gebaute Datei einlesen“ zurückholen')}`,
+                    `- \`${ergebnis}\`: ${T('fertiges Paket – in AstrieOS unter Mod Loader → Mod installieren')}`,
+                    '',
+                    T('Bearbeiten geht in jeder IDE (IntelliJ IDEA, Rider, VS Code …) oder weiter in Astrie Code.')
+                ].join('\n') + '\n';
+                const url = URL.createObjectURL(window.ModwerkstattBloecke.zip(inhalt));
+                const a = el('a');
+                a.href = url;
+                a.download = `${name}-${sprache}.zip`;
+                document.body.append(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+                this._ausgabe(s, `⇪ ${a.download} · ${T('entpacken und bauen mit')} ${satz.befehl}`, 'kopf');
+                this._untenZeigen(s, 'lauf');
+            } catch (fehler) {
+                melden('Nicht exportiert', fehler.message || String(fehler), 'fehler');
+            }
+        },
+
+        /** Klasse mit main() finden (ohne das SDK in astrie/) → „paket.Klasse“ */
+        _javaHauptklasse(inhalt) {
+            const dec = new TextDecoder();
+            for (const [pfad, u8] of Object.entries(inhalt)) {
+                if (!/\.java$/i.test(pfad) || /\/astrie\/[^/]+$/.test(pfad)) continue;
+                const code = dec.decode(u8);
+                if (!/static\s+void\s+main\s*\(/.test(code)) continue;
+                const paket = code.match(/^\s*package\s+([\w.]+)\s*;/m)?.[1];
+                const klasse = pfad.split('/').pop().replace(/\.java$/i, '');
+                return paket ? `${paket}.${klasse}` : klasse;
+            }
+            return 'hallo.HalloJava';
+        },
+
+        /** Die auf dem PC gebaute mod.js / .dll (oder das ganze Paket-ZIP) zurück ins Projekt holen */
+        gebautEinlesen(s) {
+            const einstieg = s.manifest?.einstieg;
+            if (!s.projekt || !einstieg) return;
+            const wahl = el('input');
+            wahl.type = 'file';
+            wahl.accept = `.${einstieg.split('.').pop()},.zip,.astriemod`;
+            wahl.addEventListener('change', () => { if (wahl.files?.[0]) this._gebautUebernehmen(s, wahl.files[0]); }, { once: true });
+            wahl.click();
+        },
+
+        async _gebautUebernehmen(s, datei) {
+            const einstieg = s.manifest?.einstieg;
+            if (!s.projekt || !einstieg) return;
+            try {
+                let blob = datei;
+                if (/\.(zip|astriemod)$/i.test(datei.name)) {
+                    const eintraege = await window.AstrieMods._zipLesen(datei);
+                    const treffer = eintraege.find(e => e.name === einstieg) || eintraege.find(e => e.name.split('/').pop() === einstieg);
+                    if (!treffer) throw new Error(T('Im ZIP fehlt {1}.', einstieg));
+                    blob = treffer.blob;
+                }
+                await Dateien.pfad(await FS().alle(), s.projekt.id, einstieg, blob);
+                await FS().geaendert();
+                await this._baumZeichnen(s);
+                const tab = s.tabs.find(t => t.pfad === einstieg);
+                if (tab) this.tabSchliessen(s, tab, true);
+                this._ausgabe(s, `⤓ ${einstieg} · ${Math.round(blob.size / 1024)} KB · ${T('eingelesen')}`, 'kopf');
+                this._untenZeigen(s, 'lauf');
+                if (s.lauf) this.ausfuehren(s, { hotReload: true });
+            } catch (fehler) {
+                melden('Nicht eingelesen', fehler.message || String(fehler), 'fehler');
+            }
         },
 
         async apiHilfe(s) {
@@ -1516,11 +1716,15 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
                 '-',
                 { text: 'In AstrieOS installieren', glyphe: '⬇', aus: !s.manifest, los: () => this.installieren(s) },
                 { text: 'Als .astriemod exportieren', glyphe: '⇪', aus: !s.manifest, los: () => this.exportieren(s) },
+                ...(BAUSATZ[s.manifest?.sprache] ? [
+                    { text: 'Als Bau-Projekt exportieren (ZIP)', info: BAUSATZ[s.manifest.sprache].braucht, glyphe: '⇪', los: () => this.bauProjektExport(s) },
+                    { text: 'Gebaute Datei einlesen …', info: s.manifest.einstieg, glyphe: '⤓', los: () => this.gebautEinlesen(s) }
+                ] : []),
                 '-',
                 { text: 'Suchen und Ersetzen', info: 'Strg+F', glyphe: '⌕', aus: !s.aktiv, los: () => this._findenAuf(s, true) },
                 { text: 'Im Projekt suchen', info: 'Strg+Umschalt+F', glyphe: '⌕', aus: !p, los: () => this.palette(s, 'text') },
                 { text: 'API-Hilfe', glyphe: '★', los: () => this.apiHilfe(s) },
-                { text: 'In der Konsole öffnen', glyphe: '›_', los: () => this.inKonsole(s) },
+                { text: 'Terminal', glyphe: '›_', los: () => this.inKonsole(s) },
                 '-',
                 { text: `${T('Schrift größer')} (${s.schrift + 1} px)`, glyphe: 'A+', bleibt: true, los: () => this.schriftAendern(s, 1) },
                 { text: `${T('Schrift kleiner')} (${s.schrift - 1} px)`, glyphe: 'A−', bleibt: true, los: () => this.schriftAendern(s, -1) }
@@ -1746,8 +1950,10 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
                 { text: 'Suchen und Ersetzen', info: 'Strg+F', los: () => this._findenAuf(s, true), aus: !s.aktiv },
                 { text: 'In AstrieOS installieren', los: () => this.installieren(s), aus: !s.manifest },
                 { text: 'Als .astriemod exportieren', los: () => this.exportieren(s), aus: !s.manifest },
+                { text: 'Als Bau-Projekt exportieren (ZIP)', los: () => this.bauProjektExport(s), aus: !BAUSATZ[s.manifest?.sprache] },
+                { text: 'Gebaute Datei einlesen …', los: () => this.gebautEinlesen(s), aus: !BAUSATZ[s.manifest?.sprache] },
+                { text: 'Terminal', los: () => this.inKonsole(s) },
                 { text: 'API-Hilfe', los: () => this.apiHilfe(s) },
-                { text: 'In der Konsole öffnen', los: () => this.inKonsole(s) },
                 { text: 'Schrift größer', los: () => this.schriftAendern(s, 1) },
                 { text: 'Schrift kleiner', los: () => this.schriftAendern(s, -1) },
                 { text: 'Zeile kommentieren', info: 'Strg+/', los: () => s.aktiv?.editor?.kommentieren(), aus: !s.aktiv },
