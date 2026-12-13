@@ -883,7 +883,7 @@ Sprache.paket('ru', {
  "Duplizieren": "Дублировать",
  "Dämmerung": "Сумерки",
  "Early access": "Ранний доступ",
- "Early access bulid | version 0.1.7": "Сборка раннего доступа | версия 0.1.7",
+ "Early access bulid | version 0.1.8": "Сборка раннего доступа | версия 0.1.8",
  "Early access · Version {1}": "Ранний доступ · версия {1}",
  "Ebene": "Слой",
  "Ebenen": "Слои",

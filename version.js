@@ -1,1 +1,1 @@
-self.ASTRIEOS_VERSION = '0.1.7';
+self.ASTRIEOS_VERSION = '0.1.8';

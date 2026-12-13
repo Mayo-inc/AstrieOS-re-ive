@@ -883,7 +883,7 @@ Sprache.paket('tr', {
  "Duplizieren": "Çoğalt",
  "Dämmerung": "Alacakaranlık",
  "Early access": "Erken erişim",
- "Early access bulid | version 0.1.7": "Erken erişim sürümü | sürüm 0.1.7",
+ "Early access bulid | version 0.1.8": "Erken erişim sürümü | sürüm 0.1.8",
  "Early access · Version {1}": "Erken erişim · sürüm {1}",
  "Ebene": "Katman",
  "Ebenen": "Katmanlar",

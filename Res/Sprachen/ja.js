@@ -883,7 +883,7 @@ Sprache.paket('ja', {
  "Duplizieren": "複製",
  "Dämmerung": "薄明",
  "Early access": "早期アクセス",
- "Early access bulid | version 0.1.7": "早期アクセス版 | バージョン 0.1.7",
+ "Early access bulid | version 0.1.8": "早期アクセス版 | バージョン 0.1.8",
  "Early access · Version {1}": "早期アクセス · バージョン {1}",
  "Ebene": "レイヤー",
  "Ebenen": "レイヤー",

@@ -883,7 +883,7 @@ Sprache.paket('pt-BR', {
  "Duplizieren": "Duplicar",
  "Dämmerung": "Crepúsculo",
  "Early access": "Acesso antecipado",
- "Early access bulid | version 0.1.7": "Build de acesso antecipado | versão 0.1.7",
+ "Early access bulid | version 0.1.8": "Build de acesso antecipado | versão 0.1.8",
  "Early access · Version {1}": "Acesso antecipado · versão {1}",
  "Ebene": "Camada",
  "Ebenen": "Camadas",

@@ -883,7 +883,7 @@ Sprache.paket('ko', {
  "Duplizieren": "복제",
  "Dämmerung": "황혼",
  "Early access": "앞서 해보기",
- "Early access bulid | version 0.1.7": "앞서 해보기 빌드 | 버전 0.1.7",
+ "Early access bulid | version 0.1.8": "앞서 해보기 빌드 | 버전 0.1.8",
  "Early access · Version {1}": "앞서 해보기 · 버전 {1}",
  "Ebene": "레이어",
  "Ebenen": "레이어",

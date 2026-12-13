@@ -883,7 +883,7 @@ Sprache.paket('zh', {
  "Duplizieren": "复制",
  "Dämmerung": "黄昏",
  "Early access": "抢先体验",
- "Early access bulid | version 0.1.7": "抢先体验版 | 版本 0.1.7",
+ "Early access bulid | version 0.1.8": "抢先体验版 | 版本 0.1.8",
  "Early access · Version {1}": "抢先体验 · 版本 {1}",
  "Ebene": "图层",
  "Ebenen": "图层",
