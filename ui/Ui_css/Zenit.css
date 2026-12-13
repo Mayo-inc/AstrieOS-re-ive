@@ -472,3 +472,8 @@ html.anim-ruhig :is(.Zr, .Zr-kreis, .Zr-zeiger, .Zk, .Zh-blatt) { transition: no
 .Kz-schalter.an { background: var(--zn-akzent); box-shadow: none; }
 .Kz-schalter.an i { top: 3px; left: 23px; width: 20px; height: 20px; background: var(--zn-auf-akzent); }
 html.touch-sticker .Kz-hliste { border: 2.5px solid var(--ts-linie); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+
+/* Wasserzeichen: am Handy nur „Zenit [neu]“ */
+.Zn-wasserzeichen .Zn-wz-kurz { display: none; }
+html.touch .Zn-wasserzeichen .Zn-wz-lang { display: none; }
+html.touch .Zn-wasserzeichen .Zn-wz-kurz { display: block; }

@@ -113,7 +113,9 @@
             let zeile = box.querySelector('.Zn-wasserzeichen');
             if (an && !zeile) {
                 zeile = el('div', 'Early-access-text Zn-wasserzeichen');
-                zeile.append(el('p', '', T('Desktop: Zenit [neu] – Zenit-Taste: zweimal Strg')));
+                // am Handy kurz – der lange Text reicht sonst am Rand bis an die Zenit-Leiste
+                zeile.append(el('p', 'Zn-wz-lang', T('Desktop: Zenit [neu] – Zenit-Taste: zweimal Strg')),
+                    el('p', 'Zn-wz-kurz', T('Zenit [neu]')));
                 box.append(zeile);
             }
             if (zeile) zeile.hidden = !an;
