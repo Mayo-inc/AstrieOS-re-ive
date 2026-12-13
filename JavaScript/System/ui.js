@@ -306,6 +306,13 @@ function openModwerkstatt() {
 
 window.openModwerkstatt = openModwerkstatt;
 
+/** Konsole: Terminal im Stil von kitty mit der Shell „ash“ (JavaScript/Apps/Konsole.js) */
+function openKonsole() {
+    return AstrieRuntime.open('konsole');
+}
+
+window.openKonsole = openKonsole;
+
 function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
@@ -597,6 +604,19 @@ AstrieRuntime.register({
     width: 1060,
     height: 726,
     mount: ({ root, signal }) => window.Modwerkstatt.mount(root, signal)
+});
+
+AstrieRuntime.register({
+    id: 'konsole',
+    title: 'Konsole',
+    icon: '/Res/Bild/Icon/Topbar/konsole_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+    templateUrl: '/ui/Konsole.html',
+    templateId: 'Konsole-ui',
+    styleUrl: '/ui/Ui_css/Konsole.css',
+    scriptUrls: ['/JavaScript/Apps/Konsole_befehle.js', '/JavaScript/Apps/Konsole.js'],
+    width: 900,
+    height: 560,
+    mount: ({ root, signal }) => window.Konsole.mount(root, signal)
 });
 
 AstrieRuntime.register({

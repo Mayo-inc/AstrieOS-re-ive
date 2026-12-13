@@ -1,0 +1,23 @@
+<template id="Konsole-ui">
+    <main class="Ks" aria-label="Konsole" tabindex="-1">
+        <nav class="Ks-chips" data-ks="chips" aria-label="Tabs" hidden></nav>
+        <div class="Ks-flaeche" data-ks="flaeche"></div>
+        <div class="Ks-tasten" data-ks="tasten" role="toolbar" aria-label="Zusatztasten" hidden></div>
+        <footer class="Ks-leiste" data-ks="leiste">
+            <div class="Ks-tabs" data-ks="tabs" role="tablist" aria-label="Tabs"></div>
+            <span class="Ks-info" data-ks="info"></span>
+            <button type="button" class="Ks-knopf" data-ks="neu-tab" title="Neuer Tab (Strg zweimal, dann T)" aria-label="Neuer Tab">+</button>
+            <button type="button" class="Ks-knopf" data-ks="teilen" title="Bereich teilen (Strg+Umschalt+Enter)" aria-label="Bereich teilen">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zm2 2v12h5V6zm7 0v12h5V6z"/></svg>
+            </button>
+            <button type="button" class="Ks-knopf" data-ks="menue-knopf" title="Konsolen-Menü (Strg zweimal)" aria-label="Konsolen-Menü">⁂</button>
+        </footer>
+        <div class="Ks-menue" data-ks="menue" hidden>
+            <div class="Ks-menue-karte" role="dialog" aria-label="Konsolen-Menü">
+                <div class="Ks-menue-kopf"><b>⁂ Konsole</b><span data-ks="menue-hinweis">Strg · Strg erkannt – jetzt eine Taste</span><i class="Ks-zeit"><i></i></i></div>
+                <div class="Ks-menue-liste" data-ks="menue-liste"></div>
+                <div class="Ks-menue-fuss">Esc schließt · Strg+Umschalt+Enter teilt auch ohne Menü</div>
+            </div>
+        </div>
+    </main>
+</template>

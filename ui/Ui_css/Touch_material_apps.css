@@ -762,3 +762,20 @@ html.touch .As .As-dlg-probe { background: var(--tm-s2); color: var(--tm-t); bor
 html.touch .As .As-btn.f { background: var(--tm-p); color: var(--tm-onp) !important; }
 html.touch .As-buehne.mit-raster::before { background-image: linear-gradient(color-mix(in srgb, var(--tm-t) 7%, transparent) calc(1px / var(--z, 1)), transparent 0), linear-gradient(90deg, color-mix(in srgb, var(--tm-t) 7%, transparent) calc(1px / var(--z, 1)), transparent 0); }
 html.touch .As-weg { background: var(--tm-s3); color: var(--tm-t); border-color: var(--tm-s); }
+
+/* ------------------------------------------------------------------ Konsole: Die Terminal-Fläche bleibt dunkel (wie ein echtes
+ * Terminal, auch in Hell). Chips, Zusatztasten und das ⁂-Blatt kommen aus dem Design. */
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy :is(.Ks-chips, .Ks-tasten) { background: var(--tm-s); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy :is(.Ks-chip, .Ks-zt) { background: var(--tm-s2); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy :is(.Ks-chip.an, .Ks-zt.an, .Ks-zt.zenit) { background: var(--tm-p); color: var(--tm-onp); box-shadow: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-punkte i { background: var(--tm-s3); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-punkte i.an { background: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-menue { background: rgb(0 0 0 / .32); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-menue-karte { background: var(--tm-s2); color: var(--tm-t); box-shadow: 0 8px 28px rgb(0 0 0 / .18); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-menue-karte::before { background: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-menue-kopf b { color: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-menue-kopf span { color: var(--tm-t2); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-menue-punkt { background: var(--tm-s1); color: var(--tm-t); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-menue-punkt:active { background: var(--tm-pc); color: var(--tm-onpc); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-taste { color: var(--tm-p); }
+html:is(.touch-material, .touch-orbit, .touch-sticker) .Ks.handy .Ks-hinweis { background: var(--tm-s3); color: var(--tm-t); }

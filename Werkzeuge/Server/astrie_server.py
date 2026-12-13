@@ -171,7 +171,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800')
         elif not pfad.startswith(('/__mod-quelle/', '/__raum/')):
             self.send_header('Cache-Control', 'no-cache')
-        if pfad == '/JavaScript/Astrie framework/Mod_worker.js':
+        if pfad in ('/JavaScript/Astrie framework/Mod_worker.js', '/JavaScript/Apps/Konsole_lua.js'):
             self.send_header('Content-Security-Policy', MOD_WORKER_CSP)
         super().end_headers()
 

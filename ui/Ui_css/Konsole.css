@@ -1,0 +1,190 @@
+/* Konsole – kitty-artig, Arch-Gefühl, Material-You-Farben. Vorlage: Mockup „Design 3 + 2 · Zenit“ (Dezember 2026).
+ * Die Terminal-Fläche bleibt immer dunkel (wie Sternwarte-Himmel und Rückblick-Story); Leisten, Chips und Tasten
+ * folgen am Handy dem Touch-Design (Abschnitt „Konsole“ in Touch_material_apps.css). */
+.Ks {
+    --ks-akzent: var(--material-you-primary, #bd82eb);
+    --ks-auf-akzent: var(--material-you-on-primary, #21182b);
+    --ks-hell: var(--material-you-light, #e2b7ff);
+    --ks-grund: #15121b;
+    --ks-flaeche: #302b38;
+    --ks-leiste: #0f0d14;
+    --ks-text: #e8e0f0;
+    --ks-leise: #8c809c;
+    --ks-gruen: #8ee08a;
+    --ks-blau: #9dc9ee;
+    --ks-rosa: #e5a9cf;
+    --ks-gelb: #ffd24d;
+    --ks-rot: #ff6b81;
+    --ks-schrift: 14px;
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    color: var(--ks-text);
+    background: var(--ks-grund);
+    font-family: Google-sans, "Google Sans", system-ui, sans-serif;
+    outline: none;
+}
+.Ks *, .Ks *::before, .Ks *::after { box-sizing: border-box; }
+.Ks :where(button) { font: inherit; color: inherit; cursor: pointer; }
+.Ks :focus-visible { outline: 2px solid var(--ks-akzent); outline-offset: 1px; }
+
+/* ---------------------------------------------------------------- Bereiche */
+.Ks-flaeche { position: relative; flex: 1; min-height: 0; }
+.Ks-tab {
+    position: absolute; inset: 0;
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+    gap: 2px; background: color-mix(in srgb, var(--ks-akzent) 30%, transparent);
+}
+.Ks-tab[hidden] { display: none; }
+.Ks-bereich {
+    position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    background: var(--ks-grund); transition: box-shadow .15s;
+}
+.Ks-bereich[hidden] { display: none; }
+.Ks-tab:not([data-layout="stack"]) > .Ks-bereich.aktiv:not(:only-child) { box-shadow: inset 0 0 0 1px var(--ks-akzent); }
+.Ks-bereich:not(.aktiv):not(:only-child) .Ks-aus { opacity: .82; }
+
+.Ks-aus {
+    flex: 1; min-height: 0; overflow: auto; padding: 10px 14px 12px;
+    font: var(--ks-schrift)/1.5 Jetbrains-mono, "JetBrains Mono", ui-monospace, monospace;
+    font-variant-ligatures: none; tab-size: 4;
+    white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal;
+    scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ks-akzent) 45%, transparent) transparent;
+    user-select: text; -webkit-user-select: text; cursor: text;
+    overscroll-behavior: contain;
+}
+.Ks-aus ::selection { background: color-mix(in srgb, var(--ks-akzent) 45%, transparent); }
+.Ks-z { min-height: 1.5em; }
+.Ks-block { display: block; }
+.Ks-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--spalte, 14ch), max-content)); column-gap: 0; white-space: pre; }
+.Ks-raster > span { overflow: hidden; text-overflow: ellipsis; padding-right: 2ch; }
+
+/* Eingabe: unsichtbares Textfeld (Tastatur, IME, Einfügen) – gezeichnet wird die Zeile selbst */
+.Ks-ein {
+    position: absolute; left: 14px; bottom: 6px; width: 1px; height: 1px; padding: 0; border: 0; margin: 0;
+    opacity: 0; resize: none; overflow: hidden; color: transparent; background: transparent; caret-color: transparent;
+    font-size: 16px; /* iOS zoomt sonst beim Fokus */
+}
+.Ks-cursor { border-radius: 2px; }
+.Ks-bereich.fokus .Ks-cursor { background: var(--ks-hell); color: var(--ks-grund); animation: Ks-blinken 1.1s steps(1) infinite; }
+.Ks-bereich:not(.fokus) .Ks-cursor { box-shadow: inset 0 0 0 1px var(--ks-leise); }
+@keyframes Ks-blinken { 50% { background: transparent; color: inherit; } }
+@media (prefers-reduced-motion: reduce) { .Ks-bereich.fokus .Ks-cursor { animation: none; } }
+
+/* Powerline-Prompt */
+.Ks-pl { padding: 0 .45em; background: var(--ks-akzent); color: var(--ks-auf-akzent); font-weight: 700; border-radius: 4px 0 0 4px; }
+.Ks-pl-host { padding-left: 0; border-radius: 0; }
+.Ks-pl2 { padding: 0 .55em; margin-right: .1em; background: var(--ks-flaeche); color: var(--ks-hell); border-radius: 0 4px 4px 0; }
+
+/* Farben der Ausgabe */
+.Ks .fett { font-weight: 700; }
+.Ks .kursiv { font-style: italic; }
+.Ks .k-akzent { color: var(--ks-akzent); }
+.Ks .k-leise { color: var(--ks-leise); }
+.Ks .k-gruen { color: var(--ks-gruen); }
+.Ks .k-blau { color: var(--ks-blau); }
+.Ks .k-rosa { color: var(--ks-rosa); }
+.Ks .k-gelb { color: var(--ks-gelb); }
+.Ks .k-rot { color: var(--ks-rot); }
+.Ks .k-f1 { color: var(--ks-akzent); } .Ks .k-f2 { color: var(--ks-rosa); } .Ks .k-f3 { color: var(--ks-blau); }
+.Ks .k-f4 { color: var(--ks-gruen); } .Ks .k-f5 { color: var(--ks-gelb); } .Ks .k-f6 { color: var(--ks-rot); }
+
+/* ---------------------------------------------------------------- Leiste unten (Tabs wie kitty) */
+.Ks-leiste {
+    display: flex; flex: none; align-items: center; gap: 4px; height: 32px; padding: 0 6px;
+    background: var(--ks-leiste); font: 12px Jetbrains-mono, "JetBrains Mono", ui-monospace, monospace;
+}
+.Ks-tabs { display: flex; flex: 1; gap: 3px; min-width: 0; overflow: hidden; }
+.Ks-tabknopf {
+    flex: none; max-width: 200px; padding: 4px 13px; border: 0; border-radius: 7px 7px 0 0; margin-top: 4px;
+    overflow: hidden; background: transparent; color: var(--ks-leise); text-overflow: ellipsis; white-space: nowrap;
+}
+.Ks-tabknopf:hover { color: var(--ks-text); background: #ffffff0a; }
+.Ks-tabknopf.an { background: var(--ks-akzent); color: var(--ks-auf-akzent); font-weight: 700; }
+.Ks-info { flex: none; padding: 0 6px; color: var(--ks-leise); white-space: nowrap; }
+.Ks-knopf {
+    display: grid; flex: none; place-items: center; width: 26px; height: 24px; padding: 0; border: 0; border-radius: 7px;
+    background: transparent; color: var(--ks-leise); font-size: 15px;
+}
+.Ks-knopf:hover { background: var(--ks-flaeche); color: var(--ks-text); }
+.Ks-knopf svg { width: 15px; height: 15px; fill: currentColor; }
+
+/* ---------------------------------------------------------------- Menü (Strg zweimal) */
+.Ks-menue { position: absolute; inset: 0; z-index: 5; display: grid; place-items: start center; padding-top: 28px; background: rgb(14 12 20 / .55); }
+.Ks-menue[hidden] { display: none; }
+.Ks-menue-karte {
+    width: min(640px, calc(100% - 24px)); padding: 14px 16px 12px; border: 2px solid var(--ks-akzent); border-radius: 20px;
+    background: #221d2bf5; box-shadow: 0 24px 60px #000c, 0 0 36px color-mix(in srgb, var(--ks-akzent) 30%, transparent);
+    animation: Ks-auf .14s ease-out;
+}
+@keyframes Ks-auf { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.Ks-menue-kopf { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; }
+.Ks-menue-kopf b { color: var(--ks-akzent); font-size: 14px; }
+.Ks-menue-kopf span { color: var(--ks-leise); }
+.Ks-zeit { display: block; width: 110px; height: 5px; margin-left: auto; overflow: hidden; border-radius: 3px; background: var(--ks-flaeche); }
+.Ks-zeit i { display: block; width: 100%; height: 100%; background: var(--ks-akzent); transform-origin: left; }
+.Ks-menue-karte.laeuft .Ks-zeit i { animation: Ks-ablauf 2.6s linear forwards; }
+.Ks-menue-karte:hover .Ks-zeit i { animation-play-state: paused; }
+@keyframes Ks-ablauf { to { transform: scaleX(0); } }
+.Ks-menue-liste { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.Ks-menue-punkt {
+    display: flex; align-items: center; gap: 9px; min-width: 0; padding: 8px 10px; border: 0; border-radius: 12px;
+    background: #2a2533; text-align: left; font-size: 13px;
+}
+.Ks-menue-punkt:hover:not(:disabled) { background: color-mix(in srgb, var(--ks-akzent) 32%, #2a2533); }
+.Ks-menue-punkt:disabled { cursor: default; opacity: .75; }
+.Ks-menue-punkt > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Ks-taste {
+    display: inline-grid; flex: none; place-items: center; min-width: 26px; height: 24px; padding: 0 7px; border-radius: 7px;
+    background: var(--ks-flaeche); border-bottom: 2px solid #120f18; font: 600 11.5px Jetbrains-mono, "JetBrains Mono", monospace; white-space: nowrap;
+}
+.Ks-menue-fuss { margin-top: 10px; color: var(--ks-leise); font-size: 11.5px; }
+
+.Ks-hinweis {
+    position: absolute; left: 50%; bottom: 44px; z-index: 6; padding: 7px 14px; border-radius: 16px;
+    background: var(--ks-flaeche); color: var(--ks-text); font-size: 12.5px; transform: translateX(-50%);
+    pointer-events: none; transition: opacity .3s;
+}
+.Ks-hinweis.weg { opacity: 0; }
+
+/* ---------------------------------------------------------------- Handy */
+.Ks-chips { display: flex; flex: none; align-items: center; gap: 6px; padding: 6px 10px 8px; overflow-x: auto; scrollbar-width: none; background: var(--ks-leiste); }
+.Ks-chips[hidden] { display: none; }
+.Ks-chip {
+    flex: none; max-width: 140px; padding: 6px 13px; border: 0; border-radius: 16px; overflow: hidden;
+    background: var(--ks-flaeche); color: var(--ks-hell); font: 500 12.5px Jetbrains-mono, "JetBrains Mono", monospace;
+    text-overflow: ellipsis; white-space: nowrap;
+}
+.Ks-chip.an { background: var(--ks-akzent); color: var(--ks-auf-akzent); font-weight: 700; }
+.Ks-chip-plus { min-width: 34px; font-size: 15px; }
+.Ks-punkte { display: flex; gap: 4px; margin-left: auto; padding-right: 2px; }
+.Ks-punkte i { width: 16px; height: 4px; border-radius: 2px; background: var(--ks-flaeche); }
+.Ks-punkte i.an { width: 28px; background: var(--ks-akzent); }
+
+.Ks-tasten { display: flex; flex: none; gap: 4px; padding: 6px; overflow-x: auto; scrollbar-width: none; background: var(--ks-leiste); }
+.Ks-tasten[hidden] { display: none; }
+.Ks-zt {
+    flex: 1 0 auto; min-width: 38px; height: 38px; padding: 0 8px; border: 0; border-radius: 10px;
+    background: var(--ks-flaeche); color: var(--ks-hell); font: 500 13px Jetbrains-mono, "JetBrains Mono", monospace;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.Ks-zt:active { filter: brightness(1.35); }
+.Ks-zt.an, .Ks-zt.zenit { background: var(--ks-akzent); color: var(--ks-auf-akzent); font-weight: 700; }
+.Ks-zt.an { box-shadow: 0 0 12px color-mix(in srgb, var(--ks-akzent) 70%, transparent); }
+
+.Ks.handy .Ks-leiste { display: none; }
+.Ks.handy .Ks-aus { padding: 10px 12px; }
+.Ks.handy .Ks-menue { place-items: end center; padding: 0; background: rgb(0 0 0 / .4); }
+.Ks.handy .Ks-menue-karte { width: 100%; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); border: 0; border-radius: 28px 28px 0 0; animation: Ks-blatt .2s ease-out; }
+@keyframes Ks-blatt { from { transform: translateY(40%); opacity: .4; } }
+.Ks.handy .Ks-menue-karte::before { content: ""; display: block; width: 40px; height: 5px; margin: 0 auto 12px; border-radius: 3px; background: var(--ks-leise); }
+.Ks.handy .Ks-zeit, .Ks.handy .Ks-menue-fuss { display: none; }
+.Ks.handy .Ks-menue-liste { gap: 8px; }
+.Ks.handy .Ks-menue-punkt { flex-direction: column; justify-content: center; gap: 6px; min-height: 76px; border-radius: 18px; text-align: center; font-size: 12px; }
+.Ks.handy .Ks-menue-punkt > span:last-child { white-space: normal; }
+.Ks.handy .Ks-taste { min-width: 0; height: auto; padding: 0; border: 0; background: none; font-size: 20px; }

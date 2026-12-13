@@ -34,6 +34,12 @@
   [headers.values]
     Content-Security-Policy = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'"
 
+# Konsole: Lua zum Ausprobieren (Befehl `lua`) läuft in einem eigenen Worker – gleiche Sperre wie der Mod-Worker.
+[[headers]]
+  for = "/JavaScript/Apps/Konsole_lua.js"
+  [headers.values]
+    Content-Security-Policy = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'"
+
 # Modding Bibliothek: Zip-Downloads aus dem Browser blockieren GitHub (codeload, kein CORS) und GitLab
 # (Archiv-API antwortet Browsern mit 406). Darum holt AstrieOS Release-Tags über die eigene Domain.
 # Nur Tag-Zips, kein allgemeiner Proxy.
