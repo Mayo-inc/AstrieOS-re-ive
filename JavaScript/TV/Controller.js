@@ -291,6 +291,11 @@ const Controller = {
         this._benutzt();
         // Zuerst darf der TV-Modus (Startseite, Schnellmenü, Verbunden-Karte) die Taste haben
         if (window.TVModus?.taste?.(name)) return;
+        // Zenit am TV: Y = Zenit-Rad, LB/RB = Arbeitsfläche, X = Kachel-Übersicht … (JavaScript/Zenit/Zenit_tv.js)
+        if (window.ZenitTV?.controllerTaste?.(name)) {
+            window.dispatchEvent(new CustomEvent('astrie-controller-taste', { detail: { taste: name } }));
+            return;
+        }
         const oben = this.ebene();
         const fensterTasten = oben.art === 'fenster' ? this.fensterTasten[window.WindowManager?._activeId] : null;
         if (oben.def?.taste?.(name) || fensterTasten?.taste?.(name)) {

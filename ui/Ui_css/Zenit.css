@@ -292,3 +292,183 @@ html.touch-sticker .Kz-titel { color: var(--ts-tinte); }
     .Kz-zeile-tasten, .Kz-zeile-status { grid-column: 1; }
     .Kz-zeile-aktion { grid-column: 2; grid-row: 1 / span 3; }
 }
+
+/* ================================================================ Phase 2: Handy (Zenit_handy.js) – Touch-Farben */
+.Zh-leiste, .Zh-blatt-huelle, .Zk {
+    --zh-p: var(--tm-p, #bd82eb); --zh-onp: var(--tm-onp, #21182b); --zh-pc: var(--tm-pc, #694785); --zh-onpc: var(--tm-onpc, #f7ebff);
+    --zh-s: var(--tm-s, #15121b); --zh-s1: var(--tm-s1, #1d1a24); --zh-s2: var(--tm-s2, #2a2533); --zh-s3: var(--tm-s3, #302b38);
+    --zh-t: var(--tm-t, #e8e0f0); --zh-t2: var(--tm-t2, #9a8fab);
+    font-family: Google-sans, "Google Sans", system-ui, sans-serif;
+}
+html.touch-sticker :is(.Zh-leiste, .Zh-blatt-huelle, .Zk) {
+    --zh-p: var(--ts-lila); --zh-onp: var(--ts-tinte); --zh-pc: var(--ts-gelb); --zh-onpc: var(--ts-tinte);
+    --zh-s: var(--ts-creme); --zh-s1: var(--ts-papier); --zh-s2: var(--ts-creme); --zh-s3: var(--ts-weiss);
+    --zh-t: var(--ts-text); --zh-t2: color-mix(in srgb, var(--ts-text) 65%, transparent);
+}
+html:not(.zenit-handy) :is(.Zh-leiste, .Zh-blatt-huelle) { display: none !important; }
+.Zh-leiste {
+    position: fixed; z-index: 4999990; inset: 0 0 auto 0; height: 52px; padding: 8px 10px 0; box-sizing: border-box;
+    display: grid; grid-template-columns: auto auto minmax(0, 1fr); grid-template-rows: 32px 12px; align-items: center; column-gap: 8px;
+    background: var(--zh-s); color: var(--zh-t); touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.Zh-leiste[hidden] { display: none; }
+.Zh-pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: 16px; background: var(--zh-s2); color: var(--zh-t); font-weight: 600; font-size: 13px; font-family: inherit; }
+.Zh-pill svg, .Zh-marke svg { width: 16px; height: 16px; fill: currentColor; }
+.Zh-marke-knopf { background: var(--zh-pc); color: var(--zh-onpc); font-weight: 700; }
+.Zh-ws { gap: 2px; padding: 0 4px; }
+.Zh-ws-knopf { min-width: 24px; height: 24px; padding: 0 6px; border: 0; border-radius: 12px; background: none; color: var(--zh-t2); font-weight: 600; font-size: 12px; font-family: inherit; }
+.Zh-ws-knopf.voll { color: var(--zh-t); }
+.Zh-ws-knopf.an { min-width: 40px; background: var(--zh-p); color: var(--zh-onp); }
+.Zh-titel { justify-self: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--zh-t2); font-size: 12.5px; }
+.Zh-punkte { grid-column: 1 / -1; justify-self: center; display: flex; gap: 6px; }
+.Zh-punkte i { width: 14px; height: 4px; border-radius: 2px; background: var(--zh-s3); }
+.Zh-punkte i.an { width: 32px; background: var(--zh-p); }
+html.touch-sticker .Zh-pill { border: 2px solid var(--ts-linie); }
+
+.Zh-blatt-huelle { position: fixed; inset: 0; z-index: 9440000; background: rgb(0 0 0 / 0); transition: background .2s; }
+.Zh-blatt-huelle[hidden] { display: none; }
+.Zh-blatt-huelle.offen { background: rgb(0 0 0 / .4); }
+.Zh-blatt {
+    position: absolute; inset: auto 0 0 0; padding: 10px 14px calc(16px + env(safe-area-inset-bottom)); border-radius: 28px 28px 0 0;
+    background: var(--zh-s1); color: var(--zh-t); translate: 0 100%; transition: translate .24s cubic-bezier(.2, .8, .2, 1);
+}
+.Zh-blatt-huelle.offen .Zh-blatt { translate: 0 0; }
+html.touch-sticker .Zh-blatt { border: 2.5px solid var(--ts-linie); border-bottom: 0; }
+.Zh-griff { width: 40px; height: 4px; margin: 0 auto 14px; border-radius: 2px; background: var(--zh-t2); opacity: .6; padding: 6px 30px; background-clip: content-box; box-sizing: content-box; }
+.Zh-kopf { display: flex; align-items: center; justify-content: space-between; margin: 0 2px 12px; }
+.Zh-marke { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; }
+.Zh-marke svg { width: 20px; height: 20px; fill: var(--zh-p); }
+.Zh-unter { color: var(--zh-t2); font-size: 12.5px; }
+.Zh-raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.Zh-knopf {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 84px; padding: 10px 6px;
+    border: 0; border-radius: 20px; background: var(--zh-s2); color: var(--zh-t); font-weight: 500; font-size: 13px; font-family: inherit;
+}
+.Zh-knopf svg { width: 24px; height: 24px; fill: currentColor; }
+.Zh-knopf.an { background: var(--zh-pc); color: var(--zh-onpc); }
+.Zh-knopf:active { scale: .96; }
+html.touch-sticker .Zh-knopf { border: 2.5px solid var(--ts-linie); box-shadow: 2px 2px 0 var(--ts-schatten-farbe); }
+.Zh-kbd { position: absolute; top: 7px; right: 8px; padding: 1px 6px; border-radius: 6px; background: var(--zh-s3); font: 600 10.5px Jetbrains-mono, monospace; }
+.Zh-flaechen { display: flex; gap: 8px; margin-top: 10px; }
+.Zh-flaeche { flex: 1; height: 40px; border: 0; border-radius: 14px; background: var(--zh-s2); color: var(--zh-t); font-weight: 600; font-size: 14px; font-family: inherit; }
+.Zh-flaeche.an { background: var(--zh-p); color: var(--zh-onp); }
+html.touch-sticker .Zh-flaeche { border: 2px solid var(--ts-linie); }
+
+/* Zenit-Fenster am Handy: Quake über die ganze Breite, Hinweis unter der Leiste */
+html.zenit-handy .Zn-quake { width: 100vw; height: 52vh; border-radius: 0 0 22px 22px; }
+html.zenit-handy .Zn-hinweis { top: 64px; }
+
+/* ================================================================ Kachel-Übersicht (Handy und TV) */
+.Zk {
+    position: fixed; inset: 0; z-index: 9450000; display: flex; flex-direction: column; gap: 12px; padding: 18px 14px calc(14px + env(safe-area-inset-bottom));
+    box-sizing: border-box; background: var(--zh-s); color: var(--zh-t); opacity: 0; scale: 1.04; transition: opacity .18s, scale .18s;
+}
+.Zk[hidden] { display: none; }
+.Zk.offen { opacity: 1; scale: 1; }
+.Zk-kopf { display: flex; align-items: center; justify-content: space-between; }
+.Zk-titel { margin: 0; font-size: 19px; }
+.Zk-fertig { border: 0; background: none; color: var(--zh-p); font-weight: 700; font-size: 14px; font-family: inherit; padding: 8px; }
+.Zk-raster { flex: 1; min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(170px, 34vh); gap: 10px; align-content: start; }
+.Zk-karte, .Zk-neu {
+    position: relative; display: flex; flex-direction: column; min-width: 0; border-radius: 18px; overflow: hidden;
+    background: var(--zh-s1); box-shadow: inset 0 0 0 1.5px var(--zh-s3); touch-action: none; cursor: grab; outline: none;
+}
+.Zk-karte.an { box-shadow: inset 0 0 0 2.5px var(--zh-p); }
+.Zk-karte:focus-visible, .Zk-karte.Ct-fokus { box-shadow: inset 0 0 0 3px var(--zh-p), 0 0 0 4px color-mix(in srgb, var(--zh-p) 30%, transparent); }
+.Zk-karte.zieht { z-index: 2; cursor: grabbing; box-shadow: 0 18px 40px rgb(0 0 0 / .4), inset 0 0 0 2px var(--zh-p); transition: none; }
+.Zk-karte.drueber, .Zk-flaeche.drueber { box-shadow: inset 0 0 0 2.5px var(--zh-p); background: color-mix(in srgb, var(--zh-p) 16%, var(--zh-s1)); }
+.Zk-vorschau { flex: 1; margin: 0; padding: 10px 12px; overflow: hidden; color: var(--zh-t2); font: 10.5px/1.5 Jetbrains-mono, ui-monospace, monospace; white-space: pre-wrap; word-break: break-all; pointer-events: none; }
+.Zk-fuss { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; border-top: 1px solid var(--zh-s3); font-size: 12.5px; }
+.Zk-fuss span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Zk-zu { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--zh-t2); flex: none; }
+.Zk-zu svg { width: 16px; height: 16px; fill: currentColor; }
+.Zk-neu { align-items: center; justify-content: center; gap: 6px; border: 0; background: none; box-shadow: none; outline: 2px dashed var(--zh-s3); outline-offset: -2px; color: var(--zh-t2); font-weight: 500; font-size: 13px; font-family: inherit; cursor: pointer; }
+.Zk-neu svg { width: 22px; height: 22px; fill: currentColor; }
+.Zk-hilfe { margin: 0; text-align: center; color: var(--zh-t2); font-size: 12px; }
+.Zk-flaechen { display: flex; gap: 8px; }
+.Zk-flaeche { flex: 1; min-width: 0; height: 52px; padding: 0 8px; border: 0; border-radius: 16px; background: var(--zh-s1); color: var(--zh-t); box-shadow: inset 0 0 0 1.5px var(--zh-s3); font-weight: 600; font-size: 13px; font-family: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Zk-flaeche.an { box-shadow: inset 0 0 0 2.5px var(--zh-p); color: var(--zh-p); }
+html.touch-sticker :is(.Zk-karte, .Zk-flaeche) { box-shadow: none; border: 2.5px solid var(--ts-linie); }
+html.touch-sticker .Zk-karte.an { background: var(--ts-gelb); }
+/* Desktop/TV: dunkles Zenit-Lila, mehr Spalten */
+html:not(.touch) .Zk { --zh-p: var(--zn-akzent); --zh-onp: var(--zn-auf-akzent); --zh-s: rgb(14 11 19 / .94); --zh-s1: var(--zn-karte); --zh-s2: var(--zn-flaeche); --zh-s3: var(--zn-linie); --zh-t: var(--zn-text); --zh-t2: var(--zn-leise); padding: 40px 6vw; backdrop-filter: blur(18px); }
+html:not(.touch) .Zk-raster { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); grid-auto-rows: 220px; }
+html.zenit-tv .Zk { zoom: var(--zn-tv-s, 1); }
+
+/* ================================================================ Phase 2: TV (Zenit_tv.js) */
+html.zenit-tv .Zn-leiste { zoom: var(--zn-tv-s, 1); }
+html.zenit-tv .Zn-leiste.zn-tv-start { display: none; }
+html.zenit-tv .Zn-start { display: none; }
+.Zn-tv-chips { display: flex; gap: 6px; }
+.Zn-tv-chips svg { width: 15px; height: 15px; fill: currentColor; }
+.Zr {
+    position: fixed; inset: 0; z-index: 9500000; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 3vw; padding: 0 2.4vw 90px;
+    background: radial-gradient(circle at 50% 46%, rgb(40 26 56 / .55), rgb(8 6 12 / .72) 60%); color: var(--zn-text);
+    font-family: Google-sans, "Google Sans", system-ui, sans-serif; opacity: 0; transition: opacity .18s;
+}
+.Zr[hidden] { display: none; }
+.Zr.offen { opacity: 1; }
+.Zr-karte { align-self: start; margin-top: 10vh; padding: 22px 24px; border-radius: 26px; background: color-mix(in srgb, var(--zn-karte) 94%, transparent); box-shadow: inset 0 0 0 1px var(--zn-linie), 0 20px 50px rgb(0 0 0 / .4); font-size: clamp(14px, 1vw, 20px); }
+.Zr-links { justify-self: end; max-width: 26vw; }
+.Zr-rechts { justify-self: start; max-width: 26vw; }
+.Zr-karte-titel { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 1.5em; }
+.Zr-karte-titel svg { width: 1.1em; height: 1.1em; fill: var(--zn-hell); }
+.Zr-karte-text { margin: 0 0 16px; color: var(--zn-leise); line-height: 1.55; }
+.Zr-option { display: flex; align-items: center; gap: 14px; padding: 12px 16px; margin-top: 8px; border-radius: 16px; background: var(--zn-flaeche); }
+.Zr-option.an { background: color-mix(in srgb, var(--zn-akzent) 45%, var(--zn-flaeche)); box-shadow: inset 0 0 0 2px var(--zn-akzent); }
+.Zr-option-text { display: flex; flex-direction: column; gap: 2px; }
+.Zr-option-text small { color: var(--zn-leise); font-size: .82em; }
+.Zr-taste { display: inline-grid; place-items: center; min-width: 2.2em; height: 2.2em; padding: 0 .4em; border-radius: 1.1em; background: var(--zn-linie); color: var(--zn-text); font-weight: 700; font-size: .9em; flex: none; box-sizing: border-box; }
+.Zr-taste svg { width: 1.1em; height: 1.1em; fill: currentColor; }
+.Zr-taste.gelb { background: #e3b341; color: #2b2210; }
+.Zr-taste.gruen { background: #5cb85c; color: #0f2a0f; }
+.Zr-taste.rot { background: #e0596b; color: #2d0d12; }
+.Zr-taste.blau { background: #4a90d9; color: #0b1d33; }
+.Zr-zeile { display: flex; align-items: center; gap: 14px; padding: 7px 0; }
+.Zr-zeile-tasten { display: flex; gap: 8px; min-width: 5.4em; }
+.Zr-rad { --r: min(33vh, 21vw); position: relative; width: calc(var(--r) * 2); height: calc(var(--r) * 2); border-radius: 50%; border: 3px solid var(--zn-akzent); box-shadow: 0 0 60px color-mix(in srgb, var(--zn-akzent) 40%, transparent), inset 0 0 80px rgb(0 0 0 / .35); background: rgb(22 18 28 / .78); }
+.Zr-eintrag {
+    --a: calc(var(--r) * .72); position: absolute; left: 50%; top: 50%; display: flex; flex-direction: column; align-items: center; gap: .5em;
+    translate: calc(-50% + sin(var(--w)) * var(--a)) calc(-50% - cos(var(--w)) * var(--a));
+    border: 0; background: none; color: var(--zn-text); font-weight: 500; font-size: clamp(14px, 1.05vw, 22px); font-family: inherit; cursor: pointer;
+}
+.Zr-kreis { display: grid; place-items: center; width: 3.2em; height: 3.2em; border-radius: 50%; background: var(--zn-flaeche); transition: background .12s, scale .12s, box-shadow .12s; }
+.Zr-kreis svg { width: 1.4em; height: 1.4em; fill: currentColor; }
+.Zr-eintrag.an { font-weight: 700; }
+.Zr-eintrag.an .Zr-kreis { background: var(--zn-akzent); color: var(--zn-auf-akzent); scale: 1.12; box-shadow: 0 0 0 6px color-mix(in srgb, var(--zn-akzent) 30%, transparent), 0 0 30px color-mix(in srgb, var(--zn-akzent) 60%, transparent); }
+.Zr-zeiger { position: absolute; left: 50%; top: 50%; width: 3px; height: calc(var(--r) * .55); background: linear-gradient(to top, transparent 55%, color-mix(in srgb, var(--zn-akzent) 70%, transparent)); transform-origin: 50% 0; rotate: calc(var(--w, 0deg) + 180deg); transition: rotate .14s; border-radius: 2px; }
+.Zr-mitte { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: calc(var(--r) * .62); height: calc(var(--r) * .62); border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35em; background: #1b1722; box-shadow: inset 0 0 0 1px var(--zn-linie); text-align: center; font-size: clamp(13px, 1vw, 20px); }
+.Zr-marke { display: flex; align-items: center; gap: .3em; color: var(--zn-hell); font-size: 1.5em; }
+.Zr-marke svg { width: 1em; height: 1em; fill: currentColor; }
+.Zr-bestaetigen { color: var(--zn-leise); font-size: .8em; }
+.Zr-hilfe { position: absolute; inset: auto 0 0 0; height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 2.2vw; background: rgb(14 11 19 / .9); font-size: clamp(14px, .95vw, 20px); }
+.Zr-hilfe-links { display: flex; gap: 2.2em; }
+.Zr-hilfe-eintrag { display: inline-flex; align-items: center; gap: .6em; }
+.Zr-hilfe-rechts { color: var(--zn-leise); }
+html.anim-ruhig :is(.Zr, .Zr-kreis, .Zr-zeiger, .Zk, .Zh-blatt) { transition: none; }
+
+/* ================================================================ Einstellungen am Handy und TV-Wahl */
+.Kz-tv-wahl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.Kz-tv-knopf { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--zn-linie); color: var(--zn-text); font: 600 12px Google-sans, system-ui, sans-serif; cursor: pointer; }
+.Kz-tv-knopf.an { background: var(--zn-akzent); color: var(--zn-auf-akzent); }
+.Kz-handy { grid-template-columns: 1fr; }
+.Kz-held-handy { flex-direction: column; align-items: stretch; gap: 10px; }
+.Kz-held-titel { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.Kz-held-titel svg { width: 20px; height: 20px; fill: currentColor; }
+.Kz-held-handy p { margin: 0; line-height: 1.7; font-size: 13.5px; color: var(--zn-held-text); }
+.Kz-held-handy p .Kz-kbd { height: 22px; min-width: 22px; padding: 0 7px; font-size: 11px; border-bottom-width: 2px; }
+.Kz-held-handy .Kz-knopf { align-self: flex-start; }
+.Kz-hliste { border-radius: 20px; overflow: hidden; background: var(--zn-karte); }
+.Kz-hzeile { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 16px; border: 0; border-top: 1px solid color-mix(in srgb, var(--zn-text) 7%, transparent); background: none; color: var(--zn-text); text-align: left; font: inherit; cursor: pointer; }
+.Kz-hzeile:first-child { border-top: 0; }
+.Kz-hicon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--zn-flaeche); flex: none; }
+.Kz-hicon svg { width: 18px; height: 18px; fill: var(--zn-text); }
+.Kz-htext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.Kz-htext span { font-size: 14.5px; }
+.Kz-htext small { color: var(--zn-leise); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Kz-pfeil { color: var(--zn-leise); font-size: 20px; }
+.Kz-schalter { position: relative; width: 46px; height: 26px; border-radius: 13px; background: var(--zn-flaeche); box-shadow: inset 0 0 0 2px var(--zn-leise); flex: none; transition: background .15s; }
+.Kz-schalter i { position: absolute; top: 6px; left: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--zn-leise); transition: left .15s, width .15s, height .15s, top .15s; }
+.Kz-schalter.an { background: var(--zn-akzent); box-shadow: none; }
+.Kz-schalter.an i { top: 3px; left: 23px; width: 20px; height: 20px; background: var(--zn-auf-akzent); }
+html.touch-sticker .Kz-hliste { border: 2.5px solid var(--ts-linie); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }

@@ -46,11 +46,12 @@
             const wurzel = this.wurzel();
             if (!wurzel || !K()) return;
             const k = K().laden();
+            if (window.Touch?.aktiv) { wurzel.replaceChildren(this._handySeite(k)); return; }
             const box = el('div', 'Kz');
             const haupt = el('div', 'Kz-haupt');
             const seite = el('div', 'Kz-seite');
             haupt.append(this._held(k), this._vorlagen(k), this._modus(k), this._liste(k));
-            seite.append(this._rekorder(k), this._vorschau(k), this._handyTv());
+            seite.append(this._rekorder(k), this._vorschau(k), this._handyTv(k));
             box.append(haupt, seite);
             wurzel.replaceChildren(box);
         },
@@ -120,7 +121,7 @@
             const vorher = (k.eigene || []).join(', ');
             const hinweis = T('Kürzel, die dein System nimmt, mit Komma getrennt – z. B. Super+Enter, Alt+Q, F12');
             const text = window.Popup?.prompt
-                ? await window.Popup.prompt(T('Eigene Liste'), hinweis, vorher)
+                ? await window.Popup.prompt(hinweis, { title: T('Eigene Liste'), value: vorher })
                 : window.prompt(hinweis, vorher);
             if (text == null) return;
             const liste = String(text).split(/[,\n;]/).map(x => x.trim()).filter(Boolean)
@@ -420,19 +421,113 @@
             return karte;
         },
 
-        _handyTv() {
+        _handyTv(k) {
             const karte = el('section', 'Kz-karte');
             karte.append(el('h3', '', T('Handy & TV')), el('p', 'Kz-unter', T('Keine Kürzel nötig, aber auch hier einstellbar')));
             const reihe = el('div', 'Kz-geraete');
             const handy = el('div', 'Kz-geraet');
-            handy.append(el('b', '', T('Handy')), el('p', '', T('Zenit-Taste = Knopf in der Tastenleiste der Konsole · Bluetooth-Tastatur: wie am Desktop')));
+            handy.append(el('b', '', T('Handy')), el('p', '', T('Zenit-Knopf in der Leiste und in der Konsole, Gesten mit 2 und 3 Fingern · Bluetooth-Tastatur: wie am Desktop')));
             const tv = el('div', 'Kz-geraet');
-            const p = el('p');
-            p.append(T('Zenit-Taste = '), kbd('Y', 'klein'), T(' am Controller · Fernbedienung: lange OK'));
-            tv.append(el('b', '', T('TV')), p);
+            tv.append(el('b', '', T('TV: Zenit-Rad öffnen mit')));
+            const wahl = el('div', 'Kz-tv-wahl');
+            wahl.setAttribute('role', 'radiogroup');
+            [['y', T('{1} am Controller', window.Controller?.symbol?.('Y') || 'Y')], ['ok', T('OK lange drücken')], ['tastatur', T('nur Tastatur')]].forEach(([id, text]) => {
+                const b = knopf(`Kz-tv-knopf${k.tvTaste === id ? ' an' : ''}`, text);
+                b.setAttribute('role', 'radio');
+                b.setAttribute('aria-checked', String(k.tvTaste === id));
+                b.addEventListener('click', () => { K().speichern({ tvTaste: id }); this.zeichnen(); });
+                wahl.append(b);
+            });
+            tv.append(wahl);
             reihe.append(handy, tv);
             karte.append(reihe);
             return karte;
+        },
+
+        // ------------------------------------------------------------------ Handy (Mockup „Zenit am Handy“, links)
+
+        _handySeite(k) {
+            const box = el('div', 'Kz Kz-handy');
+            const icon = name => window.ZenitIcon?.(name) || el('i');
+            // Zenit-Taste
+            const held = el('section', 'Kz-held Kz-held-handy');
+            const titel = el('b', 'Kz-held-titel');
+            titel.append(icon('zenit'), el('span', '', T('Zenit-Taste')));
+            const p = el('p');
+            const name = K().name(k.taste);
+            p.append(T('Am Handy ein Knopf in der Tastenleiste der Konsole. Mit Bluetooth-Tastatur: '), kbd(name), el('span', '', ' · '), kbd(name));
+            const chips = el('div', 'Kz-chips');
+            const tastatur = Date.now() - (k.handyTastatur || 0) < 7 * 86400000;
+            chips.append(tastatur ? chip('ok', T('Tastatur erkannt')) : chip('warn', T('keine Tastatur erkannt')),
+                k.zenitGetestet ? chip('ok', T('kommt an')) : chip('warn', T('noch nicht getestet')));
+            held.append(titel, p, chips);
+            if (window.Nutzerspeicher?.getSetting?.('desktopManager', 're-ive') !== 'zenit') {
+                const an = knopf('Kz-knopf voll klein', T('Zenit als Desktop wählen'));
+                an.addEventListener('click', () => {
+                    window.Nutzerspeicher?.setSetting?.('desktopManager', 'zenit');
+                    window.dispatchEvent(new CustomEvent('astrie-desktop-manager', { detail: { modus: 'zenit' } }));
+                    this.zeichnen();
+                });
+                held.append(an);
+            }
+            const schalter = (wert, setzen) => {
+                const s = el('span', `Kz-schalter${wert ? ' an' : ''}`);
+                s.append(el('i'));
+                return s;
+            };
+            const liste = (titelText, zeilen) => {
+                const block = el('section', 'Kz-block');
+                block.append(el('h3', 'Kz-titel', titelText));
+                const l = el('div', 'Kz-hliste');
+                zeilen.forEach(z => l.append(z));
+                block.append(l);
+                return block;
+            };
+            const zeile = (iconName, text, unter, rechts, los) => {
+                const z = knopf('Kz-hzeile');
+                const ic = el('span', 'Kz-hicon');
+                ic.append(icon(iconName));
+                const t = el('span', 'Kz-htext');
+                t.append(el('span', '', text));
+                if (unter) t.append(el('small', '', unter));
+                z.append(ic, t, rechts);
+                z.addEventListener('click', los);
+                return z;
+            };
+            const geste = (id, iconName, text, unter) => {
+                const an = k.handy[id] !== false;
+                const z = zeile(iconName, T(text), T(unter), schalter(an), () => { K().speichern({ handy: { ...k.handy, [id]: !an } }); this.zeichnen(); });
+                z.setAttribute('role', 'switch');
+                z.setAttribute('aria-checked', String(an));
+                return z;
+            };
+            const vibration = window.Nutzerspeicher?.getSetting?.('vibration', true) !== false;
+            const vib = zeile('vibration', T('Vibrieren beim Tippen'), '', schalter(vibration), () => {
+                window.Nutzerspeicher?.setSetting?.('vibration', !vibration);
+                this.zeichnen();
+            });
+            vib.setAttribute('role', 'switch');
+            vib.setAttribute('aria-checked', String(vibration));
+            const anpassen = zeile('kuerzel', T('Leiste anpassen'), k.konsoleLeiste, el('span', 'Kz-pfeil', '›'), () => this.leisteAnpassen(k));
+            box.append(held,
+                liste(T('Gesten'), [
+                    geste('wischen', 'wischen', '3 Finger wischen', 'nächste / vorige Kachel'),
+                    geste('quake', 'runter', '3 Finger nach unten', 'Quake-Konsole'),
+                    geste('zusammen', 'zusammen', '2 Finger zusammenziehen', 'Kachel-Übersicht'),
+                    geste('lang', 'halten', 'Leiste lang drücken', 'Zenit-Menü')
+                ]),
+                liste(T('Tastenleiste'), [geste('knopf', 'zenit', 'Zenit-Knopf zeigen', 'ganz links in der Leiste'), anpassen, vib]));
+            return box;
+        },
+
+        async leisteAnpassen(k) {
+            const hinweis = T('Tasten mit Leerzeichen getrennt – z. B. Esc Tab Strg ↑ ↓ | ~');
+            const text = window.Popup?.prompt
+                ? await window.Popup.prompt(hinweis, { title: T('Leiste anpassen'), value: k.konsoleLeiste })
+                : window.prompt(hinweis, k.konsoleLeiste);
+            if (text == null) return;
+            K().speichern({ konsoleLeiste: String(text).trim() || K().KONSOLE_LEISTE });
+            this.zeichnen();
         }
     };
 

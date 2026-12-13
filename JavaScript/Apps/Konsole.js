@@ -69,6 +69,7 @@
             app.style.setProperty('--ks-schrift', `${s.schrift}px`);
             this._leisteBinden(s);
             this._tastenBauen(s);
+            window.addEventListener('astrie-kuerzel', () => this._tastenBauen(s), { signal: s.signal });
             this._menueBinden(s);
             this._gestenBinden(s);
 
@@ -850,10 +851,13 @@
 
         _tastenBauen(s) {
             const leiste = s.q('tasten');
-            const tasten = [
-                ['⁂', 'zenit'], ['Esc', 'Escape'], ['Tab', 'Tab'], ['Strg', 'strg'], ['↑', 'ArrowUp'], ['↓', 'ArrowDown'],
-                ['←', 'ArrowLeft'], ['→', 'ArrowRight'], ['|', '|'], ['~', '~'], ['/', '/'], ['-', '-']
-            ];
+            // Belegung aus Einstellungen → Tastenkürzel („Leiste anpassen“, „Zenit-Knopf zeigen“)
+            const k = window.Kuerzel?.laden?.();
+            const NAMEN = { Esc: 'Escape', Tab: 'Tab', Strg: 'strg', Ctrl: 'strg', '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight' };
+            const tasten = String(k?.konsoleLeiste || 'Esc Tab Strg ↑ ↓ ← → | ~ / -').split(/\s+/).filter(Boolean).slice(0, 24)
+                .map(t => [t, NAMEN[t] || (t.length === 1 ? t : null)]).filter(([, was]) => was);
+            if (k?.handy?.knopf !== false) tasten.unshift(['⁂', 'zenit']);
+            leiste.replaceChildren();
             tasten.forEach(([text, was]) => {
                 const k = knopf(`Ks-zt${was === 'zenit' ? ' zenit' : ''}`, text);
                 k.dataset.was = was;
@@ -873,7 +877,12 @@
         _zusatzTaste(s, was, k) {
             const b = s.aktiv?.aktiv;
             if (!b) return;
-            if (was === 'zenit') { this.menueAuf(s); return; }
+            if (was === 'zenit') {
+                // Zenit am Handy: der Knopf öffnet das Zenit-Blatt, sonst wie bisher das Konsolen-Menü
+                if (window.ZenitHandy?.aktiv && !s.eingebettet) { window.ZenitHandy.blattAuf(); return; }
+                this.menueAuf(s);
+                return;
+            }
             if (was === 'strg') { s.strgFest = !s.strgFest; k.classList.toggle('an', s.strgFest); b.ein.focus({ preventScroll: true }); return; }
             if (window.navigator.vibrate && window.Nutzerspeicher?.getSetting?.('vibration', true) !== false) navigator.vibrate(8);
             if (was.length === 1) {

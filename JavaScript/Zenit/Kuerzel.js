@@ -65,13 +65,20 @@
     // Deutsche Tastatur: Strg+Alt+Taste ist AltGr – ergibt ein Zeichen statt eines Kürzels
     const ALTGR = { q: '@', e: '€', m: 'µ', 2: '²', 3: '³', 7: '{', 8: '[', 9: ']', 0: '}', 'ß': '\\', '+': '~', '<': '|' };
 
-    const STANDARD = { taste: 'Control', fenster: 300, modus: 'zenit', vorlagen: [], belegung: {}, getestet: {}, zenitGetestet: 0 };
+    const STANDARD = { taste: 'Control', fenster: 300, modus: 'zenit', vorlagen: [], belegung: {}, getestet: {}, zenitGetestet: 0,
+        // Handy: Gesten und Zenit-Knopf (einzeln abschaltbar), wann zuletzt eine echte Tastatur (Strg) kam
+        handy: {}, handyTastatur: 0,
+        // TV: womit das Zenit-Rad aufgeht – y (Controller), ok (Fernbedienung, lange drücken), tastatur (Strg · Strg)
+        tvTaste: 'y' };
+    const HANDY_STANDARD = { wischen: true, quake: true, zusammen: true, lang: true, knopf: true };
+    // Zusatztasten der Konsole am Handy („Leiste anpassen“)
+    const KONSOLE_LEISTE = 'Esc Tab Strg ↑ ↓ ← → | ~ / -';
 
     const TASTEN_NAME = { Control: 'Strg', Shift: 'Umschalt', Alt: 'Alt', Meta: 'Super', ' ': 'Leer', Enter: 'Enter', Escape: 'Esc',
         ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Delete: 'Entf', Backspace: '⌫', Tab: 'Tab' };
 
     const Kuerzel = {
-        EINSTELLUNG, AKTIONEN, APP_KUERZEL, VORLAGEN, BROWSER, TASTEN_NAME,
+        EINSTELLUNG, AKTIONEN, APP_KUERZEL, VORLAGEN, BROWSER, TASTEN_NAME, KONSOLE_LEISTE,
 
         laden() {
             const roh = window.Nutzerspeicher?.getSetting?.(EINSTELLUNG, null);
@@ -83,6 +90,9 @@
             k.belegung = k.belegung && typeof k.belegung === 'object' ? k.belegung : {};
             k.getestet = k.getestet && typeof k.getestet === 'object' ? k.getestet : {};
             k.eigene = Array.isArray(k.eigene) ? k.eigene.map(String).slice(0, 200) : [];
+            k.handy = { ...HANDY_STANDARD, ...(k.handy && typeof k.handy === 'object' ? k.handy : {}) };
+            if (!['y', 'ok', 'tastatur'].includes(k.tvTaste)) k.tvTaste = 'y';
+            k.konsoleLeiste = typeof k.konsoleLeiste === 'string' && k.konsoleLeiste.trim() ? k.konsoleLeiste.slice(0, 120) : KONSOLE_LEISTE;
             return k;
         },
 

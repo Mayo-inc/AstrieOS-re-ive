@@ -79,7 +79,7 @@
                 if (!this.leiste) this._leisteBauen();
                 this.leiste.hidden = false;
                 if (wm) {
-                    wm.reservedTop = LEISTE;
+                    wm.reservedTop = Math.round(LEISTE * this.skala());
                     wm.focusFilter = item => !this.kacheln.has(item.id) || this.kacheln.get(item.id).ws === this.ws;
                 }
                 Object.values(wm?.windows || {}).forEach(win => this._zuordnen(win));
@@ -185,7 +185,14 @@
 
         /** Bereich für Kacheln (unter der Leiste) */
         _flaeche() {
-            return { x: RAND, y: LEISTE + 4, w: window.innerWidth - RAND * 2, h: window.innerHeight - LEISTE - 4 - RAND };
+            const s = this.skala();
+            const oben = Math.round(LEISTE * s), rand = Math.round(RAND * s);
+            return { x: rand, y: oben + 4, w: window.innerWidth - rand * 2, h: window.innerHeight - oben - 4 - rand };
+        },
+
+        /** Am TV ist alles größer (wie der TV-Modus selbst, Zenit_tv.js) */
+        skala() {
+            return window.TVModus?.aktiv ? (window.TVModus.skala?.() || 1) : 1;
         },
 
         /** Hauptkachel links, Stapel rechts – wie das „master“-Layout in Hyprland */
@@ -695,7 +702,8 @@
             const name = T(K()?.name(K()?.laden().taste) || 'Strg');
             // Titel aus der Kopfzeile (Apps wie die Konsole schreiben dort den Ordner hinein)
             const kopf = win?.header?.querySelector('.Window-title, h1, h2, span')?.textContent?.trim();
-            this.titel.textContent = win ? (kopf || win.title) : T('Leer · {1} dann Enter öffnet die Konsole', `${name} · ${name}`);
+            const leer = window.TVModus?.aktiv ? 'Big Screen' : T('Leer · {1} dann Enter öffnet die Konsole', `${name} · ${name}`);
+            this.titel.textContent = win ? (kopf || win.title) : leer;
             this.titel.classList.toggle('leer', !win);
             this.marke.querySelector('em').textContent = T('wartet …');
             void wm;

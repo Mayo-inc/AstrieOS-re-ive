@@ -610,15 +610,7 @@ const Benachrichtigungen = {
 
         const symbol = document.createElement('div');
         symbol.className = 'Bn-symbol';
-        if (eintrag.icon) {
-            const bild = document.createElement('img');
-            bild.src = eintrag.icon;
-            bild.alt = '';
-            bild.draggable = false;
-            symbol.append(bild);
-        } else {
-            symbol.append(this._svg(eintrag.typ));
-        }
+        symbol.append(this._symbolInhalt(eintrag));
 
         const inhalt = document.createElement('div');
         inhalt.className = 'Bn-inhalt';
@@ -772,6 +764,28 @@ const Benachrichtigungen = {
             });
         }
         return liste;
+    },
+
+    /** Icon der Meldung. Eigene SVG-Icons (z. B. die weißen Material Symbols aus Res/Bild/Icon) werden als
+     *  Maske gezeichnet und nehmen so die Tonfarbe der Meldung an – wie die eingebauten Typ-Icons (Material You).
+     *  Fotos und Cover bleiben Bilder. */
+    _symbolInhalt(eintrag) {
+        if (!eintrag.icon) return this._svg(eintrag.typ);
+        let eigen = false;
+        try { eigen = new URL(eintrag.icon, location.href).origin === location.origin; } catch { /* data: o. Ä. */ }
+        // nur einfarbige Material Symbols (…_24dp_FFFFFF_FILL1…), bunte SVGs wie file_osu behalten ihre Zeichnung
+        if (!eintrag.cover && eigen && /_\d+dp_[0-9a-f]{6}_fill\d[^/]*\.svg(?:[?#].*)?$/i.test(eintrag.icon)) {
+            const maske = document.createElement('span');
+            maske.className = 'Bn-maske';
+            maske.setAttribute('aria-hidden', 'true');
+            maske.style.setProperty('--bn-maske', `url("${eintrag.icon.replace(/["\\]/g, '')}")`);
+            return maske;
+        }
+        const bild = document.createElement('img');
+        bild.src = eintrag.icon;
+        bild.alt = '';
+        bild.draggable = false;
+        return bild;
     },
 
     _svg(name) {
