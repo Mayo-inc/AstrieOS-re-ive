@@ -1,0 +1,294 @@
+/* Zenit – Kachel-Desktop (JavaScript/Zenit/Zenit.js) und Einstellungen → Tastenkürzel (Zenit_seite.js).
+ * Farben wie im Mockup „Zenit“: dunkles Lila, Akzent aus Material You. */
+:root {
+    --zn-akzent: var(--material-you-primary, #bd82eb);
+    --zn-auf-akzent: var(--material-you-on-primary, #21182b);
+    --zn-hell: var(--material-you-light, #e2b7ff);
+    --zn-grund: #15121b;
+    --zn-karte: #1d1a24;
+    --zn-flaeche: #2a2533;
+    --zn-linie: #302b38;
+    --zn-text: #e8e0f0;
+    --zn-leise: #9a8fab;
+    --zn-ok: #a6d99a;
+    --zn-warn: #ffd24d;
+    --zn-fehler: #ff8a9b;
+    --zn-ok-grund: #1f3a26; --zn-warn-grund: #3d3018; --zn-fehler-grund: #3d1b24;
+    --zn-taste: #302b38; --zn-taste-rand: #120f18;
+    --zn-gross: #f7ebff; --zn-auf-gross: #321a42; --zn-gross-rand: #9b7bb8;
+    --zn-held: linear-gradient(135deg, color-mix(in srgb, var(--zn-akzent) 34%, #2a1d36), #241c2e); --zn-held-text: #d8cce6;
+    --zn-zone: #4a4157; --zn-rec: #ff6b81;
+}
+
+/* ---------------------------------------------------------------- Re-ive!-Leisten weg, Zenit-Leiste oben */
+body.is-zenit :is(.Topbar-ui, .Taskbar-ui, .Fensterleiste, .Fensterleiste-preview) { display: none !important; }
+body:not(.is-zenit) .Zn-leiste { display: none; }
+.Zn-leiste {
+    position: fixed; z-index: 4999990; inset: 0 0 auto 0; height: 48px; padding: 8px 10px 6px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font: 500 13.5px/1 Google-sans, "Google Sans", system-ui, sans-serif; color: var(--zn-text);
+    pointer-events: none;
+}
+.Zn-leiste[hidden] { display: none; }
+.Zn-seite { display: flex; align-items: center; gap: 6px; min-width: 0; pointer-events: auto; }
+.Zn-seite.rechts { flex: none; }
+.Zn-pill {
+    display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 13px; border: 0; border-radius: 16px;
+    background: color-mix(in srgb, var(--zn-linie) 88%, transparent); color: inherit; font: inherit; white-space: nowrap;
+    backdrop-filter: blur(14px); box-shadow: 0 2px 10px rgb(0 0 0 / .25);
+}
+button.Zn-pill { cursor: pointer; }
+button.Zn-pill:hover { background: color-mix(in srgb, var(--zn-akzent) 22%, var(--zn-linie)); }
+.Zn-pill[hidden] { display: none; }
+.Zn-marke { background: var(--zn-akzent); color: var(--zn-auf-akzent); font-weight: 700; }
+.Zn-marke:hover { background: color-mix(in srgb, var(--zn-akzent) 85%, #fff) !important; }
+.Zn-marke i { font-style: normal; opacity: .85; }
+.Zn-marke em { display: none; font-style: normal; }
+.Zn-leiste.wartet .Zn-marke { box-shadow: 0 0 0 3px color-mix(in srgb, var(--zn-akzent) 45%, transparent), 0 0 22px color-mix(in srgb, var(--zn-akzent) 70%, transparent); }
+.Zn-leiste.wartet .Zn-marke em { display: inline; }
+.Zn-ws { gap: 3px; padding: 0 5px; }
+.Zn-ws-knopf {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 26px; height: 24px; padding: 0 6px;
+    border: 0; border-radius: 12px; background: transparent; color: var(--zn-leise); font: 600 12px Google-sans, system-ui, sans-serif; cursor: pointer;
+}
+.Zn-ws-knopf.voll { color: var(--zn-text); }
+.Zn-ws-knopf.an { min-width: 44px; background: var(--zn-akzent); color: var(--zn-auf-akzent); }
+.Zn-ws-knopf i { font-style: normal; font-size: 10px; }
+.Zn-titel { max-width: min(42vw, 560px); overflow: hidden; text-overflow: ellipsis; display: block; line-height: 32px; }
+.Zn-titel.leer { color: var(--zn-leise); }
+.Zn-musik svg { width: 15px; height: 15px; fill: #e5a9cf; }
+.Zn-musik.spielt svg rect { animation: Zn-eq 1s ease-in-out infinite alternate; transform-origin: bottom; transform-box: fill-box; }
+.Zn-musik.spielt svg rect:nth-child(2) { animation-delay: -.3s; }
+.Zn-musik.spielt svg rect:nth-child(3) { animation-delay: -.6s; }
+.Zn-musik.spielt svg rect:nth-child(4) { animation-delay: -.15s; }
+@keyframes Zn-eq { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+.Zn-glocke.neu { color: var(--zn-hell); }
+.Zn-uhr { background: var(--zn-akzent); color: var(--zn-auf-akzent); font-weight: 700; }
+html.anim-ruhig .Zn-musik.spielt svg rect { animation: none; }
+
+/* ---------------------------------------------------------------- Kacheln */
+body.is-zenit .Window-outline.zenit-kachel { opacity: 0 !important; pointer-events: none !important; }
+body.is-zenit .Window-content.zenit-kachel {
+    border-radius: 16px !important; overflow: hidden;
+    box-shadow: 0 0 0 2px var(--zn-linie), 0 10px 30px rgb(0 0 0 / .35) !important;
+    transition: left .2s cubic-bezier(.2, .8, .2, 1), top .2s cubic-bezier(.2, .8, .2, 1), width .2s cubic-bezier(.2, .8, .2, 1), height .2s cubic-bezier(.2, .8, .2, 1), box-shadow .15s, opacity .15s;
+}
+body.is-zenit .Window-content.zenit-kachel.is-focused { box-shadow: 0 0 0 2px var(--zn-akzent), 0 0 0 6px color-mix(in srgb, var(--zn-akzent) 16%, transparent), 0 10px 30px rgb(0 0 0 / .35) !important; }
+body.is-zenit :is(.Window-outline, .Window-content).zenit-neu { transition: none !important; }
+body.is-zenit :is(.Window-outline, .Window-content).zenit-weg { visibility: hidden !important; pointer-events: none !important; }
+body.is-zenit .Window-content.zenit-schwebend.is-focused { box-shadow: 0 0 0 2px var(--zn-akzent), 0 18px 50px rgb(0 0 0 / .5); }
+html.anim-ruhig body.is-zenit .Window-content.zenit-kachel { transition: none; }
+
+/* ---------------------------------------------------------------- Nach der Zenit-Taste */
+.Zn-ebene { position: fixed; inset: 0; z-index: 9400000; background: rgb(8 6 12 / 0); transition: background .15s; font-family: Google-sans, "Google Sans", system-ui, sans-serif; }
+.Zn-ebene[hidden] { display: none; }
+.Zn-ebene.offen { background: rgb(8 6 12 / .48); }
+.Zn-karte {
+    position: absolute; left: 50%; top: 60px; width: min(760px, calc(100vw - 32px)); padding: 18px 22px 16px;
+    border: 2px solid var(--zn-akzent); border-radius: 22px; background: var(--zn-karte); color: var(--zn-text);
+    box-shadow: 0 24px 70px rgb(0 0 0 / .55); translate: -50% -8px; opacity: 0; transition: translate .16s, opacity .16s;
+}
+.Zn-ebene.offen .Zn-karte { translate: -50% 0; opacity: 1; }
+.Zn-kopf { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; font-size: 14px; }
+.Zn-marke-text { color: var(--zn-hell); font-size: 15px; }
+.Zn-kopf-text { flex: 1; color: var(--zn-leise); }
+.Zn-zeit { width: 140px; height: 6px; border-radius: 3px; background: var(--zn-linie); overflow: hidden; }
+.Zn-zeit i { display: block; height: 100%; width: 100%; border-radius: 3px; background: var(--zn-akzent); }
+.Zn-zeit-text { width: 40px; color: var(--zn-leise); font-size: 12.5px; text-align: right; }
+.Zn-raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.Zn-eintrag {
+    display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 12px; border: 0; border-radius: 12px;
+    background: var(--zn-flaeche); color: var(--zn-text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+.Zn-eintrag:hover, .Zn-eintrag:focus-visible { background: color-mix(in srgb, var(--zn-akzent) 26%, var(--zn-flaeche)); outline: none; }
+.Zn-eintrag.an { background: color-mix(in srgb, var(--zn-akzent) 48%, var(--zn-flaeche)); color: #fff; }
+.Zn-tasten { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.Zn-tasten em { font-style: normal; color: var(--zn-leise); font-size: 12px; }
+.Zn-tasten kbd, .Zn-start kbd, .Kz-kbd {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 9px; border-radius: 8px;
+    background: var(--zn-taste); border-bottom: 3px solid var(--zn-taste-rand); color: var(--zn-text);
+    font: 600 12.5px Jetbrains-mono, "JetBrains Mono", ui-monospace, monospace; white-space: nowrap;
+}
+.Zn-eintrag.an kbd { background: #1b1722; }
+.Zn-fuss { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; color: var(--zn-leise); font-size: 12.5px; }
+
+/* ---------------------------------------------------------------- Quake-Konsole */
+.Zn-quake {
+    position: fixed; z-index: 9300000; left: 50%; top: 0; width: min(1200px, calc(100vw - 40px)); height: 46vh; min-height: 260px;
+    border: 2px solid var(--zn-akzent); border-top: 0; border-radius: 0 0 20px 20px; overflow: hidden; background: var(--zn-grund);
+    box-shadow: 0 24px 70px rgb(0 0 0 / .55); translate: -50% -104%; transition: translate .2s cubic-bezier(.2, .8, .2, 1);
+}
+.Zn-quake.offen { translate: -50% 0; }
+.Zn-quake[hidden] { display: none; }
+.Zn-quake-halter { position: absolute; inset: 0 0 10px; }
+.Zn-quake-griff { position: absolute; left: 50%; bottom: 3px; width: 44px; height: 4px; border-radius: 2px; translate: -50% 0; background: var(--zn-akzent); opacity: .6; }
+html.anim-ruhig .Zn-quake { transition: none; }
+
+/* ---------------------------------------------------------------- Hinweise, Toast, erster Start */
+.Zn-hinweis {
+    position: fixed; z-index: 9500001; left: 50%; top: 58px; translate: -50% -6px; padding: 9px 16px; border-radius: 14px;
+    background: var(--zn-karte); color: var(--zn-text); box-shadow: 0 0 0 1px var(--zn-linie), 0 10px 30px rgb(0 0 0 / .4);
+    font: 500 13.5px Google-sans, system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity .15s, translate .15s;
+}
+.Zn-hinweis.da { opacity: 1; translate: -50% 0; }
+.Zn-toast {
+    position: fixed; z-index: 9500001; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 12px; padding: 12px 18px 12px 12px;
+    border-radius: 16px; background: var(--zn-karte); color: var(--zn-text); box-shadow: 0 0 0 1px var(--zn-linie), 0 14px 40px rgb(0 0 0 / .45);
+    font: 500 14px Google-sans, system-ui, sans-serif; opacity: 0; translate: 0 10px; transition: opacity .2s, translate .2s;
+}
+.Zn-toast.da { opacity: 1; translate: 0 0; }
+.Zn-toast i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #1f3a26; color: var(--zn-ok); font-style: normal; }
+.Zn-start {
+    position: fixed; z-index: 4999991; right: 20px; bottom: 20px; width: 340px; padding: 18px; border: 2px solid var(--zn-akzent); border-radius: 22px;
+    background: var(--zn-karte); color: var(--zn-text); font: 14px/1.45 Google-sans, system-ui, sans-serif; box-shadow: 0 20px 60px rgb(0 0 0 / .5);
+}
+body:not(.is-zenit) .Zn-start { display: none; }
+.Zn-start b { display: block; font-size: 17px; margin: 12px 0 4px; }
+.Zn-start p { margin: 0; color: var(--zn-leise); }
+.Zn-start-tasten { display: flex; align-items: center; gap: 8px; color: var(--zn-leise); }
+.Zn-start-tasten kbd { min-width: 64px; height: 44px; font-size: 16px; border-radius: 12px; background: #f7ebff; color: #321a42; border-bottom: 4px solid #9b7bb8; }
+.Zn-start-reihe { display: flex; gap: 8px; margin-top: 14px; }
+.Zn-start-knopf { height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--zn-akzent); color: var(--zn-auf-akzent); font: 600 13.5px Google-sans, system-ui, sans-serif; cursor: pointer; }
+.Zn-start-knopf.leise { background: var(--zn-linie); color: var(--zn-text); }
+body.is-zenit .Zn-wasserzeichen p { color: inherit; }
+
+/* ---------------------------------------------------------------- Einstellungen → Tastenkürzel */
+.Kz-wurzel { container-type: inline-size; }
+.Kz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; color: var(--zn-text); font-family: Google-sans, "Google Sans", system-ui, sans-serif; }
+@container (min-width: 1040px) { .Kz { grid-template-columns: minmax(0, 1fr) 340px; } }
+.Kz-haupt, .Kz-seite { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.Kz-held {
+    display: flex; align-items: center; gap: 22px; padding: 22px; border-radius: 24px;
+    background: var(--zn-held);
+}
+.Kz-held-tasten { display: flex; align-items: center; gap: 10px; flex: none; color: var(--zn-leise); }
+.Kz-kbd.gross { min-width: 74px; height: 58px; font-size: 18px; border-radius: 14px; background: var(--zn-gross); color: var(--zn-auf-gross); border-bottom: 5px solid var(--zn-gross-rand); }
+.Kz-kbd.klein { min-width: 22px; height: 22px; padding: 0 6px; font-size: 11px; border-radius: 6px; border-bottom-width: 2px; }
+.Kz-held-text { flex: 1; min-width: 0; }
+.Kz-held-text b { display: block; font-size: 18px; margin-bottom: 6px; }
+.Kz-held-text p { margin: 0 0 10px; color: var(--zn-held-text); font-size: 13.5px; line-height: 1.7; }
+.Kz-held-text p .Kz-kbd { height: 22px; min-width: 22px; padding: 0 7px; font-size: 11px; border-bottom-width: 2px; }
+.Kz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.Kz-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.Kz-chip.ok { background: var(--zn-ok-grund); color: var(--zn-ok); }
+.Kz-chip.warn { background: var(--zn-warn-grund); color: var(--zn-warn); }
+.Kz-chip.fehler { background: var(--zn-fehler-grund); color: var(--zn-fehler); }
+.Kz-held-knoepfe { display: flex; flex-direction: column; gap: 10px; flex: none; }
+.Kz-knopf { height: 40px; padding: 0 18px; border-radius: 20px; font: 600 13.5px Google-sans, system-ui, sans-serif; cursor: pointer; border: 0; }
+.Kz-knopf.voll { background: var(--zn-akzent); color: var(--zn-auf-akzent); }
+.Kz-knopf.rand { background: transparent; color: var(--zn-text); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--zn-text) 55%, transparent); }
+.Kz-knopf.klein { height: 32px; padding: 0 14px; font-size: 12.5px; margin-top: 8px; }
+.Kz-knopf:hover { filter: brightness(1.1); }
+.Kz-block { display: flex; flex-direction: column; gap: 10px; }
+.Kz-titel { margin: 4px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--zn-akzent); }
+.Kz-vorlagen { display: flex; flex-wrap: wrap; gap: 8px; }
+.Kz-vorlage {
+    display: inline-flex; align-items: baseline; gap: 8px; height: 38px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer;
+    background: transparent; color: var(--zn-text); box-shadow: inset 0 0 0 1px var(--zn-linie); font: 500 13.5px Google-sans, system-ui, sans-serif; line-height: 38px;
+}
+.Kz-vorlage.an { background: color-mix(in srgb, var(--zn-akzent) 40%, var(--zn-flaeche)); box-shadow: none; font-weight: 700; }
+.Kz-vorlage small { color: color-mix(in srgb, var(--zn-text) 60%, transparent); font-size: 11px; font-weight: 500; }
+.Kz-vorlage.rand { align-self: flex-start; font-weight: 500; }
+.Kz-modi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.Kz-modus {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 16px; border: 0; border-radius: 16px; cursor: pointer;
+    background: var(--zn-karte); color: var(--zn-text); text-align: left; font: inherit; box-shadow: inset 0 0 0 1px var(--zn-linie);
+}
+.Kz-modus.an { box-shadow: inset 0 0 0 2px var(--zn-akzent); background: color-mix(in srgb, var(--zn-akzent) 10%, var(--zn-karte)); }
+.Kz-modus-kopf { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.Kz-modus-kopf b { font-size: 14.5px; }
+.Kz-radio { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--zn-leise); flex: none; }
+.Kz-modus.an .Kz-radio { box-shadow: inset 0 0 0 2px var(--zn-akzent), inset 0 0 0 5px var(--zn-karte); background: var(--zn-akzent); }
+.Kz-modus p { margin: 0; color: var(--zn-leise); font-size: 13px; line-height: 1.6; }
+.Kz-modus p .Kz-kbd { height: 20px; min-width: 20px; padding: 0 6px; font-size: 10.5px; border-bottom-width: 2px; margin: 0 2px; }
+.Kz-liste-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.Kz-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.Kz-tab { height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--zn-karte); color: var(--zn-text); font: 500 13.5px Google-sans, system-ui, sans-serif; cursor: pointer; }
+.Kz-tab.an { background: var(--zn-akzent); color: var(--zn-auf-akzent); font-weight: 700; }
+.Kz-suche { width: 220px; height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: var(--zn-karte); color: var(--zn-text); font: 13.5px Google-sans, system-ui, sans-serif; outline: none; }
+.Kz-suche:focus { box-shadow: inset 0 0 0 1.5px var(--zn-akzent); }
+.Kz-liste { border-radius: 16px; overflow: hidden; background: var(--zn-karte); }
+.Kz-zeile { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) 36px; align-items: center; gap: 12px; padding: 11px 16px; border-top: 1px solid color-mix(in srgb, var(--zn-text) 7%, transparent); }
+.Kz-zeile:first-child { border-top: 0; }
+.Kz-zeile-name span { display: block; font-size: 14px; }
+.Kz-zeile-name small { display: block; color: var(--zn-leise); font-size: 12px; margin-top: 2px; }
+.Kz-zeile-tasten { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.Kz-zeile-tasten em, .Kz-kombi em { font-style: normal; color: var(--zn-leise); font-size: 12px; }
+.Kz-kombi { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.Kz-zenit-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 8px; background: var(--zn-akzent); color: var(--zn-auf-akzent); font-size: 12.5px; font-weight: 700; }
+.Kz-zeile-status { min-width: 0; }
+.Kz-zeile-status .Kz-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.Kz-stift { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--zn-flaeche); color: var(--zn-leise); cursor: pointer; font-size: 14px; }
+.Kz-stift:hover { background: color-mix(in srgb, var(--zn-akzent) 30%, var(--zn-flaeche)); color: var(--zn-text); }
+.Kz-leer { padding: 22px; color: var(--zn-leise); text-align: center; font-size: 13.5px; }
+.Kz-karte { padding: 18px 20px; border-radius: 22px; background: var(--zn-karte); box-shadow: inset 0 0 0 1px var(--zn-linie); }
+.Kz-karte h3 { margin: 0; font-size: 17px; }
+.Kz-unter { margin: 4px 0 14px; color: var(--zn-leise); font-size: 12.5px; }
+.Kz-zone {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px 18px; border: 2px dashed var(--zn-zone); border-radius: 16px;
+    text-align: center; font-size: 13px; color: var(--zn-leise);
+}
+.Kz-zone b { color: var(--zn-text); font-size: 15px; }
+.Kz-punkt { width: 38px; height: 38px; border-radius: 50%; background: var(--zn-zone); box-shadow: 0 0 0 7px var(--zn-flaeche); margin-bottom: 8px; }
+.Kz-zone.nimmt { border-color: var(--zn-akzent); }
+.Kz-zone.nimmt .Kz-punkt { background: var(--zn-rec); animation: Kz-puls 1s ease-in-out infinite; }
+@keyframes Kz-puls { 50% { box-shadow: 0 0 0 11px color-mix(in srgb, var(--zn-rec) 20%, transparent); } }
+html.anim-ruhig .Kz-zone.nimmt .Kz-punkt { animation: none; }
+.Kz-protokoll { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.Kz-protokoll-zeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 12px; border-radius: 12px; background: var(--zn-flaeche); }
+.Kz-protokoll-zeile.gut { background: var(--zn-ok-grund); }
+.Kz-protokoll-zeile.beispiel { opacity: .72; }
+.Kz-protokoll-rechts { margin-left: auto; color: var(--zn-leise); font-size: 12px; }
+.Kz-protokoll-zeile.gut .Kz-protokoll-rechts { color: var(--zn-ok); }
+button.Kz-protokoll-rechts { border: 0; background: none; color: var(--zn-ok); cursor: pointer; font: inherit; font-size: 12px; text-decoration: underline; }
+.Kz-mini-leiste { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.Kz-mini-pill { height: 26px; padding: 0 11px; border-radius: 13px; background: var(--zn-linie); display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; }
+.Kz-mini-pill.an { background: var(--zn-akzent); color: var(--zn-auf-akzent); }
+.Kz-mini-fueller { flex: 1; }
+.Kz-mini-box { padding: 12px 14px; border: 2px solid var(--zn-akzent); border-radius: 16px; }
+.Kz-mini-kopf { display: flex; justify-content: space-between; color: var(--zn-leise); font-size: 11.5px; margin-bottom: 8px; }
+.Kz-mini-raster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.Kz-mini-zeile { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.Kz-mini-tasten { display: inline-flex; gap: 3px; }
+.Kz-geraete { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.Kz-geraet { padding: 12px 14px; border-radius: 14px; background: var(--zn-flaeche); }
+.Kz-geraet b { color: var(--zn-akzent); font-size: 13.5px; }
+.Kz-geraet p { margin: 4px 0 0; color: var(--zn-leise); font-size: 12.5px; line-height: 1.6; }
+
+/* ---------------------------------------------------------------- Handy: Farben aus dem Touch-Design (--tm-* / --ts-*) */
+html.touch .Kz-wurzel {
+    --zn-akzent: var(--tm-p); --zn-auf-akzent: var(--tm-onp); --zn-hell: var(--tm-p);
+    --zn-karte: var(--tm-s1); --zn-flaeche: var(--tm-s2); --zn-linie: var(--tm-s3);
+    --zn-text: var(--tm-t); --zn-leise: var(--tm-t2);
+    --zn-ok: var(--tm-onokc); --zn-ok-grund: var(--tm-okc);
+    --zn-warn: var(--tm-onwarnc); --zn-warn-grund: var(--tm-warnc);
+    --zn-fehler: var(--tm-onfehlerc); --zn-fehler-grund: var(--tm-fehlerc);
+    --zn-taste: var(--tm-s3); --zn-taste-rand: color-mix(in srgb, var(--tm-t) 25%, var(--tm-s3));
+    --zn-gross: var(--tm-s); --zn-auf-gross: var(--tm-t); --zn-gross-rand: var(--tm-p);
+    --zn-held: var(--tm-pc); --zn-held-text: var(--tm-onpc);
+    --zn-zone: var(--tm-t2); --zn-rec: var(--tm-fehler);
+}
+html.touch .Kz-held { color: var(--tm-onpc); }
+html.touch .Kz-held .Kz-knopf.rand { color: var(--tm-onpc); }
+html.touch-sticker .Kz-wurzel {
+    --zn-akzent: var(--ts-lila); --zn-auf-akzent: var(--ts-tinte);
+    --zn-karte: var(--ts-papier); --zn-flaeche: var(--ts-creme); --zn-linie: var(--ts-linie);
+    --zn-text: var(--ts-text); --zn-leise: color-mix(in srgb, var(--ts-text) 65%, transparent);
+    --zn-held: var(--ts-gelb); --zn-held-text: var(--ts-tinte); --zn-gross: var(--ts-weiss); --zn-auf-gross: var(--ts-tinte); --zn-gross-rand: var(--ts-linie);
+}
+html.touch-sticker .Kz-held { color: var(--ts-tinte); border: 2.5px solid var(--ts-linie); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+html.touch-sticker .Kz-held .Kz-knopf.rand { color: var(--ts-tinte); }
+html.touch-sticker :is(.Kz-karte, .Kz-liste, .Kz-modus) { border: 2.5px solid var(--ts-linie); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+html.touch-sticker .Kz-titel { color: var(--ts-tinte); }
+
+/* schmal (Handy, kleines Fenster) – nach den Grundregeln, damit es gewinnt */
+@container (max-width: 640px) {
+    .Kz-modi, .Kz-geraete { grid-template-columns: 1fr; }
+    .Kz-held { flex-wrap: wrap; gap: 16px; padding: 18px; }
+    .Kz-held-text { flex-basis: 100%; order: 1; }
+    .Kz-held-knoepfe { order: 2; flex-direction: row; flex-wrap: wrap; }
+    .Kz-suche { width: 100%; }
+    .Kz-zeile { grid-template-columns: minmax(0, 1fr) 36px; }
+    .Kz-zeile-tasten, .Kz-zeile-status { grid-column: 1; }
+    .Kz-zeile-aktion { grid-column: 2; grid-row: 1 / span 3; }
+}

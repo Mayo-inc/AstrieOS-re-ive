@@ -425,6 +425,7 @@
             const m = s.modifikator;
             if (event.target?.closest?.('.Ks')) return;
             if ((event.key !== 'Shift' && event.key !== 'Control') || !m.sauber || m.gedrueckt !== event.key) return;
+            if (event.key === 'Control' && window.Zenit?.aktiv) return; // Zenit-Taste – Aktionen gibt es dann über Zenit → M
             const jetzt = performance.now();
             if (m.taste === event.key && jetzt - m.zeit < DOPPEL_MS) {
                 m.taste = null;

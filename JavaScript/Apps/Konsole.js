@@ -687,6 +687,7 @@
                 if (event.key !== 'Control') return;
                 const jetzt = performance.now();
                 if (s.strg.andere || jetzt - s.strg.runter > 300) { s.strg.letztesHoch = 0; return; }
+                if (window.Zenit?.aktiv) { s.strg.letztesHoch = 0; return; } // Zenit-Taste – das Menü kommt über Zenit → M
                 if (jetzt - s.strg.letztesHoch < DOPPEL_STRG_MS) {
                     s.strg.letztesHoch = 0;
                     if (s.q('menue').hidden) this.menueAuf(s); else this.menueZu(s);

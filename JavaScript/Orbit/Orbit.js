@@ -107,11 +107,11 @@
 
         modus() {
             const wert = window.Nutzerspeicher?.getSetting?.(this.EINSTELLUNG, 're-ive');
-            return wert === 'orbit' ? 'orbit' : 're-ive';
+            return wert === 'orbit' || wert === 'zenit' ? wert : 're-ive'; // 'zenit' = Zenit.js (Kacheln)
         },
 
         setModus(modus, { speichern = true } = {}) {
-            const ziel = modus === 'orbit' ? 'orbit' : 're-ive';
+            const ziel = modus === 'orbit' || modus === 'zenit' ? modus : 're-ive';
             if (speichern) window.Nutzerspeicher?.setSetting?.(this.EINSTELLUNG, ziel);
             this.anwenden(ziel);
         },
@@ -144,7 +144,7 @@
         init() {
             window.addEventListener('astrie-session-started', event => {
                 const gewaehlt = event.detail?.desktop;
-                if (gewaehlt === 'orbit' || gewaehlt === 're-ive') this.setModus(gewaehlt);
+                if (gewaehlt === 'orbit' || gewaehlt === 're-ive' || gewaehlt === 'zenit') this.setModus(gewaehlt);
             });
             window.addEventListener('astrie-account-changed', () => this.anwenden());
             ['opened', 'closed', 'minimized', 'restored', 'focused'].forEach(name => {
@@ -382,7 +382,7 @@
         },
 
         _taste(event) {
-            if (!this.aktiv) return;
+            if (!this.aktiv && !window.Zenit?.aktiv) return; // Zenit nutzt den Kern als „Run Anything“
             if (event.ctrlKey && !event.altKey && !event.metaKey && (event.code === 'Space' || event.key === ' ')) {
                 if (this._gesperrt()) return;
                 event.preventDefault();
@@ -424,7 +424,7 @@
         },
 
         kernOeffnen(text = '') {
-            if (!this.aktiv || this._gesperrt()) return;
+            if ((!this.aktiv && !window.Zenit?.aktiv) || this._gesperrt()) return;
             if (!this.kern) this._kernBauen();
             this.offen = true;
             this.kern.hidden = false;

@@ -30,7 +30,7 @@
         ['leistung', 'Leistung', 'Ohne Unschärfe, am schnellsten']
     ];
     const FPS = [['0', 'VSync', 'So schnell wie dein Bildschirm'], ['30', '30 FPS'], ['60', '60 FPS'], ['75', '75 FPS'], ['120', '120 FPS'], ['144', '144 FPS'], ['165', '165 FPS'], ['240', '240 FPS']];
-    const MANAGER = [['re-ive', 'Re-ive!', 'Klassisch mit Topbar und Taskleiste'], ['orbit', 'Orbit', 'Neue Leiste mit Kern-Suche, in Entwicklung']];
+    const MANAGER = [['re-ive', 'Re-ive!', 'Klassisch mit Topbar und Taskleiste'], ['orbit', 'Orbit', 'Neue Leiste mit Kern-Suche, in Entwicklung'], ['zenit', 'Zenit', 'Kacheln wie Hyprland, alles per Tastatur']];
     const QUELLE = [['wallpaper', 'Hintergrund', 'Farbe aus deinem Hintergrundbild'], ['cover', 'Cover-Art', 'Farbe vom Cover des laufenden Songs']];
     const PALETTEN = ['Farbenfroh', 'Dominant', 'Am Hellsten', 'Am Dunkelsten', 'Am meisten gesättigten', 'Am wenigsten gesättigten', 'Am lebendigsten'];
     const MENUES = [['start', 'Startmenü', 'Suche und angeheftete Apps'], ['launcher', 'Vollbild-Launcher', 'Große Symbole, Kategorien'],
@@ -482,7 +482,7 @@
         const span = Orbit.osRoot?.querySelector('.Os-kopf span');
         if (!span) return;
         const name = Orbit.osNavKnoepfe?.[id]?.querySelector('span')?.textContent || '';
-        const desktop = (Orbit.modus?.() || 're-ive') === 'orbit' ? 'Orbit' : 'Re-ive!';
+        const desktop = { orbit: 'Orbit', zenit: 'Zenit' }[Orbit.modus?.()] || 'Re-ive!';
         span.textContent = name ? `${desktop} · ${name}` : desktop;
     };
 

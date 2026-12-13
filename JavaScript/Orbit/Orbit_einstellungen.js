@@ -46,6 +46,8 @@
           finden: nie },
         { id: 'desktop', name: 'Desktop', icon: ICON('EInstellungen', 'desktop_windows'), info: 'Desktop-Manager, Menü-Stil, Hintergrund und Orbit.', farbe: ['#8b6cf0', '#5d3fc4'],
           finden: nie },
+        { id: 'kuerzel', name: 'Tastenkürzel', icon: ICON('EInstellungen', 'keyboard'), info: 'Zenit-Taste, Vorlagen für dein System und welche Kürzel wirklich ankommen.', farbe: ['#c9a0ff', '#7b4fd0'],
+          finden: n => n.id === 'Settings_kuerzel' },
         { id: 'audio', name: 'Audio', icon: ICON('EInstellungen', 'volume_up'), info: 'Lautstärken und Untertitel.', farbe: ['#ff7eb6', '#d23f86'],
           finden: n => n.id === 'Settings_audio' },
         { id: 'musik', name: 'Musik & Visualizer', icon: ICON('Topbar', 'music_note_2'), info: 'Crossfade, Musik im Hintergrund und der Visualizer.', farbe: ['#f0c0ff', '#b46ee0'],
@@ -89,6 +91,7 @@
         tv: [['#Tv-modus', 'TV-Modus'], ['#Tv-controller', '']],
         touch: [['#Touch-modus', 'Touch'], ['#Touch-design', ''], ['#Touch-schema', '']],
         daten: [],
+        kuerzel: [],
         info: [['#Info-version', ''], ['#Info-geraet', '']],
         debug: []
     };

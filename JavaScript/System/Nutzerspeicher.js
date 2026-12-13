@@ -1277,7 +1277,7 @@ const Nutzerspeicher = {
             else delete konto.farbe;
         }
         if (updates.desktop !== undefined) {
-            if (updates.desktop === 'orbit' || updates.desktop === 're-ive') konto.desktop = updates.desktop;
+            if (['orbit', 're-ive', 'zenit'].includes(updates.desktop)) konto.desktop = updates.desktop;
             else delete konto.desktop;
         }
         if (updates.passwortHinweis !== undefined) {

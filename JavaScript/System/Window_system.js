@@ -390,9 +390,10 @@ const WindowManager = {
 
     _setMaximizedGeometry(win) {
         const bounds = this._availableBounds();
-        this._setStyle(win.outline, { left: '0px', top: '0px', width: `${bounds.width}px`, height: `${win.headerHeight}px` }, true);
+        const oben = this.reservedTop || 0;
+        this._setStyle(win.outline, { left: '0px', top: `${oben}px`, width: `${bounds.width}px`, height: `${win.headerHeight}px` }, true);
         this._setStyle(win.content, {
-            left: '0px', top: `${win.headerHeight}px`, width: `${bounds.width}px`, height: `${Math.max(0, bounds.height - win.headerHeight)}px`
+            left: '0px', top: `${oben + win.headerHeight}px`, width: `${bounds.width}px`, height: `${Math.max(0, bounds.height - oben - win.headerHeight)}px`
         }, true);
     },
 
@@ -419,6 +420,8 @@ const WindowManager = {
 
     // Platz, den eine Leiste unten freihält (Orbit setzt das), damit maximierte Fenster nicht darunter liegen.
     reservedBottom: 0,
+    // Platz oben (Zenit-Leiste)
+    reservedTop: 0,
     _availableBounds() { return { width: window.innerWidth, height: Math.max(160, window.innerHeight - (this.reservedBottom || 0)) }; },
     _clamp(value, min, max) { return Math.min(Math.max(value, min), Math.max(min, max)); },
     _playSound(name) {

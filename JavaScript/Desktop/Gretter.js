@@ -61,7 +61,7 @@ const GretterManager = {
     },
 
     waehleDesktop(id) {
-        const button = this.root?.querySelector(`[data-desktop-manager="${id === 'orbit' ? 'orbit' : 're-ive'}"]`);
+        const button = this.root?.querySelector(`[data-desktop-manager="${id === 'orbit' || id === 'zenit' ? id : 're-ive'}"]`);
         if (!button) return;
         this.selectedDesktop = button.dataset.desktopManager;
         const label = this.root.querySelector('.Desktop-manager');
