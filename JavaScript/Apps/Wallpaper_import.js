@@ -337,8 +337,10 @@
                     bild.append(img);
                 }
                 const info = el('div', 'Wi-info');
-                const name = el('b', '', w.name);
-                name.append(' ', el('i', '', T(ART_NAME[w.art] || 'Unbekannt')));
+                const name = el('b');
+                const titel = el('span', 'Wi-name', w.name);
+                titel.translate = false;           // Titel gehören dem Ersteller
+                name.append(titel, ' ', el('i', '', T(ART_NAME[w.art] || 'Unbekannt')));
                 info.append(name, el('span', '', w.status === 'bereit' ? `${w.grund} (${mb(w.web ? w.groesse : w.datei.size)})` : w.grund));
                 zeile.append(bild, info, el('em', '', w.status === 'bereit' ? T('Bereit') : w.status === 'standbild' ? T('Nur Standbild') : T('Geht nicht')));
                 liste.append(zeile);

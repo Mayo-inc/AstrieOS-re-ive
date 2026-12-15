@@ -627,6 +627,10 @@
             const liste = paket?.eigenschaften || [];
             const d = S._dialog(w.name, T('Einstellungen von diesem Wallpaper'));
             d.huelle.classList.add('Ww');
+            d.titel.querySelector('b').translate = false;
+            // Beschriftungen aus dem Wallpaper bleiben, wie der Ersteller sie schrieb. Nur unsere eigenen werden übersetzt.
+            const eigen = e => e.name.startsWith('_astrie_') || e.text === NAMEN[e.name];
+            const beschriftung = (tag, e, text) => { const n = el(tag, '', eigen(e) ? T(text) : text); n.translate = eigen(e); return n; };
             let werte = { ...this._werte(id) };
             let uhr = 0;
             const aendern = (e, wert) => {
@@ -651,14 +655,15 @@
                 leistung.append(el('span', '', T('Leistung (Auflösung und Bildrate)')), wahl);
                 d.inhalt.append(leistung);
                 for (const e of liste) {
-                    if (e.art === 'text' || e.art === 'group') { d.inhalt.append(el('p', 'Ww-text', e.text)); continue; }
+                    if (e.art === 'text' || e.art === 'group') { const n = beschriftung('p', e, e.text); n.className = 'Ww-text'; d.inhalt.append(n); continue; }
                     if (!einstellbar(e)) continue;
                     const wert = wertVon(e, werte);
                     const zeile = el('label', 'Ww-zeile');
+                    zeile.translate = eigen(e);
                     let feld;
                     if (e.art === 'combo') {
                         feld = el('select');
-                        e.optionen.forEach((o, i) => { const opt = el('option', '', o.text); opt.value = String(i); opt.selected = o.wert === wert; feld.append(opt); });
+                        e.optionen.forEach((o, i) => { const opt = beschriftung('option', e, o.text); opt.value = String(i); opt.selected = o.wert === wert; feld.append(opt); });
                         feld.addEventListener('change', () => aendern(e, e.optionen[Number(feld.value)].wert));
                     } else {
                         feld = el('input');
@@ -668,7 +673,7 @@
                         else if (e.art === 'textinput') { feld.maxLength = 2000; feld.value = wert; feld.addEventListener('input', () => aendern(e, feld.value)); }
                         else Object.assign(feld, { min: e.min, max: e.max, step: e.schritt, value: wert });
                     }
-                    zeile.append(el('span', '', e.text), feld);
+                    zeile.append(beschriftung('span', e, e.text), feld);
                     if (e.art === 'slider') {
                         const anzeige = el('output', '', String(wert));
                         feld.addEventListener('input', () => { anzeige.textContent = feld.value; aendern(e, Number(feld.value)); });

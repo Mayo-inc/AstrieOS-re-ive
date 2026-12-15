@@ -554,6 +554,7 @@ const EinstellungenHintergrund = {
             const name = document.createElement('span');
             name.className = 'wallpaper-name';
             name.textContent = String(wallpaper.name || 'Wallpaper');
+            if (wallpaper.nurLokal) name.translate = false; // Titel gehören dem Ersteller
             const type = document.createElement('span');
             type.className = 'wallpaper-type';
             type.textContent = wallpaper.web ? (wallpaper.web.szene ? 'Szene' : 'Web') : this._getTypeLabel(wallpaper.type);
