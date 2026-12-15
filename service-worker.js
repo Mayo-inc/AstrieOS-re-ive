@@ -33,7 +33,7 @@ const APP_SHELL = [
     '/ui/Code.html', '/ui/Ui_css/Code.css', '/JavaScript/Apps/Code_editor.js', '/JavaScript/Apps/Code.js', '/Res/Bild/Icon/Topbar/code_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
     '/ui/Konsole.html', '/ui/Ui_css/Konsole.css', '/JavaScript/Apps/Konsole_befehle.js', '/JavaScript/Apps/Konsole.js', '/JavaScript/Apps/Konsole_lua.js', '/Res/Bild/Icon/Topbar/konsole_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
     '/ui/Datein.html', '/ui/Ui_css/Datein.css',
-    '/changelogs/index.json', '/changelogs/2026-10-24.md', '/changelogs/2026-11-30.md', '/changelogs/2026-11-30-hotfix.md', '/changelogs/2026-12-12.md', '/changelogs/2026-12-12-hotfix.md',
+    '/changelogs/index.json', '/changelogs/2026-10-24.md', '/changelogs/2026-11-30.md', '/changelogs/2026-11-30-hotfix.md', '/changelogs/2026-12-12.md', '/changelogs/2026-12-12-hotfix.md', '/changelogs/2026-12-14.md', '/changelogs/2026-12-15.md',
     '/ui/overlay/window.html'
 ];
 
