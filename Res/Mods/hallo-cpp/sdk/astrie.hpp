@@ -51,7 +51,7 @@
 namespace astrie {
 
 /// Version der AstrieOS-Mod-API, gegen die dieses SDK geschrieben ist.
-inline constexpr int API_VERSION = 4;
+inline constexpr int API_VERSION = 5;
 
 /// Fehler aus AstrieOS (Erlaubnis fehlt, Grenze erreicht, falscher Wert). what() ist die deutsche Meldung.
 struct Fehler : std::runtime_error {
@@ -641,6 +641,27 @@ namespace audio {
 /// Erlaubnis „hintergrund“: Bild aus dem Paket, nur solange die Mod läuft.
 namespace hintergrund {
     inline Aufgabe<> setzen(Text pfad) { return intern::tun("hintergrund.setzen", {pfad}); }
+}
+
+/// Lebendige Hintergründe (API 5), siehe MODDING.md → Wallpaper. Ereignis: astrie::on("wallpaper", …)
+///   co_await astrie::wallpaper::setzen("planet", astrie::objekt({ {"tempo", 60} }));
+namespace wallpaper {
+    /// Erlaubnis „hintergrund“: Ordner mit project.json (Web, Szene, Video) oder Videodatei aus dem Paket. → { name, art }
+    inline Aufgabe<Wert> setzen(Text pfad, Wert werte = {}) { return intern::wert("wallpaper.setzen", {pfad, std::move(werte)}); }
+    /// Eigenes Wallpaper wegnehmen, der vorige Hintergrund kommt zurück.
+    inline Aufgabe<> entfernen() { return intern::tun("wallpaper.entfernen"); }
+    /// Regler des eigenen Wallpapers: { "tempo": 80, "farbe": "#ff8ec7" } → wie viele übernommen wurden
+    inline Aufgabe<int> regler(Wert werte) { return intern::rufenAls<int>("wallpaper.regler", {std::move(werte)}, [](Wert w) { return static_cast<int>(w.zahl(0)); }); }
+    /// Zahnrad-Fenster des eigenen Wallpapers öffnen (false = es ist schon ein Fenster offen)
+    inline Aufgabe<bool> einstellungen() { return intern::wahr("wallpaper.einstellungen"); }
+    /// { art: bild|video|web|szene, name, eigenes, live, pausiert, fps } – fremde Namen nur mit Erlaubnis „wallpaper“
+    inline Aufgabe<Wert> info() { return intern::wert("wallpaper.info"); }
+    /// Erlaubnis „wallpaper“: Galerie des Nutzers → [{ id, name, art, aktiv }]
+    inline Aufgabe<Wert> liste() { return intern::wert("wallpaper.liste"); }
+    /// Erlaubnis „wallpaper“: → { id, name }
+    inline Aufgabe<Wert> waehlen(Text id) { return intern::wert("wallpaper.waehlen", {id}); }
+    /// Erlaubnis „wallpaper“: das nächste (oder ein zufälliges) aus der Galerie → { id, name }, leer wenn es keins gibt
+    inline Aufgabe<Wert> naechstes(bool zufall = false) { return intern::wert("wallpaper.naechstes", {zufall}); }
 }
 
 namespace effekt {

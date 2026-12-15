@@ -30,7 +30,7 @@ public final class Astrie {
     }
 
     /** Version der AstrieOS-Mod-API, gegen die dieses SDK gebaut ist. */
-    public static final int API_VERSION = 3;
+    public static final int API_VERSION = 5;
 
     // ------------------------------------------------------------------ Log
 
@@ -487,6 +487,52 @@ public final class Astrie {
     /** Handy: { aktiv, design, designName, modus, appOffen, geteilt, hochkant } – siehe MODDING-TOUCH.md */
     public static Wert touchInfo() {
         return rufen("touch.info");
+    }
+
+    /** Lebendige Hintergründe (API 5) – siehe MODDING.md → Wallpaper. Ereignis: {@code Astrie.on("wallpaper", …)} */
+    public static final class Wallpaper {
+        private Wallpaper() {
+        }
+
+        /** Erlaubnis „hintergrund“: Ordner mit project.json oder Videodatei aus dem Paket. Gibt { name, art } zurück. */
+        public static Wert setzen(String pfad) {
+            return rufen("wallpaper.setzen", pfad);
+        }
+
+        /** Eigenes Wallpaper wegnehmen, der vorige Hintergrund kommt zurück. */
+        public static void entfernen() {
+            rufen("wallpaper.entfernen");
+        }
+
+        /** Regler des eigenen Wallpapers (Objekt, z. B. { tempo: 80 }). Gibt zurück, wie viele übernommen wurden. */
+        public static int regler(Object werte) {
+            return (int) rufen("wallpaper.regler", werte).zahl(0);
+        }
+
+        /** Zahnrad-Fenster des eigenen Wallpapers öffnen. */
+        public static void einstellungen() {
+            rufen("wallpaper.einstellungen");
+        }
+
+        /** { art, name, eigenes, live, pausiert, fps } */
+        public static Wert info() {
+            return rufen("wallpaper.info");
+        }
+
+        /** Erlaubnis „wallpaper“: [{ id, name, art, aktiv }] */
+        public static Wert liste() {
+            return rufen("wallpaper.liste");
+        }
+
+        /** Erlaubnis „wallpaper“: { id, name } */
+        public static Wert waehlen(String id) {
+            return rufen("wallpaper.waehlen", id);
+        }
+
+        /** Erlaubnis „wallpaper“: nächstes oder zufälliges Wallpaper der Galerie. */
+        public static Wert naechstes(boolean zufall) {
+            return rufen("wallpaper.naechstes", zufall);
+        }
     }
 
     // ------------------------------------------------------------------ Brücke zu JavaScript

@@ -43,7 +43,7 @@ Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](R
 | `sprache` | ja | `lua` (Lua 5.4), `java` (über TeaVM), `cs` (C#, .NET 10), `cpp` (C++, WebAssembly), `js` (JavaScript) – siehe unten |
 | `einstieg` | ja | Datei, mit der die Mod startet |
 | `erlaubnisse` | nein | Siehe unten. Ohne Erlaubnis gibt es nur Log, Toast, Benachrichtigung und Speicher. |
-| `api` | nein | API-Version, die die Mod braucht (aktuell 4; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2, `astrie.avatar` und `astrie.desktop` ab 3, `astrie.touch` ab 4) |
+| `api` | nein | API-Version, die die Mod braucht (aktuell 5; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2, `astrie.avatar` und `astrie.desktop` ab 3, `astrie.touch` ab 4, `astrie.wallpaper` ab 5) |
 | `braucht` | nein | Andere Mods, ohne die diese nicht läuft: `{ "id": "Mindestversion" }` (`""` = egal) oder `["id", …]`. Höchstens 16. |
 | `konflikte` | nein | Mods, mit denen diese nicht zusammen laufen kann: `["id", …]`. Höchstens 16. |
 | `cover` | nein | Bild im Paket, z. B. `cover.png` (16:9, etwa 1280×720). Erscheint in der Modding Bibliothek und im Mod Loader. |
@@ -169,7 +169,8 @@ ausgeschaltet werden.
 |---|---|---|
 | `blitzlicht` | Flashing lights | `astrie.effekt.blitz` |
 | `jumpscare` | Jumpscare | `astrie.effekt.jumpscare` |
-| `hintergrund` | Hintergrund erlaubnis | `astrie.hintergrund.setzen` |
+| `hintergrund` | Hintergrund erlaubnis | `astrie.hintergrund.setzen`, eigene Wallpaper mit `astrie.wallpaper.*` |
+| `wallpaper` | Wallpaper erlaubnis | `astrie.wallpaper.liste`, `waehlen`, `naechstes` – Namen der Wallpaper des Nutzers sehen und wechseln. Die Mod bekommt **nie** die Dateien. |
 | `audio` | Audio erlaubnis | `astrie.audio.abspielen`, `astrie.klang.*` (Instrumente im Klangkasten) |
 | `dateien` | Datein erlaubnis | `astrie.dateien.*` (nur lesen, ohne 🔐 private Dateien) |
 | `untertitel` | Untertitel erlaubnis | `astrie.untertitel.zeigen` |
@@ -216,6 +217,9 @@ await astrie.speicher.loeschen('punkte');
 await astrie.speicher.schluessel();                          // → ['punkte', …]
 await astrie.audio.abspielen('notification-done');           // System-Sound oder Datei aus dem Paket (audio)
 await astrie.hintergrund.setzen('bild.png');                 // Bild aus dem Paket, nur solange die Mod läuft (hintergrund)
+await astrie.wallpaper.setzen('planet', { tempo: 60 });       // lebendiger Hintergrund aus dem Paket – siehe „Wallpaper“ (hintergrund)
+await astrie.wallpaper.naechstes();                          // nächstes Wallpaper des Nutzers (wallpaper)
+astrie.on('wallpaper', ({ art, name, eigenes }) => {});      // der Hintergrund hat gewechselt
 await astrie.effekt.blitz('#ff0000', 300);                   // 80–1500 ms (blitzlicht)
 await astrie.effekt.jumpscare('buh.png', 'schrei.mp3');      // max. 1 / 30 s (jumpscare)
 await astrie.untertitel.zeigen('Text', 3000, 'Astrie');      // Sprecher optional, sonst Mod-Name (untertitel)
@@ -253,6 +257,57 @@ Die Blöcke und die Übersetzung nach Lua stehen in `JavaScript/Apps/Modwerkstat
 
 Java: `Astrie.tastenkuerzel("Alt+K")`, `Astrie.Geraet.vibrieren(60, 90, 60)`. C#: `Astrie.Tastenkuerzel("Alt+K")`, `Astrie.Geraet.Vibrieren(60, 90, 60)`.
 C++: `astrie::tastenkuerzel("Alt+K")`, `astrie::geraet::vibrieren(astrie::liste({60, 90, 60}))`.
+
+## Wallpaper
+
+Ab **API 5** zeigt eine Mod lebendige Hintergründe, so wie sie auch aus Wallpaper Engine importiert werden ([WALLPAPER-ENGINE.md](WALLPAPER-ENGINE.md)).
+Alles gilt nur, solange die Mod läuft. Danach kommt der vorige Hintergrund zurück.
+
+**Eigenes Wallpaper** (Erlaubnis `hintergrund`): ein Ordner im Paket mit `project.json`.
+
+```
+meine-mod.zip
+├── mod.json
+├── main.js
+└── planet/
+    ├── project.json     { "title": "Planet", "type": "web", "file": "index.html", "preview": "vorschau.png", "general": { "properties": { … } } }
+    ├── index.html
+    └── vorschau.png     Farben, Login und schwache Geräte zeigen dieses Bild
+```
+
+```js
+const w = await astrie.wallpaper.setzen('planet', { tempo: 60 });  // → { name, art: 'web' | 'szene' | 'video' | 'bild' }, auch eine einzelne .webm/.mp4
+await astrie.wallpaper.regler({ tempo: 90, farbe: '#ff8ec7' });    // Regler aus der project.json, max. 40 / 2 s, → wie viele passten
+await astrie.wallpaper.einstellungen();                            // Zahnrad-Fenster für den Nutzer öffnen
+await astrie.wallpaper.entfernen();
+await astrie.wallpaper.info();                                     // { art, name, eigenes, live, pausiert, fps }
+```
+
+Was der Nutzer im Zahnrad-Fenster einstellt, merkt sich AstrieOS, und es gewinnt beim nächsten Start gegen die Werte aus `setzen`. Werte aus
+`regler` gelten nur bis zum nächsten Start. Erlaubt sind Web-Wallpaper ohne Internet, Szenen und Videos. Nimm nur Wallpaper, die du selbst
+gemacht hast oder weitergeben darfst.
+
+**Galerie des Nutzers** (Erlaubnis `wallpaper`):
+
+```js
+await astrie.wallpaper.liste();          // → [{ id, name, art, aktiv }]
+await astrie.wallpaper.waehlen(id);      // → { id, name }
+await astrie.wallpaper.naechstes(true);  // true = zufällig, zusammen mit waehlen max. 4 / 10 s je Befehl
+```
+
+**Takt, Kiai und Farben im Wallpaper:** Neben der API von Wallpaper Engine gibt es in Web-Wallpapern `window.astrieWallpaper`. In Wallpaper Engine
+fehlt es, darum mit `?.` aufrufen.
+
+```js
+window.astrieWallpaper?.on('takt', t => {});    // bei jedem Schlag: { spielt, bpm, beat, laenge, seit, erster, kiai, genau }
+window.astrieWallpaper?.on('kiai', k => {});    // { art: 'start' | 'ende' | 'fontaene', an }
+window.astrieWallpaper?.on('farben', f => {});  // Material You: { an, farbe, akzent, hell, dunkel } als #rrggbb, sofort und bei Änderung
+```
+
+`laenge` ist die Schlaglänge in ms, `seit` wie viele ms der Schlag schon her ist, `erster` der erste Schlag im Takt. `genau` ist wahr, wenn eine
+osu!-Beatmap läuft. Sonst ist der Takt aus dem Bass geschätzt. Bei Pause kommt einmal `spielt: false`.
+
+In C# gibt es `Astrie.Wallpaper` noch nicht, dafür muss die .NET-Laufzeit neu gebaut werden.
 
 ## Klangkasten
 

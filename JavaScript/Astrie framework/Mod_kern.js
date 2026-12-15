@@ -20,7 +20,7 @@
 //   - Ein Modpack (.zip mit modpack.json) installiert mehrere Mods auf einmal, mit einer Bestätigung.
 // Beschreibung für Mod-Autoren: MODDING.md, Aufbau und Mitmachen: README.md (beide im selben Ordner).
 const AstrieMods = {
-    API_VERSION: 4, // 2: braucht/konflikte, Modpacks, astrie.mods.* · 3: astrie.avatar.* (Live2D, Tracking, Lip-Sync), astrie.desktop.* · 4: astrie.touch.* (Handy)
+    API_VERSION: 5, // 2: braucht/konflikte, Modpacks, astrie.mods.* · 3: astrie.avatar.* (Live2D, Tracking, Lip-Sync), astrie.desktop.* · 4: astrie.touch.* (Handy) · 5: astrie.wallpaper.* (lebendige Hintergründe)
     DB_NAME: 'astrieos_mods',
     DB_VERSION: 1,
     WORKER_URL: '/JavaScript/Astrie%20framework/Mod_worker.js',
@@ -43,7 +43,8 @@ const AstrieMods = {
         avatar: { name: 'Live2D-Avatar auf dem Bildschirm', schalter: 'Modding-avatar' },
         kamera: { name: 'Webcam für Face-Tracking des Avatars (Bilder bleiben in AstrieOS)', schalter: 'Modding-kamera' },
         mikrofon: { name: 'Mikrofon für Lip-Sync und Live-Untertitel des Avatars (Erkennung nur auf diesem Gerät, kein Ton verlässt AstrieOS)', schalter: 'Modding-mikrofon' },
-        desktop: { name: 'Verknüpfungen auf dem Desktop', schalter: 'Modding-desktop' }
+        desktop: { name: 'Verknüpfungen auf dem Desktop', schalter: 'Modding-desktop' },
+        wallpaper: { name: 'Deine Wallpaper sehen (nur Namen) und wechseln', schalter: 'Modding-galerie' }
     },
 
     // AstrieOS-Ereignis → Name für Mods (+ welche Felder weitergegeben werden).
@@ -90,6 +91,9 @@ const AstrieMods = {
         'benachrichtigen': [[5, 10000]],
         'audio.abspielen': [[16, 2000]],
         'hintergrund.setzen': [[3, 5000]],
+        'wallpaper.setzen': [[3, 5000]],
+        'wallpaper.waehlen': [[6, 10000]],         // ständiges Wechseln würde flackern
+        'wallpaper.naechstes': [[6, 10000]],
         'untertitel.zeigen': [[12, 5000]],
         'desktop.verknuepfung': [[20, 10000]]
     },
@@ -126,6 +130,7 @@ const AstrieMods = {
         Object.entries(this.EREIGNISSE).forEach(([event, info]) => {
             window.addEventListener(event, e => this._weiterleiten(info, e.detail));
         });
+        ['astrie-background-changed', 'astrie-web-wallpaper'].forEach(t => window.addEventListener(t, () => this._wallpaperMelden()));
         this._bindEinstellungen();
         document.addEventListener('settings-template-ready', () => this._bindEinstellungen());
         this._schuettelnBeobachten();
@@ -645,6 +650,7 @@ const AstrieMods = {
         eintrag.halt = 'entfernt';
         await this._stoppen(eintrag, 'Entfernt');
         eintrag.urls.forEach(url => URL.revokeObjectURL(url));
+        window.WebWallpaper?.modVergessen(id);
         this.mods.delete(id);
         this.liste().forEach((e, index) => { e.paket.reihenfolge = index; });
         await this._loeschen('pakete', id);
@@ -910,12 +916,64 @@ const AstrieMods = {
         const stapel = this._hintergrundStapel;
         const index = stapel.indexOf(eintrag.id);
         eintrag.hintergrundUrl = '';
+        window.WebWallpaper?.modEntfernen(eintrag.id);
         if (index < 0) return;
         stapel.splice(index, 1);
         if (index !== stapel.length) return; // war nicht oben → sichtbar bleibt, was oben liegt
         const vorige = this.mods.get(stapel.at(-1));
-        if (vorige?.hintergrundUrl && window.Nutzerspeicher?.ladeHintergrund) Nutzerspeicher.ladeHintergrund(vorige.hintergrundUrl, 'static');
+        if (vorige?.hintergrundUrl && window.Nutzerspeicher?.ladeHintergrund) Nutzerspeicher.ladeHintergrund(vorige.hintergrundUrl, vorige.hintergrundTyp || 'static');
         else window.Nutzerspeicher?._restoreSavedBackground?.().catch(() => {});
+    },
+
+    /** Bild, Video oder lebendiges Wallpaper einer Mod zeigen. Nur für diese Sitzung: Beim Ausschalten kommt der vorige Hintergrund zurück. */
+    _hintergrundZeigen(eintrag, url, typ) {
+        if (!window.Nutzerspeicher?.ladeHintergrund) throw new Error('Hintergrund ist gerade nicht verfügbar.');
+        eintrag.hintergrundUrl = url;
+        eintrag.hintergrundTyp = typ;
+        const stapel = this._hintergrundStapel;
+        if (stapel.includes(eintrag.id)) stapel.splice(stapel.indexOf(eintrag.id), 1);
+        stapel.push(eintrag.id);
+        Nutzerspeicher.ladeHintergrund(url, typ);
+    },
+
+    /** Was ist gerade zu sehen? Den Namen fremder Wallpaper gibt es nur mit der Erlaubnis „wallpaper“. */
+    _wallpaperInfo(eintrag) {
+        const live = window.WebWallpaper?.info?.() || null;
+        const oben = this.mods.get(this._hintergrundStapel.at(-1));
+        const eigenes = oben === eintrag;
+        const N = window.Nutzerspeicher, aktuell = N?.hintergrundLaden?.() || {};
+        const typ = oben ? oben.hintergrundTyp : aktuell.type;
+        const name = live?.name || window.WebWallpaper?.mods.get(oben?.hintergrundUrl)?.name || (!oben && N?.ladeWallpaperListe?.().find(w => w.id === aktuell.wallpaperId)?.name) || null;
+        return {
+            art: live?.art || (typ === 'video' ? 'video' : 'bild'),
+            name: eigenes || this.darf(eintrag, 'wallpaper') ? name : null,
+            eigenes, live: Boolean(live), pausiert: Boolean(live?.pausiert), fps: live?.fps || 0
+        };
+    },
+
+    /** Ereignis „wallpaper“ – ein Wechsel löst mehrere Meldungen aus, darum kurz sammeln und nur Änderungen schicken. */
+    _wallpaperMelden() {
+        window.clearTimeout(this._wallpaperTimer);
+        this._wallpaperTimer = window.setTimeout(() => this.mods.forEach(eintrag => {
+            if (!eintrag.worker || !eintrag.abos.has('wallpaper')) return;
+            const daten = this._wallpaperInfo(eintrag), neu = JSON.stringify(daten);
+            if (eintrag.wallpaperZuletzt === neu) return;
+            eintrag.wallpaperZuletzt = neu;
+            eintrag.worker.postMessage({ typ: 'ereignis', name: 'wallpaper', daten });
+        }), 150);
+    },
+
+    /** Wallpaper des Nutzers wechseln. Ein Hintergrund dieser Mod macht dafür Platz. */
+    async _wallpaperWaehlen(eintrag, id) {
+        const N = window.Nutzerspeicher;
+        const stapel = this._hintergrundStapel, index = stapel.indexOf(eintrag.id);
+        if (index >= 0) stapel.splice(index, 1);
+        eintrag.hintergrundUrl = '';
+        window.WebWallpaper?.modEntfernen(eintrag.id);
+        if (!await N.setzeWallpaperAlsAktiv(id)) throw new Error('Das Wallpaper konnte nicht geladen werden.');
+        if (document.querySelector('.Hintergrund-btn .wallpaper-gallery')) window.EinstellungenHintergrund?._renderWallpaperListe?.();
+        const w = N.ladeWallpaperListe().find(x => x.id === id);
+        return { id, name: String(w?.name || 'Wallpaper') };
     },
 
     _absturz(eintrag, grund) {
@@ -1154,14 +1212,94 @@ const AstrieMods = {
             limit: [2, 5000],
             run(eintrag, pfad) {
                 const url = this._dateiUrl(eintrag, this._text(pfad, 200), 'image/');
-                if (!window.Nutzerspeicher?.ladeHintergrund) throw new Error('Hintergrund ist gerade nicht verfügbar.');
-                // Nur für diese Sitzung: Beim Ausschalten der Mod kommt der vorige Hintergrund zurück
-                // (der einer anderen Mod, sonst der eigene). Die zuletzt setzende Mod liegt oben.
-                Nutzerspeicher.ladeHintergrund(url, 'static');
-                eintrag.hintergrundUrl = url;
-                const stapel = this._hintergrundStapel;
-                if (stapel.includes(eintrag.id)) stapel.splice(stapel.indexOf(eintrag.id), 1);
-                stapel.push(eintrag.id);
+                window.WebWallpaper?.modEntfernen(eintrag.id);
+                this._hintergrundZeigen(eintrag, url, 'static');
+            }
+        },
+        // Lebendiges Wallpaper aus dem eigenen Paket: Ordner mit project.json (Web, Szene, Video) oder eine Videodatei
+        'wallpaper.setzen': {
+            erlaubnis: 'hintergrund',
+            limit: [2, 5000],
+            async run(eintrag, pfad, werte) {
+                pfad = this._text(pfad, 200).replace(/^\.?\//, '').replace(/\/+$/, '');
+                const I = window.WallpaperImport, W = window.WebWallpaper;
+                if (!I || !W) throw new Error('Wallpaper sind gerade nicht verfügbar.');
+                const alle = Object.entries(eintrag.paket.dateien).map(([p, blob]) => ({ pfad: p, blob }));
+                const dateien = alle.filter(d => d.pfad === pfad || d.pfad.startsWith(`${pfad}/`));
+                if (!pfad || !dateien.length) throw new Error(`„${pfad}“ ist nicht im Mod-Paket. Erwartet wird ein Ordner mit project.json oder ein Video.`);
+                const lauf = eintrag.wallpaperLauf = (eintrag.wallpaperLauf || 0) + 1, worker = eintrag.worker;
+                const [w] = await I.finden(dateien);
+                if (!w) throw new Error(`In „${pfad}“ fehlt eine project.json oder ein Video.`);
+                if (w.status === 'fehler') throw new Error(w.grund);
+                const video = w.status === 'bereit' && !w.web;
+                const blob = video ? w.datei : w.vorschau || await I.ersatzbild();
+                // Inzwischen beendet oder schon etwas anderes gesetzt?
+                if (!eintrag.worker || eintrag.worker !== worker || lauf !== eintrag.wallpaperLauf) return null;
+                const alt = eintrag.urls.get('wallpaper:');
+                const url = URL.createObjectURL(blob);
+                eintrag.urls.set('wallpaper:', url);
+                W.modSetzen({ id: `mod:${eintrag.id}:${pfad}`, name: w.name, url, vorschau: blob, paket: w.web || null, start: werte && typeof werte === 'object' ? werte : null });
+                this._hintergrundZeigen(eintrag, url, video ? 'video' : blob.type === 'image/gif' ? 'live' : 'static');
+                if (alt) window.setTimeout(() => URL.revokeObjectURL(alt), 1000);
+                return { name: w.name, art: w.web ? (w.web.szene ? 'szene' : 'web') : video ? 'video' : 'bild' };
+            }
+        },
+        'wallpaper.entfernen': {
+            run(eintrag) { eintrag.wallpaperLauf = (eintrag.wallpaperLauf || 0) + 1; this._hintergrundFreigeben(eintrag); }
+        },
+        // Regler des eigenen laufenden Wallpapers, z. B. { tempo: 80, farbe: '#ff8ec7' } → wie viele übernommen wurden
+        'wallpaper.regler': {
+            erlaubnis: 'hintergrund',
+            limit: [40, 2000],
+            run(eintrag, werte) {
+                if (!werte || typeof werte !== 'object') throw new Error('astrie.wallpaper.regler({ name: wert }) erwartet ein Objekt.');
+                return window.WebWallpaper?.modRegler(eintrag.id, werte) || 0;
+            }
+        },
+        // Öffnet für den Nutzer das Zahnrad-Fenster des eigenen Wallpapers. Was er einstellt, merkt sich AstrieOS.
+        'wallpaper.einstellungen': {
+            erlaubnis: 'hintergrund',
+            limit: [2, 5000],
+            async run(eintrag) {
+                const W = window.WebWallpaper, id = W?.info()?.id || '';
+                if (!id.startsWith(`mod:${eintrag.id}:`)) throw new Error('Gerade läuft kein Wallpaper dieser Mod.');
+                if (window.Sicherung?._d) return false;                 // es ist schon ein Fenster offen
+                await W.regler(id);
+                return true;
+            }
+        },
+        'wallpaper.info': { run(eintrag) { return this._wallpaperInfo(eintrag); } },
+        // Galerie des Nutzers: nur Name und Art, nie die Dateien
+        'wallpaper.liste': {
+            erlaubnis: 'wallpaper',
+            limit: [10, 5000],
+            run() {
+                const aktiv = window.Nutzerspeicher?.hintergrundLaden?.().wallpaperId;
+                return (window.Nutzerspeicher?.ladeWallpaperListe?.() || []).slice(0, 500).map(w => ({
+                    id: String(w.id), name: this._text(w.name || 'Wallpaper', 80),
+                    art: w.web ? (w.web.szene ? 'szene' : 'web') : w.type === 'video' ? 'video' : 'bild', aktiv: w.id === aktiv
+                }));
+            }
+        },
+        'wallpaper.waehlen': {
+            erlaubnis: 'wallpaper',
+            limit: [4, 10000],
+            async run(eintrag, id) {
+                const w = (window.Nutzerspeicher?.ladeWallpaperListe?.() || []).find(x => String(x.id) === this._text(id, 100));
+                if (!w) throw new Error('Dieses Wallpaper gibt es nicht (mehr).');
+                return this._wallpaperWaehlen(eintrag, w.id);
+            }
+        },
+        'wallpaper.naechstes': {
+            erlaubnis: 'wallpaper',
+            limit: [4, 10000],
+            async run(eintrag, zufall) {
+                const liste = window.Nutzerspeicher?.ladeWallpaperListe?.() || [];
+                if (!liste.length) return null;
+                const jetzt = liste.findIndex(w => w.id === window.Nutzerspeicher.hintergrundLaden().wallpaperId);
+                let i = (jetzt + 1) % liste.length;
+                if (zufall && liste.length > 1) do i = Math.floor(Math.random() * liste.length); while (i === jetzt);
+                return this._wallpaperWaehlen(eintrag, liste[i].id);
             }
         },
         'effekt.blitz': {

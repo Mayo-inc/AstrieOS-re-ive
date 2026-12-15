@@ -98,7 +98,7 @@
     // ------------------------------------------------------------------ API für Mods
 
     const astrie = Object.freeze({
-        apiVersion: 4,
+        apiVersion: 5,
         get mod() { return manifest ? Object.freeze({ id: manifest.id, name: manifest.name, version: manifest.version }) : null; },
 
         log: (...teile) => log('info', teile),
@@ -145,6 +145,17 @@
         }),
         hintergrund: Object.freeze({
             setzen: pfad => aufruf('hintergrund.setzen', pfad)
+        }),
+        // Lebendige Hintergründe (API 5). Eigene: Erlaubnis „hintergrund“. Galerie des Nutzers: Erlaubnis „wallpaper“. Ereignis: astrie.on('wallpaper', …)
+        wallpaper: Object.freeze({
+            setzen: (pfad, werte) => aufruf('wallpaper.setzen', pfad, werte),
+            entfernen: () => aufruf('wallpaper.entfernen'),
+            regler: werte => aufruf('wallpaper.regler', werte),
+            einstellungen: () => aufruf('wallpaper.einstellungen'),
+            info: () => aufruf('wallpaper.info'),
+            liste: () => aufruf('wallpaper.liste'),
+            waehlen: id => aufruf('wallpaper.waehlen', id),
+            naechstes: zufall => aufruf('wallpaper.naechstes', Boolean(zufall))
         }),
         effekt: Object.freeze({
             blitz: (farbe, ms) => aufruf('effekt.blitz', farbe, ms),
@@ -789,6 +800,16 @@ astrie = {
   },
   audio = { abspielen = function(name) return ruf('audio.abspielen', name) end },
   hintergrund = { setzen = function(pfad) return ruf('hintergrund.setzen', pfad) end },
+  wallpaper = {
+    setzen = function(pfad, werte) return ruf('wallpaper.setzen', pfad, werte) end,
+    entfernen = function() return ruf('wallpaper.entfernen') end,
+    regler = function(werte) return ruf('wallpaper.regler', werte) end,
+    einstellungen = function() return ruf('wallpaper.einstellungen') end,
+    info = function() return ruf('wallpaper.info') end,
+    liste = function() return ruf('wallpaper.liste') end,
+    waehlen = function(id) return ruf('wallpaper.waehlen', id) end,
+    naechstes = function(zufall) return ruf('wallpaper.naechstes', zufall or false) end,
+  },
   effekt = {
     blitz = function(farbe, ms) return ruf('effekt.blitz', farbe, ms) end,
     jumpscare = function(bild, sound) return ruf('effekt.jumpscare', bild, sound) end,

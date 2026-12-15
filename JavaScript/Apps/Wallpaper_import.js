@@ -398,5 +398,5 @@
         ablage.focus();
     }
 
-    window.WallpaperImport = { oeffnen, finden, pfadPruefen };
+    window.WallpaperImport = { oeffnen, finden, pfadPruefen, ersatzbild };
 })();

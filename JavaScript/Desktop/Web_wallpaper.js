@@ -2,6 +2,7 @@
  *
  *   WebWallpaper.pruefen()        richtigen Zustand herstellen (läuft von selbst bei jedem Hintergrund-Wechsel)
  *   WebWallpaper.regler(id)       Dialog mit den Einstellungen des Wallpapers
+ *   WebWallpaper.modSetzen(w)     Wallpaper aus einem Mod-Paket (Mod_kern.js, astrie.wallpaper.*), nur solange die Mod läuft
  *   WebWallpaper.eigenschaften(general)   Regler aus project.json prüfen (für den Import)
  *
  * Für den Rest von AstrieOS ist ein Web-Wallpaper ein normales Bild (sein Vorschaubild): Farben, Login, Handy und Mods
@@ -21,6 +22,7 @@
 (() => {
     const T = (text, ...werte) => (window.Sprache ? Sprache.t(text, ...werte) : text.replace(/\{(\d+)\}/g, (_, i) => werte[i - 1]));
     const START = 'astrieos_webwallpaper_start';
+    const MOD_WERTE = 'astrieos_mod_wallpaper';     // localStorage: was der Nutzer an Wallpapern aus Mods eingestellt hat
     const STABIL_MS = 5000;
     const STUMM_MS = 12000;         // so lange keine Antwort = hängt
     // Auflösung, Bildrate, größte Live2D-Textur (Pixel je Seite)
@@ -242,6 +244,7 @@
         lauf: null,              // { id, rahmen, port, wille:Set, gesperrt:Set, … }
         gezeigt: '',             // Adresse des zuletzt gesetzten Hintergrunds
         sperre: '',              // dieses Wallpaper hat gehangen
+        mods: new Map(),         // Adresse des Bildes → Wallpaper aus einer Mod
 
         init() {
             window.addEventListener('astrie-background-changed', e => { this.gezeigt = e.detail?.url || ''; this.pruefen(); });
@@ -255,6 +258,13 @@
                 if (l && !l.port && e.data?.astrieWallpaper === 'bereit' && e.source === l.rahmen.contentWindow?.[0]) this._verbinden(l, e.source);
             });
             this._mausAnmelden();
+            window.addEventListener('astrie-kiai', e => {
+                const art = e.detail?.type;
+                if (art === 'start' || art === 'end') this.kiai = art === 'start';
+                const l = this.lauf;
+                if (l?.port && l.wille.has('kiai') && ['start', 'end', 'fountain'].includes(art)) l.port.postMessage({ t: 'medien', art: 'kiai', wert: { art: { start: 'start', end: 'ende', fountain: 'fontaene' }[art], an: Boolean(this.kiai) } });
+            });
+            ['astrie-material-you', 'astrie-material-you-palette', 'astrie-background-changed', 'astrie-account-changed'].forEach(t => window.addEventListener(t, () => [100, 900].forEach(ms => window.setTimeout(() => this._farben(), ms))));
             ['astrie-tv-modus', 'astrie-touch', 'astrie-touch-hintergrund'].forEach(t => window.addEventListener(t, () => this._modusPruefen()));
             window.addEventListener('astrie-titel', () => window.setTimeout(() => this._medien(), 50));
             navigator.getBattery?.().then(b => {
@@ -282,6 +292,8 @@
             const N = ns();
             // Nur die selbst gewählte „Leistung“ schaltet ab. Senkt die Automatik die Qualität, wird das Wallpaper sparsamer.
             if (!N || window.RenderQualitaet?.mode === 'leistung' || window.Animationen?.ruhig?.()) return null;
+            const vonMod = this.mods.get(this.gezeigt);
+            if (vonMod) return vonMod.paket && this.sperre !== vonMod.id ? vonMod : null;
             const id = N.hintergrundLaden().wallpaperId;
             const w = id && N.ladeWallpaperListe().find(x => x.id === id);
             if (!w?.web || this.sperre === id) return null;
@@ -301,7 +313,7 @@
             if (!l) return;
             this.lauf = null;
             this._merker(null);
-            [l.takt, l.musik].forEach(t => window.clearInterval(t));
+            [l.takt, l.musik, l.schlagUhr].forEach(t => window.clearInterval(t));
             window.clearTimeout(l.stabil);
             Musik.trennen();
             l.port?.close();
@@ -316,12 +328,12 @@
 
         async _starten(w) {
             const l = this.lauf = { id: w.id, name: w.name, rahmen: null, port: null, wille: new Set(), gesperrt: new Set(), pausiert: false, antwort: performance.now(), stufe: this._startStufe(w), diashow: 0, auto: !(w.web.leistung in FEST), takte: 0, zeit: 0 };
-            let paket = null;
-            try { paket = await ns().ladeWebPaket(w.id); } catch (fehler) { console.error('[WebWallpaper]', fehler); }
+            let paket = w.paket || null;
+            if (!paket) try { paket = await ns().ladeWebPaket(w.id); } catch (fehler) { console.error('[WebWallpaper]', fehler); }
             if (this.lauf !== l) return;
             if (!paket) { this.sperre = w.id; this.beenden(); return; }
             if (paket.szene) {
-                l.vorschau = await ns()._loadWallpaperBlob(String(w.url).replace('indexeddb:', '')).catch(() => null);
+                l.vorschau = w.paket ? w.vorschau : await ns()._loadWallpaperBlob(String(w.url).replace('indexeddb:', '')).catch(() => null);
                 if (this.lauf !== l) return;
             }
             const limit = STUFEN[l.stufe].textur;
@@ -394,6 +406,7 @@
         },
         async _kleineTexturen(id, paket, limit) {
             const N = ns();
+            if (id.startsWith('mod:')) return texturen(paket, limit);       // gehört nicht in die Galerie des Nutzers
             const alt = await N.ladeWebPaket(id, '_klein');
             if (alt?.limit === limit) return alt.dateien;
             const dateien = await texturen(paket, limit);
@@ -461,9 +474,11 @@
                 this._medien();
             } else if (n.t === 'will') {
                 const art = String(n.art);
-                if (!['audio', 'status', 'titel', 'cover', 'wiedergabe', 'zeit'].includes(art) || l.wille.has(art)) return;
+                if (!['audio', 'status', 'titel', 'cover', 'wiedergabe', 'zeit', 'farben', 'takt', 'kiai'].includes(art) || l.wille.has(art)) return;
                 l.wille.add(art);
                 if (art === 'audio') l.musik = window.setInterval(() => this._musik(l), 33);
+                else if (art === 'takt') l.schlagUhr = window.setInterval(() => this._schlag(l), 16);
+                else if (art === 'farben') this._farben();
                 else this._medien();
             } else if (n.t === 'ausschnitt') {
                 // Gefundenen Ausschnitt merken: Der Regler zeigt ihn an, und beim nächsten Start muss niemand suchen.
@@ -604,12 +619,132 @@
             window.addEventListener('pointercancel', e => { if (gedrueckt) senden(e, 'weg'); gedrueckt = false; }, { passive: true });
         },
 
+        // -------------------------------------------------- Wallpaper aus Mods
+
+        _modWerte() { try { const w = JSON.parse(localStorage.getItem(MOD_WERTE)); return w && typeof w === 'object' ? w : {}; } catch { return {}; } },
+
+        /** { id: 'mod:<mod>:<pfad>', name, url (Vorschaubild), vorschau, paket oder null (Video/Bild), start: Anfangswerte der Mod }
+         *  Muss vor ladeHintergrund(url) laufen. Was der Nutzer selbst eingestellt hat, gewinnt gegen `start`. */
+        modSetzen(w) {
+            const mod = w.id.split(':')[1];
+            this.modEntfernen(mod);
+            const { werte = {}, leistung, stufe } = this._modWerte()[w.id] || {};
+            this.mods.set(w.url, { ...w, start: this._gueltig(w.paket, w.start), web: { werte, leistung, stufe } });
+            if (this.sperre === w.id) this.sperre = '';
+        },
+        modEntfernen(mod) {
+            for (const [url, w] of this.mods) if (w.id.startsWith(`mod:${mod}:`)) {
+                this.mods.delete(url);
+                if (this.lauf?.id === w.id) this.beenden();
+            }
+        },
+        /** Mod gelöscht: auch die gemerkten Einstellungen weg */
+        modVergessen(mod) {
+            const alle = Object.fromEntries(Object.entries(this._modWerte()).filter(([id]) => !id.startsWith(`mod:${mod}:`)));
+            try { localStorage.setItem(MOD_WERTE, JSON.stringify(alle)); } catch { /* egal */ }
+        },
+        /** Nur Werte, die es als Regler gibt und die passen. Farben dürfen auch „#rrggbb“ sein. */
+        _gueltig(paket, werte) {
+            const aus = {};
+            for (const e of paket?.eigenschaften || []) {
+                if (!einstellbar(e) || !werte || !Object.hasOwn(werte, e.name)) continue;
+                let w = werte[e.name];
+                if (e.art === 'color' && /^#[0-9a-f]{6}$/i.test(w)) w = vonHex(w);
+                if (e.art === 'slider' && typeof w === 'number' && Number.isFinite(w)) w = Math.min(e.max, Math.max(e.min, w));
+                if (wertVon(e, { [e.name]: w }) === w) aus[e.name] = w;
+            }
+            return aus;
+        },
+        /** Die Mod dreht an ihren Reglern – gilt bis zum nächsten Start und wird nicht gespeichert. → wie viele passten */
+        modRegler(mod, werte) {
+            const l = this.lauf, w = l && this._finden(l.id);
+            if (!w?.paket || !w.id.startsWith(`mod:${mod}:`)) return 0;
+            const ok = this._gueltig(w.paket, werte);
+            const namen = Object.keys(ok);
+            if (namen.length) l.port?.postMessage({ t: 'werte', werte: Object.fromEntries(namen.map(n => [n, { value: ok[n] }])) });
+            return namen.length;
+        },
+        /** Was läuft gerade? (für Mods) */
+        info() {
+            const l = this.lauf;
+            if (!l?.fertig) return null;
+            return { id: l.id, name: l.name, art: l.paket?.szene ? 'szene' : 'web', pausiert: Boolean(l.pausiert), fps: this._allgemeinWerte().fps };
+        },
+
+        // -------------------------------------------------- Farben, Takt und Kiai (window.astrieWallpaper im Wallpaper)
+
+        _farben() {
+            const l = this.lauf;
+            if (!l?.port || !l.wille.has('farben')) return;
+            const s = ns()?.laden?.() || {}, p = s.materialYouPalette || {};
+            const hex = (w, sonst) => /^#[0-9a-f]{6}$/i.test(w || '') ? w : sonst;
+            const css = getComputedStyle(document.documentElement).getPropertyValue('--orbit-akzent').trim();
+            const akzent = hex(p.accent, hex(css, '#bd82eb'));
+            const wert = { an: Boolean(s.materialYouEnabled), farbe: hex(s.materialYouColor, akzent), akzent, hell: hex(p.light, '#e3ccff'), dunkel: hex(p.dark, '#4a3a5e') };
+            const neu = JSON.stringify(wert);
+            if (l.farben === neu) return;
+            l.farben = neu;
+            l.port.postMessage({ t: 'medien', art: 'farben', wert });
+        },
+
+        /** Meldet jeden Schlag einmal. Mit osu!-Beatmap genau nach den Timing-Points, sonst aus dem Bass geschätzt. */
+        _schlag(l) {
+            if (l.pausiert || !l.fertig) return;
+            const mp = window.Mediaplayer, audio = mp?.audio, s = l.schlag ||= { nr: null, schnitt: 0, zuletzt: 0, abstaende: [], zahl: 0, spielt: false, bass: 0 };
+            const senden = wert => l.port.postMessage({ t: 'medien', art: 'takt', wert });
+            if (!audio || audio.paused) {
+                if (s.spielt) { s.spielt = false; s.nr = null; s.abstaende = []; senden({ spielt: false, bpm: 0, beat: 0, laenge: 0, seit: 0, erster: false, kiai: false, genau: false }); }
+                return;
+            }
+            s.spielt = true;
+            const track = mp.tracks?.[mp.currentIndex];
+            const linie = track?.beatmap && window.Osu?.timelineFor ? Osu.timelineFor(track.beatmap) : null;
+            if (linie?.length) {
+                const latenz = (mp.audioContext?.outputLatency || 0) + (mp.audioContext?.baseLatency || 0);
+                const ms = (audio.currentTime - latenz) * 1000, p = Osu._stateAt(linie, ms);
+                if (p?.beatLength > 0) {
+                    const beat = (ms - (p.beatOffset || 0)) / p.beatLength, nr = Math.floor(beat), je = p.meter || 4;
+                    if (nr === s.nr) return;
+                    s.nr = nr;
+                    senden({ spielt: true, bpm: Math.round(60000 / p.beatLength * 10) / 10, beat: nr, laenge: p.beatLength, seit: (beat - nr) * p.beatLength, erster: ((nr % je) + je) % je === 0, kiai: Boolean(p.kiai), genau: true });
+                    return;
+                }
+            }
+            const jetzt = performance.now();
+            if (jetzt - s.bass < 30) return;
+            s.bass = jetzt;
+            const w = Musik.lesen();
+            let laut = 0;
+            for (let i = 0; i < 12; i++) laut += w[i] + w[64 + i];
+            laut /= 24;
+            const schlag = laut > s.schnitt * 1.22 + 0.012 && jetzt - s.zuletzt > 250;
+            s.schnitt += (laut - s.schnitt) * 0.12;
+            if (!schlag) return;
+            const abstand = jetzt - s.zuletzt;
+            s.zuletzt = jetzt;
+            if (abstand < 1500) { s.abstaende.push(abstand); if (s.abstaende.length > 12) s.abstaende.shift(); }
+            let laenge = [...s.abstaende].sort((a, b) => a - b)[s.abstaende.length >> 1] || 500;
+            while (laenge > 860) laenge /= 2;               // 70 bis 180 BPM
+            while (laenge < 333) laenge *= 2;
+            const nr = s.zahl++;
+            senden({ spielt: true, bpm: Math.round(60000 / laenge), beat: nr, laenge, seit: 0, erster: nr % 4 === 0, kiai: Boolean(this.kiai), genau: false });
+        },
+
         // -------------------------------------------------- Regler
 
-        _werte(id) { return ns()?.ladeWallpaperListe?.().find(w => w.id === id)?.web?.werte || {}; },
+        /** Eintrag der Galerie oder Wallpaper einer Mod */
+        _finden(id) { return [...this.mods.values()].find(w => w.id === id) || ns()?.ladeWallpaperListe?.().find(w => w.id === id) || null; },
+        _werte(id) { const w = this._finden(id); return { ...w?.start, ...w?.web?.werte }; },
         _werteSpeichern(id, werte) { return this._webMerken(id, { werte }); },
         _webMerken(id, neu) {
             const N = ns();
+            const vonMod = [...this.mods.values()].find(w => w.id === id);
+            if (vonMod) {
+                vonMod.web = { ...vonMod.web, ...neu };
+                const alle = this._modWerte();
+                alle[id] = { werte: vonMod.web.werte, leistung: vonMod.web.leistung, stufe: vonMod.web.stufe };
+                try { localStorage.setItem(MOD_WERTE, JSON.stringify(alle)); return true; } catch { return false; }
+            }
             const liste = N.ladeWallpaperListe();
             const w = liste.find(x => x.id === id);
             if (!w?.web) return false;
@@ -620,10 +755,10 @@
         async regler(id) {
             const S = window.Sicherung;
             const N = ns();
-            const w = N?.ladeWallpaperListe().find(x => x.id === id);
+            const w = this._finden(id);
             if (!S || !w?.web || S._laeuft) return;
-            let paket;
-            try { paket = await N.ladeWebPaket(id); } catch { paket = null; }
+            let paket = w.paket;
+            if (!paket) try { paket = await N.ladeWebPaket(id); } catch { paket = null; }
             const liste = paket?.eigenschaften || [];
             const d = S._dialog(w.name, T('Einstellungen von diesem Wallpaper'));
             d.huelle.classList.add('Ww');
@@ -631,12 +766,13 @@
             // Beschriftungen aus dem Wallpaper bleiben, wie der Ersteller sie schrieb. Nur unsere eigenen werden übersetzt.
             const eigen = e => e.name.startsWith('_astrie_') || e.text === NAMEN[e.name];
             const beschriftung = (tag, e, text) => { const n = el(tag, '', eigen(e) ? T(text) : text); n.translate = eigen(e); return n; };
-            let werte = { ...this._werte(id) };
+            let werte = { ...this._werte(id) };          // was gilt (bei Mods samt ihren Startwerten)
+            let eigene = { ...w.web.werte };             // was der Nutzer selbst gestellt hat – nur das wird gespeichert
             let uhr = 0;
             const aendern = (e, wert) => {
-                werte[e.name] = wert;
+                werte[e.name] = eigene[e.name] = wert;
                 window.clearTimeout(uhr);
-                uhr = window.setTimeout(() => this._werteSpeichern(id, werte), 250);
+                uhr = window.setTimeout(() => this._werteSpeichern(id, eigene), 250);
                 if (this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'werte', werte: { [e.name]: { value: wert } } });
             };
             const zeichnen = () => {
@@ -646,7 +782,7 @@
                 if (this.lauf?.id !== id) d.inhalt.append(el('p', 'Ww-hinweis', T('Das Wallpaper läuft gerade nicht. Änderungen siehst du, sobald es läuft.')));
                 const leistung = el('label', 'Ww-zeile');
                 const wahl = el('select');
-                const jetzt = N.ladeWallpaperListe().find(x => x.id === id)?.web?.leistung || 'auto';
+                const jetzt = this._finden(id)?.web?.leistung || 'auto';
                 for (const [k, name] of Object.entries(LEISTUNG)) { const o = el('option', '', T(name)); o.value = k; o.selected = k === jetzt; wahl.append(o); }
                 wahl.addEventListener('change', () => {
                     this._webMerken(id, { leistung: wahl.value, stufe: undefined });
@@ -686,8 +822,9 @@
             zeichnen();
             const zurueck = S._knopf(T('Zurücksetzen'), 'leise', () => {
                 window.clearTimeout(uhr);
-                werte = {};
-                this._werteSpeichern(id, werte);
+                eigene = {};
+                werte = { ...w.start };
+                this._werteSpeichern(id, eigene);
                 if (this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'werte', werte: alleWerte(liste, werte) });
                 zeichnen();
             });

@@ -76,6 +76,9 @@
         ['speicher.loeschen', 'fn', '(schluessel)'], ['speicher.schluessel', 'fn', '() → Liste'],
         ['audio', 'ns', '', 'audio'], ['audio.abspielen', 'fn', '(sound | datei)', 'audio'],
         ['hintergrund', 'ns', '', 'hintergrund'], ['hintergrund.setzen', 'fn', '(bild)', 'hintergrund'],
+        ['wallpaper', 'ns', 'API 5'], ['wallpaper.setzen', 'fn', '(ordner | video, werte)', 'hintergrund'], ['wallpaper.entfernen', 'fn', '()'],
+        ['wallpaper.regler', 'fn', '({ name: wert })', 'hintergrund'], ['wallpaper.einstellungen', 'fn', '()', 'hintergrund'], ['wallpaper.info', 'fn', '() → { art, name, eigenes, live, … }'],
+        ['wallpaper.liste', 'fn', '() → [{ id, name, art, aktiv }]', 'wallpaper'], ['wallpaper.waehlen', 'fn', '(id)', 'wallpaper'], ['wallpaper.naechstes', 'fn', '(zufall)', 'wallpaper'],
         ['effekt', 'ns', ''], ['effekt.blitz', 'fn', '(farbe, ms) · 80–1500 ms', 'blitzlicht'], ['effekt.jumpscare', 'fn', '(bild, ton) · max. 1 / 30 s', 'jumpscare'],
         ['untertitel', 'ns', '', 'untertitel'], ['untertitel.zeigen', 'fn', '(text, ms, sprecher)', 'untertitel'],
         ['dateien', 'ns', '', 'dateien'], ['dateien.liste', 'fn', '() → [{ id, name, … }]', 'dateien'], ['dateien.lesen', 'fn', '(id) → Text', 'dateien'],
@@ -92,7 +95,7 @@
     const FELDER = {
         start: '', stopp: 'max. 0,4 s', kiai: 'type, style, count, complete', titel: 'titel, kuenstler, beatmap', erfolg: 'name, beschreibung',
         geschuettelt: 'staerke', tastenkuerzel: 'kombi', 'fenster.geoeffnet': 'id, title', 'fenster.geschlossen': 'id', 'fenster.fokus': 'id',
-        'fenster.minimiert': 'id', inaktiv: 'inactive', hintergrund: 'type', konto: '', tv: 'aktiv', controller: 'ereignis, name, art',
+        'fenster.minimiert': 'id', inaktiv: 'inactive', hintergrund: 'type', wallpaper: 'art, name, eigenes, live, pausiert, fps', konto: '', tv: 'aktiv', controller: 'ereignis, name, art',
         'controller.taste': 'taste', touch: 'aktiv, design', nachricht: 'von, kanal, daten', 'mod.gestartet': 'id, name', 'mod.gestoppt': 'id, name',
         'widget.knopf': 'widget, knopf', 'desktop.verknuepfung': 'id'
     };
