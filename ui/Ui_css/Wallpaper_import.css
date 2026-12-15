@@ -1,0 +1,60 @@
+/* Wallpaper-Import (JavaScript/Apps/Wallpaper_import.js) – baut auf dem Sicherung-Dialog (.Sg) auf. */
+.Wi .Sg-box { width: min(760px, 100%); }
+.Wi-ablage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 150px; padding: 20px; border: 2px dashed color-mix(in srgb, var(--orbit-akzent, #bd82eb) 65%, transparent); border-radius: 20px; background: rgb(255 255 255 / 0.05); cursor: pointer; }
+.Wi-ablage b { font-size: 17px; }
+.Wi-ablage span { font-size: 13px; line-height: 1.4; color: rgb(255 255 255 / 0.72); }
+.Wi-ablage:hover, .Wi-ablage.drueber { background: color-mix(in srgb, var(--orbit-akzent, #bd82eb) 20%, transparent); }
+.Wi-ablage.drueber { border-style: solid; }
+.Wi-ablage:focus-visible { outline: 2px solid var(--orbit-akzent, #bd82eb); outline-offset: 2px; }
+.Wi-waehlen { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.Wi-liste { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.Wi-eintrag { display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; border-radius: 16px; background: rgb(255 255 255 / 0.06); }
+.Wi-bild { flex: none; width: 112px; height: 63px; overflow: hidden; border-radius: 10px; background: rgb(255 255 255 / 0.08); }
+.Wi-bild img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.Wi-info { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.Wi-info b { overflow-wrap: anywhere; font-size: 14.5px; }
+.Wi-info i { font-weight: 400; font-style: normal; color: rgb(255 255 255 / 0.65); }
+.Wi-info span { overflow-wrap: anywhere; font-size: 12.5px; line-height: 1.4; color: rgb(255 255 255 / 0.72); }
+.Wi-eintrag em { flex: none; max-width: 100px; font-size: 12.5px; font-style: normal; font-weight: 700; text-align: right; color: #9be3b0; }
+.Wi-eintrag.standbild em { color: #ffcf87; }
+.Wi-eintrag.fehler em { color: #ffb0b0; }
+.Wi-pfad { display: block; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: rgb(0 0 0 / 0.3); font-size: 12px; overflow-wrap: anywhere; user-select: text; }
+@media (max-width: 560px) {
+    .Wi-bild { width: 72px; height: 48px; }
+    .Wi-eintrag { gap: 10px; }
+    .Wi .Sg-fuss { flex-wrap: wrap; }
+    .Wi .Sg-summe { flex-basis: 100%; }
+    .Wi .Sg-fuss .Sg-knopf { flex: 1; white-space: nowrap; }
+}
+
+/* Web-Wallpaper (JavaScript/Desktop/Web_wallpaper.js): Schicht über dem Vorschaubild. Die Maus geht daran vorbei. */
+.Desktop-web-wallpaper { position: absolute; top: 0; left: 0; z-index: 1; width: 100%; height: 100%; transform-origin: 0 0; border: 0; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
+.Desktop-web-wallpaper.da { opacity: 1; }
+
+/* Bühne: am Desktop direkt über dem Hintergrundbild, sonst eine Ebene unter der Startseite (Touch 40000, TV 400000). */
+.Ww-buehne { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+html.ww-touch .Ww-buehne { z-index: 39999; }
+html.ww-touch body :is(.Tm, .To, .Ts) { background: transparent; }
+html.ww-touch .Tm-hg > img { visibility: hidden; }
+html.ww-tv .Ww-buehne { z-index: 399999; }
+html.ww-tv .Ww-buehne::after { content: ""; position: absolute; inset: 0; z-index: 2; background: rgb(0 0 0 / 0.55); }
+html.ww-tv.tv-kontrast .Ww-buehne::after { background: rgb(0 0 0 / 0.75); }
+html.ww-tv .Desktop-web-wallpaper { filter: blur(calc(var(--tv-unschaerfe, 28px) * var(--ww-skala, 1))); }
+html.ww-tv .Tv-start > .Tv-hg { background: none; filter: none; }
+/* Ohne Maus gibt es kein Darüberfahren: Knöpfe der Galerie immer zeigen */
+@media (hover: none) { .wallpaper-actions { opacity: 1; } }
+:is(html.touch, html.tv-modus) .wallpaper-actions { opacity: 1; }
+
+/* Regler eines Web-Wallpapers */
+.Ww-zeile { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 4px 12px; border-radius: 12px; font-size: 14px; }
+.Ww-zeile:hover { background: rgb(255 255 255 / 0.05); }
+.Ww-zeile > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.Ww-zeile input, .Ww-zeile select { accent-color: var(--orbit-akzent, #bd82eb); font: inherit; }
+.Ww-zeile input[type="range"] { width: min(220px, 40%); }
+.Ww-zeile input[type="checkbox"] { width: 20px; height: 20px; }
+.Ww-zeile input[type="color"] { width: 52px; height: 32px; padding: 2px; border: 0; border-radius: 8px; background: rgb(255 255 255 / 0.12); }
+.Ww-zeile :is(input[type="text"], select) { width: min(240px, 50%); height: 36px; padding: 0 10px; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 10px; background: #2a2133; color: #fff; }
+.Ww-zeile output { width: 48px; font-size: 13px; text-align: right; color: rgb(255 255 255 / 0.7); }
+.Ww-zeile :focus-visible { outline: 2px solid var(--orbit-akzent, #bd82eb); outline-offset: 2px; }
+.Ww-text { margin: 12px 12px 4px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; color: rgb(255 255 255 / 0.72); }
+.Ww-hinweis { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: rgb(245 198 107 / 0.1); font-size: 12.5px; line-height: 1.45; color: #ffdfa6; }

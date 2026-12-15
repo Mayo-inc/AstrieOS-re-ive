@@ -1,0 +1,666 @@
+/* AstrieOS – Astrie Wallpaper, Stufe 2: Web-Wallpaper als lebendiger Hintergrund (Plan: WALLPAPER-ENGINE.md).
+ *
+ *   WebWallpaper.pruefen()        richtigen Zustand herstellen (läuft von selbst bei jedem Hintergrund-Wechsel)
+ *   WebWallpaper.regler(id)       Dialog mit den Einstellungen des Wallpapers
+ *   WebWallpaper.eigenschaften(general)   Regler aus project.json prüfen (für den Import)
+ *
+ * Für den Rest von AstrieOS ist ein Web-Wallpaper ein normales Bild (sein Vorschaubild): Farben, Login, Handy und Mods
+ * merken nichts. Hier kommt nur eine Schicht darüber – und fällt sie weg, sieht man das Bild.
+ *
+ * Touch und Big Screen: Die Bühne (.Ww-buehne) bleibt immer an derselben Stelle im Dokument – ein umgehängtes iframe würde neu
+ * laden. Nur ihr z-index ändert sich: Sie liegt direkt unter der Startseite des Modus, und deren Hintergrund wird durchsichtig.
+ *
+ * Abschottung: zwei iframes ineinander, beide sandbox="allow-scripts" und NIE allow-same-origin.
+ *   außen  nur HTML, kein Skript. Seine CSP (frame-src 'none') verhindert, dass innen zu einer fremden Seite navigiert.
+ *   innen  Brücke (Web_wallpaper_bruecke.js) + Wallpaper. Keine Daten von AstrieOS, kein Netz.
+ *
+ * Leistung: STUFEN senken Auflösung (kleineres iframe, per CSS vergrößert) und Bildrate, wenn der Rechner nicht mitkommt.
+ *
+ * Hängt ein Wallpaper beim Start, hängt je nach Browser alles. Darum der Merker START: Steht er nach einem Neuladen noch
+ * da, bleibt dieses Wallpaper beim Vorschaubild, bis man es selbst wieder auswählt. */
+(() => {
+    const T = (text, ...werte) => (window.Sprache ? Sprache.t(text, ...werte) : text.replace(/\{(\d+)\}/g, (_, i) => werte[i - 1]));
+    const START = 'astrieos_webwallpaper_start';
+    const STABIL_MS = 5000;
+    const STUMM_MS = 12000;         // so lange keine Antwort = hängt
+    // Auflösung, Bildrate, größte Live2D-Textur (Pixel je Seite)
+    const STUFEN = [
+        { skala: 1, fps: 60, textur: Infinity },
+        { skala: 0.75, fps: 30, textur: 4096 },
+        { skala: 0.6, fps: 30, textur: 4096 },
+        { skala: 0.5, fps: 24, textur: 2048 },
+        { skala: 0.4, fps: 20, textur: 2048 }
+    ];
+    const LEISTUNG = { auto: 'Automatisch', scharf: 'Scharf', ausgewogen: 'Ausgewogen', sparsam: 'Sparsam' };
+    const FEST = { scharf: 0, ausgewogen: 1, sparsam: 3 };
+    const MESSEN_MS = 4000;
+    const schwach = () => (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 8) <= 2;
+    const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob: data:; img-src blob: data:; media-src blob: data:; font-src blob: data:; connect-src blob: data:; worker-src blob:; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri https://wallpaper.invalid";
+    const ns = () => window.Nutzerspeicher;
+    const el = (tag, klasse, text) => {
+        const node = document.createElement(tag);
+        if (klasse) node.className = klasse;
+        if (text != null) node.textContent = text;
+        return node;
+    };
+
+    // ------------------------------------------------------------------ Regler aus project.json (fremde Eingabe)
+
+    const NAMEN = { schemecolor: 'Farbschema' };
+    const kurz = (wert, max) => String(wert ?? '').replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+    const zahl = (wert, sonst) => wert !== null && wert !== '' && Number.isFinite(Number(wert)) ? Number(wert) : sonst;
+    const farbeOk = wert => typeof wert === 'string' && /^\s*[\d.]+\s+[\d.]+\s+[\d.]+\s*$/.test(wert);
+
+    /** general aus project.json → [{ name, art, text, wert, min, max, schritt, optionen }] */
+    function eigenschaften(general) {
+        const roh = general?.properties;
+        if (!roh || typeof roh !== 'object' || Array.isArray(roh)) return [];
+        const sprache = (window.Sprache?.locale || navigator.language || 'de').slice(0, 2).toLowerCase();
+        const loc = general.localization && typeof general.localization === 'object' ? general.localization : {};
+        const texte = loc[Object.keys(loc).find(k => k.toLowerCase().startsWith(sprache))] || loc['en-us'] || {};
+        const lesbar = (wert, name) => {
+            const t = typeof wert === 'string' && typeof texte[wert] === 'string' ? texte[wert] : wert;
+            const s = kurz(t, 120);
+            return !s || /^ui_/i.test(s) ? NAMEN[name] || name : s;
+        };
+        const aus = [];
+        for (const [name, p] of Object.entries(roh).slice(0, 300)) {
+            if (!p || typeof p !== 'object' || name.length > 100 || name === '__proto__') continue;
+            const art = String(p.type || '').toLowerCase();
+            const e = { name, art, text: lesbar(p.text, name), wert: null, ordnung: zahl(p.order, zahl(p.index, 0)) };
+            if (art === 'slider') {
+                e.min = zahl(p.min, 0);
+                e.max = Math.max(e.min, zahl(p.max, 100));
+                e.schritt = zahl(p.step, 0) > 0 ? Number(p.step) : p.fraction ? 10 ** -Math.min(4, Math.max(1, zahl(p.precision, 2))) : 1;
+                e.wert = zahl(p.value, e.min);
+            } else if (art === 'bool') e.wert = p.value === true || p.value === 'true' || p.value === 1;
+            else if (art === 'color') e.wert = farbeOk(p.value) ? p.value : '1 1 1';
+            else if (art === 'combo') {
+                e.optionen = (Array.isArray(p.options) ? p.options : []).slice(0, 200).filter(o => o && ['string', 'number', 'boolean'].includes(typeof o.value))
+                    .map(o => ({ text: lesbar(o.label, String(o.value)), wert: typeof o.value === 'string' ? o.value.slice(0, 500) : o.value }));
+                e.wert = ['string', 'number', 'boolean'].includes(typeof p.value) ? p.value : e.optionen[0]?.wert ?? '';
+            } else if (['textinput', 'file', 'directory', 'scenetexture'].includes(art)) e.wert = typeof p.value === 'string' ? p.value.slice(0, 2000) : '';
+            else if (!['text', 'group'].includes(art)) continue;
+            aus.push(e);
+        }
+        return aus.sort((a, b) => a.ordnung - b.ordnung);
+    }
+
+    /** Gespeicherter Wert, falls er (noch) zum Regler passt. */
+    function wertVon(e, werte) {
+        const w = werte && Object.hasOwn(werte, e.name) ? werte[e.name] : undefined;
+        if (w === undefined || typeof w !== typeof e.wert) return e.wert;
+        if (e.art === 'slider') return Math.min(e.max, Math.max(e.min, w));
+        if (e.art === 'color') return farbeOk(w) ? w : e.wert;
+        if (e.art === 'combo') return e.optionen.some(o => o.wert === w) ? w : e.wert;
+        return w;
+    }
+    const einstellbar = e => ['slider', 'bool', 'color', 'combo', 'textinput'].includes(e.art);
+    const alleWerte = (liste, werte) => Object.fromEntries(liste.filter(e => e.wert !== null).map(e => [e.name, { value: wertVon(e, werte) }]));
+    const zuHex = w => `#${w.trim().split(/\s+/).map(x => Math.round(Math.min(1, Math.max(0, Number(x) || 0)) * 255).toString(16).padStart(2, '0')).join('')}`;
+    const vonHex = h => [1, 3, 5].map(i => Number((parseInt(h.slice(i, i + 2), 16) / 255).toFixed(5))).join(' ');
+
+    // ------------------------------------------------------------------ Musik: 2 × 64 Werte von Bass bis Höhen
+
+    const Musik = {
+        knoten: null,
+        verbinden() {
+            const mp = window.Mediaplayer;
+            const quelle = mp?.analyser;
+            if (!quelle) {
+                if (mp?.audio && !mp.audio.paused && !this.wartet) {
+                    this.wartet = true;
+                    mp.ensureAudioGraph?.().catch(() => {}).finally(() => { this.wartet = false; });
+                }
+                return null;
+            }
+            if (this.knoten?.quelle === quelle) return this.knoten;
+            const ctx = quelle.context;
+            const stereo = ctx.createGain();         // Mono-Lieder sollen auf beiden Seiten ausschlagen
+            stereo.channelCount = 2;
+            stereo.channelCountMode = 'explicit';
+            const teiler = ctx.createChannelSplitter(2);
+            const still = ctx.createGain();
+            still.gain.value = 0;
+            quelle.connect(stereo);
+            stereo.connect(teiler);
+            still.connect(ctx.destination);
+            const seiten = [0, 1].map(i => {
+                const a = ctx.createAnalyser();
+                a.fftSize = 4096;
+                a.smoothingTimeConstant = 0.5;
+                teiler.connect(a, i);
+                a.connect(still);
+                return a;
+            });
+            const hz = ctx.sampleRate / 4096;
+            const grenzen = Array.from({ length: 65 }, (_, i) => 30 * (16000 / 30) ** (i / 64) / hz);
+            return this.knoten = { quelle, stereo, seiten, grenzen, db: new Float32Array(2048) };
+        },
+        trennen() {
+            const k = this.knoten;
+            this.knoten = null;
+            if (k) try { k.quelle.disconnect(k.stereo); } catch { /* schon weg */ }
+        },
+        lesen() {
+            const aus = new Float32Array(128);
+            const mp = window.Mediaplayer;
+            const k = this.verbinden();
+            if (!k || !mp.audio || mp.audio.paused) return aus;
+            k.seiten.forEach((a, seite) => {
+                a.getFloatFrequencyData(k.db);
+                for (let i = 0; i < 64; i++) {
+                    const von = Math.floor(k.grenzen[i]);
+                    const bis = Math.max(von + 1, Math.ceil(k.grenzen[i + 1]));
+                    let max = -Infinity;
+                    for (let j = von; j < bis && j < k.db.length; j++) if (k.db[j] > max) max = k.db[j];
+                    aus[seite * 64 + i] = max > -100 ? Math.min(2, 10 ** (max / 20) * 4) : 0;
+                }
+            });
+            return aus;
+        }
+    };
+
+    // ------------------------------------------------------------------ Titel, Cover, Wiedergabe
+
+    async function coverLesen(url) {
+        const leer = { thumbnail: 'data:image/png;base64,', primaryColor: '#000000', secondaryColor: '#000000', tertiaryColor: '#000000', textColor: '#FFFFFF', highContrastColor: '#FFFFFF' };
+        if (!url) return leer;
+        try {
+            const bild = new Image();
+            bild.src = url;
+            await bild.decode();
+            const c = el('canvas');
+            const f = Math.min(1, 300 / Math.max(bild.naturalWidth, bild.naturalHeight));
+            c.width = Math.max(1, Math.round(bild.naturalWidth * f));
+            c.height = Math.max(1, Math.round(bild.naturalHeight * f));
+            const g = c.getContext('2d', { willReadFrequently: true });
+            g.drawImage(bild, 0, 0, c.width, c.height);
+            const px = g.getImageData(0, 0, c.width, c.height).data;
+            const eimer = new Map();
+            for (let i = 0; i < px.length; i += 16) {
+                const k = (px[i] >> 5) << 6 | (px[i + 1] >> 5) << 3 | px[i + 2] >> 5;
+                const e = eimer.get(k) || [0, 0, 0, 0];
+                e[0]++; e[1] += px[i]; e[2] += px[i + 1]; e[3] += px[i + 2];
+                eimer.set(k, e);
+            }
+            const farben = [...eimer.values()].sort((a, b) => b[0] - a[0]).slice(0, 3).map(e => [e[1] / e[0], e[2] / e[0], e[3] / e[0]]);
+            const hex = r => `#${r.map(x => Math.round(x).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+            const [p, s = p, t = s] = farben;
+            const kontrast = (p[0] * 0.299 + p[1] * 0.587 + p[2] * 0.114) > 140 ? '#000000' : '#FFFFFF';
+            return { thumbnail: c.toDataURL('image/png'), primaryColor: hex(p), secondaryColor: hex(s), tertiaryColor: hex(t), textColor: kontrast, highContrastColor: kontrast };
+        } catch { return leer; }
+    }
+
+    // ------------------------------------------------------------------ Live2D-Texturen verkleinern
+
+    /** Breite und Höhe aus dem PNG-Kopf, ohne das Bild zu entpacken. */
+    async function pngGroesse(blob) {
+        const v = new DataView(await blob.slice(0, 24).arrayBuffer());
+        return v.byteLength === 24 && v.getUint32(0) === 0x89504e47 ? [v.getUint32(16), v.getUint32(20)] : null;
+    }
+    /** Nur Texturen, die in einer Live2D-Modelldatei stehen: Dort sind Koordinaten relativ, die Größe ist also egal. */
+    async function texturen(paket, limit) {
+        const nach = new Map(paket.dateien.map(d => [d.pfad.toLowerCase(), d]));
+        const aus = {};
+        for (const d of paket.dateien) {
+            if (!/(\.model3|model|\.model)\.json$/i.test(d.pfad) || d.blob.size > 2e6) continue;
+            let liste;
+            try { const j = JSON.parse(await d.blob.text()); liste = j.FileReferences?.Textures || j.textures; } catch { continue; }
+            if (!Array.isArray(liste)) continue;
+            const ordner = d.pfad.includes('/') ? d.pfad.slice(0, d.pfad.lastIndexOf('/') + 1) : '';
+            for (const t of liste.slice(0, 64)) {
+                const bild = typeof t === 'string' && nach.get((ordner + t).toLowerCase());
+                const masse = bild && await pngGroesse(bild.blob);
+                if (!masse || Math.max(...masse) <= limit) continue;
+                const f = limit / Math.max(...masse);
+                const [b, h] = masse.map(x => Math.max(1, Math.round(x * f)));
+                const klein = await createImageBitmap(bild.blob, { resizeWidth: b, resizeHeight: h, resizeQuality: 'medium' });
+                const c = el('canvas');
+                c.width = b;
+                c.height = h;
+                c.getContext('2d').drawImage(klein, 0, 0);
+                klein.close();
+                const blob = await new Promise(ok => c.toBlob(ok, 'image/webp', 0.92));
+                c.width = c.height = 0;
+                if (blob) aus[bild.pfad] = blob;
+            }
+        }
+        return aus;
+    }
+
+    // ------------------------------------------------------------------ Steuerung
+
+    const WebWallpaper = {
+        eigenschaften,
+        lauf: null,              // { id, rahmen, port, wille:Set, gesperrt:Set, … }
+        gezeigt: '',             // Adresse des zuletzt gesetzten Hintergrunds
+        sperre: '',              // dieses Wallpaper hat gehangen
+
+        init() {
+            window.addEventListener('astrie-background-changed', e => { this.gezeigt = e.detail?.url || ''; this.pruefen(); });
+            window.addEventListener('astrie-quality-change', () => { this.pruefen(); this._allgemein(); });
+            window.addEventListener('astrie-animationen', () => this.pruefen());
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => this.pruefen());
+            document.addEventListener('visibilitychange', () => this._pausePruefen());
+            window.addEventListener('pagehide', () => this._merker(null));
+            window.addEventListener('message', e => {
+                const l = this.lauf;
+                if (l && !l.port && e.data?.astrieWallpaper === 'bereit' && e.source === l.rahmen.contentWindow?.[0]) this._verbinden(l, e.source);
+            });
+            this._mausAnmelden();
+            ['astrie-tv-modus', 'astrie-touch', 'astrie-touch-hintergrund'].forEach(t => window.addEventListener(t, () => this._modusPruefen()));
+            window.addEventListener('astrie-titel', () => window.setTimeout(() => this._medien(), 50));
+            navigator.getBattery?.().then(b => {
+                this._akku = b;
+                ['levelchange', 'chargingchange'].forEach(t => b.addEventListener(t, () => this._pausePruefen()));
+            }).catch(() => {});
+
+            let alt = null;
+            try { alt = localStorage.getItem(START); } catch { /* egal */ }
+            this._merker(null);
+            if (alt) {
+                this.sperre = alt;
+                const name = ns()?.ladeWallpaperListe?.().find(w => w.id === alt)?.name;
+                if (name) window.setTimeout(() => this._melden(T('„{1}“ hat beim letzten Mal nicht mehr reagiert. Darum siehst du nur das Vorschaubild. Wähle es neu aus, um es nochmal zu versuchen.', name)), 3000);
+            }
+            this.pruefen();
+        },
+
+        /** Der Nutzer hat das Wallpaper selbst ausgewählt: nochmal versuchen. */
+        freigeben(id) { if (this.sperre === id) this.sperre = ''; },
+
+        aktiv() { return Boolean(this.lauf); },
+
+        _soll() {
+            const N = ns();
+            // Nur die selbst gewählte „Leistung“ schaltet ab. Senkt die Automatik die Qualität, wird das Wallpaper sparsamer.
+            if (!N || window.RenderQualitaet?.mode === 'leistung' || window.Animationen?.ruhig?.()) return null;
+            const id = N.hintergrundLaden().wallpaperId;
+            const w = id && N.ladeWallpaperListe().find(x => x.id === id);
+            if (!w?.web || this.sperre === id) return null;
+            // Zeigt gerade jemand anderes sein Bild (Mod, Beatmap-Hintergrund)? Dann nicht darüberlegen.
+            return this.gezeigt && this.gezeigt === N._wallpaperObjectUrls.get(String(w.url).replace('indexeddb:', '')) ? w : null;
+        },
+
+        pruefen() {
+            const w = this._soll();
+            if (this.lauf?.id === w?.id) return;
+            this.beenden();
+            if (w) this._starten(w);
+        },
+
+        beenden() {
+            const l = this.lauf;
+            if (!l) return;
+            this.lauf = null;
+            this._merker(null);
+            [l.takt, l.musik].forEach(t => window.clearInterval(t));
+            window.clearTimeout(l.stabil);
+            Musik.trennen();
+            l.port?.close();
+            l.buehne?.remove();
+            document.documentElement.classList.remove('ww-touch', 'ww-tv');
+            window.dispatchEvent(new CustomEvent('astrie-web-wallpaper', { detail: { aktiv: false } }));
+        },
+
+        _merker(id) {
+            try { if (id) localStorage.setItem(START, id); else localStorage.removeItem(START); } catch { /* voll oder gesperrt */ }
+        },
+
+        async _starten(w) {
+            const l = this.lauf = { id: w.id, name: w.name, rahmen: null, port: null, wille: new Set(), gesperrt: new Set(), pausiert: false, antwort: performance.now(), stufe: this._startStufe(w), auto: !(w.web.leistung in FEST), takte: 0, zeit: 0 };
+            let paket = null;
+            try { paket = await ns().ladeWebPaket(w.id); } catch (fehler) { console.error('[WebWallpaper]', fehler); }
+            if (this.lauf !== l) return;
+            if (!paket) { this.sperre = w.id; this.beenden(); return; }
+            const limit = STUFEN[l.stufe].textur;
+            if (limit < Infinity) {
+                const klein = await this._kleineTexturen(w.id, paket, limit).catch(fehler => { console.warn('[WebWallpaper] Texturen:', fehler); return {}; });
+                if (this.lauf !== l) return;
+                paket = { ...paket, dateien: paket.dateien.map(d => Object.hasOwn(klein, d.pfad) ? { pfad: d.pfad, blob: klein[d.pfad] } : d) };
+            }
+            l.paket = paket;
+            const attribut = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+            const kopf = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">`;
+            const innen = `${kopf}<script>(${String(window.WebWallpaperBruecke).replace(/<\/script/gi, '<\\/script')})()</script></head><body></body></html>`;
+            const rahmen = l.rahmen = el('iframe', 'Desktop-web-wallpaper');
+            rahmen.setAttribute('sandbox', 'allow-scripts');
+            rahmen.setAttribute('allow', 'autoplay');
+            rahmen.setAttribute('aria-hidden', 'true');
+            rahmen.tabIndex = -1;
+            this._skalieren(l);
+            rahmen.srcdoc = `${kopf}<style>html,body{margin:0;height:100%;overflow:hidden}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><iframe sandbox="allow-scripts" allow="autoplay" tabindex="-1" srcdoc="${attribut(innen)}"></iframe></body></html>`;
+            this._merker(w.id);
+            l.buehne = el('div', 'Ww-buehne');
+            l.buehne.setAttribute('aria-hidden', 'true');
+            l.buehne.append(rahmen);
+            document.querySelector('.Desktop-hintergrund')?.after(l.buehne);
+            l.antwort = performance.now();
+            l.takt = window.setInterval(() => this._takt(l), 500);
+        },
+
+        // -------------------------------------------------- Desktop, Touch oder Big Screen
+
+        /** 'desktop' | 'touch' | 'tv' – oder 'zu', wenn der Modus gerade einen anderen Hintergrund zeigt. */
+        _modus() {
+            const tv = window.TVModus;
+            if (tv?.aktiv) return tv.einstellung('tvHintergrund', 'desktop') === 'desktop' ? 'tv' : 'zu';
+            if (window.Touch?.aktiv) return document.documentElement.classList.contains('touch-hg') && !window.TouchBeatmap?.track ? 'touch' : 'zu';
+            return 'desktop';
+        },
+        _modusPruefen() {
+            const l = this.lauf;
+            if (!l?.fertig) return;
+            const modus = this._modus();
+            const unscharf = modus === 'tv' && (TVModus.UNSCHAERFE[TVModus.einstellung('tvUnschaerfe', 'stark')]?.[1] ?? 28) > 0;
+            if (l.modus !== modus || l.unscharf !== unscharf) {
+                l.modus = modus;
+                l.unscharf = unscharf;
+                l.takte = l.zeit = 0;
+                l.schonzeit = performance.now() + 2500;
+                this._skalieren(l);
+                this._allgemein();
+            }
+            const root = document.documentElement;
+            root.classList.toggle('ww-touch', modus === 'touch');
+            root.classList.toggle('ww-tv', modus === 'tv');
+            this._pausePruefen();
+        },
+        /** Hinter starker Unschärfe sieht niemand die Auflösung: am Big Screen dann immer sparsam rechnen. */
+        _stufe(l) { return l.unscharf ? Math.max(l.stufe, 3) : l.stufe; },
+
+        // -------------------------------------------------- Leistungsstufe
+
+        _startStufe(w) {
+            if (w.web.leistung in FEST) return FEST[w.web.leistung];
+            const gemerkt = Number.isInteger(w.web.stufe) ? w.web.stufe : schwach() ? 2 : window.devicePixelRatio >= 2 ? 1 : 0;       // Handys haben sehr viele Pixel
+            return Math.max(0, Math.min(STUFEN.length - 1, gemerkt));
+        },
+        _skalieren(l) {
+            const s = STUFEN[this._stufe(l)].skala;
+            l.rahmen.style.setProperty('--ww-skala', String(s));
+            Object.assign(l.rahmen.style, { width: `${s * 100}%`, height: `${s * 100}%`, transform: s === 1 ? '' : `scale(${1 / s})` });
+        },
+        async _kleineTexturen(id, paket, limit) {
+            const N = ns();
+            const alt = await N.ladeWebPaket(id, '_klein');
+            if (alt?.limit === limit) return alt.dateien;
+            const dateien = await texturen(paket, limit);
+            // Nur ein Zwischenspeicher: Ist kein Platz, wird beim nächsten Start neu gerechnet.
+            await N._storeWallpaperRecord({ id: `${id}_web_klein`, type: 'web', web: { limit, dateien } }).catch(() => {});
+            return dateien;
+        },
+        /** Kommt der Browser nicht auf die gewünschte Bildrate, eine Stufe runter. Hoch geht es nur über den Dialog – sonst pendelt es. */
+        _messen(l, n) {
+            const takte = Number(n.takte), zeit = Number(n.zeit);
+            if (!l.auto || !l.fertig || l.pausiert || document.hidden || !(takte >= 0) || !(zeit >= 0)) { l.takte = l.zeit = 0; return; }
+            if (performance.now() < (l.schonzeit || 0)) return;
+            l.takte += takte;
+            l.zeit += zeit;
+            if (l.zeit < MESSEN_MS || l.takte < 5) return;
+            const geschafft = l.takte / l.zeit * 1000;
+            l.takte = l.zeit = 0;
+            if (geschafft >= this._allgemeinWerte().fps * 0.85 || this._stufe(l) >= STUFEN.length - 1) return;
+            l.stufe = this._stufe(l) + 1;
+            l.schonzeit = performance.now() + 2500;
+            this._skalieren(l);
+            this._allgemein();
+            if (l.modus !== 'tv') this._webMerken(l.id, { stufe: l.stufe });
+        },
+
+        _verbinden(l, fenster) {
+            const kanal = new MessageChannel();
+            l.port = kanal.port1;
+            l.port.onmessage = ({ data }) => this._nachricht(l, data);
+            l.pausiert = this._pauseNoetig();
+            l.antwort = performance.now();
+            fenster.postMessage({
+                dateien: l.paket.dateien, einstieg: l.paket.einstieg,
+                werte: alleWerte(l.paket.eigenschaften, this._werte(l.id)),
+                allgemein: this._allgemeinWerte(), ton: this._tonWerte(), pausiert: l.pausiert
+            }, '*', [kanal.port2]);
+            l.paket = { ...l.paket, dateien: null };
+        },
+
+        // Alles, was von innen kommt, ist fremd: nur bekannte Nachrichten, nur in kurz.
+        _nachricht(l, n) {
+            if (this.lauf !== l || !n || typeof n !== 'object') return;
+            l.antwort = performance.now();
+            if (n.t === 'pong') this._messen(l, n);
+            else if (n.t === 'fertig' && !l.fertig) {
+                l.fertig = true;
+                l.schonzeit = performance.now() + 6000;     // Laden und Aufwärmen nicht mitmessen
+                l.rahmen.classList.add('da');
+                l.stabil = window.setTimeout(() => this._merker(null), STABIL_MS);
+                window.dispatchEvent(new CustomEvent('astrie-web-wallpaper', { detail: { aktiv: true } }));
+                this._modusPruefen();
+                this._medien();
+            } else if (n.t === 'will') {
+                const art = String(n.art);
+                if (!['audio', 'status', 'titel', 'cover', 'wiedergabe', 'zeit'].includes(art) || l.wille.has(art)) return;
+                l.wille.add(art);
+                if (art === 'audio') l.musik = window.setInterval(() => this._musik(l), 33);
+                else this._medien();
+            } else if (n.t === 'gesperrt') {
+                if (l.gesperrt.size < 10) l.gesperrt.add(kurz(n.host, 80));
+            } else if (n.t === 'fehler') {
+                console.warn('[WebWallpaper] Start fehlgeschlagen:', kurz(n.text, 300));
+                this.sperre = l.id;
+                this.beenden();
+                this._melden(T('„{1}“ konnte nicht gestartet werden. Du siehst das Vorschaubild.', l.name));
+            }
+        },
+
+        /** Der Mediaplayer wird erst bei Bedarf geladen – darum im Takt nachsehen, bis es ihn gibt. */
+        _playerAnmelden() {
+            const a = window.Mediaplayer?.audio;
+            if (!a || this._player === a) return;
+            this._player = a;
+            ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'emptied'].forEach(t => a.addEventListener(t, () => this._medien()));
+            this._medien();
+        },
+
+        _takt(l) {
+            this._playerAnmelden();
+            this._modusPruefen();
+            const jetzt = performance.now();
+            // Nach Ruhezustand oder verstecktem Tab neu zählen, sonst sähe jede Pause wie ein Hänger aus.
+            if (document.hidden || jetzt - (l.letzterTakt || jetzt) > 3000) l.antwort = jetzt;
+            l.letzterTakt = jetzt;
+            l.port?.postMessage({ t: 'ping' });
+            if (jetzt - l.antwort < STUMM_MS) return;
+            this.sperre = l.id;
+            this.beenden();
+            this._melden(T('„{1}“ reagiert nicht mehr und wurde beendet. Du siehst das Vorschaubild.', l.name));
+        },
+
+        _melden(text) {
+            if (typeof Benachrichtigung !== 'undefined') new Benachrichtigung(T('Hintergrund'), text, '/Res/Bild/Icon/Topbar/settings_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg');
+            else console.warn('[WebWallpaper]', text);
+        },
+
+        // -------------------------------------------------- Pause, FPS, Ton
+
+        _pauseNoetig() {
+            if (document.hidden) return true;
+            if (this._akku && !this._akku.charging && this._akku.level <= 0.2) return true;
+            const modus = this._modus();
+            if (modus === 'zu') return true;
+            if (modus !== 'desktop') {
+                const start = modus === 'tv' ? window.TVModus.start : window.Touch._designs?.[window.Touch.design]?.root;
+                return !start || (modus === 'touch' && window.Touch.appOffen()) || Boolean(window.AstrieVideoWaechter && !AstrieVideoWaechter._sichtbar(start));
+            }
+            if (Object.values(window.WindowManager?.windows || {}).some(w => w && w.state === 'maximized' && !w.minimized)) return true;
+            const flaeche = document.querySelector('.Desktop-hintergrund');
+            return Boolean(flaeche && window.AstrieVideoWaechter && !AstrieVideoWaechter._sichtbar(flaeche));
+        },
+        _pausePruefen() {
+            const l = this.lauf;
+            if (!l?.fertig) return;
+            const an = this._pauseNoetig();
+            if (an === l.pausiert) return;
+            l.pausiert = an;
+            l.port.postMessage({ t: 'pause', an });
+        },
+        _allgemeinWerte() {
+            const limit = window.RenderKern?.fpsLimit || 0;
+            const stufe = this.lauf ? STUFEN[this._stufe(this.lauf)].fps : 60;
+            return { fps: Math.min(stufe, limit ? Math.min(60, limit) : 30), language: { de: 'de-de', en: 'en-us' }[(window.Sprache?.locale || 'de').slice(0, 2)] || 'en-us' };
+        },
+        _allgemein() { if (this.lauf?.port) this.lauf.port.postMessage({ t: 'allgemein', allgemein: this._allgemeinWerte() }); },
+        _tonWerte() {
+            const s = ns()?.laden?.() || {};
+            return { an: Boolean(s.liveWallpaperAudioEnabled), laut: Math.max(0, Math.min(100, Number(s.liveWallpaperVolume ?? 12))) / 100 };
+        },
+        /** Live-Hintergrund-Audio oder Lautstärke wurde geändert (Einstellungen.js). */
+        tonAuffrischen() { this.lauf?.port?.postMessage({ t: 'ton', ton: this._tonWerte() }); },
+
+        _musik(l) {
+            if (l.pausiert || !l.fertig) return;
+            const spielt = Boolean(window.Mediaplayer?.audio && !Mediaplayer.audio.paused);
+            // Ohne Musik Nullen, aber seltener. Ganz aufhören darf es nicht: Manche Wallpaper melden sonst „kein Ton“.
+            if (!spielt && performance.now() - (l.stille || 0) < 200) return;
+            l.stille = performance.now();
+            l.port.postMessage({ t: 'audio', werte: Musik.lesen() });
+        },
+
+        async _medien() {
+            const l = this.lauf;
+            const mp = window.Mediaplayer;
+            if (!l?.port || !mp || ![...l.wille].some(a => a !== 'audio')) return;
+            const senden = (art, wert) => {
+                if (this.lauf !== l || !l.wille.has(art)) return;
+                const neu = JSON.stringify(wert);
+                l.medien ||= {};
+                if (l.medien[art] === neu) return;
+                l.medien[art] = neu;
+                l.port.postMessage({ t: 'medien', art, wert });
+            };
+            const a = mp.audio;
+            const track = mp.tracks?.[mp.currentIndex];
+            senden('status', { enabled: true });
+            senden('titel', { title: track?.title || '', artist: track?.artist || '', subTitle: '', albumTitle: track?.album || '', albumArtist: '', genres: '', contentType: track ? 'music' : '' });
+            senden('wiedergabe', { state: !track || !a?.src ? 0 : a.paused ? 2 : 1 });
+            if (Number.isFinite(a?.duration)) senden('zeit', { position: Math.floor(a.currentTime), duration: Math.floor(a.duration) });
+            if (l.wille.has('cover') && l.coverUrl !== (mp.coverArtUrl || '')) {
+                const url = l.coverUrl = mp.coverArtUrl || '';
+                const cover = await coverLesen(url);
+                if (l.coverUrl === url) senden('cover', cover);
+            }
+        },
+
+        // Das iframe bekommt selbst keine Maus (sonst gingen Desktop-Klicks verloren), nur Kopien.
+        _mausAnmelden() {
+            let naechste = null;
+            let gedrueckt = false;
+            // Am Handy zählt jede freie Stelle der Startseite, aber kein Symbol und kein Widget.
+            const aufStartseite = ziel => Boolean(ziel.closest?.('.Tm, .To, .Ts')) && !ziel.closest('button, a, input, [role="button"], [tabindex]');
+            const senden = (e, art) => {
+                const l = this.lauf;
+                if (!l?.fertig || l.pausiert) return;
+                const r = l.rahmen.getBoundingClientRect();
+                const s = STUFEN[this._stufe(l)].skala;
+                l.port.postMessage({ t: 'maus', art, x: (e.clientX - r.left) * s, y: (e.clientY - r.top) * s });
+            };
+            window.addEventListener('pointermove', e => {
+                if (!this.lauf) return;
+                if (!naechste) requestAnimationFrame(() => { const m = naechste; naechste = null; senden(m, 'move'); });
+                naechste = { clientX: e.clientX, clientY: e.clientY };
+            }, { passive: true });
+            const aufDesktop = e => e.button === 0 && (this.lauf?.modus === 'touch' ? aufStartseite(e.target) : e.target === document.body || e.target === document.documentElement || e.target.closest?.('.Desktop-hintergrund'));
+            window.addEventListener('pointerdown', e => { if (!this.lauf || !aufDesktop(e)) return; senden(e, 'move'); senden(e, 'down'); gedrueckt = true; }, { passive: true });
+            window.addEventListener('pointerup', e => { if (gedrueckt) senden(e, aufDesktop(e) ? 'up' : 'weg'); gedrueckt = false; }, { passive: true });
+            window.addEventListener('pointercancel', e => { if (gedrueckt) senden(e, 'weg'); gedrueckt = false; }, { passive: true });
+        },
+
+        // -------------------------------------------------- Regler
+
+        _werte(id) { return ns()?.ladeWallpaperListe?.().find(w => w.id === id)?.web?.werte || {}; },
+        _werteSpeichern(id, werte) { return this._webMerken(id, { werte }); },
+        _webMerken(id, neu) {
+            const N = ns();
+            const liste = N.ladeWallpaperListe();
+            const w = liste.find(x => x.id === id);
+            if (!w?.web) return false;
+            w.web = { ...w.web, ...neu };
+            return N.speichereWallpaperListe(liste);
+        },
+
+        async regler(id) {
+            const S = window.Sicherung;
+            const N = ns();
+            const w = N?.ladeWallpaperListe().find(x => x.id === id);
+            if (!S || !w?.web || S._laeuft) return;
+            let paket;
+            try { paket = await N.ladeWebPaket(id); } catch { paket = null; }
+            const liste = paket?.eigenschaften || [];
+            const d = S._dialog(w.name, T('Einstellungen von diesem Wallpaper'));
+            d.huelle.classList.add('Ww');
+            let werte = { ...this._werte(id) };
+            let uhr = 0;
+            const aendern = (e, wert) => {
+                werte[e.name] = wert;
+                window.clearTimeout(uhr);
+                uhr = window.setTimeout(() => this._werteSpeichern(id, werte), 250);
+                if (this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'werte', werte: { [e.name]: { value: wert } } });
+            };
+            const zeichnen = () => {
+                d.inhalt.replaceChildren();
+                const netz = this.lauf?.id === id ? [...this.lauf.gesperrt] : [];
+                if (netz.length) d.inhalt.append(el('p', 'Ww-hinweis', T('Dieses Wallpaper wollte etwas aus dem Internet laden ({1}). Das ist gesperrt, darum kann etwas fehlen.', netz.join(', '))));
+                if (this.lauf?.id !== id) d.inhalt.append(el('p', 'Ww-hinweis', T('Das Wallpaper läuft gerade nicht. Änderungen siehst du, sobald es läuft.')));
+                const leistung = el('label', 'Ww-zeile');
+                const wahl = el('select');
+                const jetzt = N.ladeWallpaperListe().find(x => x.id === id)?.web?.leistung || 'auto';
+                for (const [k, name] of Object.entries(LEISTUNG)) { const o = el('option', '', T(name)); o.value = k; o.selected = k === jetzt; wahl.append(o); }
+                wahl.addEventListener('change', () => {
+                    this._webMerken(id, { leistung: wahl.value, stufe: undefined });
+                    if (this.lauf?.id === id) { this.beenden(); this.pruefen(); }
+                });
+                leistung.append(el('span', '', T('Leistung (Auflösung und Bildrate)')), wahl);
+                d.inhalt.append(leistung);
+                for (const e of liste) {
+                    if (e.art === 'text' || e.art === 'group') { d.inhalt.append(el('p', 'Ww-text', e.text)); continue; }
+                    if (!einstellbar(e)) continue;
+                    const wert = wertVon(e, werte);
+                    const zeile = el('label', 'Ww-zeile');
+                    let feld;
+                    if (e.art === 'combo') {
+                        feld = el('select');
+                        e.optionen.forEach((o, i) => { const opt = el('option', '', o.text); opt.value = String(i); opt.selected = o.wert === wert; feld.append(opt); });
+                        feld.addEventListener('change', () => aendern(e, e.optionen[Number(feld.value)].wert));
+                    } else {
+                        feld = el('input');
+                        feld.type = { slider: 'range', bool: 'checkbox', color: 'color', textinput: 'text' }[e.art];
+                        if (e.art === 'bool') { feld.checked = wert; feld.addEventListener('change', () => aendern(e, feld.checked)); }
+                        else if (e.art === 'color') { feld.value = zuHex(wert); feld.addEventListener('input', () => aendern(e, vonHex(feld.value))); }
+                        else if (e.art === 'textinput') { feld.maxLength = 2000; feld.value = wert; feld.addEventListener('input', () => aendern(e, feld.value)); }
+                        else Object.assign(feld, { min: e.min, max: e.max, step: e.schritt, value: wert });
+                    }
+                    zeile.append(el('span', '', e.text), feld);
+                    if (e.art === 'slider') {
+                        const anzeige = el('output', '', String(wert));
+                        feld.addEventListener('input', () => { anzeige.textContent = feld.value; aendern(e, Number(feld.value)); });
+                        zeile.append(anzeige);
+                    }
+                    d.inhalt.append(zeile);
+                }
+                if (!liste.some(einstellbar)) d.inhalt.append(el('p', 'Ww-text', T('Dieses Wallpaper hat keine Einstellungen.')));
+            };
+            zeichnen();
+            const zurueck = S._knopf(T('Zurücksetzen'), 'leise', () => {
+                window.clearTimeout(uhr);
+                werte = {};
+                this._werteSpeichern(id, werte);
+                if (this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'werte', werte: alleWerte(liste, werte) });
+                zeichnen();
+            });
+            zurueck.disabled = !liste.some(einstellbar);
+            d.fuss.append(el('span', 'Sg-summe'), zurueck, S._knopf(T('Fertig'), 'haupt', () => S._schliessen()));
+        }
+    };
+
+    window.WebWallpaper = WebWallpaper;
+    WebWallpaper.init();
+})();

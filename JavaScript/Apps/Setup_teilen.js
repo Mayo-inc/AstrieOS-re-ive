@@ -164,7 +164,7 @@
 
     async function hintergrundJetzt() {
         const h = ns()?.hintergrundLaden?.();
-        if (!h?.url) return null;
+        if (!h?.url || h.nurLokal) return null;
         if (h.url.startsWith('indexeddb:')) {
             try {
                 const blob = await ns()._loadWallpaperBlob(h.url.slice('indexeddb:'.length));

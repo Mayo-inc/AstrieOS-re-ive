@@ -135,7 +135,7 @@ const SettingsSliders = {
 
         const render = () => {
             const settings = window.Nutzerspeicher?.laden() || {};
-            const isVideo = settings.backgroundType === 'video' && Boolean(video?.currentSrc || video?.src);
+            const isVideo = (settings.backgroundType === 'video' && Boolean(video?.currentSrc || video?.src)) || Boolean(window.WebWallpaper?.aktiv());
             const enabled = Boolean(settings.liveWallpaperAudioEnabled);
             const volume = Math.max(0, Math.min(100, Number(settings.liveWallpaperVolume ?? 12)));
             toggle.disabled = !isVideo;
@@ -149,6 +149,7 @@ const SettingsSliders = {
                 video.volume = volume / 100;
                 video.muted = !enabled;
             }
+            window.WebWallpaper?.tonAuffrischen();
         };
         const save = values => {
             if (!window.Nutzerspeicher) return;
@@ -169,6 +170,7 @@ const SettingsSliders = {
             save({ liveWallpaperVolume: volume });
         });
         window.addEventListener('astrie-background-changed', render);
+        window.addEventListener('astrie-web-wallpaper', render);
         video?.addEventListener('loadedmetadata', render);
         render();
     }
@@ -525,7 +527,8 @@ const EinstellungenHintergrund = {
 
             const thumbnail = document.createElement('div');
             thumbnail.className = 'wallpaper-thumbnail';
-            if (isVideo) {
+            // Importierte Videos haben ein Vorschaubild: spart ein laufendes Video pro Kachel.
+            if (isVideo && !String(wallpaper.thumbnail).startsWith('indexeddb:')) {
                 const video = document.createElement('video');
                 video.autoplay = true;
                 video.loop = true;
@@ -553,7 +556,7 @@ const EinstellungenHintergrund = {
             name.textContent = String(wallpaper.name || 'Wallpaper');
             const type = document.createElement('span');
             type.className = 'wallpaper-type';
-            type.textContent = this._getTypeLabel(wallpaper.type);
+            type.textContent = wallpaper.web ? 'Web' : this._getTypeLabel(wallpaper.type);
             info.append(name, type);
 
             const actions = document.createElement('div');
@@ -582,6 +585,13 @@ const EinstellungenHintergrund = {
                 })
             );
 
+            if (wallpaper.web) {
+                actions.prepend(makeAction('wallpaper-regler-btn', 'Einstellen', '/Res/Bild/Icon/Topbar/settings_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', event => {
+                    event.stopPropagation();
+                    window.WebWallpaper?.regler(wallpaper.id);
+                }));
+            }
+
             item.append(thumbnail, info, actions);
             if (isCurrent) {
                 const badge = document.createElement('div');
@@ -601,6 +611,7 @@ const EinstellungenHintergrund = {
      */
     async setWallpaper(id) {
         if (typeof Nutzerspeicher !== 'undefined') {
+            window.WebWallpaper?.freigeben(id);
             if (await Nutzerspeicher.setzeWallpaperAlsAktiv(id)) {
                 this._renderWallpaperListe();
                 this._showSuccess('Hintergrund geändert!');

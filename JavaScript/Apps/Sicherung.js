@@ -394,7 +394,15 @@
         switch (t.id) {
             case 'einstellungen': return { einstellungen: nachTeil('einstellungen') };
             case 'browser': return { einstellungen: nachTeil('browser') };
-            case 'hintergruende': return { einstellungen: nachTeil('hintergruende'), liste: lsLesen(LS.hintergruende) || [], datensaetze: await datensaetze(t) };
+            case 'hintergruende': if (teilen) {
+                // Importierte Wallpaper gehören anderen: in die eigene Sicherung ja, zum Weitergeben nein.
+                const alle = lsLesen(LS.hintergruende) || [];
+                const weg = new Set(alle.filter(w => w?.nurLokal).flatMap(w => [w.id, w.url, w.thumbnail, `${w.id}_web`, `${w.id}_web_klein`]).map(x => String(x).replace(/^indexeddb:/, '')));
+                const werte = nachTeil('hintergruende');
+                if (weg.has(String(werte.hintergrundWallpaperId))) ['hintergrundWallpaperId', 'hintergrundDatum', 'backgroundType'].forEach(k => delete werte[k]);
+                return { einstellungen: werte, liste: alle.filter(w => !w?.nurLokal), datensaetze: (await datensaetze(t)).filter(x => !weg.has(String(x.id))) };
+            }
+            return { einstellungen: nachTeil('hintergruende'), liste: lsLesen(LS.hintergruende) || [], datensaetze: await datensaetze(t) };
             case 'konto': {
                 if (!konto) return null;
                 const { passwordHash, passwordSalt, passwortHinweis, profilbildUrl, bannerUrl, ...rest } = konto; // Passwort (und Hinweis): nie

@@ -636,7 +636,8 @@ const Nutzerspeicher = {
         return {
             url: einstellungen.hintergrundUrl || wallpaper?.url || null,
             wallpaperId: einstellungen.hintergrundWallpaperId || null,
-            type: einstellungen.backgroundType || 'static'
+            type: einstellungen.backgroundType || 'static',
+            nurLokal: Boolean(wallpaper?.nurLokal) // importiert: nie teilen
         };
     },
 
@@ -815,6 +816,37 @@ const Nutzerspeicher = {
     },
 
     /**
+     * Legt ein importiertes Wallpaper (Wallpaper_import.js) in die Galerie, ohne es zu aktivieren.
+     * `nurLokal`: gehört jemand anderem und wird nie geteilt.
+     * `web`: { einstieg, dateien: [{ pfad, blob }], eigenschaften } – dann ist `blob` nur das Bild für den Rest von AstrieOS.
+     * @returns {Promise<Object>} Das Wallpaper-Objekt. Wirft bei Fehlern und lässt dann nichts zurück.
+     */
+    async importiereWallpaper({ name, blob, type, vorschau = null, web = null }) {
+        if (this._wallpaperStorageReady) await this._wallpaperStorageReady;
+        const id = `wallpaper_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        const url = `indexeddb:${id}`;
+        const vorschauId = vorschau ? `${id}_vorschau` : null;
+        try {
+            await this._storeWallpaperBlob(id, blob, type);
+            if (vorschau) await this._storeWallpaperBlob(vorschauId, vorschau, 'static');
+            if (web) await this._storeWallpaperRecord({ id: `${id}_web`, type: 'web', web });
+            const wallpaper = {
+                id, url, type, name,
+                thumbnail: vorschau ? `indexeddb:${vorschauId}` : this._generateThumbnail(url, type),
+                dateAdded: new Date().toISOString(),
+                isCurrent: false,
+                nurLokal: true,
+                ...(web ? { web: { werte: {} } } : {})
+            };
+            if (!this.speichereWallpaperListe([wallpaper, ...this.ladeWallpaperListe()])) throw new Error('Wallpaper-Metadaten konnten nicht gespeichert werden.');
+            return wallpaper;
+        } catch (error) {
+            for (const blobId of [id, vorschauId, web && `${id}_web`]) if (blobId) await this._deleteWallpaperBlob(blobId).catch(() => {});
+            throw error;
+        }
+    },
+
+    /**
      * Entfernt ein Wallpaper aus der Liste
      * @param {string} id - Wallpaper-ID
      * @returns {boolean} Erfolg
@@ -828,16 +860,22 @@ const Nutzerspeicher = {
             return false;
         }
 
-        wallpapers.splice(index, 1);
+        const [entfernt] = wallpapers.splice(index, 1);
         if (!this.speichereWallpaperListe(wallpapers)) return false;
-        try {
-            await this._deleteWallpaperBlob(id);
-        } catch (error) {
-            console.warn('[Nutzerspeicher] Wallpaper-Datei konnte nicht entfernt werden:', error);
+        // Die Datei kann eine andere ID haben als der Galerie-Eintrag, dazu kommt evtl. ein Vorschaubild.
+        const blobIds = new Set([id, ...(entfernt.web ? [`${id}_web`, `${id}_web_klein`] : []), ...[entfernt.url, entfernt.thumbnail]
+            .filter(wert => typeof wert === 'string' && wert.startsWith('indexeddb:'))
+            .map(wert => wert.slice('indexeddb:'.length))]);
+        for (const blobId of blobIds) {
+            try {
+                await this._deleteWallpaperBlob(blobId);
+            } catch (error) {
+                console.warn('[Nutzerspeicher] Wallpaper-Datei konnte nicht entfernt werden:', error);
+            }
+            const objectUrl = this._wallpaperObjectUrls.get(blobId);
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            this._wallpaperObjectUrls.delete(blobId);
         }
-        const objectUrl = this._wallpaperObjectUrls.get(id);
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
-        this._wallpaperObjectUrls.delete(id);
         return true;
     },
 
@@ -1452,11 +1490,25 @@ const Nutzerspeicher = {
         return this._wallpaperDatabasePromise;
     },
 
-    async _storeWallpaperBlob(id, blob, type) {
+    _storeWallpaperBlob(id, blob, type) {
+        return this._storeWallpaperRecord({ id, blob, type });
+    },
+
+    /** Dateien eines Web-Wallpapers (Web_wallpaper.js) oder null. */
+    async ladeWebPaket(id, teil = '') {
+        const database = await this._openWallpaperDatabase();
+        return new Promise((resolve, reject) => {
+            const request = database.transaction(this.WALLPAPER_DB_STORE, 'readonly').objectStore(this.WALLPAPER_DB_STORE).get(`${id}_web${teil}`);
+            request.onsuccess = () => resolve(request.result?.web || null);
+            request.onerror = () => reject(request.error || new Error('Datei konnte nicht geladen werden.'));
+        });
+    },
+
+    async _storeWallpaperRecord(record) {
         const database = await this._openWallpaperDatabase();
         return new Promise((resolve, reject) => {
             const transaction = database.transaction(this.WALLPAPER_DB_STORE, 'readwrite');
-            transaction.objectStore(this.WALLPAPER_DB_STORE).put({ id, blob, type });
+            transaction.objectStore(this.WALLPAPER_DB_STORE).put(record);
             transaction.oncomplete = () => resolve(true);
             transaction.onerror = () => reject(transaction.error || new Error('Datei konnte nicht gespeichert werden.'));
             transaction.onabort = () => reject(transaction.error || new Error('Speichern der Datei wurde abgebrochen.'));

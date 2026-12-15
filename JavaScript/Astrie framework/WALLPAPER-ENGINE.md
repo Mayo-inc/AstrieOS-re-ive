@@ -4,13 +4,13 @@ Wie Wallpaper aus [Wallpaper Engine](https://store.steampowered.com/app/431960/)
 schon geht, was geplant ist und was nicht möglich ist. Stand: 15. Dezember 2026.
 
 **Kurz:** AstrieOS kann Wallpaper **nicht direkt aus dem Steam Workshop laden**. Du kannst aber Wallpaper, die du in Steam
-abonniert hast, als Dateien von deinem PC holen. **Videos gehen heute schon.** Web-Wallpaper sind geplant, Szenen sind
-viel Arbeit, Windows-Programme gehen nie.
+abonniert hast, als Dateien von deinem PC holen. **Videos und Web-Wallpaper gehen heute schon.** Szenen sind viel Arbeit,
+Windows-Programme gehen nie.
 
 | Art | In `project.json` | Heute | Geplant |
 |---|---|---|---|
-| Video | `"type": "video"` | ja, Videodatei hochladen | Ordner-Import mit Name und Vorschau |
-| Web (HTML/JS) | `"type": "web"` | nein | ja, abgeschottet, mit Musik und Reglern |
+| Video | `"type": "video"` | ja, Ordner, ZIP oder Videodatei importieren | – |
+| Web (HTML/JS) | `"type": "web"` | ja, abgeschottet und ohne Internet, mit Musik und Reglern | – |
 | Szene | `"type": "scene"` | nur das Vorschaubild | später, eigener Renderer (siehe unten) |
 | Anwendung (`.exe`) | `"type": "application"` | nein | nie, Browser starten keine Programme |
 
@@ -30,7 +30,7 @@ Du brauchst Wallpaper Engine auf Steam.
 
    Die Nummer ist die `id` aus der Workshop-Adresse (`…/filedetails/?id=<Nummer>`). Liegt Steam auf einer anderen
    Festplatte, beginnt der Pfad mit deiner Steam-Bibliothek.
-3. In AstrieOS: **Einstellungen → Desktop → Laden dein Hintergrund!** und die `.mp4`- oder `.webm`-Datei wählen.
+3. In AstrieOS: **Einstellungen → Desktop → Aus Wallpaper Engine importieren** und den Ordner hineinziehen.
 4. Ton gibt es über **Live-Hintergrund-Audio**. Die Farben folgen dem Video mit **Live-Hintergrund Echtzeitfarben**.
 
 Bleibt das Bild schwarz, kann dein Browser den Codec nicht (meist H.265). Umwandeln:
@@ -69,8 +69,8 @@ Das ist keine Rechtsberatung, nur unsere Regel für AstrieOS:
   [Workshop-Zusatz](https://store.steampowered.com/eula/431960_eula_0) von Wallpaper Engine nennt ausdrücklich nur das
   Übertragen auf eigene Mobilgeräte, andere Programme nicht.
 - Darum: **nichts weitergeben.** Keine fremden Wallpaper ins Repo, in Mods, Modpacks oder in die Modding Bibliothek.
-- **Achtung bei „Setup teilen“:** Dort kann dein Hintergrund mitgehen. Schalte ihn aus, wenn er aus dem Workshop kommt. Der geplante
-  Import soll solche Wallpaper markieren und von selbst weglassen.
+- **Achtung bei „Setup teilen“:** Dort kann dein Hintergrund mitgehen. Schalte ihn aus, wenn er aus dem Workshop kommt. Was
+  über „Aus Wallpaper Engine importieren“ kommt, ist markiert (`nurLokal`) und wird von selbst weggelassen.
 - Wir kopieren keinen Code und keine Dateien (`assets/`) aus Wallpaper Engine, und das Feature bekommt einen eigenen Namen
   („Astrie Wallpaper“), damit es nicht wie ein offizielles Produkt aussieht.
 
@@ -78,9 +78,9 @@ Das ist keine Rechtsberatung, nur unsere Regel für AstrieOS:
 
 ## Plan für Entwickler
 
-Noch nichts davon ist gebaut. Reihenfolge nach Nutzen pro Aufwand:
+Stufe 1 (`JavaScript/Apps/Wallpaper_import.js`) und Stufe 2 (`JavaScript/Desktop/Web_wallpaper.js`) sind gebaut, der Rest noch nicht. Reihenfolge nach Nutzen pro Aufwand:
 
-### Stufe 1: Ordner-Import und Video
+### Stufe 1: Ordner-Import und Video (gebaut)
 
 Ordner oder ZIP hineinziehen, `project.json` lesen, Art erkennen, Video und Vorschau speichern.
 
@@ -100,7 +100,7 @@ Ordner oder ZIP hineinziehen, `project.json` lesen, Art erkennen, Video und Vors
 - `type` kann groß oder klein geschrieben sein. Fehlt `file` oder die Datei, klare Meldung statt schwarzem Bild.
 - Speichern und Anzeigen gibt es schon: `Nutzerspeicher.speichereVideoAlsHintergrund()` und `ladeHintergrund()`.
 
-### Stufe 2: Web-Wallpaper
+### Stufe 2: Web-Wallpaper (gebaut)
 
 Sie laufen in einem `<iframe sandbox="allow-scripts">`, **nie** mit `allow-same-origin`: Sonst könnte fremder Code Konten und
 Dateien von AstrieOS lesen. Dazu eine CSP ohne Netzwerk. Vor dem Code des Wallpapers laden wir eine kleine Brücke, die die
@@ -109,7 +109,7 @@ Dateien von AstrieOS lesen. Dazu eine CSP ohne Netzwerk. Vor dem Code des Wallpa
 | Wallpaper Engine | Was AstrieOS liefert |
 |---|---|
 | `wallpaperPropertyListener.applyUserProperties` | Regler aus `project.json`: einmal alle nach dem Laden, danach nur geänderte, je `{ value }` |
-| `….applyGeneralProperties` | `{ fps }` nach Grafikqualität und FPS-Limit |
+| `….applyGeneralProperties` | `{ fps, language }`: 30 FPS oder dein FPS-Limit (höchstens 60). Auf schwachen Rechnern weniger. Wer selbst die Qualität „Leistung“ wählt, sieht nur das Standbild. |
 | `….setPaused` | Fenster im Vollbild, Tab versteckt, Akku schonen |
 | `wallpaperRegisterAudioListener` | etwa 30-mal pro Sekunde 128 Werte: 0–63 links, 64–127 rechts, je von Bass nach Höhen |
 | `wallpaperRegisterMediaPropertiesListener` u. a. | Titel, Künstler und Cover aus dem Mediaplayer |
@@ -117,13 +117,31 @@ Dateien von AstrieOS lesen. Dazu eine CSP ohne Netzwerk. Vor dem Code des Wallpa
 
 Musik-Reaktion heißt hier: Musik aus **AstrieOS**. Was andere Programme auf dem PC spielen, hört eine Webseite nicht.
 
-Zuerst mit einem Prototyp klären:
+So ist es gelöst:
 
-- **Dateien laden:** Ohne `allow-same-origin` darf das iframe keine `blob:`-Adressen von AstrieOS öffnen. Idee: Die Dateien per
-  `postMessage` hineingeben, die Brücke legt die `blob:`-Adressen selbst an und ersetzt relative Pfade. Pfade, die ein Skript erst
-  beim Laufen zusammenbaut, sind der schwierige Teil.
-- **`localStorage`** wirft in so einem iframe einen Fehler und braucht einen Ersatz im Speicher.
-- **Hängt das Wallpaper**, kann je nach Browser die ganze Seite hängen. Anders als bei Mods gibt es keinen Worker, den man beendet.
+- **Schicht über dem Bild:** Gespeichert ist ein Web-Wallpaper als normales Bild (Vorschaubild) plus Dateipaket
+  (`<id>_web` in IndexedDB). Farben, Login, Handy und Mods sehen nur das Bild. `Web_wallpaper.js` legt das iframe darüber.
+- **Zwei iframes ineinander**, beide nur `allow-scripts`. Das äußere hat kein Skript, aber eine CSP mit `frame-src 'none'`. Ohne es
+  könnte sich das Wallpaper selbst auf eine fremde Seite umleiten und dabei Daten (z. B. Liedtitel) mitschicken.
+- **Dateien laden:** Die Dateien kommen per `postMessage` hinein. Die Brücke (`Web_wallpaper_bruecke.js`) legt die `blob:`-Adressen an und
+  tut so, als läge alles unter `https://wallpaper.invalid/`. Umgebogen werden HTML, CSS, Module (Import-Map), `src`-Setter,
+  `innerHTML`, `fetch`, XHR, Worker und Schriften. So gehen auch Pfade, die ein Skript erst beim Laufen baut.
+- **`localStorage`** ist ein Ersatz im Arbeitsspeicher, nach dem Neuladen leer.
+- **Hänger:** Antwortet das Wallpaper 12 Sekunden nicht, wird es beendet. In Chromium läuft es in einem eigenen Prozess, in Firefox
+  hängt die Seite mit. Hing es beim Start, bleibt es nach dem Neuladen beim Vorschaubild, bis man es neu auswählt.
+
+- **Leistung:** Fünf Stufen (`STUFEN` in `Web_wallpaper.js`) von voller Auflösung bis 40 % und 20 FPS. Das iframe wird dafür kleiner und per
+  CSS vergrößert, das wirkt bei jedem Wallpaper. „Automatisch“ misst die Bildrate und geht nur runter, nie von selbst hoch. Rechner
+  mit 2 Kernen starten auf Stufe 2. Fest wählen: Zahnrad in der Galerie → „Leistung“.
+- **Live2D-Texturen** werden ab Stufe 1 einmalig verkleinert (8192 → 4096 oder 2048 Pixel) und als `<id>_web_klein` gemerkt.
+  Gemessen am Celeron N4500 mit Wallpaper 3851750553 in 1080p: AstrieOS 31 → 55 FPS.
+
+- **Touch und Big Screen:** Das iframe bleibt in der Bühne `.Ww-buehne`, denn Umhängen würde es neu laden. Nur ihr `z-index` wechselt auf
+  eine Ebene unter die Startseite, deren Hintergrund dann durchsichtig ist (`ww-touch`, `ww-tv` am `<html>`). Am Handy kommen Tipper auf
+  freie Stellen im Wallpaper an. Bei offener App oder TV-Ansicht ist Pause. Mit Unschärfe am Big Screen läuft mindestens Stufe 3.
+
+Geht noch nicht: Dateien aus dem Internet (CDN), `importScripts` mit relativem Pfad, eingebettete HTML-Seiten, die Regler-Arten
+`file` und `directory`, Bedingungen (`condition`) bei Reglern und Musik aus dem Fenster-Player (nur der Mediaplayer zählt).
 
 ### Stufe 3: Szenen
 
@@ -132,6 +150,20 @@ Zuerst mit einem Prototyp klären:
 groß er ist: Es braucht zusätzlich die `assets/` aus einer gekauften Installation. Für uns wären es WebGL2 für die Bilder und eventuell
 C++ als WebAssembly (siehe [MODDING.md → C++](MODDING.md)). Vor dem Übernehmen von Code die Lizenz prüfen, AstrieOS ist MIT.
 Sinnvoller erster Schritt: nur Bild-Ebenen mit Parallax.
+
+Nachgesehen am 15.12.2026 in sechs Szenen mit `scene.pkg` (alle mit Texturformat `TEXV0005`):
+
+| Wallpaper | Objekte | Effekte | Skripte |
+|---|---|---|---|
+| 2025394824 | 5 Bilder | shake | nein |
+| 3451913004 | 14 Bilder | shake, twirl, opacity | nein |
+| 2868985820 | 6 Bilder | waterflow, waterwaves, waterripple, foliagesway, pulse, scroll, opacity | nein |
+| 1693556377 | 5 Bilder | shake, tint, clouds, opacity, reflection, waterripple, godrays | nein |
+| 2406282996 | 4 Bilder, 2 Partikel | pulse, blend, waterflow, blurprecise | 1 Objekt |
+| 3765081478 | 76 Bilder, 7 Partikel, 11 Texte, 3 Töne, 16 sonstige | über 20 verschiedene | 70 Objekte |
+
+Darum in dieser Reihenfolge: 1. `scene.pkg` und Texturen lesen, Bild-Ebenen zeichnen. 2. Eigene Shader für die häufigen Effekte (`shake`,
+`opacity`, `pulse`, `scroll`, Wasser). 3. Partikel. 4. Skripte und Texte, falls überhaupt.
 
 ### Eigene Wallpaper ohne Wallpaper Engine
 

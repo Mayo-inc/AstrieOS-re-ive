@@ -145,6 +145,7 @@
                     <div class="Hintergrund-btn"></div>
                     <div class="Hintergrund-nutzer-tools">
                         <div class="Hintergrund-nutzer-upload" onclick="EinstellungenHintergrund.openHintergrundUpload()"><p>Laden dein Hintergrund!</p></div>
+                        <div class="Hintergrund-nutzer-upload" data-wallpaper-import role="button" tabindex="0" onclick="WallpaperImport.oeffnen()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); WallpaperImport.oeffnen(); }"><p>Aus Wallpaper Engine importieren</p></div>
                         <div class="Live-wallpaper-audio-controls">
                             <button class="Hintergrund-audio-erlauben" id="Live_wallpaper-audio-toggle" type="button" aria-pressed="false" disabled>
                                 <p>Live-Hintergrund-Audio: <span id="Live_wallpaper-audio">Aus</span></p>

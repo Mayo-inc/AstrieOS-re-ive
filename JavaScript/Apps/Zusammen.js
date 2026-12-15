@@ -792,6 +792,7 @@
             const N = ns();
             const h = N?.hintergrundLaden?.();
             if (!h?.url) return null;
+            if (h.nurLokal) return undefined; // importiertes Wallpaper: bleibt auf diesem Gerät
             if (h.url.startsWith('indexeddb:')) {
                 try {
                     const blob = await N._loadWallpaperBlob(h.url.slice('indexeddb:'.length));
