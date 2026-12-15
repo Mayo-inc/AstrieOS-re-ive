@@ -948,7 +948,7 @@ Sprache.paket('fr', {
  "Duplizieren": "Dupliquer",
  "Dämmerung": "Crépuscule",
  "Early access": "Accès anticipé",
- "Early access bulid | version 0.1.8": "Build en accès anticipé | version 0.1.8",
+ "Early access bulid | version 0.1.9": "Build en accès anticipé | version 0.1.9",
  "Early access · Version {1}": "Accès anticipé · version {1}",
  "Ebene": "Calque",
  "Ebenen": "Calques",

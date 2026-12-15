@@ -948,7 +948,7 @@ Sprache.paket('it', {
  "Duplizieren": "Duplica",
  "Dämmerung": "Crepuscolo",
  "Early access": "Accesso anticipato",
- "Early access bulid | version 0.1.8": "Build in accesso anticipato | versione 0.1.8",
+ "Early access bulid | version 0.1.9": "Build in accesso anticipato | versione 0.1.9",
  "Early access · Version {1}": "Accesso anticipato · versione {1}",
  "Ebene": "Livello",
  "Ebenen": "Livelli",

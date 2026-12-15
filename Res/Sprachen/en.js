@@ -948,7 +948,7 @@ Sprache.paket('en', {
  "Duplizieren": "Duplicate",
  "Dämmerung": "Twilight",
  "Early access": "Early access",
- "Early access bulid | version 0.1.8": "Early access build | version 0.1.8",
+ "Early access bulid | version 0.1.9": "Early access build | version 0.1.9",
  "Early access · Version {1}": "Early access · version {1}",
  "Ebene": "Layer",
  "Ebenen": "Layers",

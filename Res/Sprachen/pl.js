@@ -948,7 +948,7 @@ Sprache.paket('pl', {
  "Duplizieren": "Duplikuj",
  "Dämmerung": "Zmierzch",
  "Early access": "Wczesny dostęp",
- "Early access bulid | version 0.1.8": "Wersja wczesnego dostępu | 0.1.8",
+ "Early access bulid | version 0.1.9": "Wersja wczesnego dostępu | 0.1.9",
  "Early access · Version {1}": "Wczesny dostęp · wersja {1}",
  "Ebene": "Warstwa",
  "Ebenen": "Warstwy",
