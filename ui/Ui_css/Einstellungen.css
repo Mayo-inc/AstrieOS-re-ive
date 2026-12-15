@@ -397,6 +397,7 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] 
 .Osd-karte h3 { margin: 0; padding: 8px 0 0; color: var(--osd-a); font-size: 13px; font-weight: 700; line-height: 18px; }
 .Osd-zeile { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 52px; border-bottom: 1px solid var(--osd-r); }
 .Osd-zeile:last-child { border-bottom: 0; }
+.Osd-zeile[hidden] { display: none; }
 .Osd-label { font-size: 15px; white-space: nowrap; }
 .Osd-schalter { position: relative; flex: none; width: 52px; height: 30px; padding: 0; border: 0; border-radius: 99px; background: var(--osd-f3); cursor: pointer; transition: background-color .2s; }
 .Osd-schalter::after { content: ""; position: absolute; left: 4px; top: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--osd-t); transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background-color .2s; }

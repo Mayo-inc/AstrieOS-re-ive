@@ -1,0 +1,207 @@
+/* Oberfläche ausblenden – wer eine Weile nichts macht, sieht nur noch das Wallpaper.
+ *
+ * Leisten, Widgets, Symbole und Mauszeiger verschwinden langsam. Es bleiben: Hintergrund, Visualizer, Kiai-Effekte,
+ * Untertitel, Avatar und das Wasserzeichen. Jede Eingabe (Maus, Taste, Tippen, Controller) holt alles sofort zurück.
+ * Einstellungen → Display: wie lange gewartet wird und ob es auch mit offenen Fenstern passiert.
+ * Touch: Auf der Startseite bleibt deren Hintergrund stehen, scharf und ohne Schleier. Ist er ausgeschaltet, passiert nichts.
+ * Big Screen: Die ganze Startseite verschwindet, darunter liegt das scharfe Wallpaper des Desktops.
+ * Nie: bei großen Ansichten (Anmeldung, Bühne, Einstellungen, Apps …) und solange ein Video läuft.
+ * Wer ausblendet oder zurückholt, meldet das als `astrie-ui-ruhe` (Web_wallpaper.js rechnet dann scharf).
+ * Aussehen: `ui-ruht` / `ui-weckt` auf <html>, Regeln in index.css. */
+const UiRuhe = {
+    ZEIT: 'uiRuheZeit',
+    FENSTER: 'uiRuheFenster',
+    ZEITEN: ['aus', '30', '60', '120', '300', '600'],
+    NAMEN: { aus: 'Aus', 30: 'Nach 30 Sekunden', 60: 'Nach 1 Minute', 120: 'Nach 2 Minuten', 300: 'Nach 5 Minuten', 600: 'Nach 10 Minuten' },
+    // Gehört zum Bild, nicht zur Oberfläche (dieselbe Liste wie in index.css)
+    BILD: '.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Early-access, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay',
+    // Startseiten: füllen den Bildschirm, sind aber der Desktop von Touch und Big Screen
+    START: '.Tm, .To, .Ts, .Tv-start',
+    NOCHMAL_MS: 5000,
+
+    ruht: false,
+    _zuletzt: 0,
+    _uhr: 0,
+    _weckUhr: 0,
+    _maus: '',
+    _tippSchlucken: false,
+    _pads: new Set(),
+
+    // ------------------------------------------------------------------ Einstellungen
+
+    zeit() {
+        const wert = String(window.Nutzerspeicher?.getSetting?.(this.ZEIT, '30'));
+        return this.ZEITEN.includes(wert) ? wert : '30';
+    },
+
+    zeitSetzen(wert) {
+        if (!this.ZEITEN.includes(wert)) return;
+        window.Nutzerspeicher?.setSetting?.(this.ZEIT, wert);
+        this._zeigen();
+        this.aktiv();
+        this._stellen();
+    },
+
+    mitFenstern() {
+        return window.Nutzerspeicher?.getSetting?.(this.FENSTER, false) === true;
+    },
+
+    mitFensternSetzen(an) {
+        window.Nutzerspeicher?.setSetting?.(this.FENSTER, Boolean(an));
+        this._zeigen();
+    },
+
+    // ------------------------------------------------------------------ Warten, ausblenden, zurückholen
+
+    /** Jemand ist da. */
+    aktiv() {
+        this._zuletzt = performance.now();
+        if (this.ruht) this._wecken();
+    },
+
+    _stellen(ms) {
+        window.clearTimeout(this._uhr);
+        this._uhr = 0;
+        const zeit = this.zeit();
+        if (zeit === 'aus' || this.ruht) return;
+        const rest = Number(zeit) * 1000 - (performance.now() - this._zuletzt);
+        this._uhr = window.setTimeout(() => this._pruefen(), Math.max(50, ms ?? rest));
+    },
+
+    _pruefen() {
+        const zeit = this.zeit();
+        if (zeit === 'aus') return;
+        if (performance.now() - this._zuletzt < Number(zeit) * 1000) return this._stellen();
+        if (this._gestoert()) return this._stellen(this.NOCHMAL_MS);
+        this.ruht = true;
+        window.clearTimeout(this._weckUhr);
+        document.documentElement.classList.remove('ui-weckt');
+        document.documentElement.classList.add('ui-ruht');
+        this._melden();
+    },
+
+    _melden() {
+        window.dispatchEvent(new CustomEvent('astrie-ui-ruhe', { detail: { ruht: this.ruht } }));
+    },
+
+    /** Controller.js fragt pro Bild: Holt dieser Druck nur die Oberfläche zurück? Gilt, bis alles losgelassen ist. */
+    controller(gamepad) {
+        const sticks = gamepad.axes.slice(0, gamepad.mapping === 'standard' ? 4 : 2);
+        if (!gamepad.buttons.some(k => k.pressed || k.value > 0.3) && !sticks.some(a => Math.abs(a) > 0.3)) {
+            this._pads.delete(gamepad.index);
+            return false;
+        }
+        if (this.ruht) this._pads.add(gamepad.index);
+        this.aktiv();
+        return this._pads.has(gamepad.index);
+    },
+
+    _wecken() {
+        this.ruht = false;
+        const klassen = document.documentElement.classList;
+        klassen.remove('ui-ruht');
+        klassen.add('ui-weckt');
+        window.clearTimeout(this._weckUhr);
+        this._weckUhr = window.setTimeout(() => klassen.remove('ui-weckt'), 350);
+        this._stellen();
+        this._melden();
+    },
+
+    /** Gibt es gerade etwas zu sehen, das man nicht wegnehmen darf? */
+    _gestoert() {
+        const html = document.documentElement.classList;
+        if (document.hidden || document.fullscreenElement ) return true;
+        // Touch ohne Hintergrundbild: Es bliebe nur eine leere Fläche
+        if (html.contains('touch') && !html.contains('touch-hg')) return true;
+        // In einem fremden Rahmen (Browser-App, Mod-Fenster) bekommen wir die Maus nicht mit
+        const fokus = document.activeElement;
+        if (fokus?.tagName === 'IFRAME' && !fokus.closest(this.BILD)) return true;
+        const laeuft = [...document.querySelectorAll('video')].some(v => !v.paused && !v.ended && !v.closest(`${this.BILD}, .Tm-hg`) && this._flaeche(v) > 0);
+        if (laeuft) return true;
+        const fensterEgal = this.mitFenstern();
+        return [...document.body.children].some(node => {
+            if (node.matches(this.BILD) || node.matches(this.START)) return false;
+            if (node.matches('.Window-content, .Window-outline')) return !fensterEgal && this._flaeche(node) > 0;
+            return this._flaeche(node) > 0.15;
+        });
+    },
+
+    /** Sichtbarer Anteil am Bildschirm (0 bis 1). */
+    _flaeche(node) {
+        const r = node.getBoundingClientRect();
+        const b = Math.min(r.right, window.innerWidth) - Math.max(r.left, 0);
+        const h = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+        if (b <= 0 || h <= 0) return 0;
+        const stil = getComputedStyle(node);
+        if (stil.visibility === 'hidden' || Number(stil.opacity) < 0.05) return 0;
+        // Durchsichtige Ebenen, die nur etwas tragen (Meldungen, Effekte), zählen nicht
+        if (stil.pointerEvents === 'none' && node.tagName !== 'VIDEO') return 0;
+        return (b * h) / (window.innerWidth * window.innerHeight);
+    },
+
+    // ------------------------------------------------------------------ Einstellungen-Zeilen
+
+    _zeigen() {
+        const setzen = (id, text) => {
+            const span = document.getElementById(id);
+            if (span && span.textContent !== text) span.textContent = text;
+        };
+        setzen('Ui-ruhe-zeit', this.NAMEN[this.zeit()]);
+        setzen('Ui-ruhe-fenster', this.mitFenstern() ? 'an' : 'aus');
+    },
+
+    _binden() {
+        const knopf = (id, los) => {
+            const k = document.getElementById(id)?.closest('.Placeholder-btn');
+            if (!k || k.dataset.ruheBinden) return;
+            k.dataset.ruheBinden = '1';
+            k.addEventListener('click', () => {
+                los();
+                try { window.Sound?.play?.('default-select'); } catch { /* nur Beiwerk */ }
+            });
+        };
+        knopf('Ui-ruhe-zeit', () => this.zeitSetzen(this.ZEITEN[(this.ZEITEN.indexOf(this.zeit()) + 1) % this.ZEITEN.length]));
+        knopf('Ui-ruhe-fenster', () => this.mitFensternSetzen(!this.mitFenstern()));
+        this._zeigen();
+    },
+
+    init() {
+        const opt = { capture: true, passive: true };
+        // Browser melden auch ohne echte Bewegung „pointermove“, wenn sich unter dem Zeiger etwas ändert
+        window.addEventListener('pointermove', event => {
+            const ort = `${event.screenX},${event.screenY}`;
+            if (ort === this._maus) return;
+            this._maus = ort;
+            this.aktiv();
+        }, opt);
+        // Der Tipp, der alles zurückholt, soll nicht gleich den Knopf drücken, der unter dem Finger auftaucht
+        window.addEventListener('pointerdown', event => { this._tippSchlucken = this.ruht && event.pointerType !== 'mouse'; }, opt);
+        window.addEventListener('click', event => {
+            if (!this._tippSchlucken || !event.isTrusted) return;
+            this._tippSchlucken = false;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
+        ['pointerdown', 'wheel', 'touchstart', 'touchmove', 'input', 'dragover'].forEach(typ => window.addEventListener(typ, () => this.aktiv(), opt));
+        window.addEventListener('keydown', event => {
+            const schlief = this.ruht;
+            this._tippSchlucken = false;
+            this.aktiv();
+            // Enter und Leertaste holen nur zurück, statt blind den unsichtbaren Knopf mit dem Fokus zu drücken.
+            // Am Big Screen steuert die ganze Tastatur, dort gilt das für jede Taste.
+            if (schlief && (['Enter', ' '].includes(event.key) || window.TVModus?.aktiv)) { event.preventDefault(); event.stopImmediatePropagation(); }
+        }, true);
+        ['astrie-controller-taste', 'astrie-eingabe', 'astrie-controller', 'astrie-window-opened', 'astrie-window-restored', 'astrie-tv-modus', 'astrie-touch', 'astrie-orbit']
+            .forEach(typ => window.addEventListener(typ, () => this.aktiv()));
+        document.addEventListener('visibilitychange', () => this.aktiv());
+        window.addEventListener('astrie-account-changed', () => { this._zeigen(); this.aktiv(); this._stellen(); });
+        document.addEventListener('settings-template-ready', () => this._binden());
+        this._binden();
+        this.aktiv();
+        this._stellen();
+    }
+};
+
+window.UiRuhe = UiRuhe;
+// Sofort, nicht erst bei DOMContentLoaded: Die Tasten müssen vor Controller.js hier ankommen
+UiRuhe.init();

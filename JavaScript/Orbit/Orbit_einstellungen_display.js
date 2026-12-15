@@ -293,6 +293,21 @@
                 wert: () => window.Menue?.stil() || 'start',
                 setzen: id => { window.Menue?.setzen(id); this.ansicht = 'menue'; } });
 
+            const ruhe = this.dropdown({ id: 'ruhe', art: 'pille', titel: 'Oberfläche ausblenden',
+                optionen: () => (window.UiRuhe?.ZEITEN || ['aus']).map(id => ({ id, name: window.UiRuhe?.NAMEN[id] || 'Aus' })),
+                wert: () => window.UiRuhe?.zeit() || 'aus',
+                setzen: id => window.UiRuhe?.zeitSetzen(id) });
+            this.ruheFenster = el('button', 'Osd-schalter');
+            this.ruheFenster.type = 'button';
+            this.ruheFenster.setAttribute('role', 'switch');
+            this.ruheFenster.setAttribute('aria-label', tr('Auch mit offenen Fenstern ausblenden'));
+            this.ruheFenster.addEventListener('click', () => {
+                window.UiRuhe?.mitFensternSetzen(!UiRuhe.mitFenstern());
+                ton('default-select');
+                this.auffrischen();
+            });
+            this.ruheFensterZeile = zeile('Auch mit offenen Fenstern ausblenden', this.ruheFenster);
+
             this.hgLeiste = el('div', 'Osd-hg');
             const blurZeile = el('div', 'Osd-zeile Osd-regler-zeile');
             const blurLabel = el('label', 'Osd-label', tr('Hintergrund blur'));
@@ -320,7 +335,8 @@
 
             links.append(
                 karte('Material you', zeile('Material You', this.mySchalter), zeile('Farbe synchronisieren', quelle.huelle), zeile('Matugen Palette', palette.huelle)),
-                karte('Desktop', zeile('Menü-Stil', menue.huelle), zeile('Dein Hintergrund', this.hgLeiste), blurZeile)
+                karte('Desktop', zeile('Menü-Stil', menue.huelle), zeile('Dein Hintergrund', this.hgLeiste), blurZeile,
+                    zeile('Oberfläche ausblenden', ruhe.huelle), this.ruheFensterZeile)
             );
 
             // Rechte Spalte: Vorschau
@@ -340,7 +356,7 @@
             spalten.append(links, rechts);
             box.append(kacheln, spalten);
             seite.querySelector('.Os-titel')?.after(box);
-            box.dataset.osText = 'grafikqualitat fps limit desktop-manager material you farbe palette menu-stil hintergrund blur vorschau';
+            box.dataset.osText = 'grafikqualitat fps limit desktop-manager material you farbe palette menu-stil hintergrund blur vorschau oberflache ausblenden ruhe maus fenster';
 
             // Klick daneben oder Escape schließt eine offene Liste
             document.addEventListener('pointerdown', event => {
@@ -427,6 +443,8 @@
             this.dds.forEach(dd => this._ddZeichnen(dd));
             const an = Boolean(speicher()?.laden().materialYouEnabled);
             this.mySchalter.setAttribute('aria-checked', String(an));
+            this.ruheFenster.setAttribute('aria-checked', String(Boolean(window.UiRuhe?.mitFenstern())));
+            this.ruheFensterZeile.hidden = (window.UiRuhe?.zeit() || 'aus') === 'aus';
             const echt = document.getElementById('hintergrund-blur-silder-id');
             if (echt && document.activeElement !== this.blur) this.blur.value = echt.value;
             this.blurWert.textContent = `${this.blur.value}px`;

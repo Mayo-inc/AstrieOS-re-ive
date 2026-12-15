@@ -132,6 +132,11 @@ const Controller = {
         for (const gamepad of liste) {
             if (!gamepad || !this.pads.has(gamepad.index)) continue;
             const pad = this.pads.get(gamepad.index);
+            // Oberfläche ausgeblendet (Ui_ruhe.js): Der erste Druck holt sie nur zurück
+            if (window.UiRuhe?.controller(gamepad)) {
+                gamepad.buttons.forEach((knopf, i) => { pad.vorher[i] = knopf.pressed || knopf.value > 0.6; });
+                continue;
+            }
             gamepad.buttons.forEach((knopf, i) => {
                 const gedrueckt = knopf.pressed || knopf.value > 0.6;
                 if (i === 16) { this._homeTaste(gedrueckt, pad.vorher[i], jetzt); pad.vorher[i] = gedrueckt; return; }
@@ -438,6 +443,7 @@ const Controller = {
     RUECKWAERTS: [
         ['#Animationen-stufe', () => window.Animationen && [Animationen.STUFEN, Animationen.stufe(), v => Animationen.setzen(v)]],
         ['#Menue-stil', () => window.Menue && [Menue.STILE, Menue.stil(), v => Menue.setzen(v)]],
+        ['#Ui-ruhe-zeit', () => window.UiRuhe && [UiRuhe.ZEITEN, UiRuhe.zeit(), v => UiRuhe.zeitSetzen(v)]],
         ['#Intro-stil', () => window.Intro && [Intro.WAHL, Intro.wahl(), v => Intro.setzen(v)]],
         ['#Osu-hitsound-set', () => window.Osu && [Object.keys(Osu.HITSOUND_SETS), Osu.standardSet(), v => Osu.setStandardSet(v)]],
         ['#Osu-standard-skin', () => window.Osu && [Object.keys(Osu.STANDARD_SKINS), Osu.standardSkin(), v => Osu.setStandardSkin(v)]],

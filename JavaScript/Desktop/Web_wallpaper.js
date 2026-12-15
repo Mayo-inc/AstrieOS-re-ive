@@ -293,7 +293,7 @@
                 if (l?.port && l.wille.has('kiai') && ['start', 'end', 'fountain'].includes(art)) l.port.postMessage({ t: 'medien', art: 'kiai', wert: { art: { start: 'start', end: 'ende', fountain: 'fontaene' }[art], an: Boolean(this.kiai) } });
             });
             ['astrie-material-you', 'astrie-material-you-palette', 'astrie-background-changed', 'astrie-account-changed'].forEach(t => window.addEventListener(t, () => [100, 900].forEach(ms => window.setTimeout(() => this._farben(), ms))));
-            ['astrie-tv-modus', 'astrie-touch', 'astrie-touch-hintergrund'].forEach(t => window.addEventListener(t, () => this._modusPruefen()));
+            ['astrie-tv-modus', 'astrie-touch', 'astrie-touch-hintergrund', 'astrie-ui-ruhe'].forEach(t => window.addEventListener(t, () => this._modusPruefen()));
             ['astrie-titel', 'astrie-cover-art'].forEach(t => window.addEventListener(t, () => window.setTimeout(() => { this._medien(); this._liedbild(); }, 50)));
             navigator.getBattery?.().then(b => {
                 this._akku = b;
@@ -395,6 +395,8 @@
         /** 'desktop' | 'touch' | 'tv' – oder 'zu', wenn der Modus gerade einen anderen Hintergrund zeigt. */
         _modus() {
             const tv = window.TVModus;
+            // Ist die Oberfläche ausgeblendet (Ui_ruhe.js), sieht man am Big Screen den Desktop: scharf und nicht abgedunkelt
+            if (tv?.aktiv && window.UiRuhe?.ruht) return 'desktop';
             if (tv?.aktiv) return tv.einstellung('tvHintergrund', 'desktop') === 'desktop' ? 'tv' : 'zu';
             if (window.Touch?.aktiv) return document.documentElement.classList.contains('touch-hg') && !window.TouchBeatmap?.track ? 'touch' : 'zu';
             return 'desktop';
@@ -565,6 +567,7 @@
             if (this._akku && !this._akku.charging && this._akku.level <= 0.2) return true;
             const modus = this._modus();
             if (modus === 'zu') return true;
+            if (window.UiRuhe?.ruht) return false; // Startseite und Fenster sind durchsichtig
             if (modus !== 'desktop') {
                 const start = modus === 'tv' ? window.TVModus.start : window.Touch._designs?.[window.Touch.design]?.root;
                 return !start || (modus === 'touch' && window.Touch.appOffen()) || Boolean(window.AstrieVideoWaechter && !AstrieVideoWaechter._sichtbar(start));
