@@ -443,7 +443,6 @@ const Controller = {
     RUECKWAERTS: [
         ['#Animationen-stufe', () => window.Animationen && [Animationen.STUFEN, Animationen.stufe(), v => Animationen.setzen(v)]],
         ['#Menue-stil', () => window.Menue && [Menue.STILE, Menue.stil(), v => Menue.setzen(v)]],
-        ['#Ui-ruhe-zeit', () => window.UiRuhe && [UiRuhe.ZEITEN, UiRuhe.zeit(), v => UiRuhe.zeitSetzen(v)]],
         ['#Intro-stil', () => window.Intro && [Intro.WAHL, Intro.wahl(), v => Intro.setzen(v)]],
         ['#Osu-hitsound-set', () => window.Osu && [Object.keys(Osu.HITSOUND_SETS), Osu.standardSet(), v => Osu.setStandardSet(v)]],
         ['#Osu-standard-skin', () => window.Osu && [Object.keys(Osu.STANDARD_SKINS), Osu.standardSkin(), v => Osu.setStandardSkin(v)]],

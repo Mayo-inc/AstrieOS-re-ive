@@ -141,12 +141,23 @@ const UiRuhe = {
 
     // ------------------------------------------------------------------ Einstellungen-Zeilen
 
+    /** Schieberegler: jede Raste ist ein Eintrag aus ZEITEN. */
+    reglerZeigen(regler) {
+        if (!regler) return;
+        regler.max = String(this.ZEITEN.length - 1);
+        const stelle = String(this.ZEITEN.indexOf(this.zeit()));
+        if (regler.value !== stelle) regler.value = stelle;
+        const name = this.NAMEN[this.zeit()];
+        regler.setAttribute('aria-valuetext', window.Sprache?.t ? Sprache.t(name) : name);
+    },
+
     _zeigen() {
         const setzen = (id, text) => {
             const span = document.getElementById(id);
             if (span && span.textContent !== text) span.textContent = text;
         };
         setzen('Ui-ruhe-zeit', this.NAMEN[this.zeit()]);
+        this.reglerZeigen(document.getElementById('Ui-ruhe-regler'));
         setzen('Ui-ruhe-fenster', this.mitFenstern() ? 'an' : 'aus');
     },
 
@@ -160,7 +171,11 @@ const UiRuhe = {
                 try { window.Sound?.play?.('default-select'); } catch { /* nur Beiwerk */ }
             });
         };
-        knopf('Ui-ruhe-zeit', () => this.zeitSetzen(this.ZEITEN[(this.ZEITEN.indexOf(this.zeit()) + 1) % this.ZEITEN.length]));
+        const regler = document.getElementById('Ui-ruhe-regler');
+        if (regler && !regler.dataset.ruheBinden) {
+            regler.dataset.ruheBinden = '1';
+            regler.addEventListener('input', () => this.zeitSetzen(this.ZEITEN[Number(regler.value)]));
+        }
         knopf('Ui-ruhe-fenster', () => this.mitFensternSetzen(!this.mitFenstern()));
         this._zeigen();
     },

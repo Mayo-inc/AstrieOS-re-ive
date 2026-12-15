@@ -293,10 +293,21 @@
                 wert: () => window.Menue?.stil() || 'start',
                 setzen: id => { window.Menue?.setzen(id); this.ansicht = 'menue'; } });
 
-            const ruhe = this.dropdown({ id: 'ruhe', art: 'pille', titel: 'Oberfläche ausblenden',
-                optionen: () => (window.UiRuhe?.ZEITEN || ['aus']).map(id => ({ id, name: window.UiRuhe?.NAMEN[id] || 'Aus' })),
-                wert: () => window.UiRuhe?.zeit() || 'aus',
-                setzen: id => window.UiRuhe?.zeitSetzen(id) });
+            const ruheZeile = el('div', 'Osd-zeile Osd-regler-zeile Osd-ruhe');
+            const ruheLabel = el('label', 'Osd-label', tr('Oberfläche ausblenden'));
+            ruheLabel.htmlFor = 'Osd-ruhe';
+            this.ruhe = el('input', 'Osd-regler');
+            this.ruhe.type = 'range';
+            this.ruhe.id = 'Osd-ruhe';
+            this.ruhe.min = '0';
+            this.ruhe.step = '1';
+            this.ruheWert = el('output', 'Osd-wert');
+            this.ruheWert.htmlFor = 'Osd-ruhe';
+            this.ruhe.addEventListener('input', () => {
+                window.UiRuhe?.zeitSetzen(UiRuhe.ZEITEN[Number(this.ruhe.value)]);
+                this._ruheZeigen();
+            });
+            ruheZeile.append(ruheLabel, this.ruheWert, this.ruhe);
             this.ruheFenster = el('button', 'Osd-schalter');
             this.ruheFenster.type = 'button';
             this.ruheFenster.setAttribute('role', 'switch');
@@ -336,7 +347,7 @@
             links.append(
                 karte('Material you', zeile('Material You', this.mySchalter), zeile('Farbe synchronisieren', quelle.huelle), zeile('Matugen Palette', palette.huelle)),
                 karte('Desktop', zeile('Menü-Stil', menue.huelle), zeile('Dein Hintergrund', this.hgLeiste), blurZeile,
-                    zeile('Oberfläche ausblenden', ruhe.huelle), this.ruheFensterZeile)
+                    ruheZeile, this.ruheFensterZeile)
             );
 
             // Rechte Spalte: Vorschau
@@ -438,13 +449,22 @@
             })());
         },
 
+        _ruheZeigen() {
+            const R = window.UiRuhe;
+            if (!R) return;
+            R.reglerZeigen(this.ruhe);
+            fuellen(this.ruhe);
+            this.ruheWert.textContent = tr(R.NAMEN[R.zeit()]);
+            this.ruheFenster.setAttribute('aria-checked', String(R.mitFenstern()));
+            this.ruheFensterZeile.hidden = R.zeit() === 'aus';
+        },
+
         auffrischen() {
             if (!this.box) return;
             this.dds.forEach(dd => this._ddZeichnen(dd));
             const an = Boolean(speicher()?.laden().materialYouEnabled);
             this.mySchalter.setAttribute('aria-checked', String(an));
-            this.ruheFenster.setAttribute('aria-checked', String(Boolean(window.UiRuhe?.mitFenstern())));
-            this.ruheFensterZeile.hidden = (window.UiRuhe?.zeit() || 'aus') === 'aus';
+            this._ruheZeigen();
             const echt = document.getElementById('hintergrund-blur-silder-id');
             if (echt && document.activeElement !== this.blur) this.blur.value = echt.value;
             this.blurWert.textContent = `${this.blur.value}px`;

@@ -412,6 +412,9 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] 
 .Osd-hg-mehr { background: var(--osd-f2); }
 .Osd-regler-zeile .Osd-label { flex: none; }
 .Osd-regler-zeile .Osd-regler { flex: 1; min-width: 0; }
+.Osd-ruhe { flex-wrap: wrap; row-gap: 8px; padding: 12px 0; }
+.Osd-ruhe .Osd-wert { width: auto; }
+.Osd-regler-zeile.Osd-ruhe .Osd-regler { flex: 1 0 100%; }
 .Osd-wert { width: 46px; flex: none; color: var(--osd-t2); text-align: right; font-variant-numeric: tabular-nums; }
 
 .Osd-vorschau { position: relative; padding: 4px; border-radius: 18px; background: color-mix(in srgb, var(--osd-a) 40%, transparent); }
