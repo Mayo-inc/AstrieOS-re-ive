@@ -144,7 +144,7 @@ So ist es gelöst:
   freie Stellen im Wallpaper an. Bei offener App oder TV-Ansicht ist Pause. Mit Unschärfe am Big Screen läuft mindestens Stufe 3.
 
 Geht noch nicht: Dateien aus dem Internet (CDN), `importScripts` mit relativem Pfad, eingebettete HTML-Seiten, die Regler-Arten
-`file` und `directory`, Bedingungen (`condition`) bei Reglern und Musik aus dem Fenster-Player (nur der Mediaplayer zählt).
+`file` und `directory` und Musik aus dem Fenster-Player (nur der Mediaplayer zählt).
 
 ### Stufe 3: Szenen (Anfang gebaut)
 

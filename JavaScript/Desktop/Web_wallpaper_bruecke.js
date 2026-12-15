@@ -388,11 +388,11 @@ window.WebWallpaperBruecke = function () {
         window.wallpaperRegisterMediaTimelineListener = anmelden('zeit');
         window.wallpaperMediaIntegration = { PLAYBACK_STOPPED: 0, PLAYBACK_PLAYING: 1, PLAYBACK_PAUSED: 2 };
         // Extras von AstrieOS. In Wallpaper Engine gibt es das Objekt nicht, also vorher prüfen: window.astrieWallpaper?.on(…)
-        const extras = { farben: new Set(), takt: new Set(), kiai: new Set() };
+        const extras = { farben: new Set(), takt: new Set(), kiai: new Set(), bild: new Set() };
         window.astrieWallpaper = Object.freeze({
             version: 1,
             on(art, fn) {
-                if (!extras[art] || typeof fn !== 'function') throw new TypeError("astrieWallpaper.on('farben' | 'takt' | 'kiai', funktion)");
+                if (!extras[art] || typeof fn !== 'function') throw new TypeError("astrieWallpaper.on('farben' | 'takt' | 'kiai' | 'bild', funktion)");
                 if (!rueckrufe[art]) anmelden(art)(wert => extras[art].forEach(f => { try { f(wert); } catch (fehler) { console.error('[Wallpaper]', fehler); } }));
                 else if (zuletzt[art]) nativ.timeout(() => fn(zuletzt[art]));
                 extras[art].add(fn);

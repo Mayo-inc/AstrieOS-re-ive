@@ -283,6 +283,9 @@ await astrie.wallpaper.entfernen();
 await astrie.wallpaper.info();                                     // { art, name, eigenes, live, pausiert, fps }
 ```
 
+Regler mit `"condition": "art.value == 'name'"` erscheinen nur, wenn die Bedingung stimmt (`==`, `!=`, `<`, `>`, `&&`, `||`, `!`, Klammern).
+`"type": "group"` macht eine Überschrift.
+
 Was der Nutzer im Zahnrad-Fenster einstellt, merkt sich AstrieOS, und es gewinnt beim nächsten Start gegen die Werte aus `setzen`. Werte aus
 `regler` gelten nur bis zum nächsten Start. Erlaubt sind Web-Wallpaper ohne Internet, Szenen und Videos. Nimm nur Wallpaper, die du selbst
 gemacht hast oder weitergeben darfst.
@@ -303,6 +306,12 @@ window.astrieWallpaper?.on('takt', t => {});    // bei jedem Schlag: { spielt, b
 window.astrieWallpaper?.on('kiai', k => {});    // { art: 'start' | 'ende' | 'fontaene', an }
 window.astrieWallpaper?.on('farben', f => {});  // Material You: { an, farbe, akzent, hell, dunkel } als #rrggbb, sofort und bei Änderung
 ```
+
+```js
+window.astrieWallpaper?.on('bild', b => {});    // { art: 'beatmap' | 'cover' | '', bild: Blob | null } – Bild zum laufenden Lied, höchstens 1600 px
+```
+
+Wer `bild` benutzt, zeigt den Beatmap-Hintergrund selbst. Das osu!-Extra „Wallpaper-Override“ legt sich dann nicht darüber.
 
 `laenge` ist die Schlaglänge in ms, `seit` wie viele ms der Schlag schon her ist, `erster` der erste Schlag im Takt. `genau` ist wahr, wenn eine
 osu!-Beatmap läuft. Sonst ist der Takt aus dem Bass geschätzt. Bei Pause kommt einmal `spielt: false`.

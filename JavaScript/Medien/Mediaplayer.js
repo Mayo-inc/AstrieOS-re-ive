@@ -1653,7 +1653,8 @@ const Mediaplayer = {
         const options = Nutzerspeicher.getSetting('osuOptions', {});
         const backgroundName = track?.type === 'osu' && track.beatmap?.backgroundFilename;
         const asset = backgroundName && track.files?.find(file => file.name.toLowerCase().split('/').pop() === backgroundName.split('/').pop().toLowerCase());
-        const shouldOverride = Boolean(track?.type === 'osu' && options.enabled && options['wallpaper-override'] && asset);
+        const shouldOverride = Boolean(track?.type === 'osu' && options.enabled && options['wallpaper-override'] && asset
+            && !window.WebWallpaper?.zeigtLiedbild?.());       // lebendiges Wallpaper, das das Beatmap-Bild selbst zeigt
 
         if (shouldOverride) {
             if (!this.wallpaperRestoreState) {
@@ -1705,6 +1706,10 @@ const Mediaplayer = {
         if (url.startsWith('indexeddb:')) url = await Nutzerspeicher.resolveWallpaperUrl(url);
         if (requestId !== this.wallpaperSyncId) return;
         this.wallpaperRestoreState = null;
+
+        // Hatte eine Mod den Hintergrund gesetzt, kommt ihrer zurück, nicht der aus den Einstellungen.
+        const mod = window.AstrieMods?.mods?.get(window.AstrieMods._hintergrundStapel?.at(-1));
+        if (mod?.hintergrundUrl) { Nutzerspeicher.ladeHintergrund(mod.hintergrundUrl, mod.hintergrundTyp || 'static'); return; }
 
         const type = saved.url ? saved.type : state.type;
         Nutzerspeicher.ladeHintergrund(url, type);

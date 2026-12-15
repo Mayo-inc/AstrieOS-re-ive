@@ -89,6 +89,7 @@
                 e.wert = ['string', 'number', 'boolean'].includes(typeof p.value) ? p.value : e.optionen[0]?.wert ?? '';
             } else if (['textinput', 'file', 'directory', 'scenetexture'].includes(art)) e.wert = typeof p.value === 'string' ? p.value.slice(0, 2000) : '';
             else if (!['text', 'group'].includes(art)) continue;
+            if (typeof p.condition === 'string' && p.condition.trim()) e.wenn = p.condition.slice(0, 500);
             aus.push(e);
         }
         return aus.sort((a, b) => a.ordnung - b.ordnung);
@@ -102,6 +103,33 @@
         if (e.art === 'color') return farbeOk(w) ? w : e.wert;
         if (e.art === 'combo') return e.optionen.some(o => o.wert === w) ? w : e.wert;
         return w;
+    }
+    /** „condition“ aus project.json, z. B. "art.value == 'name' && an.value == true". Eigener kleiner Leser, nie eval.
+     *  Was er nicht versteht, zählt als wahr: lieber ein Regler zu viel als einer zu wenig. */
+    function bedingung(text, werte) {
+        const teile = text.match(/&&|\|\||[=!]==?|[<>]=?|[!()]|'[^']*'|"[^"]*"|-?\d+(?:\.\d+)?|[A-Za-z_$][\w$]*(?:\.value)?|\S/g) || [];
+        let i = 0;
+        const einzeln = () => {
+            const t = teile[i++];
+            if (t === '!') return !einzeln();
+            if (t === '(') { const w = oder(); if (teile[i++] !== ')') throw new Error(); return w; }
+            if (/^['"]/.test(t)) return t.slice(1, -1);
+            if (/^-?\d/.test(t)) return Number(t);
+            if (t === 'true' || t === 'false') return t === 'true';
+            if (!/^[A-Za-z_$]/.test(t || '')) throw new Error();
+            const name = t.replace(/\.value$/, '');
+            if (!Object.hasOwn(werte, name)) throw new Error();
+            return werte[name];
+        };
+        const vergleich = () => {
+            const a = einzeln();
+            if (!/^([=!]==?|[<>]=?)$/.test(teile[i] || '')) return a;
+            const op = teile[i++], b = einzeln(), gleich = String(a) === String(b);
+            return op[0] === '=' ? gleich : op[0] === '!' ? !gleich : op === '<' ? a < b : op === '>' ? a > b : op === '<=' ? a <= b : a >= b;
+        };
+        const und = () => { let w = vergleich(); while (teile[i] === '&&') { i++; const b = vergleich(); w = w && b; } return w; };
+        const oder = () => { let w = und(); while (teile[i] === '||') { i++; const b = und(); w = w || b; } return w; };
+        try { const w = oder(); return i === teile.length ? Boolean(w) : true; } catch { return true; }
     }
     const einstellbar = e => ['slider', 'bool', 'color', 'combo', 'textinput'].includes(e.art);
     const alleWerte = (liste, werte) => Object.fromEntries(liste.filter(e => e.wert !== null).map(e => [e.name, { value: wertVon(e, werte) }]));
@@ -266,7 +294,7 @@
             });
             ['astrie-material-you', 'astrie-material-you-palette', 'astrie-background-changed', 'astrie-account-changed'].forEach(t => window.addEventListener(t, () => [100, 900].forEach(ms => window.setTimeout(() => this._farben(), ms))));
             ['astrie-tv-modus', 'astrie-touch', 'astrie-touch-hintergrund'].forEach(t => window.addEventListener(t, () => this._modusPruefen()));
-            window.addEventListener('astrie-titel', () => window.setTimeout(() => this._medien(), 50));
+            ['astrie-titel', 'astrie-cover-art'].forEach(t => window.addEventListener(t, () => window.setTimeout(() => { this._medien(); this._liedbild(); }, 50)));
             navigator.getBattery?.().then(b => {
                 this._akku = b;
                 ['levelchange', 'chargingchange'].forEach(t => b.addEventListener(t, () => this._pausePruefen()));
@@ -327,7 +355,7 @@
         },
 
         async _starten(w) {
-            const l = this.lauf = { id: w.id, name: w.name, rahmen: null, port: null, wille: new Set(), gesperrt: new Set(), pausiert: false, antwort: performance.now(), stufe: this._startStufe(w), diashow: 0, auto: !(w.web.leistung in FEST), takte: 0, zeit: 0 };
+            const l = this.lauf = { id: w.id, name: w.name, rahmen: null, port: null, wille: new Set(), gesperrt: new Set(), pausiert: false, antwort: performance.now(), stufe: this._startStufe(w), diashow: 0, langsam: 0, auto: !(w.web.leistung in FEST), takte: 0, zeit: 0 };
             let paket = w.paket || null;
             if (!paket) try { paket = await ns().ladeWebPaket(w.id); } catch (fehler) { console.error('[WebWallpaper]', fehler); }
             if (this.lauf !== l) return;
@@ -396,7 +424,7 @@
 
         _startStufe(w) {
             if (w.web.leistung in FEST) return FEST[w.web.leistung];
-            const gemerkt = Number.isInteger(w.web.stufe) ? w.web.stufe : w.web.szene ? (schwach() ? 1 : 0) : schwach() ? 2 : window.devicePixelRatio >= 2 ? 1 : 0;       // Handys haben sehr viele Pixel. Unsere Szenen sind sparsam.
+            const gemerkt = Number.isInteger(w.web.stufe) ? w.web.stufe : w.web.szene || w.paket ? (schwach() ? 1 : 0) : schwach() ? 2 : window.devicePixelRatio >= 2 ? 1 : 0;       // Handys haben sehr viele Pixel. Unsere Szenen sind sparsam.
             return Math.max(0, Math.min(STUFEN.length - 1, gemerkt));
         },
         _skalieren(l) {
@@ -433,7 +461,10 @@
                 return;
             }
             l.diashow = 0;
-            if (geschafft >= this._allgemeinWerte().fps * 0.85 || this._stufe(l) >= STUFEN.length - 1) return;
+            if (geschafft >= this._allgemeinWerte().fps * 0.85 || this._stufe(l) >= STUFEN.length - 1) { l.langsam = 0; return; }
+            // Ein einzelner Hänger (App geöffnet, Datei importiert) zählt nicht: erst nach zwei schlechten Messungen hintereinander.
+            if (++l.langsam < 2) return;
+            l.langsam = 0;
             l.stufe = this._stufe(l) + 1;
             l.schonzeit = performance.now() + 2500;
             this._skalieren(l);
@@ -474,11 +505,12 @@
                 this._medien();
             } else if (n.t === 'will') {
                 const art = String(n.art);
-                if (!['audio', 'status', 'titel', 'cover', 'wiedergabe', 'zeit', 'farben', 'takt', 'kiai'].includes(art) || l.wille.has(art)) return;
+                if (!['audio', 'status', 'titel', 'cover', 'wiedergabe', 'zeit', 'farben', 'takt', 'kiai', 'bild'].includes(art) || l.wille.has(art)) return;
                 l.wille.add(art);
                 if (art === 'audio') l.musik = window.setInterval(() => this._musik(l), 33);
                 else if (art === 'takt') l.schlagUhr = window.setInterval(() => this._schlag(l), 16);
                 else if (art === 'farben') this._farben();
+                else if (art === 'bild') { this._liedbild(); window.Mediaplayer?.syncBeatmapWallpaper?.(); }
                 else this._medien();
             } else if (n.t === 'ausschnitt') {
                 // Gefundenen Ausschnitt merken: Der Regler zeigt ihn an, und beim nächsten Start muss niemand suchen.
@@ -504,6 +536,7 @@
             this._player = a;
             ['play', 'pause', 'ended', 'loadedmetadata', 'seeked', 'emptied'].forEach(t => a.addEventListener(t, () => this._medien()));
             this._medien();
+            this._liedbild();
         },
 
         _takt(l) {
@@ -687,6 +720,35 @@
             l.port.postMessage({ t: 'medien', art: 'farben', wert });
         },
 
+        /** Zeigt das laufende Wallpaper das Beatmap-Bild selbst? Dann muss der Mediaplayer es nicht darüberlegen. */
+        zeigtLiedbild() { return Boolean(this.lauf?.wille.has('bild')); },
+
+        /** Bild zum laufenden Lied: Hintergrund der osu!-Beatmap, sonst das Cover. Verkleinert, damit große Bilder nicht bremsen. */
+        async _liedbild() {
+            const l = this.lauf, mp = window.Mediaplayer;
+            if (!l?.port || !l.wille.has('bild')) return;
+            const track = mp?.tracks?.[mp.currentIndex], datei = name => String(name || '').toLowerCase().split('/').pop();
+            const gesucht = track?.type === 'osu' && datei(track.beatmap?.backgroundFilename);
+            const map = gesucht && track.files?.find(f => datei(f.name) === gesucht);
+            const cover = !map && mp?.coverArtUrl || '';
+            const kennung = map ? `map:${track.id}:${map.name}` : cover ? `cover:${cover}` : '';
+            if (l.liedbild === kennung) return;
+            l.liedbild = kennung;
+            let blob = null;
+            try {
+                const quelle = map ? map.blob || map : cover ? await (await fetch(cover)).blob() : null;
+                if (quelle) {
+                    const bild = await createImageBitmap(quelle), f = Math.min(1, 1600 / Math.max(bild.width, bild.height)), c = el('canvas');
+                    c.width = Math.max(1, Math.round(bild.width * f));
+                    c.height = Math.max(1, Math.round(bild.height * f));
+                    c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
+                    bild.close();
+                    blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.88));
+                }
+            } catch { /* kaputtes Bild: dann eben keins */ }
+            if (this.lauf === l && l.liedbild === kennung) l.port.postMessage({ t: 'medien', art: 'bild', wert: { art: blob ? (map ? 'beatmap' : 'cover') : '', bild: blob } });
+        },
+
         /** Meldet jeden Schlag einmal. Mit osu!-Beatmap genau nach den Timing-Points, sonst aus dem Bass geschätzt. */
         _schlag(l) {
             if (l.pausiert || !l.fertig) return;
@@ -771,12 +833,20 @@
             let uhr = 0;
             const aendern = (e, wert) => {
                 werte[e.name] = eigene[e.name] = wert;
+                sichtbarkeit();
                 window.clearTimeout(uhr);
                 uhr = window.setTimeout(() => this._werteSpeichern(id, eigene), 250);
                 if (this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'werte', werte: { [e.name]: { value: wert } } });
             };
+            const bedingt = [];                          // [Zeile, Bedingung]
+            const sichtbarkeit = () => {
+                if (!bedingt.length) return;
+                const alle = Object.fromEntries(liste.filter(e => e.wert !== null).map(e => [e.name, wertVon(e, werte)]));
+                for (const [zeile, wenn] of bedingt) zeile.hidden = !bedingung(wenn, alle);
+            };
             const zeichnen = () => {
                 d.inhalt.replaceChildren();
+                bedingt.length = 0;
                 const netz = this.lauf?.id === id ? [...this.lauf.gesperrt] : [];
                 if (netz.length) d.inhalt.append(el('p', 'Ww-hinweis', T('Dieses Wallpaper wollte etwas aus dem Internet laden ({1}). Das ist gesperrt, darum kann etwas fehlen.', netz.join(', '))));
                 if (this.lauf?.id !== id) d.inhalt.append(el('p', 'Ww-hinweis', T('Das Wallpaper läuft gerade nicht. Änderungen siehst du, sobald es läuft.')));
@@ -791,7 +861,7 @@
                 leistung.append(el('span', '', T('Leistung (Auflösung und Bildrate)')), wahl);
                 d.inhalt.append(leistung);
                 for (const e of liste) {
-                    if (e.art === 'text' || e.art === 'group') { const n = beschriftung('p', e, e.text); n.className = 'Ww-text'; d.inhalt.append(n); continue; }
+                    if (e.art === 'text' || e.art === 'group') { const n = beschriftung('p', e, e.text); n.className = e.art === 'group' ? 'Ww-text Ww-gruppe' : 'Ww-text'; if (e.wenn) bedingt.push([n, e.wenn]); d.inhalt.append(n); continue; }
                     if (!einstellbar(e)) continue;
                     const wert = wertVon(e, werte);
                     const zeile = el('label', 'Ww-zeile');
@@ -815,8 +885,10 @@
                         feld.addEventListener('input', () => { anzeige.textContent = feld.value; aendern(e, Number(feld.value)); });
                         zeile.append(anzeige);
                     }
+                    if (e.wenn) bedingt.push([zeile, e.wenn]);
                     d.inhalt.append(zeile);
                 }
+                sichtbarkeit();
                 if (!liste.some(einstellbar)) d.inhalt.append(el('p', 'Ww-text', T('Dieses Wallpaper hat keine Einstellungen.')));
             };
             zeichnen();
