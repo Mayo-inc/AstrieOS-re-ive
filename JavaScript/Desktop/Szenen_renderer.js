@@ -125,7 +125,7 @@
         /** Die Szene im Paket: scene.json oder gifscene.json */
         const szeneLesen = paket => json(paket.get('scene.json') || paket.get('gifscene.json') || (() => { throw new Error('Im Paket fehlt die scene.json.'); })());
         const effektName = datei => String(datei || '').split('/').slice(-2)[0].replace(/_+$/, '');
-        const EFFEKTE = ['shake', 'opacity', 'pulse', 'scroll', 'waterwaves', 'waterflow', 'waterripple', 'foliagesway', 'twirl', 'tint', 'blend'];
+        const EFFEKTE = ['shake', 'opacity', 'pulse', 'scroll', 'waterwaves', 'waterflow', 'waterripple', 'foliagesway', 'twirl', 'tint', 'blend', 'clouds', 'reflection', 'godrays'];
 
         return { Leser, paketLesen, texturLesen, szeneLesen, json, effektName, EFFEKTE };
     }
@@ -259,15 +259,35 @@
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, kacheln ? gl.REPEAT : gl.CLAMP_TO_EDGE);
         }
 
+        /** Wolken: mehrere Lagen Rauschen, kachelbar, mit kräftigem Kontrast (der Effekt multipliziert zwei davon) */
+        function wolken(setzen) {
+            let saat = 11;
+            const zufall = () => (saat = saat * 16807 % 2147483647) / 2147483647;
+            const lagen = [4, 8, 16, 32, 64].map(g => ({ g, w: Array.from({ length: g * g }, zufall) }));
+            const weich = t => t * t * (3 - 2 * t);
+            setzen((x, y) => {
+                let s = 0, summe = 0;
+                lagen.forEach(({ g, w }, i) => {
+                    const gx = x * g, gy = y * g, x0 = Math.floor(gx) % g, y0 = Math.floor(gy) % g, fx = weich(gx % 1), fy = weich(gy % 1);
+                    const an = (a, b) => w[(b % g) * g + a % g], st = 0.46 ** i;
+                    s += ((an(x0, y0) * (1 - fx) + an(x0 + 1, y0) * fx) * (1 - fy) + (an(x0, y0 + 1) * (1 - fx) + an(x0 + 1, y0 + 1) * fx) * fy) * st;
+                    summe += st;
+                });
+                const v = weich(Math.max(0, Math.min(1, (s / summe - 0.1) / 0.64)));
+                return [v, v, v, 1];
+            });
+        }
+
         /** Selbst gemachte Standard-Texturen */
         function eigene(name) {
-            const n = /white|black|noflow/.test(name) ? 2 : /shaft/.test(name) ? 256 : 128;
+            const n = /white|black|noflow/.test(name) ? 2 : /shaft|cloud/.test(name) ? 256 : 128;
             const px = new Uint8Array(n * n * 4);
             const setzen = fn => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) px.set(fn((x + 0.5) / n, (y + 0.5) / n).map(w => Math.max(0, Math.min(255, w * 255))), (y * n + x) * 4); };
             if (/white/.test(name)) setzen(() => [1, 1, 1, 1]);
             else if (/black/.test(name)) setzen(() => [0, 0, 0, 1]);
             else if (/noflow/.test(name)) setzen(() => [0.498, 0.498, 0, 1]);
-            else if (/noise|cloud/.test(name)) {
+            else if (/cloud/.test(name)) wolken(setzen);
+            else if (/noise/.test(name)) {
                 let saat = 7;
                 const zufall = () => (saat = saat * 16807 % 2147483647) / 2147483647;
                 const gitter = [4, 8, 16, 32].map(g => ({ g, w: Array.from({ length: g * g * 4 }, zufall) }));
@@ -287,6 +307,10 @@
             else if (/shaft|ray/.test(name)) setzen((x, y) => {
                 const quer = Math.max(0, 1 - Math.abs(x - 0.5) / (0.08 + 0.4 * y));
                 return [1, 1, 1, quer ** 2 * Math.sin(Math.PI * Math.min(1, y * 1.02)) * (0.75 + 0.25 * Math.sin(x * 46))];
+            });
+            else if (/flare|glow|star/.test(name)) setzen((x, y) => {
+                const dx = Math.abs(x - 0.5) * 2, dy = Math.abs(y - 0.5) * 2, r = Math.hypot(dx, dy);      // kleiner heller Kern mit zarten Strahlen
+                return [1, 1, 1, Math.min(1, Math.exp(-r * r * 90) + 0.22 * Math.exp(-r * 7) + 0.35 * Math.exp(-Math.min(dx, dy) * 60 - Math.max(dx, dy) * 6)) * Math.max(0, 1 - r)];
             });
             else setzen((x, y) => { const r = Math.hypot(x - 0.5, y - 0.5) * 2; return [1, 1, 1, Math.max(0, 1 - r) ** 1.6]; });
             const tex = gl.createTexture();
@@ -324,14 +348,8 @@ uniform vec4 toenung;
 uniform vec4 bildAus;      // Ausschnitt der Textur: Ursprung, Größe
 uniform vec2 bildDreh;
 uniform float seiten;      // Breite / Höhe
-uniform float ton[32];
 const float TAU = 6.28318530718;
 vec2 dreh(vec2 v, float w) { float s = sin(w), c = cos(w); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }
-float musik(int von, int bis, int kanal, vec2 grenzen, float hoch, float mal) {
-    float s = 0.0, n = 0.0;
-    for (int i = von; i <= bis; i++) { if (kanal != 2) { s += ton[i]; n += 1.0; } if (kanal != 1) { s += ton[16 + i]; n += 1.0; } }
-    return clamp(pow(smoothstep(grenzen.x, grenzen.y, s / max(n, 1.0)), hoch), 0.0, 1.0) * mal;
-}
 vec4 wellen(float w) { return w * vec4(1.0, -0.16161616, 0.0083333, -0.00019841); }
 vec4 wellen2(float w) { return w * vec4(-0.5, 0.041666666, -0.0013888889, 0.000024801587); }
 vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
@@ -344,10 +362,21 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
         // Gleiche Werte heißen je nach Version anders: „ui_editor_properties_ripple_scale“ → „ripplescale“
         const schluesselKurz = k => k.replace(/^ui_editor_properties_/, '').replace(/_/g, '').toLowerCase();
 
-        function bauen(effekte) {
+        /** Wolken auf einer gekippten Ebene: die vier Ecken (x, y, Tiefe) aus den Werten „perspective warp“ */
+        function ebene([x0, y0, x1, y1]) {
+            const p = [[x1, 1 - y0], [1 - x1, 1 - y1], [1 - x0, y1], [x0, y0]];
+            const ax = p[2][0] - p[0][0], ay = p[2][1] - p[0][1], bx = p[3][0] - p[1][0], by = p[3][1] - p[1][1];
+            const kreuz = ax * by - ay * bx || 1e-6, cx = p[0][0] - p[1][0], cy = p[0][1] - p[1][1];
+            const s = (ax * cy - ay * cx) / kreuz, t = (bx * cy - by * cx) / kreuz, teil = w => 1 / (Math.abs(w) < 1e-6 ? 1e-6 : w);
+            return [[0, 0, teil(s)], [1, 0, teil(t)], [0, 1, teil(1 - t)], [1, 1, teil(1 - s)]].map(([u, v, q]) => [
+                ((u - 0.5) * 0.5 * teil(0.5 - (v ? x1 : x0)) + 0.5) * q, ((v - 0.5) * 0.5 * teil(0.5 - (u ? y1 : y0)) + 0.5) * q, q]);
+        }
+
+        /** gruppe: zeigt kein eigenes Bild, sondern verändert das bisher Gezeichnete darunter (composelayer). */
+        function bauen(effekte, gruppe, premult) {
             const uniformen = [];        // { name, wert() }
             const samplers = [];         // { name, textur, kacheln }
-            let code = 'vec4 e0(vec2 u) { u = clamp(u, 0.0, 1.0); return texture(t0, bildAus.xy + vec2(u.x * bildAus.z + u.y * bildDreh.y, u.x * bildDreh.x + u.y * bildAus.w)); }\n';
+            let code = gruppe ? 'vec4 e0(vec2 u) { vec2 p = (lage * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; return vec4(texture(t0, clamp(p, 0.001, 0.999)).rgb, 1.0); }\n' : 'vec4 e0(vec2 u) { u = clamp(u, 0.0, 1.0); return texture(t0, bildAus.xy + vec2(u.x * bildAus.z + u.y * bildDreh.y, u.x * bildDreh.x + u.y * bildAus.w)); }\n';
             let nr = 0;
             const ausgelassen = [];
             for (const e of effekte) {
@@ -375,9 +404,21 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                     neueTexturen.push(s);
                     return s.name;
                 };
-                const maske = t => t ? `texture(${t}, clamp(u, 0.0, 1.0) * ${t}s).r` : '1.0';
+                const maske = (t, ort = 'u') => t ? `maske_${t}(${ort})` : '1.0';
                 const vorher = `e${nr}`;
-                const puls = () => `musik(int(${U('frequencymin', 0)}), int(${U('frequencymax', 1)}), ${combo.AUDIOPROCESSING === 1 ? 1 : combo.AUDIOPROCESSING === 2 ? 2 : 3}, ${U('audiobounds', art === 'shake' ? [0, 1.2] : [0.5, 1])}, ${U('audioexponent', 1)}, ${U('audioamount', 1)})`;
+// Die Musik ist für alle Pixel gleich: einmal je Bild hier ausrechnen statt im Shader.
+                const puls = () => {
+                    const name = `w${uniformen.length}`, kanal = combo.AUDIOPROCESSING;
+                    uniformen.push({ name, n: 1, live: true, wert: () => {
+                        const von = Math.max(0, Math.min(15, zahl(konst.frequencymin, 0) | 0)), bis = Math.max(von, Math.min(15, zahl(konst.frequencymax, 1) | 0));
+                        let summe = 0, n = 0;
+                        for (let i = von; i <= bis; i++) { if (kanal !== 2) { summe += ton[i]; n++; } if (kanal !== 1) { summe += ton[16 + i]; n++; } }
+                        const [a, b] = vektor(konst.audiobounds, art === 'shake' ? [0, 1.2] : [0.5, 1]);
+                        const t = Math.max(0, Math.min(1, (summe / n - a) / Math.max(1e-4, b - a)));
+                        return [Math.min(1, (t * t * (3 - 2 * t)) ** zahl(konst.audioexponent, 1)) * zahl(konst.audioamount, 1)];
+                    } });
+                    return name;
+                };
                 let k = '';
                 if (art === 'shake') {
                     const fluss = T(1, 'util/noflow'), phase = T(2), m = T(3);
@@ -392,9 +433,15 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
     ${r === 0 ? 'o = o * 2.0 - 1.0;' : r === 2 ? 'o -= 1.0;' : ''}`;
                     }
                     const staerke = U('strength', 0.1);
-                    k += `vec2 f = (texture(${fluss}, clamp(u, 0.0, 1.0) * ${fluss}s).rg - 0.498) * 2.0;
-    return ${vorher}(u + o * ${staerke} * ${staerke} * f * ${maske(m)});`;
-                } else if (art === 'opacity') k = `vec4 c = ${vorher}(u); c.a *= ${maske(T(1))} * ${U('alpha', 1)}; return c;`;
+                    // Nur EIN Aufruf des vorigen Effekts: Der Compiler setzt Funktionen ein, zwei Aufrufe verdoppeln den Shader jedes Mal.
+                    k += `vec2 d = vec2(0.0);
+    if (o != 0.0) {
+        vec2 f = (texture(${fluss}, clamp(u, 0.0, 1.0) * ${fluss}s).rg - 0.498) * 2.0;
+        d = o * ${staerke} * ${staerke} * f;
+        d *= ${maske(m, 'u + d')};
+    }
+    return ${vorher}(u + d);`;
+                } else if (art === 'opacity') k = `float s = ${maske(T(1))} * ${U('alpha', 1)};\n    if (s < 0.002) return vec4(0.0);        // unsichtbar: alle Effekte davor sparen\n    vec4 c = ${vorher}(u); c.a *= s; return c;`;
                 else if (art === 'scroll') k = `vec2 v = vec2(${U('speedx', 0.2)}, ${U('speedy', 0.2)}); return ${vorher}(fract((u + sign(v) * v * v * zeit) * ${U('repeat', [1, 1])}));`;
                 else if (art === 'waterwaves') {
                     const st = U('strength', 0.1), hoch = U('exponent', 1), per = U('perspective', 0);
@@ -458,13 +505,83 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                     if (!bild) { ausgelassen.push(art); continue; }
                     k = `vec4 c = ${vorher}(u), x = texture(${bild}, clamp(u, 0.0, 1.0) * ${bild}s); vec3 a = c.rgb, b = x.rgb; c.rgb = mix(a, ${MISCHEN[combo.BLENDMODE ?? 0] || 'b'}, clamp(x.a * ${U('multiply', 1)} * ${maske(m)}, 0.0, 1.0)); return c;`;
                 }
-                if (samplers.length + neueTexturen.length + 1 > EINHEITEN) { ausgelassen.push(art); continue; }
+                else if (art === 'clouds') {
+                    const bild = T(1, 'util/clouds_256'), m = T(2), st = U('alpha', 1), ab = U('threshold', 0);
+                    const tempo = combo.PERSPECTIVE ? U('speed', [0.01, 0.01, -0.02, -0.02]) : U('speed', [0.01, -0.02]), gross = U('scale', [1.3, 1.3, 0.5, 0.5]);
+                    let ort = `vec4 w = vec4((u + zeit * ${tempo}.x) * ${gross}.xy, (u + zeit * ${tempo}.y) * ${gross}.zw); w.xz *= seiten;`;
+                    if (combo.PERSPECTIVE) {
+                        const ecken = [0, 1, 2, 3].map(i => {
+                            const name = `w${uniformen.length}`;
+                            uniformen.push({ name, n: 3, wert: () => ebene(vektor(konst.perspectivewarp, [0, 0, 0, 0]))[i] });
+                            return name;
+                        });
+                        ort = `vec3 e = mix(mix(${ecken[0]}, ${ecken[1]}, u.x), mix(${ecken[2]}, ${ecken[3]}, u.x), u.y);
+    vec2 q = e.xy / e.z;
+    vec4 w = (q.xyxy + zeit * ${tempo}) * ${gross};`;
+                    }
+                    k = `vec4 c = ${vorher}(u);
+    ${ort}
+    float l = ${U('smoothness', 0)}, x = textureLod(${bild}, w.xy, l).r * textureLod(${bild}, vec2(-w.w, w.z), l).r;
+    float s = smoothstep(${ab}, ${ab} + max(${U('feather', 0.5)}, 1e-3), x) * ${st};
+    vec3 a = c.rgb, b = mix(${U('colorend', [1, 1, 1])}, ${U('colorstart', [1, 1, 1])}, s)${combo.SHADING === 0 ? '' : ' * x'};
+    s *= ${maske(m)};
+    c.rgb = mix(a, ${MISCHEN[combo.BLENDMODE ?? 0] || 'b'}, s);
+    ${combo.WRITEALPHA ? 'c.a = s;' : ''}
+    return c;`;
+                } else if (art === 'reflection') {
+                    const m = T(1);
+                    k = `vec4 c = ${vorher}(u); float s = ${m ? maske(m) : '0.0'};
+    if (s < 0.004) return c;
+    vec2 d = u - 0.5;
+    vec4 r = ${vorher}(0.5 + dreh(vec2(d.x, -(d.y + ${U('offset', 0)})), ${U('direction', 0)}));
+    return clamp(mix(mix(c, r, s), c + r * s, ${U('additive', 1)}), 0.0, 1.0);`;
+                } else if (art === 'godrays') {
+                    // Das Original rechnet fünf Durchgänge mit Zwischenbildern. Hier: acht Proben entlang des Strahls aus dem Bild darunter.
+                    const teile = e.passes || [], strahl = teile[1] || {}, sk = {}, sc = {};
+                    for (const [x, v] of Object.entries(strahl.constantshadervalues || {})) sk[`strahl${schluesselKurz(x)}`] = v;
+                    for (const [x, v] of Object.entries(strahl.combos || {})) sc[x.toUpperCase()] = Number(v) || 0;
+                    Object.assign(konst, sk);
+                    const proben = zahl(konst.strahlraylength, 0.5) < 0.03 ? 1 : 8;          // ganz kurze Strahlen sieht man nicht einzeln
+                    const m = T(1), rausch = T(2, 'util/clouds_256'), tempo = U('noisespeed', 0.15), weich = U('noisesmoothness', 0.2);
+                    k = `vec4 c = ${vorher}(u);
+    vec2 r = ${sc.CASTER ? `dreh(vec2(0.0, -0.5), ${U('strahldirection', 0)})` : `${U('strahlcenter', [0.5, 0.5])} - u`} * min(${U('strahlraylength', 0.5)}, 1.0);
+    vec4 s = vec4(0.0);
+    for (int i = 0; i < ${proben}; i++) {
+        vec2 p = u + r * (float(i) + 0.5) / ${proben}.0;
+        vec4 x = e0(p);
+        s += vec4(x.rgb * x.a, 1.0) * step(${U('raythreshold', 0.5)}, dot(x.rgb, vec3(0.11, 0.59, 0.3))) * ${m ? maske(m, 'p') : '1.0'} * (${proben}.0 - float(i)) / ${proben * (proben + 1) / 2}.0;
+    }
+    vec2 n = ${U('noisescale', 3)} * (u + zeit * ${tempo}), n2 = ${U('noisescale', 3)} * (vec2(-u.x, u.y) * 0.633 + 0.5 * zeit * ${tempo} * vec2(1.0, -1.0));
+    float z = mix(1.0, texture(${rausch}, n).r * texture(${rausch}, n2).r, ${U('noiseamount', 0.4)});
+    s.a *= smoothstep(0.5 - ${weich}, 0.5 + ${weich}, z);
+    s *= 1.5 * ${U('strahlrayintensity', 1)};
+    vec3 a = c.rgb, b = s.rgb * ${U('strahlcolor', [1, 1, 1])};
+    c.rgb = mix(a, ${MISCHEN[9]}, clamp(s.a, 0.0, 1.0));
+    return c;`;
+                }
+                // Passt es noch? Reine Masken lassen sich später zu viert in eine Textur packen.
+                const alle = [...samplers, ...neueTexturen], roh = t => (code + k).includes(`(${t.name},`);
+                if (alle.filter(roh).length + Math.ceil(alle.filter(t => !roh(t)).length / 4) + 1 > EINHEITEN) { ausgelassen.push(art); continue; }
                 samplers.push(...neueTexturen);
                 nr++;
                 code += `vec4 e${nr}(vec2 u) {\n    ${k}\n}\n`;
             }
-            const kopf = uniformen.map(x => `uniform ${x.n === 1 ? 'float' : `vec${x.n}`} ${x.name};`).join('\n') + '\nuniform sampler2D t0;\n' + samplers.map(s => `uniform sampler2D ${s.name};\nuniform vec2 ${s.name}s;`).join('\n');
-            return { quelle: `${KOPF}${kopf}\n${code}void main() { farbe = e${nr}(uv0) * toenung; }`, uniformen, samplers, ausgelassen };
+            // Zu viele Texturen für die Grafikkarte: je vier Masken werden die Farbkanäle einer gemeinsamen Textur.
+            const packen = samplers.length + 1 > EINHEITEN, pakete = [];
+            let masken = '';
+            for (const s of samplers) {
+                const roh = code.includes(`(${s.name},`);
+                if (!packen || roh) { masken += `float maske_${s.name}(vec2 u) { return texture(${s.name}, clamp(u, 0.0, 1.0) * ${s.name}s).r; }\n`; continue; }
+                if (!pakete.length || pakete.at(-1).teile.length === 4) pakete.push({ name: `p${pakete.length}`, teile: [] });
+                const p = pakete.at(-1);
+                masken += `float maske_${s.name}(vec2 u) { return texture(${p.name}, clamp(u, 0.0, 1.0)).${'rgba'[p.teile.length]}; }\n`;
+                p.teile.push(s);
+            }
+            const gepackt = new Set(pakete.flatMap(p => p.teile));
+            samplers.splice(0, samplers.length, ...samplers.filter(s => !gepackt.has(s)), ...pakete);
+            code = masken + code;
+            const kopf = `${gruppe ? 'uniform mat3 lage;\n' : ''}` + uniformen.map(x => `uniform ${x.n === 1 ? 'float' : `vec${x.n}`} ${x.name};`).join('\n') + '\nuniform sampler2D t0;\n' + samplers.map(s => `uniform sampler2D ${s.name};\nuniform vec2 ${s.name}s;`).join('\n');
+            return { quelle: `${KOPF}${kopf}\n${code}void main() { farbe = e${nr}(uv0) * toenung;${premult ? ' farbe.rgb *= farbe.a;' : ''} }`, uniformen, samplers, ausgelassen, zahl: nr };
         }
 
         const ECKEN = `#version 300 es
@@ -472,6 +589,13 @@ in vec2 ecke;
 uniform mat3 lage;
 out vec2 uv0;
 void main() { uv0 = vec2(ecke.x, 1.0 - ecke.y); gl_Position = vec4((lage * vec3(ecke - 0.5, 1.0)).xy, 0.0, 1.0); }`;
+        const PACKEN = `#version 300 es
+precision highp float;
+in vec2 uv0;
+out vec4 farbe;
+uniform sampler2D q0; uniform sampler2D q1; uniform sampler2D q2; uniform sampler2D q3;
+uniform vec2 s0; uniform vec2 s1; uniform vec2 s2; uniform vec2 s3;
+void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, texture(q2, uv0 * s2).r, texture(q3, uv0 * s3).r); }`;
         const programme = new Map();
         function programm(vert, frag) {
             const s = vert + frag;
@@ -714,17 +838,67 @@ void main() { farbe = texture(t0, uv0) * f; }`;
         }
 
         async function bildBauen(o, pixel) {
-            if (/composelayer|projectlayer|fullscreenlayer/.test(o.image)) return null;
+            const gruppe = /composelayer|projectlayer|fullscreenlayer/.test(o.image);
             const modell = paket.has(o.image) ? json(paket.get(o.image)) : {};
             const pass = paket.has(modell.material) ? json(paket.get(modell.material)).passes?.[0] || {} : {};
             const name = o.instance?.textures?.[0] || pass.textures?.[0] || 'util/white';
             const [sx] = vektor(o.scale, [1, 1, 1]);
             const ziel = vektor(o.size, [gross[0], gross[1]])[0] * Math.abs(sx) * pixel;
-            const t0 = await textur(name, ziel);
-            const s = bauen((o.effects || []).filter(e => e && sichtbar(e.visible)));
+            const t0 = gruppe ? { bilder: [schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
+            const modus = zahl(o.colorBlendMode, 0), misch = { 2: 'mal', 7: 'schirm' }[modus];
+            const s = bauen((o.effects || []).filter(e => e && sichtbar(e.visible)), gruppe, Boolean(misch));
+            if (gruppe && !s.zahl) return null;          // würde nur sich selbst zeichnen
             const masken = [];
-            for (const x of s.samplers) masken.push({ ...x, t: await textur(x.textur, ziel) });
-            return { t0, masken, uniformen: s.uniformen, prog: programm(ECKEN, s.quelle), additiv: pass.blending === 'additive' || zahl(o.colorBlendMode, 0) === 9 };
+            for (const x of s.samplers) masken.push({ ...x, t: x.teile ? await maskenPacken(x.teile, ziel) : await textur(x.textur, ziel) });
+            return { t0, masken, uniformen: s.uniformen, prog: programm(ECKEN, s.quelle), gruppe, misch, halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
+        }
+
+        /** Bis zu vier Graustufen-Masken in eine Textur zeichnen (je ein Farbkanal) */
+        async function maskenPacken(teile, ziel) {
+            const t = [];
+            for (const x of teile) t.push(await textur(x.textur, ziel));
+            const b = Math.min(1024, Math.max(...t.map(x => Math.round(x.tb * x.bilder[0].u) || 2))), h = Math.max(1, Math.round(b * t[0].h / t[0].b));
+            const tex = gl.createTexture(), puffer = gl.createFramebuffer();
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, b, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+            filtern(false, false);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, puffer);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+            gl.viewport(0, 0, b, h);
+            gl.disable(gl.BLEND);
+            const p = programm(ECKEN, PACKEN);
+            gl.useProgram(p.p);
+            gl.uniformMatrix3fv(p.ort('lage'), false, [2, 0, 0, 0, -2, 0, 0, 0, 1]);      // gespiegelt: Zeile 0 ist oben
+            [0, 1, 2, 3].forEach(i => {
+                const x = (t[i] || t[0]).bilder[0];
+                gl.activeTexture(gl.TEXTURE0 + i);
+                gl.bindTexture(gl.TEXTURE_2D, x.tex);
+                gl.uniform1i(p.ort(`q${i}`), i);
+                gl.uniform2f(p.ort(`s${i}`), x.u, x.v);
+            });
+            gl.bindVertexArray(eckVao);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.deleteFramebuffer(puffer);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            return { bilder: [{ tex, u: 1, v: 1 }], gif: null, b, h };
+        }
+
+        /** Was bisher gezeichnet ist, als Textur für eine Ebenen-Gruppe */
+        const schirm = { tex: null, u: 1, v: 1, b: 0, h: 0 };
+        function schirmKopieren(b, h) {
+            gl.activeTexture(gl.TEXTURE0);
+            if (!schirm.tex) schirm.tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, schirm.tex);
+            if (schirm.b !== b || schirm.h !== h) {
+                Object.assign(schirm, { b, h });
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, b, h, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
+                for (const [x, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, x, w);
+            }
+            gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, b, h);
         }
 
         function groesseAnpassen() {
@@ -765,7 +939,7 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 let m = kamera;
                 if (par) { const [tx, ty] = vektor(d.o.parallaxDepth, [1, 1]); m = mal(m, [1, 0, 0, 0, 1, 0, -maus.x * tx * par * gross[0], maus.y * ty * par * gross[1], 1]); }
                 for (const x of d.kette) m = mal(m, x._lokal ||= lokal(x));
-                if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(m); } else bildZeichnen(d, m);
+                if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(m); } else { if (d.gruppe) schirmKopieren(breite, hoehe); bildZeichnen(d, m); }
             }
         }
 
@@ -843,13 +1017,14 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 gl.uniform1i(p.ort(x.name), i + 1);
                 gl.uniform2f(p.ort(`${x.name}s`), x.t.bilder[0].u, x.t.bilder[0].v);
             });
-            for (const u of d.uniformen) gl[`uniform${u.n}fv`](p.ort(u.name), u.jetzt ||= u.wert());
+            for (const u of d.uniformen) gl[`uniform${u.n}fv`](p.ort(u.name), u.live ? u.wert() : u.jetzt ||= u.wert());
             const [r, g, bl] = vektor(o.color, [1, 1, 1]), hell = zahl(o.brightness, 1);
-            gl.uniform4f(p.ort('toenung'), r * hell, g * hell, bl * hell, zahl(o.alpha, 1));
+            gl.uniform4f(p.ort('toenung'), r * hell, g * hell, bl * hell, zahl(o.alpha, 1) * (d.halb ? 0.5 : 1));        // „Average“ = halb durchsichtig
             gl.uniform1f(p.ort('zeit'), uhr);
             gl.uniform1f(p.ort('seiten'), b / h);
-            gl.uniform1fv(p.ort('ton'), ton);
-            gl.blendFunc(gl.SRC_ALPHA, d.additiv ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+            if (d.misch === 'mal') gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
+            else if (d.misch === 'schirm') gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+            else gl.blendFunc(gl.SRC_ALPHA, d.additiv ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
             gl.bindVertexArray(eckVao);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
@@ -878,8 +1053,20 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 const n = await fetch(window.astrieSzene.suchen).then(a => a.blob()).then(ausschnittFinden).catch(() => null);
                 if (n !== null) window.astrieAusschnitt = n;
             }
+            let spitze = 0;
             if (/"AUDIOPROCESSING"\s*:\s*[1-3]/.test(JSON.stringify(szene))) window.wallpaperRegisterAudioListener(w => {
-                for (let k = 0; k < 2; k++) for (let i = 0; i < 16; i++) { let s = 0; for (let j = 0; j < 4; j++) s += w[k * 64 + i * 4 + j]; ton[k * 16 + i] = s / 4; }
+                const neu = new Float32Array(32);
+                let laut = 0;
+                for (let k = 0; k < 2; k++) for (let i = 0; i < 16; i++) {
+                    let s = 0;
+                    for (let j = 0; j < 4; j++) s += w[k * 64 + i * 4 + j];
+                    neu[k * 16 + i] = s / 4 * (1 + i * 0.25);         // Höhen sind in Musik von Natur aus viel leiser
+                    laut = Math.max(laut, neu[k * 16 + i]);
+                }
+                // An die Lautstärke des Lieds anpassen: die lauteste Stelle der letzten Sekunden schlägt voll aus. Stille bleibt Stille.
+                spitze = Math.max(laut, spitze * 0.994);
+                const mal = spitze > 0.004 ? 1.15 / spitze : 0;
+                for (let i = 0; i < 32; i++) { const z = neu[i] * mal; ton[i] += (z - ton[i]) * (z > ton[i] ? 0.65 : 0.22); if (ton[i] < 0.002) ton[i] = 0; }
             });
             cancelAnimationFrame(laeuft);
             laeuft = requestAnimationFrame(bild);
@@ -913,7 +1100,10 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             for (const o of Array.isArray(szene.objects) ? szene.objects : []) {
                 if (!o || typeof o !== 'object') continue;
                 if (o.particle) partikel++;
-                else if (o.image && /composelayer|projectlayer|fullscreenlayer/.test(o.image)) { fehlt.add('Ebenen-Gruppen'); wichtig++; }
+                else if (o.image && /composelayer|projectlayer|fullscreenlayer/.test(o.image)) {
+                    // Gruppen verändern das ganze Bild: Fehlt dort ein Effekt, fällt es auf.
+                    if ((o.effects || []).some(e => !K.EFFEKTE.includes(K.effektName(e?.file)))) wichtig++;
+                }
                 else if (o.image) bilder++;
                 else if (o.text) { fehlt.add('Texte'); wichtig++; }
                 else if (o.model) { fehlt.add('3D-Modelle'); wichtig++; }

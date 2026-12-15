@@ -154,13 +154,17 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
 - **Liest** `scene.pkg` und `gifscene.pkg`, Texturen als RGBA, DXT1/3/5, R8, RG8, PNG/JPG und animierte Bilder, auch LZ4-gepackt. Kann das
   Gerät kein DXT (viele Handys), wird es in JavaScript entpackt.
 - **Zeichnet** Bilder mit Eltern, Farbe und Deckkraft, einfache Partikel und die Effekte `shake`, `opacity`, `pulse`, `scroll`, `waterwaves`,
-  `waterflow`, `waterripple`, `foliagesway`, `twirl`, `tint`, `blend`. `shake` und `pulse` reagieren auf Musik.
-- **Ein Shader je Bild:** Alle Effekte eines Bildes werden zu einem Shader zusammengebaut, statt jeden in ein Zwischenbild zu zeichnen.
+  `waterflow`, `waterripple`, `foliagesway`, `twirl`, `tint`, `blend`, `clouds`, `reflection`, `godrays` (vereinfacht). `shake` und `pulse`
+  reagieren auf Musik und passen sich an die Lautstärke des Lieds an.
+- **Ebenen-Gruppen** (`composelayer`) verändern das bisher gezeichnete Bild: Es wird dafür einmal in eine Textur kopiert.
+- **Ein Shader je Bild:** Alle Effekte eines Bildes werden zu einem Shader zusammengebaut, statt jeden in ein Zwischenbild zu zeichnen. Wichtig: Jeder Effekt darf den vorigen möglichst nur
+  **einmal** aufrufen. Zwei Aufrufe verdoppeln den Shader, bei 15 Effekten hängt sonst der Compiler. Braucht ein Bild mehr als 16 Texturen,
+  werden je vier Masken in die Farbkanäle einer Textur gepackt.
 - **Ausschnitt von selbst:** Passt die Szene nicht auf den Bildschirm (z. B. am Handy), sucht `ausschnittFinden()` das Vorschaubild in der
   Szene, denn das ist meist auf das Wichtige zugeschnitten. Richtige Treffer lagen bei 80–94 % Übereinstimmung, falsche bei 64 und 67 %, die
   Grenze ist 77 %. Der Wert landet im Regler „Ausschnitt“. Selbst gestellte Werte bleiben.
 - **Ohne Dateien aus Wallpaper Engine:** Rauschen, Blüten, Punkte und Lichtstrahlen entstehen im Code und sehen darum etwas anders aus.
-- **Noch nicht:** Ebenen-Gruppen (`composelayer`), Texte, Töne, 3D, Bloom und Unschärfe, Video-Texturen. Skripte laufen nie, es gilt ihr
+- **Noch nicht:** Texte, Töne, 3D, Bloom und Unschärfe, Video-Texturen. Skripte laufen nie, es gilt ihr
   Startwert. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
@@ -185,8 +189,8 @@ Nachgesehen am 15.12.2026 in sechs Szenen mit `scene.pkg` (alle mit Texturformat
 | 2406282996 | 4 Bilder, 2 Partikel | pulse, blend, waterflow, blurprecise | 1 Objekt |
 | 3765081478 | 76 Bilder, 7 Partikel, 11 Texte, 3 Töne, 16 sonstige | über 20 verschiedene | 70 Objekte |
 
-Davon laufen alle außer 1693556377 und 3765081478. Als Nächstes lohnen sich Ebenen-Gruppen, `clouds` und `godrays`. Skripte und Texte zuletzt,
-falls überhaupt.
+Davon laufen alle außer 3765081478, auch 1693556377 (Ocean Audio Visualizer) mit 30 FPS auf dem Celeron N4500. Skripte und Texte zuletzt, falls
+überhaupt.
 
 ### Eigene Wallpaper ohne Wallpaper Engine
 
