@@ -5,11 +5,11 @@ sondern eine Schicht über dem Browser. Sie macht drei Dinge:
 
 1. **Rendern auf der GPU**: Effekte, die sonst das 2D-Canvas und das DOM quälen, laufen über WebGL2.
 2. **Messen**: Ob AstrieOS wirklich flüssig ist und schnell lädt, wird gemessen statt geraten.
-3. **Mods**: Code von anderen läuft abgeschottet, in **JavaScript, Lua, Java und C#**, einzeln oder als
+3. **Mods**: Code von anderen läuft abgeschottet, in **JavaScript, Lua, Java, C# und C++**, einzeln oder als
    ganzes **Modpack**.
 
 Alles ist normales JavaScript ohne Build-Schritt, Framework oder Bundler. Ausnahmen sind die
-mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
+mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly). C++-Mods bringen ihr WebAssembly selbst mit.
 
 > Du willst nur eine Mod schreiben? Dann reicht **[MODDING.md](MODDING.md)** (für den TV-Modus: **[MODDING-TV.md](MODDING-TV.md)**).
 > Diese Datei ist für alle, die am Framework selbst mitbauen wollen.
@@ -25,7 +25,7 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 | `Szene3d.js` | **3D-Ebene**: `AstrieSzene3d.erstellen(canvas)` → Szene mit Kamera, Licht und Modell-Laden (.glb, .gltf, .obj + .mtl, .stl). Das eigentliche 3D macht Three.js, das erst beim ersten Bedarf lädt (`Res/Lib/three/`, gebaut mit `Werkzeuge/Three/bauen.sh`). Benutzt vom 3D-Viewer im Dateimanager (`../Medien/Modell_viewer.js`). |
 | `Messung.js` | Ladezeit (Navigation- und Paint-Timing, Marke `astrie-bereit`), Ziele (FPS, Ruckler, JS-Zeit pro Frame) und Render-Vergleich „Normale“ gegen „Astrie framework“. Die Ziele richten sich nach der gemessenen Bildrate (`bildschirmMessen()`, gedeckelt durch das FPS-Limit): ≥ 95 % davon, Ruckler = Frame länger als 1,5 Bilder, JS ≤ halbes Bild-Budget (höchstens 4 ms). Zu sehen im **Debug-Menü → Leistung**. |
 | `Mod_kern.js` | Der Mod-Host im Hauptfenster: installieren (auch Modpacks), Warteschlange beim Start, Abhängigkeiten, Erlaubnisse, Grenzen, Watchdog und die ganze `astrie.*`-API. |
-| `Mod_worker.js` | Hier läuft genau **eine** Mod, in einem eigenen Web Worker. Sperrt Netzwerk und Speicher und enthält die Laufzeiten (JS, Lua, Java/TeaVM, C#/.NET). |
+| `Mod_worker.js` | Hier läuft genau **eine** Mod, in einem eigenen Web Worker. Sperrt Netzwerk und Speicher und enthält die Laufzeiten (JS, Lua, Java/TeaVM, C#/.NET, C++/WebAssembly). |
 | `Avatar.js` | **Avatar** für Mods (`astrie.avatar.*`): ein Live2D-Modell über dem Desktop wie bei VTube Studio – ziehen, Mausrad, eigenes Modell (ZIP, Ordner, Drag & Drop), Face-Tracking per Webcam, Lip-Sync übers Mikrofon. Formate: Cubism 3–5.3, nur `.moc3`, VTube-Studio-Ordner, Cubism 2 mit eigener `live2d.min.js` der Person (nur im Browser gespeichert, nicht im Repo). Enthält eine Anpassung für Cubism Core 6 (Render-Reihenfolge, Blend-Modi/Offscreens von 5.3 angenähert). PixiJS 8 + untitled-pixi-live2d-engine + Cubism Core (`Res/Lib/live2d/`) und MediaPipe (`Res/Lib/mediapipe/`) laden erst bei Bedarf, gebaut mit `Werkzeuge/Live2D/bauen.sh`. Dazu die Modell-Bibliothek (mehrere eigene Modelle, wechseln über das Menü oder `astrie.avatar.wechseln`). |
 | `Avatar_einstellungen.js` | Einstellungen **pro Modell** (Zahnrad in der Avatar-Leiste, lädt erst beim ersten Avatar): Physik (Stärke, Wind), Toggles für Ausdrücke/Parameter mit Alt-Tastenkürzeln (übernimmt VTube-Studio-Hotkeys), Tracking-/Lip-Sync-Feinheiten, Bewegung und Aussehen. Gespeichert in den Einstellungen unter `avatarModelle`. |
 | `Avatar_untertitel.js` | **Live-Untertitel** für den Avatar: lokale Spracherkennung mit Vosk (`Res/Lib/vosk/`, Deutsch/Englisch, Modelle laden beim ersten Einschalten und bleiben in IndexedDB), als Untertitel oder Sprechblase. Kein Ton und kein Text gehen an Mods. |
@@ -34,7 +34,7 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly).
 | `MODDING.md` | Anleitung und API für Mod-Autoren. |
 | `MODDING-TV.md` | Big Screen: wie der TV-Modus funktioniert und was Mods dort können (Ereignisse `tv`, `controller`, `controller.taste`, `astrie.tv.info()`, Widgets auf der TV-Startseite). |
 | `MODDING-TOUCH.md` | Handy: die Touch-Oberfläche mit drei Designs und was Mods dort können (eigene Apps mit Symbol, Widgets, Ereignis `touch`, `astrie.touch.info()`). Gezeichnet von `../Touch/Touch_material.js` (`_modApps`, `_modWidget`). |
-| `../../Res/Laufzeit/` | Lua (wasmoon) und .NET (gebaut mit `Werkzeuge/AstrieDotNet/bauen.sh`). |
+| `../../Res/Laufzeit/` | Lua (wasmoon) und .NET (gebaut mit `Werkzeuge/AstrieDotNet/bauen.sh`). C++ braucht hier nichts. |
 | `../../Res/Mods/` | Beispiel-Mods und -Vorlagen für jede Sprache plus `beispiel-modpack`. |
 
 ## Wie eine Mod läuft
@@ -154,11 +154,12 @@ python3 Werkzeuge/Server/astrie_server.py   # oder: docker compose up -d · geba
    - `erlaubnis`, wenn sie etwas sieht, hört oder liest, was dem Nutzer gehört (neue Erlaubnis: `ERLAUBNISSE`
      plus Schalter in `ui/Einstellungen.html`),
    - `limit: [anzahl, ms]` für die einzelne Mod und, wenn man es sieht oder hört, einen Eintrag in `GLOBAL_LIMITS`.
-2. In **allen vier Sprachen** anbieten:
+2. In **allen fünf Sprachen** anbieten:
    - JavaScript: Objekt `astrie` in `Mod_worker.js`
    - Lua: `PRELUDE` in `Mod_worker.js`
    - Java: `Res/Mods/hallo-java/src/main/java/astrie/Astrie.java`
    - C#: `Werkzeuge/AstrieDotNet/Astrie.Sdk/Astrie.cs`, danach `Werkzeuge/AstrieDotNet/bauen.sh` laufen lassen
+   - C++: `Res/Mods/hallo-cpp/sdk/astrie.hpp` (nur ein Header; gebaute Mods laufen unverändert weiter)
 3. In `MODDING.md` beschreiben. Kann eine Mod damit etwas, das ältere AstrieOS-Versionen nicht können,
    `API_VERSION` erhöhen (Mods schreiben dann `"api": <neu>` in ihre mod.json).
 
@@ -172,6 +173,32 @@ In `Mod_worker.js` einen Eintrag in `LAUFZEITEN` mit `vorbereiten()` und `ausfue
 - Im Kern: `SPRACHEN` und `LAUFFAEHIG` ergänzen, Vorlage unter `Res/Mods/hallo-<sprache>/` anlegen.
 - Endlosschleifen müssen den Worker blockieren dürfen. Der Watchdog beendet ihn dann, die Sprache braucht
   dafür nichts Eigenes.
+
+### Wie C++ angebunden ist
+
+Eine C++-Mod ist ein eigenständiges `.wasm` ohne JavaScript von Emscripten. `CppLaufzeit()` in `Mod_worker.js` gibt ihr
+genau drei Gruppen von Funktionen, mehr sieht sie nicht:
+
+| Import-Modul | Was |
+|---|---|
+| `astrie` | Die Brücke: `rufen`, `abonnieren`, `fertig`, `timer`, `stoppen`, `log`, `mod`, `datei`. Gegenstelle ist `sdk/astrie.hpp`. |
+| `wasi_snapshot_preview1` | Das Wenige, was die Standardbibliothek braucht: Ausgabe (→ Mod-Log), Uhr, Zufall. Dateizugriffe schlagen fehl. |
+| `env` | C++-Exceptions nach Emscriptens klassischem Verfahren (`-fexceptions`), nachgebaut nach `libexceptions.js`. |
+
+```
+ astrie::toast("Hi")  →  astrie.rufen(id, "toast", "[\"Hi\",\"info\"]")  →  aufruf() → Mod_kern.js
+ co_await … läuft weiter  ←  astrie_antwort(id, ok, JSON)  ←  Antwort vom Kern
+```
+
+- Texte und JSON gehen als UTF-8 durch den Speicher der Mod: Der Worker holt sich mit `astrie_puffer(n)` einen Puffer, die
+  Mod gibt ihn frei. Den Speicher nach jedem Aufruf neu ansehen (`bytes()`), weil er wachsen kann.
+- **ABI**: Gebaute Mods liegen bei Nutzern. Neue Funktionen im Modul `astrie` sind in Ordnung; wer bestehende ändert, muss
+  `ABI` in `Mod_worker.js` **und** `astrie.hpp` erhöhen. Alte Mods bekommen dann eine verständliche Meldung.
+- **Absturz** (`typ: 'absturz'`): Nach einem WebAssembly-Fehler ist der Speicher der Mod unzuverlässig. Der Worker ruft sie
+  nicht mehr auf, der Kern beendet sie und startet neu, mit denselben Grenzen wie der Watchdog.
+- **Warum nicht `-fwasm-exceptions`?** Das wäre schneller, aber Emscripten (geprüft mit 6.0.13 und 7.0.5) übersetzt
+  `try` + `co_await` in einer Schleife damit falsch: Das `catch` wird übersprungen, oder das `.wasm` ist ungültig. Ist das
+  einmal behoben, kann `env` schrumpfen.
 
 ### Testen, bevor du einen Pull Request schickst
 

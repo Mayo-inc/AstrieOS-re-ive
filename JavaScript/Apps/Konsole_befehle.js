@@ -71,18 +71,18 @@
         if (/^(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba)$/.test(e)) return 'k-rosa';
         if (/^(mp4|webm|mov|m4v|ogv|avi|mkv)$/.test(e)) return 'k-rosa';
         if (/^(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/.test(e)) return 'k-blau';
-        if (/^(lua|js|mjs|ts|java|cs|json|html?|css|py|sh|c|cpp|h|rs|go)$/.test(e)) return 'k-gruen';
+        if (/^(lua|js|mjs|ts|java|cs|json|html?|css|py|sh|c|cc|cxx|cpp|h|hpp|rs|go)$/.test(e)) return 'k-gruen';
         if (/^(astrie|astriemod|zip)$/.test(e)) return 'k-akzent';
         return '';
     };
 
     const istText = (name, mime = '') => mime.startsWith('text/') || /json|xml|javascript|lua/.test(mime)
-        || /\.(txt|md|markdown|csv|log|ini|xml|ya?ml|lua|js|mjs|ts|java|cs|json|html?|css|py|sh|c|cpp|h|rs|go|osu|toml|cfg|conf)$/i.test(name);
+        || /\.(txt|md|markdown|csv|log|ini|xml|ya?ml|lua|js|mjs|ts|java|cs|json|html?|css|py|sh|c|cc|cxx|cpp|h|hpp|rs|go|osu|toml|cfg|conf)$/i.test(name);
 
     const mimeFuer = name => {
         const e = String(name).split('.').pop().toLowerCase();
         return { txt: 'text/plain', md: 'text/markdown', json: 'application/json', lua: 'text/x-lua', js: 'text/javascript',
-            html: 'text/html', css: 'text/css', csv: 'text/csv', java: 'text/x-java', cs: 'text/x-csharp' }[e] || 'text/plain';
+            html: 'text/html', css: 'text/css', csv: 'text/csv', java: 'text/x-java', cs: 'text/x-csharp', cpp: 'text/x-c++src', hpp: 'text/x-c++hdr' }[e] || 'text/plain';
     };
 
     // ------------------------------------------------------------------ Dateisystem (Dateien aus „Datein“)
@@ -716,7 +716,7 @@
         }
         if (!knoten.e) { io.fehler(`open: ${ziel}: ${T('Dateien aus Mods kann man nur mit cat lesen')}`); return 1; }
         // Code und Text öffnet Astrie Code, alles andere die passende App
-        if (/\.(lua|js|mjs|java|cs|csproj|json|md|txt|kts|gradle|xml|css|html?|ya?ml|toml|ini|sh)$/i.test(knoten.e.name) && window.openCode) {
+        if (/\.(lua|js|mjs|java|cs|csproj|cpp|cc|cxx|hpp|h|json|md|txt|kts|gradle|xml|css|html?|ya?ml|toml|ini|sh)$/i.test(knoten.e.name) && window.openCode) {
             await window.openCode(FS.text(knoten.segs));
             return 0;
         }

@@ -6,8 +6,8 @@
 // - Hängt die Mod (Endlosschleife), antwortet dieser Worker nicht mehr auf „ping“ und wird vom Kern beendet.
 //
 // Sprachen: Jede Sprache ist eine „Laufzeit“ in LAUFZEITEN. JavaScript (Referenz), Lua 5.4 (wasmoon),
-// Java (mit TeaVM vorab zu JavaScript übersetzt) und C# (.NET als WebAssembly). Lua und .NET laden nur,
-// wenn eine Mod dieser Sprache startet.
+// Java (mit TeaVM vorab zu JavaScript übersetzt), C# (.NET als WebAssembly) und C++ (die Mod selbst ist ein
+// WebAssembly-Modul). Lua und .NET laden nur, wenn eine Mod dieser Sprache startet; C++ braucht keine Engine.
 'use strict';
 
 (() => {
@@ -229,7 +229,8 @@
         },
         lua: LuaLaufzeit(),
         java: JavaLaufzeit(),
-        cs: DotNetLaufzeit()
+        cs: DotNetLaufzeit(),
+        cpp: CppLaufzeit()
     };
 
     // ------------------------------------------------------------------ C# (.NET als WebAssembly)
@@ -282,6 +283,291 @@
                     if (name !== pfad) host.DllLaden(new Uint8Array(daten));
                 }
                 await host.ModStarten(new Uint8Array(binaer[pfad]));
+            }
+        };
+    }
+
+    // ------------------------------------------------------------------ C++ (WebAssembly, gebaut mit Emscripten)
+
+    // Die Mod ist ein eigenständiges .wasm (Vorlage: Res/Mods/hallo-cpp), keine Engine nötig. Zwei Verbindungen:
+    //  - Modul „astrie“: unsere Brücke. Gegenstelle ist sdk/astrie.hpp – ändert sich hier etwas, das alte .wasm-Dateien
+    //    nicht mehr verstehen, muss ABI auf beiden Seiten hoch. Texte und JSON gehen als UTF-8 durch den Speicher der
+    //    Mod (Puffer aus astrie_puffer; die Mod gibt sie frei).
+    //  - Modul „wasi_snapshot_preview1“: das Wenige, was die C++-Standardbibliothek vom System braucht (Ausgabe, Uhr,
+    //    Zufall). Dateien gibt es nicht.
+    //  - Modul „env“: C++-Exceptions nach Emscriptens klassischem Verfahren (-fexceptions), siehe AUSNAHMEN.
+    // WebAssembly sieht nur seinen eigenen Speicher und diese Funktionen, sonst nichts vom Worker.
+    function CppLaufzeit() {
+        const ABI = 1;
+        const STUFEN = ['info', 'warn', 'fehler'];
+        const EBADF = 8;
+        const encoder = new TextEncoder();
+        const decoder = new TextDecoder();
+        // Eigene Decoder für stdout/stderr: Ein Umlaut kann auf zwei fd_write-Aufrufe verteilt sein.
+        const ausgabeDecoder = { 1: new TextDecoder(), 2: new TextDecoder() };
+        const ereignisse = new Map();   // Ereignis-ID → resolve: alle Handler der Mod sind fertig
+        const timer = new Map();        // Timer-ID → Handle
+        const zeilen = { 1: '', 2: '' }; // angefangene Zeilen von stdout / stderr
+        let naechstesEreignis = 1;
+        let c = null;                   // Exporte der Mod
+        let tot = false;
+
+        // Immer frisch holen: Wächst der Speicher, sind alte Ansichten ungültig.
+        const bytes = () => new Uint8Array(c.memory.buffer);
+        const sicht = () => new DataView(c.memory.buffer);
+        const lesen = (zeiger, laenge) => decoder.decode(bytes().subarray(zeiger >>> 0, (zeiger >>> 0) + (laenge >>> 0)));
+        const ablegen = text => {
+            const daten = encoder.encode(text);
+            const zeiger = c.astrie_puffer(daten.length) >>> 0;
+            if (!zeiger) throw new WebAssembly.RuntimeError('Kein Speicher mehr');
+            bytes().set(daten, zeiger);
+            return [zeiger, daten.length];
+        };
+        const ablegenMitLaenge = (text, laengeZeiger) => {
+            if (text == null) return 0;
+            const [zeiger, laenge] = ablegen(text);
+            sicht().setUint32(laengeZeiger >>> 0, laenge, true);
+            return zeiger;
+        };
+
+        const GRUENDE = [
+            [/unreachable/i, 'abort() oder fehlgeschlagene Prüfung'],
+            [/out of bounds|out-of-bounds/i, 'Zugriff außerhalb des Speichers'],
+            [/stack|recursion/i, 'Stapelüberlauf (endlose Rekursion?)'],
+            [/divide by zero|division by zero/i, 'Division durch 0'],
+            [/indirect call|null function|signature/i, 'Aufruf über einen ungültigen Funktionszeiger']
+        ];
+        const grund = error => {
+            if (error instanceof CppAusnahme) return 'Unbehandelte C++-Exception';
+            const text = String(error?.message || error);
+            return `${GRUENDE.find(([muster]) => muster.test(text))?.[1] || 'Absturz'} (${text})`;
+        };
+
+        // Jeder Einsprung in die Mod. Nach einem Absturz ist ihr Speicher in unbekanntem Zustand: nie wieder
+        // hineinrufen, der Kern beendet den Worker und startet die Mod neu (wie bei einer Endlosschleife).
+        const hinein = (name, ...args) => {
+            if (tot) return undefined;
+            try {
+                return c[name](...args);
+            } catch (error) {
+                tot = true;
+                ausgabeLeeren();
+                const text = grund(error);
+                senden({ typ: 'fehler', text: `C++: ${text}`, stack: String(error?.stack || '').slice(0, 4000) });
+                if (!gestartet) throw new Error(text);
+                senden({ typ: 'absturz', grund: text });
+                return undefined;
+            }
+        };
+
+        function ausgabe(fd, text) {
+            const teile = (zeilen[fd] + text).split('\n');
+            zeilen[fd] = teile.pop();
+            for (const zeile of teile) if (zeile.trim()) log(fd === 2 ? 'fehler' : 'info', [zeile]);
+            if (zeilen[fd].length > 2000) { log(fd === 2 ? 'fehler' : 'info', [zeilen[fd]]); zeilen[fd] = ''; }
+        }
+        function ausgabeLeeren() {
+            for (const fd of [1, 2]) if (zeilen[fd].trim()) ausgabe(fd, '\n');
+        }
+
+        const BRUECKE = {
+            log: (stufe, t, tl) => log(STUFEN[stufe] || 'info', [lesen(t, tl)]),
+            rufen(id, m, ml, a, al) {
+                const antworten = (ok, wert) => {
+                    if (tot) return;
+                    const [zeiger, laenge] = ablegen(JSON.stringify(wert ?? null));
+                    hinein('astrie_antwort', id, ok ? 1 : 0, zeiger, laenge);
+                };
+                aufruf(lesen(m, ml), ...JSON.parse(lesen(a, al)))
+                    .then(wert => antworten(true, wert), error => antworten(false, error.message));
+            },
+            abonnieren(n, nl) {
+                const name = lesen(n, nl);
+                astrie.on(name, daten => new Promise(resolve => {
+                    if (tot) { resolve(); return; }
+                    const id = naechstesEreignis++;
+                    ereignisse.set(id, resolve);
+                    hinein('astrie_ereignis', id, ...ablegen(name), ...ablegen(JSON.stringify(daten ?? null)));
+                    if (tot) resolve();
+                }));
+            },
+            fertig(id) {
+                ereignisse.get(id)?.();
+                ereignisse.delete(id);
+            },
+            timer(id, ms, wiederholen) {
+                const takt = Math.max(wiederholen ? 16 : 0, Number(ms) || 0);
+                const ausloesen = () => {
+                    if (!wiederholen) timer.delete(id);
+                    hinein('astrie_timer', id);
+                };
+                timer.set(id, wiederholen ? setInterval(ausloesen, takt) : setTimeout(ausloesen, takt));
+            },
+            stoppen(id) {
+                clearTimeout(timer.get(id));
+                clearInterval(timer.get(id));
+                timer.delete(id);
+            },
+            mod: (f, fl, laenge) => ablegenMitLaenge(astrie.mod[lesen(f, fl)], laenge),
+            datei: (p, pl, laenge) => ablegenMitLaenge(textDateien[lesen(p, pl).replace(/^\.?\//, '')], laenge)
+        };
+
+        const WASI = {
+            fd_write(fd, iovs, anzahl, geschrieben) {
+                if (fd !== 1 && fd !== 2) return EBADF;
+                const s = sicht();
+                let summe = 0;
+                for (let i = 0; i < anzahl; i++) {
+                    const zeiger = s.getUint32(iovs + i * 8, true);
+                    const laenge = s.getUint32(iovs + i * 8 + 4, true);
+                    ausgabe(fd, ausgabeDecoder[fd].decode(bytes().subarray(zeiger, zeiger + laenge), { stream: true }));
+                    summe += laenge;
+                }
+                s.setUint32(geschrieben, summe, true);
+                return 0;
+            },
+            fd_read: () => EBADF,
+            fd_close: () => EBADF,
+            fd_seek: () => EBADF,
+            fd_fdstat_get: () => EBADF,
+            environ_sizes_get(anzahl, groesse) {
+                sicht().setUint32(anzahl, 0, true);
+                sicht().setUint32(groesse, 0, true);
+                return 0;
+            },
+            environ_get: () => 0,
+            clock_res_get(_uhr, ziel) {
+                sicht().setBigUint64(ziel, 1000000n, true);
+                return 0;
+            },
+            clock_time_get(uhr, _genau, ziel) {
+                const ms = uhr === 0 ? Date.now() : performance.now();
+                sicht().setBigUint64(ziel, BigInt(Math.round(ms * 1e6)), true);
+                return 0;
+            },
+            random_get(ziel, laenge) {
+                // getRandomValues nimmt höchstens 64 KB auf einmal
+                for (let i = 0; i < laenge; i += 65536) crypto.getRandomValues(bytes().subarray(ziel + i, ziel + Math.min(laenge, i + 65536)));
+                return 0;
+            },
+            sched_yield: () => 0,
+            proc_exit(code) { throw new Error(`exit(${code}) aufgerufen`); }
+        };
+
+        // C++-Exceptions: `throw` wirft eine CppAusnahme durch WebAssembly hindurch. Aufrufe innerhalb von try laufen
+        // über invoke_*, das sie fängt und der Mod per setThrew Bescheid gibt; find_matching_catch sucht den passenden
+        // catch-Block. Entspricht src/lib/libexceptions.js aus Emscripten (MIT).
+        // Warum nicht die eingebauten WebAssembly-Exceptions (-fwasm-exceptions)? Der Compiler (Emscripten 7.0.5)
+        // übersetzt try + co_await in einer Schleife damit falsch: catch wird still übersprungen.
+        class CppAusnahme { constructor(zeiger) { this.zeiger = zeiger; } }
+        // Felder von __cxa_exception, das direkt vor dem geworfenen Objekt liegt (libc++abi, 32 Bit)
+        const KOPF = { groesse: 24, typ: 4, destruktor: 8, gefangen: 12, weitergeworfen: 13, angepasst: 16 };
+        const gefangene = [];
+        let letzte = null;
+        let ungefangen = 0;
+        const werfen = zeiger => {
+            ungefangen++;
+            c.__cxa_increment_exception_refcount(zeiger);
+            letzte = new CppAusnahme(zeiger);
+            throw letzte;
+        };
+        const erneut = zeiger => {
+            sicht().setUint8(zeiger - KOPF.groesse + KOPF.weitergeworfen, 1);
+            sicht().setUint8(zeiger - KOPF.groesse + KOPF.gefangen, 0);
+            return werfen(zeiger);
+        };
+        const passenderCatch = (...typen) => {
+            const zeiger = letzte?.zeiger;
+            if (!zeiger) { c._emscripten_tempret_set(0); return 0; }
+            const kopf = zeiger - KOPF.groesse;
+            sicht().setUint32(kopf + KOPF.angepasst, zeiger, true);
+            const typ = sicht().getUint32(kopf + KOPF.typ, true);
+            let treffer = typ;
+            for (const gesucht of typen) {
+                if (!gesucht || gesucht === typ) break;
+                if (c.__cxa_can_catch(gesucht, typ, kopf + KOPF.angepasst)) { treffer = gesucht; break; }
+            }
+            c._emscripten_tempret_set(treffer);
+            return zeiger;
+        };
+        const imTry = (index, ...args) => {
+            const stapel = c.emscripten_stack_get_current();
+            try {
+                return c.__indirect_function_table.get(index)(...args);
+            } catch (error) {
+                if (!(error instanceof CppAusnahme)) throw error; // echter Absturz: nicht fangbar
+                c._emscripten_stack_restore(stapel);
+                c.setThrew(1, 0);
+                return undefined;
+            }
+        };
+        const AUSNAHMEN = {
+            __cxa_throw(zeiger, typ, destruktor) {
+                const kopf = zeiger - KOPF.groesse;
+                sicht().setUint32(kopf + KOPF.angepasst, 0, true);
+                sicht().setUint32(kopf + KOPF.typ, typ, true);
+                sicht().setUint32(kopf + KOPF.destruktor, destruktor, true);
+                werfen(zeiger);
+            },
+            __cxa_rethrow() {
+                if (!gefangene.length) throw new WebAssembly.RuntimeError('unreachable: throw; ohne Exception');
+                erneut(gefangene.at(-1));
+            },
+            __cxa_begin_catch(zeiger) {
+                const kopf = zeiger - KOPF.groesse;
+                if (!sicht().getUint8(kopf + KOPF.gefangen)) {
+                    sicht().setUint8(kopf + KOPF.gefangen, 1);
+                    ungefangen--;
+                }
+                sicht().setUint8(kopf + KOPF.weitergeworfen, 0);
+                gefangene.push(zeiger);
+                return c.__cxa_get_exception_ptr(zeiger);
+            },
+            __cxa_end_catch() {
+                c.setThrew(0, 0);
+                c.__cxa_decrement_exception_refcount(gefangene.pop());
+                letzte = null;
+            },
+            __cxa_uncaught_exceptions: () => ungefangen,
+            __cxa_current_primary_exception() {
+                const zeiger = gefangene.at(-1) || 0;
+                if (zeiger) c.__cxa_increment_exception_refcount(zeiger);
+                return zeiger;
+            },
+            __cxa_rethrow_primary_exception(zeiger) { if (zeiger) erneut(zeiger); },
+            __cxa_current_exception_type: () => (gefangene.length ? sicht().getUint32(gefangene.at(-1) - KOPF.groesse + KOPF.typ, true) : 0),
+            __resumeException(zeiger) { throw (letzte ??= new CppAusnahme(zeiger)); },
+            llvm_eh_typeid_for: typ => typ
+        };
+        // invoke_* und find_matching_catch_* gibt es je nach Mod in vielen Varianten (Zahl der Parameter).
+        const env = name => {
+            if (name === 'emscripten_notify_memory_growth') return () => {};
+            if (/^invoke_[a-z]+$/.test(name)) return imTry;
+            if (/^__cxa_find_matching_catch_\d+$/.test(name)) return passenderCatch;
+            return Object.hasOwn(AUSNAHMEN, name) ? AUSNAHMEN[name] : undefined;
+        };
+
+        return {
+            async ausfuehren(_code, pfad, binaer) {
+                let modul;
+                try {
+                    modul = await WebAssembly.compile(binaer[pfad]);
+                } catch (error) {
+                    throw new Error(`${pfad} ist kein gültiges WebAssembly oder braucht einen neueren Browser (${error.message}).`);
+                }
+                const importe = { astrie: BRUECKE, wasi_snapshot_preview1: WASI, env: {} };
+                const gebraucht = WebAssembly.Module.imports(modul);
+                for (const { module, name } of gebraucht) if (module === 'env' && env(name)) importe.env[name] = env(name);
+                const fehlt = gebraucht.filter(i => !Object.hasOwn(importe[i.module] || {}, i.name));
+                if (fehlt.length) {
+                    throw new Error(`${pfad} braucht Funktionen, die es in AstrieOS nicht gibt: ${fehlt.slice(0, 5).map(i => `${i.module}.${i.name}`).join(', ')}. Siehe MODDING.md → C++.`);
+                }
+                c = (await WebAssembly.instantiate(modul, importe)).exports;
+                if (typeof c.astrie_abi !== 'function') throw new Error(`${pfad} ist keine AstrieOS-Mod (ASTRIE_MOD fehlt). Siehe MODDING.md → C++.`);
+                if (typeof c._initialize === 'function') hinein('_initialize');   // globale Objekte
+                const abi = hinein('astrie_abi');
+                if (abi !== ABI) throw new Error(`${pfad} wurde mit einem anderen SDK gebaut (Version ${abi}, AstrieOS kann ${ABI}). Bitte mit dem aktuellen astrie.hpp neu bauen.`);
+                if (!hinein('astrie_start')) throw new Error('ASTRIE_MOD ist mit einer Exception abgebrochen (siehe Log).');
             }
         };
     }

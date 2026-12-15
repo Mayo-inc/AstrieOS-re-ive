@@ -1,0 +1,11 @@
+{
+    "id": "astrie.hallo-cpp",
+    "name": "Hallo C++",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Beispiel-Mod in C++: Astrie begrüßt dich mit Untertiteln, zählt deine Besuche und feuert bei Kiai-Time mit.",
+    "sprache": "cpp",
+    "einstieg": "mod.wasm",
+    "erlaubnisse": ["untertitel", "audio"],
+    "api": 1
+}

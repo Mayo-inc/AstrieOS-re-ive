@@ -4,7 +4,7 @@
  * IME und Einfügen macht der Browser; gezeichnet wird das <pre>. Kein Zeilenumbruch (wie in JetBrains-IDEs),
  * dadurch passen Inlay-Hinweise ans Zeilenende, ohne den Text zu verschieben.
  *
- * Kann: Farben für Lua, JavaScript, Java, C#, JSON und Markdown · Zeilennummern · aktuelle Zeile · Wellenlinien für
+ * Kann: Farben für Lua, JavaScript, Java, C#, C++, JSON und Markdown · Zeilennummern · aktuelle Zeile · Wellenlinien für
  * Fehler/Warnungen · Inlay-Hinweise · Einrücken (Tab/Umschalt+Tab, Enter rückt passend ein) · Klammern schließen ·
  * Strg+/ kommentiert · Strg+D verdoppelt die Zeile · Vorschläge (automatisch oder Strg+Leertaste).
  * Änderungen laufen über execCommand('insertText'), damit Strg+Z auch für Einrücken & Co. gilt. */
@@ -54,6 +54,14 @@
             kommentar: '//',
             api: 'Astrie'
         },
+        cpp: {
+            re: String.raw`(?<k>${KOM_C})|(?<s>R"(?<rd>[^()\\\s]{0,16})\([\s\S]*?(?:\)\k<rd>"|$)|${STR_D}|${STR_S})|(?<a>(?:^|(?<=\n))[ \t]*#[ \t]*[a-z]+)|(?<z>\b\d[\d']*(?:\.\d*)?(?:[eE][+-]?\d+)?[fFlLuU]*\b|${ZAHL})|(?<w>[A-Za-z_]\w*)`,
+            kw: set('alignas alignof auto bool break case catch char char8_t class co_await co_return co_yield concept const consteval constexpr constinit const_cast continue decltype default delete do double dynamic_cast else enum explicit extern final float for friend goto if inline int long mutable namespace new noexcept operator override private protected public reinterpret_cast requires return short signed sizeof static static_assert static_cast struct switch template this throw try typedef typeid typename union unsigned using virtual void volatile while'),
+            konst: set('true false nullptr'),
+            typen: true,
+            kommentar: '//',
+            api: 'astrie'
+        },
         json: {
             re: String.raw`(?<s>${STR_D})|(?<z>-?${ZAHL})|(?<w>[A-Za-z_]\w*)`,
             kw: set(''),
@@ -68,8 +76,8 @@
     };
     Object.values(DEF).forEach(d => { d.re = new RegExp(d.re, 'gu'); });
 
-    const ENDUNG = { lua: 'lua', js: 'js', mjs: 'js', cjs: 'js', java: 'java', cs: 'cs', json: 'json', md: 'md', markdown: 'md' };
-    const NAME = { lua: 'Lua', js: 'JavaScript', java: 'Java', cs: 'C#', json: 'JSON', md: 'Markdown', text: 'Text' };
+    const ENDUNG = { lua: 'lua', js: 'js', mjs: 'js', cjs: 'js', java: 'java', cs: 'cs', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp', h: 'cpp', json: 'json', md: 'md', markdown: 'md' };
+    const NAME = { lua: 'Lua', js: 'JavaScript', java: 'Java', cs: 'C#', cpp: 'C++', json: 'JSON', md: 'Markdown', text: 'Text' };
     const spracheFuer = name => ENDUNG[String(name).split('.').pop().toLowerCase()] || 'text';
 
     /** Text → [[typ, text], …] */

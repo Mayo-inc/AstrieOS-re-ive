@@ -6,6 +6,7 @@ Einstellungen unter **Modding → Mod installieren**. Beispiele (Quelle + fertig
 - `Res/Mods/hallo-lua/` → `Res/Mods/hallo-lua.zip`: Lua, mit eigenem Modul, Speicher, Timer, Untertiteln
 - `Res/Mods/hallo-java/` → `Res/Mods/hallo-java.zip`: Java (Gradle-Vorlage mit SDK)
 - `Res/Mods/hallo-cs/` → `Res/Mods/hallo-cs.zip`: C# (.NET-Vorlage mit SDK)
+- `Res/Mods/hallo-cpp/` → `Res/Mods/hallo-cpp.zip`: C++ (WebAssembly, Vorlage mit SDK)
 - `Res/Mods/hallo-welt/` → `Res/Mods/hallo-welt.zip`: JavaScript
 - `Res/Mods/beispiel-modpack/` → `Res/Mods/beispiel-modpack.zip`: **Modpack** mit zwei Mods, die miteinander reden
   (Kiai-Zähler in JavaScript, Widget-Anzeige in Lua, die den Zähler braucht)
@@ -39,7 +40,7 @@ Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](R
 |---|---|---|
 | `id` | ja | Eindeutig, nur `a–z 0–9 . _ -`. Gleiche ID = Update. |
 | `name` | ja | Anzeigename |
-| `sprache` | ja | `lua` (Lua 5.4), `java` (über TeaVM), `cs` (C#, .NET 10), `js` (JavaScript) – siehe unten |
+| `sprache` | ja | `lua` (Lua 5.4), `java` (über TeaVM), `cs` (C#, .NET 10), `cpp` (C++, WebAssembly), `js` (JavaScript) – siehe unten |
 | `einstieg` | ja | Datei, mit der die Mod startet |
 | `erlaubnisse` | nein | Siehe unten. Ohne Erlaubnis gibt es nur Log, Toast, Benachrichtigung und Speicher. |
 | `api` | nein | API-Version, die die Mod braucht (aktuell 4; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2, `astrie.avatar` und `astrie.desktop` ab 3, `astrie.touch` ab 4) |
@@ -96,7 +97,8 @@ astrie.on('mod.gestoppt', ({ id, name }) => {});
 ```
 
 Lua: `astrie.mods.senden('punkte', { wert = 3 })`, Java: `Astrie.Mods.senden("punkte", Map.of("wert", 3))`,
-C#: `await Mods.Senden("punkte", new { wert = 3 })`.
+C#: `await Mods.Senden("punkte", new { wert = 3 })`,
+C++: `co_await astrie::mods::senden("punkte", astrie::objekt({ {"wert", 3} }))`.
 
 Bewährtes Muster für „Daten von einer anderen Mod“: Die Mod mit den Daten schickt jede Änderung auf einem
 Kanal (`zaehler`) und antwortet auf eine Frage (`zaehler.frage`) nur der fragenden Mod (`senden(…, von)`).
@@ -250,6 +252,7 @@ wieder öffnen lässt. „Als Code öffnen“ zeigt das Lua – ein guter Startp
 Die Blöcke und die Übersetzung nach Lua stehen in `JavaScript/Apps/Modwerkstatt_bloecke.js`.
 
 Java: `Astrie.tastenkuerzel("Alt+K")`, `Astrie.Geraet.vibrieren(60, 90, 60)`. C#: `Astrie.Tastenkuerzel("Alt+K")`, `Astrie.Geraet.Vibrieren(60, 90, 60)`.
+C++: `astrie::tastenkuerzel("Alt+K")`, `astrie::geraet::vibrieren(astrie::liste({60, 90, 60}))`.
 
 ## Klangkasten
 
@@ -270,7 +273,8 @@ await astrie.klang.instrument({
 ```
 
 Lua: `astrie.klang.instrument({ id = 'saege', name = 'Säge', welle = { form = 'saege', frequenz = 220 } })`,
-Java: `Astrie.Klang.instrument(Map.of(...))`, C#: `await Astrie.Klang.Instrument(new { ... })`.
+Java: `Astrie.Klang.instrument(Map.of(...))`, C#: `await Astrie.Klang.Instrument(new { ... })`,
+C++: `co_await astrie::klang::instrument(astrie::objekt({ ... }))`.
 
 ## Widgets
 
@@ -295,7 +299,8 @@ await astrie.widget.zeigen({
 
 Gibt `{ orbit: true }` zurück, wenn Orbit gerade aktiv ist. Im klassischen Desktop bleibt das Widget gespeichert
 und erscheint, sobald Orbit läuft. Beispiel: `Res/Mods/besucher-zaehler` (auch als .zip).
-Java: `Astrie.Widget.zeigen(Map.of("titel", "…", "zahl", 42))`, C#: `Widget.Zeigen(new { titel = "…", zahl = 42 })`.
+Java: `Astrie.Widget.zeigen(Map.of("titel", "…", "zahl", 42))`, C#: `Widget.Zeigen(new { titel = "…", zahl = 42 })`,
+C++: `astrie::widget::zeigen(astrie::objekt({ {"titel", "…"}, {"zahl", 42} }))`.
 
 ## Avatar (Live2D, wie VTube Studio)
 
@@ -390,6 +395,7 @@ C#: `await Avatar.Laden("modell/figur.model3.json")`, `Avatar.Bewegung("TapBody"
 `Avatar.Untertitel(true)`, `Avatar.Modelle()`, `Avatar.Wechseln("naechstes")`, `Avatar.Toggle("Brille")`.
 Java: `Astrie.Avatar.laden(…)`, `Astrie.Avatar.bewegung("TapBody")`, `Astrie.Avatar.wechseln("naechstes")`.
 Lua: `astrie.avatar.laden(…)`, `astrie.avatar.wechseln('naechstes')`.
+C++: `co_await astrie::avatar::laden("modell/figur.model3.json")`, `astrie::avatar::parameter(astrie::objekt({ {"ParamCheek", 1} }), 2000)`.
 
 ## Desktop-Verknüpfungen
 
@@ -411,7 +417,8 @@ astrie.on('desktop.verknuepfung', ({ id }) => {});
 await astrie.desktop.entfernen('avatar');   // ohne id: alle Symbole dieser Mod
 ```
 
-C#: `Desktop.Verknuepfung("avatar", "Avatar", "assets/avatar.svg")`, Java: `Astrie.Desktop.verknuepfung("avatar", "Avatar", "assets/avatar.svg")`.
+C#: `Desktop.Verknuepfung("avatar", "Avatar", "assets/avatar.svg")`, Java: `Astrie.Desktop.verknuepfung("avatar", "Avatar", "assets/avatar.svg")`,
+C++: `astrie::desktop::verknuepfung(astrie::objekt({ {"id", "avatar"}, {"name", "Avatar"}, {"bild", "assets/avatar.svg"} }))`.
 
 ## Lua
 
@@ -546,6 +553,70 @@ Astrie.Nach(1000, () => Astrie.Stoppen(id));
 - Für die Modding Bibliothek muss die gebaute DLL im Repo liegen (mit committen).
 - Laufzeit neu bauen (nur für AstrieOS selbst): `Werkzeuge/AstrieDotNet/bauen.sh`.
 
+## C++
+
+Browser führen C++ nicht direkt aus, aber **WebAssembly**. [Emscripten](https://emscripten.org) übersetzt die Mod beim
+Bauen zu einer Datei `mod.wasm`, und AstrieOS startet sie in derselben Sandbox wie alle anderen Mods. Anders als bei
+Lua und C# muss dafür keine Laufzeit laden: Die Mod ist klein (ab etwa 50 KB, mit `<iostream>` um die 200 KB) und
+startet sofort. C++ lohnt sich vor allem für Mods, die viel rechnen, und für vorhandene C++-Bibliotheken.
+
+```sh
+cp -r Res/Mods/hallo-cpp meine-mod && cd meine-mod
+# mod.json anpassen (id, name, …)
+bash bauen.sh           # braucht Emscripten – oder nur Podman/Docker, dann baut es im Container
+```
+
+Das ergibt `mod.wasm` (neben `mod.json`) und `build/mod-paket/<name>.zip` zum Installieren.
+In der mod.json steht `"sprache": "cpp"` und `"einstieg": "mod.wasm"`. Das SDK ist eine einzige Datei, `sdk/astrie.hpp`.
+
+```cpp
+#include "astrie.hpp"
+using astrie::Aufgabe, astrie::Wert;
+
+// Eigene Coroutine: wartet, ohne AstrieOS zu blockieren. Parameter als Wert, nicht als Referenz.
+Aufgabe<int> besucheZaehlen(std::string schluessel) {
+    const int besuche = (co_await astrie::speicher::lesen(schluessel)).zahl(0) + 1;
+    co_await astrie::speicher::schreiben(schluessel, besuche);
+    co_return besuche;
+}
+
+ASTRIE_MOD {                                           // Einstieg, statt main()
+    astrie::on("start", [](const Wert&) -> Aufgabe<> {
+        const int besuche = co_await besucheZaehlen("besuche");
+        co_await astrie::untertitel::zeigen("Besuch Nr. " + std::to_string(besuche), 3000, "Astrie");
+        co_await astrie::warten(1000);
+    });
+    astrie::on("fenster.geoeffnet", [](const Wert& daten) { astrie::log("Offen:", daten["title"].text("?")); });
+    astrie::on("kiai", [](const Wert&) -> Aufgabe<> {
+        try { co_await astrie::audio::abspielen("notification-done"); }
+        catch (const astrie::Fehler& fehler) { astrie::warn(fehler.what()); }   // z. B. Erlaubnis fehlt
+    });
+    const int id = astrie::alle(5000, [] { astrie::log("alle 5 s"); });
+    astrie::nach(1000, [id] { astrie::stoppen(id); });
+}
+```
+
+- **Namen** wie in JavaScript, nur mit `::` statt `.` – `astrie.speicher.lesen` heißt `astrie::speicher::lesen`.
+- **Warten** mit `co_await` (C++20-Coroutinen). Wer `co_await` benutzt, gibt `astrie::Aufgabe<>` zurück, auch Lambdas:
+  `[](const Wert& daten) -> Aufgabe<> { … }`. Ohne `co_await` läuft ein Aufruf nebenher; schlägt er fehl, steht das im Log.
+- In eigenen Coroutinen **keine Referenzen, `string_view` oder Zeiger auf Lokales als Parameter**: Nach dem ersten
+  `co_await` gibt es das Original vielleicht nicht mehr. Was `astrie::on` übergibt (und was das Lambda in `[…]`
+  einfängt), bleibt gültig, bis der Handler fertig ist.
+- Antworten und Ereignisdaten sind ein `Wert`: `daten["type"].text()`, `.zahl(0)`, `.wahr()`, `liste[2]`, `.laenge()`,
+  `.elemente()`, `.felder()`, `.json()`. Ein fehlender Wert ist leer, Lesen wirft nie. `zahl()` ist ein `double`.
+- Objekte und Listen bauen: `astrie::objekt({ {"titel", "Zähler"}, {"zahl", 42} })`, `astrie::liste({1, 2, 3})`.
+  Eigenes JSON lesen: `Wert::lesen(astrie::datei("daten.json"))`.
+- `std::cout`, `printf` und `std::cerr` landen zeilenweise im Mod-Log (Zeilenumbruch am Ende nicht vergessen).
+- Es geht, was die C++23-Standardbibliothek ohne System kann (Container, Strings, `<random>`, `<chrono>`, `<algorithm>`,
+  Exceptions …). Nicht: Dateien, Netzwerk, `std::thread`, `sleep_for` (nimm `astrie::warten`).
+- **Abstürze**: Speicherfehler, `abort()`, endlose Rekursion oder eine Exception aus `noexcept` beenden nur diese Mod;
+  sie startet neu wie nach einer Endlosschleife. `bash bauen.sh debug` schaltet Prüfungen ein (z. B. falscher
+  Index bei `std::vector`) und schreibt Funktionsnamen in die Browser-Konsole.
+- Eigene Build-Systeme: Wichtig sind `-std=c++20` oder neuer, `-fexceptions`, `-sSTANDALONE_WASM` und `--no-entry`.
+  **Nicht** `-fwasm-exceptions`: Damit übersetzt der Compiler `try` + `co_await` in Schleifen falsch (Stand Emscripten
+  7.0.5). Das SDK bricht den Build dann mit einer Meldung ab.
+- Für die Modding Bibliothek muss die gebaute `mod.wasm` im Repo liegen (mit committen).
+
 ## Was eine Mod nicht kann
 
 Jede Mod läuft in einem eigenen Worker und sieht weder die Seite noch Daten von AstrieOS.
@@ -553,12 +624,13 @@ Jede Mod läuft in einem eigenen Worker und sieht weder die Seite noch Daten von
 Auf Netlify verbietet zusätzlich ein Content-Security-Policy-Header Netzwerkzugriffe.
 
 Reagiert eine Mod 6 Sekunden lang nicht (z. B. Endlosschleife, auch `while true do end` in Lua
-oder `while (true) {}` in Java und C#),
+oder `while (true) {}` in Java, C# und C++),
 wird sie beendet und neu gestartet.
 Nach 3 Abstürzen bleibt sie aus, bis du in der Mod-Karte auf **Neu starten** klickst.
 
 ## Grenzen
 
-Paket bis 4 GB und 500 Dateien, Textdateien zusammen bis 2 MB, DLLs (C#) zusammen bis 16 MB.
+Paket bis 4 GB und 500 Dateien, Textdateien zusammen bis 2 MB, DLLs (C#) zusammen bis 16 MB,
+`mod.wasm` (C++) bis 16 MB.
 Modpack bis 8 GB und 30 Mods. Pakete über 4 GB brauchen ZIP64 (macht jedes aktuelle Packprogramm automatisch).
 Vor dem Installieren wird geprüft, ob im Browser genug Speicherplatz frei ist.

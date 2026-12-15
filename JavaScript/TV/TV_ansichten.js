@@ -1054,7 +1054,7 @@ TVAnsichten.ANSICHTEN.mods = {
             });
             if (!installiert.length) raster.append(A._leer.call(this, 'Noch keine Mods installiert', 'Unter „Entdecken“ findest du Mods von GitHub und GitLab.'));
             teile.push(raster);
-            ctx.hinweise([['A', 'An / aus'], ['LB/RB', 'Bereich'], ['B', 'Zurück']], 'Mods laufen in Lua, Java und C#');
+            ctx.hinweise([['A', 'An / aus'], ['LB/RB', 'Bereich'], ['B', 'Zurück']], 'Mods laufen in Lua, Java, C# und C++');
         } else {
             const liste = ctx.tab === 'updates' ? updates : repos;
             if (ctx.tab === 'entdecken') {
@@ -1070,7 +1070,7 @@ TVAnsichten.ANSICHTEN.mods = {
             }
             if (!raster.querySelector('.Ct-start') && !teile.some(t => t.querySelector?.('.Ct-start'))) raster.querySelector('button')?.classList.add('Ct-start');
             teile.push(raster);
-            ctx.hinweise([['A', 'Installieren'], ['LB/RB', 'Bereich'], ['B', 'Zurück']], 'Mods laufen in Lua, Java und C#');
+            ctx.hinweise([['A', 'Installieren'], ['LB/RB', 'Bereich'], ['B', 'Zurück']], 'Mods laufen in Lua, Java, C# und C++');
         }
         const scroll = this._el('div', 'Tv-md-scroll');
         scroll.append(...teile.slice(1));

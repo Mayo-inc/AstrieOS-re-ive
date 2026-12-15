@@ -5,9 +5,9 @@
  * Projekte sind Ordner in deinen Dateien (Datein, standardmäßig ~/Projekte) – dieselben, die die Konsole sieht.
  * Ausführen:   Projekt mit mod.json → läuft sofort als Test-Mod „…-dev“ in AstrieOS (Log live unten); Speichern lädt neu
  *              (Hot-Reload). Einzelne .lua-Datei ohne Projekt → Lua 5.4 ohne API (wie `lua` in der Konsole).
- *              Java und C# lassen sich nicht im Browser übersetzen: Ausgeführt wird die gebaute mod.js bzw. .dll.
- *              „Als Bau-Projekt exportieren“ packt Projekt + Gradle bzw. .csproj in ein ZIP zum Bauen auf dem PC;
- *              „Gebaute Datei einlesen“ holt mod.js/.dll (oder das Paket-ZIP) zurück – läuft die Mod, lädt sie neu.
+ *              Java, C# und C++ lassen sich nicht im Browser übersetzen: Ausgeführt wird die gebaute mod.js, .dll bzw. .wasm.
+ *              „Als Bau-Projekt exportieren“ packt Projekt + Gradle, .csproj bzw. bauen.sh in ein ZIP zum Bauen auf dem PC;
+ *              „Gebaute Datei einlesen“ holt mod.js/.dll/.wasm (oder das Paket-ZIP) zurück – läuft die Mod, lädt sie neu.
  * Terminal:    Die echte Konsole als Tab unten (Konsole.js eingebettet), startet im Projektordner.
  * Prüfen:      Lua-Syntax (echte Lua-Engine), JavaScript-Syntax, JSON, mod.json wie beim Installieren,
  *              fehlende Erlaubnisse, unbenutzte locals. Hinweise am Zeilenende: Ereignis-Felder, Millisekunden in Sekunden.
@@ -28,11 +28,13 @@
     const MAX_AUSGABE = 2000;
     const DOPPEL_MS = 380;
     const IGNORIEREN = /(^|\/)(\.git|\.gradle|build|bin|obj|node_modules)(\/|$)/;
-    const TEXT_ENDUNG = /\.(lua|js|mjs|cjs|java|cs|csproj|sln|json|md|markdown|txt|kts|gradle|properties|xml|html?|css|svg|gitignore|ya?ml|toml|ini|cfg|bat|sh|csv|astrie)$|(^|\/)(gradlew|README|LICENSE|\.gitignore)$/i;
-    const VORLAGE = { lua: '/Res/Mods/hallo-lua.zip', js: '/Res/Mods/hallo-welt.zip', java: '/Res/Mods/hallo-java.zip', cs: '/Res/Mods/hallo-cs.zip' };
-    const MOD_SPRACHE = { lua: 'Lua', js: 'JavaScript', java: 'Java', cs: 'C#' };
+    const TEXT_ENDUNG = /\.(lua|js|mjs|cjs|java|cs|csproj|sln|cpp|cc|cxx|hpp|h|json|md|markdown|txt|kts|gradle|properties|xml|html?|css|svg|gitignore|ya?ml|toml|ini|cfg|bat|sh|csv|astrie)$|(^|\/)(gradlew|README|LICENSE|\.gitignore)$/i;
+    const VORLAGE = { lua: '/Res/Mods/hallo-lua.zip', js: '/Res/Mods/hallo-welt.zip', java: '/Res/Mods/hallo-java.zip', cs: '/Res/Mods/hallo-cs.zip', cpp: '/Res/Mods/hallo-cpp.zip' };
+    /** Sprachen mit Astrie-API (Vorschläge und Prüfungen) */
+    const API_SPRACHEN = ['lua', 'js', 'java', 'cs', 'cpp'];
+    const MOD_SPRACHE = { lua: 'Lua', js: 'JavaScript', java: 'Java', cs: 'C#', cpp: 'C++' };
     const API_DOKU = '/JavaScript/Astrie framework/MODDING.md';
-    /** Bausatz zum Selberbauen (Java/C#): Dateien aus den offiziellen Vorlagen, die nicht im Projekt liegen */
+    /** Bausatz zum Selberbauen (Java/C#/C++): Dateien aus den offiziellen Vorlagen, die nicht im Projekt liegen */
     const BAUSATZ = {
         java: {
             basis: '/Res/Mods/hallo-java/',
@@ -51,6 +53,15 @@
             befehl: 'dotnet build -c Release',
             ergebnis: 'bin/mod-paket/{1}.zip',
             braucht: '.NET 10 SDK'
+        },
+        cpp: {
+            basis: '/Res/Mods/hallo-cpp/',
+            dateien: ['bauen.sh'],
+            gitignore: 'build/\n',
+            sdk: ['sdk/astrie.hpp'],
+            befehl: 'bash bauen.sh',
+            ergebnis: 'build/mod-paket/{1}.zip',
+            braucht: 'Emscripten / Podman / Docker'
         }
     };
 
@@ -89,10 +100,11 @@
     const MANIFEST_FELDER = ['id', 'name', 'version', 'autor', 'beschreibung', 'sprache', 'einstieg', 'erlaubnisse', 'braucht', 'konflikte', 'api', 'cover'];
 
     const gross = w => w.charAt(0).toUpperCase() + w.slice(1);
-    /** API-Name je Sprache: Lua/JS astrie.speicher.lesen · Java Astrie.Speicher.lesen · C# Astrie.Speicher.Lesen */
+    /** API-Name je Sprache: Lua/JS astrie.speicher.lesen · Java Astrie.Speicher.lesen · C# Astrie.Speicher.Lesen · C++ astrie::speicher::lesen */
     const apiName = (pfad, sprache, art) => {
         const teile = pfad.split('.');
         if (sprache === 'cs') return teile.map(gross).join('.');
+        if (sprache === 'cpp') return teile.join('::');
         if (sprache === 'java') return teile.map((t, i) => (i < teile.length - 1 || art === 'ns' ? gross(t) : t)).join('.');
         return pfad;
     };
@@ -115,16 +127,16 @@
     const slug = t => String(t).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss')
         .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'mod';
     const zeitText = ms => new Date(ms).toLocaleTimeString(window.Sprache?.aktuell?.() || undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    const MIME = { lua: 'text/x-lua', js: 'text/javascript', json: 'application/json', md: 'text/markdown', java: 'text/x-java', cs: 'text/x-csharp', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', dll: 'application/octet-stream', jar: 'application/java-archive', zip: 'application/zip' };
+    const MIME = { lua: 'text/x-lua', js: 'text/javascript', json: 'application/json', md: 'text/markdown', java: 'text/x-java', cs: 'text/x-csharp', cpp: 'text/x-c++src', cc: 'text/x-c++src', cxx: 'text/x-c++src', hpp: 'text/x-c++hdr', h: 'text/x-c++hdr', wasm: 'application/wasm', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', dll: 'application/octet-stream', jar: 'application/java-archive', zip: 'application/zip' };
     const mimeFuer = name => MIME[String(name).split('.').pop().toLowerCase()] || (TEXT_ENDUNG.test(name) ? 'text/plain' : 'application/octet-stream');
     const istText = (name, blob) => TEXT_ENDUNG.test(name) || /^text\/|json|javascript|xml/.test(blob?.type || '');
-    const GLYPHE = { lua: ['◆', 'g-lua'], js: ['JS', 'g-js'], java: ['♨', 'g-java'], cs: ['#', 'g-cs'], json: ['{}', 'g-json'], md: ['M↓', 'g-md'] };
+    const GLYPHE = { lua: ['◆', 'g-lua'], js: ['JS', 'g-js'], java: ['♨', 'g-java'], cs: ['#', 'g-cs'], cpp: ['C+', 'g-cpp'], json: ['{}', 'g-json'], md: ['M↓', 'g-md'] };
     const glyphe = name => {
         const sprache = Ed().spracheFuer(name);
         if (GLYPHE[sprache]) return GLYPHE[sprache];
         if (/\.(png|jpe?g|webp|gif|svg)$/i.test(name)) return ['▣', 'g-bild'];
         if (/\.(mp3|ogg|wav)$/i.test(name)) return ['♪', 'g-ton'];
-        if (/\.(dll|jar|zip)$/i.test(name)) return ['⬢', 'g-bin'];
+        if (/\.(dll|jar|wasm|zip)$/i.test(name)) return ['⬢', 'g-bin'];
         return ['≡', 'g-text'];
     };
 
@@ -527,9 +539,9 @@
                 const finde = pfad => dateien.find(d => d.pfad === pfad);
                 let liste = merk?.dateien?.length ? merk.dateien : [];
                 if (!liste.length) {
-                    // Java/C#: den Quelltext zeigen, nicht die gebaute mod.js/.dll
+                    // Java/C#/C++: den Quelltext zeigen, nicht die gebaute mod.js/.dll/.wasm
                     const sprache = s.manifest?.sprache;
-                    const quelle = sprache === 'java' || sprache === 'cs'
+                    const quelle = BAUSATZ[sprache]
                         ? dateien.filter(d => new RegExp(`\\.${sprache}$`, 'i').test(d.pfad) && !IGNORIEREN.test(d.pfad))
                             .sort((a, b) => /\/astrie\//.test(a.pfad) - /\/astrie\//.test(b.pfad))[0] // eigener Code vor dem SDK
                         : null;
@@ -540,7 +552,7 @@
                     if (d) await this.dateiOeffnen(s, d.e, { still: true });
                 }
                 if (!s.tabs.length) {
-                    const irgendwas = dateien.find(d => /\.(lua|js|java|cs|md)$/i.test(d.pfad) && !IGNORIEREN.test(d.pfad)) || finde('mod.json');
+                    const irgendwas = dateien.find(d => /\.(lua|js|java|cs|cpp|md)$/i.test(d.pfad) && !IGNORIEREN.test(d.pfad)) || finde('mod.json');
                     if (irgendwas) await this.dateiOeffnen(s, irgendwas.e, { still: true });
                 }
                 if (merk?.aktiv) {
@@ -646,7 +658,8 @@
                 hinweis: werte => {
                     const id = `${slug(autor || 'ich')}.${slug(werte.name || 'mod')}`;
                     const extra = werte.sprache === 'java' ? T(' · Bauen mit ./gradlew modPaket (JDK 21) auf dem PC')
-                        : werte.sprache === 'cs' ? T(' · Bauen mit dotnet build (.NET 10) auf dem PC') : '';
+                        : werte.sprache === 'cs' ? T(' · Bauen mit dotnet build (.NET 10) auf dem PC')
+                        : werte.sprache === 'cpp' ? T(' · Bauen mit bash bauen.sh auf dem PC') : '';
                     return `~/${PROJEKT_ORDNER}/${(werte.name || '…').replace(/\//g, '-')} · id: ${id}${extra}`;
                 },
                 ok: 'Erstellen'
@@ -889,7 +902,7 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             const werte = await this.dialog(s, {
                 titel: 'Neue Datei',
                 text: 'Unterordner gehen mit „/“, z. B. lib/hilfe.lua',
-                felder: [{ name: 'name', wert: '', platzhalter: sprache === 'cs' ? 'Hilfe.cs' : sprache === 'java' ? 'Hilfe.java' : `hilfe.${sprache === 'js' ? 'js' : 'lua'}` }],
+                felder: [{ name: 'name', wert: '', platzhalter: sprache === 'cs' ? 'Hilfe.cs' : sprache === 'java' ? 'Hilfe.java' : `hilfe.${sprache === 'js' ? 'js' : sprache === 'cpp' ? 'cpp' : 'lua'}` }],
                 ok: 'Anlegen'
             });
             const name = werte?.name?.trim().replace(/^\/+/, '');
@@ -919,6 +932,7 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             if (sprache === 'lua') return `-- ${basis}\nlocal M = {}\n\nreturn M\n`;
             if (sprache === 'java') return `public class ${basis.replace(/\W/g, '') || 'Klasse'} {\n}\n`;
             if (sprache === 'cs') return `namespace MeineMod;\n\npublic static class ${basis.replace(/\W/g, '') || 'Klasse'}\n{\n}\n`;
+            if (sprache === 'cpp') return /\.(hpp|h)$/i.test(name) ? '#pragma once\n\n' : '#include "astrie.hpp"\n\n';
             if (sprache === 'json') return '{\n}\n';
             if (sprache === 'md') return `# ${basis}\n`;
             return '';
@@ -1211,8 +1225,8 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             p.className = `Ac-status-knopf${fehler ? ' fehler' : warn ? ' warn' : ' ok'}`;
             s.q('probleme-zahl').textContent = fehler + warn ? String(fehler + warn) : '';
             const sp = tab?.sprache;
-            const name = { lua: 'Lua 5.4', js: 'JavaScript', java: 'Java · TeaVM', cs: 'C# · .NET 10', json: 'JSON', md: 'Markdown', text: 'Text' }[sp] || '';
-            s.q('sprache').textContent = tab ? `${name}${['lua', 'js', 'java', 'cs'].includes(sp) ? ' · API 4' : ''}` : '';
+            const name = { lua: 'Lua 5.4', js: 'JavaScript', java: 'Java · TeaVM', cs: 'C# · .NET 10', cpp: 'C++ · WebAssembly', json: 'JSON', md: 'Markdown', text: 'Text' }[sp] || '';
+            s.q('sprache').textContent = tab ? `${name}${API_SPRACHEN.includes(sp) ? ' · API 4' : ''}` : '';
             const status = s.q('speicher-status');
             if (meldung) {
                 status.textContent = meldung;
@@ -1315,7 +1329,7 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
         },
 
         _mitOrten(ziel, text) {
-            const re = /([\w./-]+\.(?:lua|js|json|java|cs)):(\d+)(?::(\d+))?/g;
+            const re = /([\w./-]+\.(?:lua|js|json|java|cs|cpp|hpp)):(\d+)(?::(\d+))?/g;
             let pos = 0;
             let m;
             while ((m = re.exec(text))) {
@@ -1577,9 +1591,9 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             return this.imTerminal(s, `cd ${pfad}`);
         },
 
-        // ------------------------------------------------------------------ Java/C#: selbst bauen
+        // ------------------------------------------------------------------ Java/C#/C++: selbst bauen
 
-        /** Projekt + Gradle/.csproj als ZIP – entpacken, auf dem PC bauen, fertig */
+        /** Projekt + Gradle/.csproj/bauen.sh als ZIP – entpacken, auf dem PC bauen, fertig */
         async bauProjektExport(s) {
             const sprache = s.manifest?.sprache;
             const satz = BAUSATZ[sprache];
@@ -1608,7 +1622,7 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
                     const haupt = this._javaHauptklasse(inhalt);
                     inhalt['build.gradle.kts'] = text(inhalt['build.gradle.kts']).replace(/mainClass = "[^"]*"/, `mainClass = "${haupt}"`);
                     inhalt['settings.gradle.kts'] = text(inhalt['settings.gradle.kts']).replace(/rootProject\.name = "[^"]*"/, `rootProject.name = "${name}"`);
-                } else {
+                } else if (sprache === 'cs') {
                     const assembly = String(s.manifest.einstieg || 'Mod.dll').replace(/\.dll$/i, '');
                     let csproj = text(inhalt['HalloCs.csproj'])
                         .replace(/<AssemblyName>[^<]*</, `<AssemblyName>${assembly}<`)
@@ -1617,6 +1631,9 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
                     if (Object.keys(inhalt).filter(p => /\.cs$/i.test(p)).every(p => p.startsWith('src/'))) csproj = csproj.replace(`'$(ModStaging)src/%(RecursiveDir)`, `'$(ModStaging)%(RecursiveDir)`);
                     delete inhalt['HalloCs.csproj'];
                     inhalt[`${assembly}.csproj`] = csproj;
+                } else {
+                    // Paket heißt wie das Projekt, egal in welchen Ordner das ZIP entpackt wird
+                    inhalt['bauen.sh'] = text(inhalt['bauen.sh']).replace('$(basename "$PWD")', () => name);
                 }
                 inhalt['.gitignore'] ||= satz.gitignore;
                 const ergebnis = satz.ergebnis.replace('{1}', name);
@@ -1663,7 +1680,7 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             return 'hallo.HalloJava';
         },
 
-        /** Die auf dem PC gebaute mod.js / .dll (oder das ganze Paket-ZIP) zurück ins Projekt holen */
+        /** Die auf dem PC gebaute mod.js / .dll / .wasm (oder das ganze Paket-ZIP) zurück ins Projekt holen */
         gebautEinlesen(s) {
             const einstieg = s.manifest?.einstieg;
             if (!s.projekt || !einstieg) return;
@@ -1835,14 +1852,14 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             }
 
             // Astrie-API: fehlende Erlaubnisse, Hinweise am Zeilenende
-            if (['lua', 'js', 'java', 'cs'].includes(sprache)) {
+            if (API_SPRACHEN.includes(sprache)) {
                 const nurCode = Ed().tokens(text, sprache).map(([typ, t]) => (typ === 'kom' ? t.replace(/[^\n]/g, ' ') : t)).join('');
                 const erlaubt = new Set(Array.isArray(s.manifest?.erlaubnisse) ? s.manifest.erlaubnisse : []);
                 const imProjekt = Boolean(s.projekt && s.manifest && tab.pfad);
                 const gemeldet = new Set();
                 API.filter(a => a[3] && a[1] === 'fn').forEach(([pfad, , , erlaubnis]) => {
                     if (!imProjekt || erlaubt.has(erlaubnis)) return;
-                    const re = new RegExp(`\\b[aA]strie\\.${pfad.split('.').map(t => `[${t[0].toLowerCase()}${t[0].toUpperCase()}]${t.slice(1)}`).join('\\.')}\\b`, 'g');
+                    const re = new RegExp(`\\b[aA]strie(?:\\.|::)${pfad.split('.').map(t => `[${t[0].toLowerCase()}${t[0].toUpperCase()}]${t.slice(1)}`).join('(?:\\.|::)')}\\b`, 'g');
                     let m;
                     while ((m = re.exec(nurCode))) {
                         const o = ort(m.index);
@@ -1863,12 +1880,12 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
                         d.push({ zeile: o.zeile, von: o.spalte + m[0].indexOf(name), bis: o.spalte + m[0].indexOf(name) + name.length, stufe: 'warn', text: T(`Unbekanntes Ereignis „${name}“`) });
                     }
                 }
-                const zeitRe = /\b[aA]strie\.(?:nach|alle|warten|Nach|Alle|Warten)\s*\(\s*(\d+)/g;
+                const zeitRe = /\b[aA]strie(?:\.|::)(?:nach|alle|warten|Nach|Alle|Warten)\s*\(\s*(\d+)/g;
                 while ((m = zeitRe.exec(nurCode))) {
                     const ms = Number(m[1]);
                     if (ms >= 1000) h.push({ zeile: ort(m.index).zeile, text: `= ${(ms / 1000).toLocaleString(window.Sprache?.aktuell?.() || undefined, { maximumFractionDigits: 2 })} s` });
                 }
-                const msRe = /\b[aA]strie\.[uU]ntertitel\.[zZ]eigen\s*\([^,\n]*,\s*(\d+)/g;
+                const msRe = /\b[aA]strie(?:\.|::)[uU]ntertitel(?:\.|::)[zZ]eigen\s*\([^,\n]*,\s*(\d+)/g;
                 while ((m = msRe.exec(nurCode))) {
                     const ms = Number(m[1]);
                     if (ms >= 1000) h.push({ zeile: ort(m.index).zeile, text: `= ${(ms / 1000).toLocaleString(window.Sprache?.aktuell?.() || undefined, { maximumFractionDigits: 2 })} s` });
@@ -1911,16 +1928,17 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
                 }
                 return [];
             }
-            if (!['lua', 'js', 'java', 'cs'].includes(sprache)) return [];
+            if (!API_SPRACHEN.includes(sprache)) return [];
             if (/\b[oO]n\s*\(\s*['"]$/.test(zeileVor)) {
                 return markieren(Object.entries(FELDER).map(([name, felder]) => ({ label: name, art: 'ev', info: felder })));
             }
-            const api = zeileVor.match(/\b([aA]strie)((?:\.\w+)*)\.$/);
+            const api = zeileVor.match(sprache === 'cpp' ? /\b(astrie)((?:::\w+)*)::$/ : /\b([aA]strie)((?:\.\w+)*)\.$/);
+            const trenner = sprache === 'cpp' ? '::' : '.';
             if (api) {
-                const eltern = api[2].slice(1).toLowerCase();
+                const eltern = api[2].replaceAll('::', '.').slice(1).toLowerCase();
                 return markieren(API.filter(([pfad]) => pfad.split('.').slice(0, -1).join('.') === eltern).map(([pfad, art, info]) => {
-                    const name = apiName(pfad, sprache, art).split('.').pop();
-                    return { label: name, art, info, einsetzen: art === 'ns' ? `${name}.` : undefined };
+                    const name = apiName(pfad, sprache, art).split(trenner).pop();
+                    return { label: name, art, info, einsetzen: art === 'ns' ? `${name}${trenner}` : undefined };
                 }));
             }
             const woerter = new Set();
@@ -1930,7 +1948,7 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             while ((m = re.exec(stueck)) && woerter.size < 1500) woerter.add(m[0]);
             if (/[.:]$/.test(zeileVor)) return [...woerter].map(w => ({ label: w, art: 'wort' }));
             const kw = [...(Ed().DEF[sprache]?.kw || [])].map(w => ({ label: w, art: 'kw' }));
-            const astrie = { label: sprache === 'java' || sprache === 'cs' ? 'Astrie' : 'astrie', art: 'ns', info: 'Astrie API 4', einsetzen: `${sprache === 'java' || sprache === 'cs' ? 'Astrie' : 'astrie'}.` };
+            const astrie = { label: sprache === 'java' || sprache === 'cs' ? 'Astrie' : 'astrie', art: 'ns', info: 'Astrie API 4', einsetzen: `${sprache === 'java' || sprache === 'cs' ? 'Astrie' : 'astrie'}${trenner}` };
             const extra = sprache === 'lua' ? ['print', 'pairs', 'ipairs', 'tostring', 'tonumber', 'require', 'pcall', 'math', 'string', 'table', 'type', 'select', 'error', 'assert'].map(w => ({ label: w, art: 'fn' })) : [];
             return [astrie, ...kw, ...extra, ...[...woerter].map(w => ({ label: w, art: 'wort' }))];
         },

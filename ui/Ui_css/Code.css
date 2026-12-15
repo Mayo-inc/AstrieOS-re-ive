@@ -105,7 +105,7 @@
 .Ac-b.fehler .Ac-b-name { color: var(--ac-rot); text-decoration: wavy underline var(--ac-rot); text-underline-offset: 3px; }
 .Ac-b.warn .Ac-b-name { color: var(--ac-gelb); }
 .Ac-b-g { display: inline-grid; flex: none; place-items: center; min-width: 16px; font: 700 10.5px/1 Jetbrains-mono, "JetBrains Mono", monospace; font-style: normal; }
-.g-lua { color: #8cb4ff; } .g-js { color: #f2d47a; } .g-java { color: #ffb07a; } .g-cs { color: #b9a0ff; }
+.g-lua { color: #8cb4ff; } .g-js { color: #f2d47a; } .g-java { color: #ffb07a; } .g-cs { color: #b9a0ff; } .g-cpp { color: #7fd3ff; }
 .g-json { color: #e5a9cf; } .g-md { color: #9dc9ee; } .g-bild { color: #8ee08a; } .g-ton { color: #ff9ed1; }
 .g-bin { color: var(--ac-leise); } .g-text { color: var(--ac-leise); } .g-ordner { color: var(--ac-akzent); } .g-aktion { color: var(--ac-akzent); }
 .g-ordner.Ac-b-g { font-size: 12px; }

@@ -27,8 +27,8 @@ const AstrieMods = {
     EINSTELLUNG: 'moddingErlaubnisse',
 
     // Sprachen, die der Worker schon ausführen kann. Weitere Sprachen dürfen installiert werden, warten aber.
-    SPRACHEN: { js: 'JavaScript', lua: 'Lua', java: 'Java', cs: 'C#' },
-    LAUFFAEHIG: new Set(['js', 'lua', 'java', 'cs']),
+    SPRACHEN: { js: 'JavaScript', lua: 'Lua', java: 'Java', cs: 'C#', cpp: 'C++' },
+    LAUFFAEHIG: new Set(['js', 'lua', 'java', 'cs', 'cpp']),
 
     // Erlaubnis → Schalter in den Einstellungen (Modding-Bereich).
     ERLAUBNISSE: {
@@ -74,7 +74,7 @@ const AstrieMods = {
         paketBytes: 4 * 1024 ** 3,      // eine Mod: 4 GB
         dateien: 500,
         textBytes: 2 * 1024 * 1024,     // alle Textdateien zusammen (gehen in den Worker)
-        dllBytes: 16 * 1024 * 1024,     // C#: alle DLLs zusammen
+        binaerBytes: 16 * 1024 * 1024,  // C#: alle DLLs zusammen, C++: die .wasm-Datei
         speicherWertBytes: 64 * 1024,
         speicherGesamtBytes: 1024 * 1024,
         logZeilen: 200,
@@ -387,6 +387,8 @@ const AstrieMods = {
         if (sprache === 'java' && !/\.js$/i.test(einstieg)) fehler('Java-Mods brauchen als „einstieg“ die von TeaVM gebaute .js-Datei (z. B. mod.js). Siehe MODDING.md → Java.');
         // C# läuft als gebaute DLL (dotnet build), nicht als Quelltext.
         if (sprache === 'cs' && !/\.dll$/i.test(einstieg)) fehler('C#-Mods brauchen als „einstieg“ die gebaute .dll (z. B. MeineMod.dll). Siehe MODDING.md → C#.');
+        // C++ läuft als WebAssembly (bauen.sh), nicht als Quelltext.
+        if (sprache === 'cpp' && !/\.wasm$/i.test(einstieg)) fehler('C++-Mods brauchen als „einstieg“ die gebaute .wasm-Datei (z. B. mod.wasm). Siehe MODDING.md → C++.');
         const api = Number(roh.api ?? 1);
         if (!Number.isInteger(api) || api < 1) fehler('„api“ muss eine ganze Zahl ab 1 sein.');
         if (api > this.API_VERSION) fehler(`Die Mod braucht API ${api}, AstrieOS kann ${this.API_VERSION}. Bitte AstrieOS aktualisieren.`);
@@ -568,7 +570,7 @@ const AstrieMods = {
         return {
             png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml',
             mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4', flac: 'audio/flac',
-            json: 'application/json', txt: 'text/plain', md: 'text/markdown', js: 'text/javascript', lua: 'text/x-lua'
+            json: 'application/json', txt: 'text/plain', md: 'text/markdown', js: 'text/javascript', lua: 'text/x-lua', wasm: 'application/wasm'
         }[endung] || 'application/octet-stream';
     },
 
@@ -579,7 +581,7 @@ const AstrieMods = {
     },
 
     _istText(pfad) {
-        return /\.(js|lua|json|txt|md|csv|ini|cfg|java|cs|xml|toml|yaml|yml)$/i.test(pfad);
+        return /\.(js|lua|json|txt|md|csv|ini|cfg|java|cs|cpp|cc|cxx|hpp|h|xml|toml|yaml|yml)$/i.test(pfad);
     },
 
     // ------------------------------------------------------------------ An / Aus / Entfernen
@@ -848,15 +850,17 @@ const AstrieMods = {
         return dateien;
     },
 
-    // DLLs für C#-Mods (als ArrayBuffer, wird an den Worker übergeben statt kopiert).
+    // Gebaute Dateien: alle DLLs einer C#-Mod, die .wasm einer C++-Mod (als ArrayBuffer, wird an den Worker übergeben statt kopiert).
     async _binaerDateien(paket) {
         const binaer = {};
-        if (paket.manifest.sprache !== 'cs') return binaer;
+        const { sprache, einstieg } = paket.manifest;
+        const gebraucht = { cs: pfad => /\.dll$/i.test(pfad), cpp: pfad => pfad === einstieg }[sprache];
+        if (!gebraucht) return binaer;
         let summe = 0;
         for (const [pfad, blob] of Object.entries(paket.dateien)) {
-            if (!/\.dll$/i.test(pfad)) continue;
+            if (!gebraucht(pfad)) continue;
             summe += blob.size;
-            if (summe > this.GRENZEN.dllBytes) throw new Error('Die DLLs der Mod sind zusammen größer als 16 MB.');
+            if (summe > this.GRENZEN.binaerBytes) throw new Error(sprache === 'cs' ? 'Die DLLs der Mod sind zusammen größer als 16 MB.' : 'Die .wasm-Datei der Mod ist größer als 16 MB.');
             binaer[pfad] = await blob.arrayBuffer();
         }
         return binaer;
@@ -979,6 +983,9 @@ const AstrieMods = {
                 eintrag.halt = 'startfehler'; // nicht von selbst wiederholen – „Neu starten“ in der Karte
                 this._beenden(eintrag);
                 this._setStatus(eintrag, 'fehler', eintrag.logs.at(-1)?.text || 'Start fehlgeschlagen');
+                break;
+            case 'absturz': // C++: Speicherfehler, abort() … – danach ist die Mod nicht mehr zu gebrauchen
+                this._absturz(eintrag, String(msg.grund ?? '').slice(0, 300) || 'Absturz');
                 break;
             case 'abo':
                 if (typeof msg.name !== 'string') return;

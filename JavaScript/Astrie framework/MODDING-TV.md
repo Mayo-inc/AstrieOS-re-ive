@@ -211,8 +211,20 @@ Astrie.On("controller.taste", daten => Astrie.Log($"Taste {daten["taste"].Text()
 // Build von Werkzeuge/AstrieDotNet/bauen.sh. Die Ereignisse oben funktionieren schon jetzt.
 ```
 
-`Wert` liest Felder mit `wahr`/`text`/`zahl` (Java) bzw. `["feld"].Wahr()`/`.Text()`/`.Zahl()` (C#),
-siehe die SDK-Vorlagen `Res/Mods/hallo-java` und `Res/Mods/hallo-cs`.
+### C++
+
+```cpp
+astrie::on("tv", [](const astrie::Wert& daten) -> astrie::Aufgabe<> {
+    if (daten["aktiv"].wahr()) co_await astrie::toast("Willkommen auf dem Sofa!", "success");
+    const auto tv = co_await astrie::tv::info();
+    astrie::log("Größe:", tv["groesse"], "%");
+});
+astrie::on("controller.taste", [](const astrie::Wert& daten) { astrie::log("Taste", daten["taste"]); });
+```
+
+`Wert` liest Felder mit `wahr`/`text`/`zahl` (Java) bzw. `["feld"].Wahr()`/`.Text()`/`.Zahl()` (C#)
+und `["feld"].wahr()`/`.text()`/`.zahl()` (C++), siehe die SDK-Vorlagen `Res/Mods/hallo-java`, `Res/Mods/hallo-cs` und
+`Res/Mods/hallo-cpp`.
 
 ---
 

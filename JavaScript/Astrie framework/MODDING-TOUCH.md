@@ -254,6 +254,17 @@ Astrie.On("touch", daten => Astrie.Log($"Design: {daten["design"].Text()}"));
 // Build von Werkzeuge/AstrieDotNet/bauen.sh. Das Ereignis oben funktioniert schon jetzt.
 ```
 
+### C++
+
+```cpp
+astrie::desktop::verknuepfung(astrie::objekt({ {"id", "hallo"}, {"name", "Hallo"}, {"bild", "icon.png"} }));
+astrie::on("desktop.verknuepfung", [](const astrie::Wert&) -> astrie::Aufgabe<> {
+    const auto t = co_await astrie::touch::info();
+    co_await astrie::toast(t["aktiv"].wahr() ? "Hallo vom Handy!" : "Hallo vom Desktop!", "info");
+});
+astrie::on("touch", [](const astrie::Wert& daten) { astrie::log("Design:", daten["design"].text("aus")); });
+```
+
 ---
 
 ## Gute Mods fürs Handy
