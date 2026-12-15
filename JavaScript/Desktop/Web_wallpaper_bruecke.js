@@ -434,10 +434,14 @@ window.WebWallpaperBruecke = function () {
             sagen('gesperrt', { host });
         });
         document.addEventListener('play', e => { if (e.target instanceof HTMLMediaElement && !medien.has(e.target)) { medien.add(e.target); tonAnwenden(); } }, true);
+        // Grafiktreiber neu gestartet (z. B. nach dem Ruhezustand): Unser Renderer fängt am einfachsten von vorn an.
+        if (d.szene) document.addEventListener('webglcontextlost', () => sagen('neustart'), true);
         let fertig = false;
-        const geladen = () => {
+        const geladen = async () => {
             if (fertig) return;
             fertig = true;
+            // Unser Szenen-Renderer (Szenen_renderer.js) lädt noch Texturen und meldet sich selbst.
+            if (d.szene) try { await window.astrieBereit; } catch (fehler) { console.error('[Wallpaper]', fehler); sagen('fehler', { text: String(fehler?.message || fehler) }); return; }
             tonAnwenden();
             hoerer('applyUserProperties', d.werte);
             hoerer('applyGeneralProperties', d.allgemein);

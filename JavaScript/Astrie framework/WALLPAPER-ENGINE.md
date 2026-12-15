@@ -4,14 +4,14 @@ Wie Wallpaper aus [Wallpaper Engine](https://store.steampowered.com/app/431960/)
 schon geht, was geplant ist und was nicht möglich ist. Stand: 15. Dezember 2026.
 
 **Kurz:** AstrieOS kann Wallpaper **nicht direkt aus dem Steam Workshop laden**. Du kannst aber Wallpaper, die du in Steam
-abonniert hast, als Dateien von deinem PC holen. **Videos und Web-Wallpaper gehen heute schon.** Szenen sind viel Arbeit,
-Windows-Programme gehen nie.
+abonniert hast, als Dateien von deinem PC holen. **Videos, Web-Wallpaper und einfache Szenen gehen heute schon.** Große Szenen
+sind viel Arbeit, Windows-Programme gehen nie.
 
 | Art | In `project.json` | Heute | Geplant |
 |---|---|---|---|
 | Video | `"type": "video"` | ja, Ordner, ZIP oder Videodatei importieren | – |
 | Web (HTML/JS) | `"type": "web"` | ja, abgeschottet und ohne Internet, mit Musik und Reglern | – |
-| Szene | `"type": "scene"` | nur das Vorschaubild | später, eigener Renderer (siehe unten) |
+| Szene | `"type": "scene"` | ja, wenn sie einfach ist (eigener Renderer), sonst das Vorschaubild | mehr Effekte (siehe unten) |
 | Anwendung (`.exe`) | `"type": "application"` | nein | nie, Browser starten keine Programme |
 
 ---
@@ -78,7 +78,8 @@ Das ist keine Rechtsberatung, nur unsere Regel für AstrieOS:
 
 ## Plan für Entwickler
 
-Stufe 1 (`JavaScript/Apps/Wallpaper_import.js`) und Stufe 2 (`JavaScript/Desktop/Web_wallpaper.js`) sind gebaut, der Rest noch nicht. Reihenfolge nach Nutzen pro Aufwand:
+Stufe 1 (`JavaScript/Apps/Wallpaper_import.js`) , Stufe 2 (`JavaScript/Desktop/Web_wallpaper.js`) und
+der Anfang von Stufe 3 (`JavaScript/Desktop/Szenen_renderer.js`) sind gebaut. Reihenfolge nach Nutzen pro Aufwand:
 
 ### Stufe 1: Ordner-Import und Video (gebaut)
 
@@ -136,6 +137,8 @@ So ist es gelöst:
 - **Live2D-Texturen** werden ab Stufe 1 einmalig verkleinert (8192 → 4096 oder 2048 Pixel) und als `<id>_web_klein` gemerkt.
   Gemessen am Celeron N4500 mit Wallpaper 3851750553 in 1080p: AstrieOS 31 → 55 FPS.
 
+- **Zu schwer:** Schafft ein Wallpaper auf der kleinsten Stufe keine 7 Bilder pro Sekunde, kommt das Vorschaubild zurück. Gemessen am Galaxy S10+
+  mit 3851750553 (Live2D): Firefox 22 FPS, Titanium 2 FPS, weil dort reines Rechnen 7-mal langsamer ist (vermutlich JIT aus).
 - **Touch und Big Screen:** Das iframe bleibt in der Bühne `.Ww-buehne`, denn Umhängen würde es neu laden. Nur ihr `z-index` wechselt auf
   eine Ebene unter die Startseite, deren Hintergrund dann durchsichtig ist (`ww-touch`, `ww-tv` am `<html>`). Am Handy kommen Tipper auf
   freie Stellen im Wallpaper an. Bei offener App oder TV-Ansicht ist Pause. Mit Unschärfe am Big Screen läuft mindestens Stufe 3.
@@ -143,7 +146,24 @@ So ist es gelöst:
 Geht noch nicht: Dateien aus dem Internet (CDN), `importScripts` mit relativem Pfad, eingebettete HTML-Seiten, die Regler-Arten
 `file` und `directory`, Bedingungen (`condition`) bei Reglern und Musik aus dem Fenster-Player (nur der Mediaplayer zählt).
 
-### Stufe 3: Szenen
+### Stufe 3: Szenen (Anfang gebaut)
+
+`Szenen_renderer.js` ist unser eigener Renderer (WebGL2). Er läuft in derselben Abschottung wie ein Web-Wallpaper, darum gelten Pause,
+Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
+
+- **Liest** `scene.pkg` und `gifscene.pkg`, Texturen als RGBA, DXT1/3/5, R8, RG8, PNG/JPG und animierte Bilder, auch LZ4-gepackt. Kann das
+  Gerät kein DXT (viele Handys), wird es in JavaScript entpackt.
+- **Zeichnet** Bilder mit Eltern, Farbe und Deckkraft, einfache Partikel und die Effekte `shake`, `opacity`, `pulse`, `scroll`, `waterwaves`,
+  `waterflow`, `waterripple`, `foliagesway`, `twirl`, `tint`, `blend`. `shake` und `pulse` reagieren auf Musik.
+- **Ein Shader je Bild:** Alle Effekte eines Bildes werden zu einem Shader zusammengebaut, statt jeden in ein Zwischenbild zu zeichnen.
+- **Ohne Dateien aus Wallpaper Engine:** Rauschen, Blüten, Punkte und Lichtstrahlen entstehen im Code und sehen darum etwas anders aus.
+- **Noch nicht:** Ebenen-Gruppen (`composelayer`), Texte, Töne, 3D, Bloom und Unschärfe, Video-Texturen. Skripte laufen nie, es gilt ihr
+  Startwert. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
+
+Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
+
+Hintergrund:
+
 
 `scene.pkg` ist ein eigenes Format mit Ebenen, Shadern, Partikeln und Skripten, ohne offizielle Beschreibung. Das freie Projekt
 [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine) zeigt, dass ein Nachbau möglich ist, aber auch, wie
@@ -162,8 +182,8 @@ Nachgesehen am 15.12.2026 in sechs Szenen mit `scene.pkg` (alle mit Texturformat
 | 2406282996 | 4 Bilder, 2 Partikel | pulse, blend, waterflow, blurprecise | 1 Objekt |
 | 3765081478 | 76 Bilder, 7 Partikel, 11 Texte, 3 Töne, 16 sonstige | über 20 verschiedene | 70 Objekte |
 
-Darum in dieser Reihenfolge: 1. `scene.pkg` und Texturen lesen, Bild-Ebenen zeichnen. 2. Eigene Shader für die häufigen Effekte (`shake`,
-`opacity`, `pulse`, `scroll`, Wasser). 3. Partikel. 4. Skripte und Texte, falls überhaupt.
+Davon laufen alle außer 1693556377 und 3765081478. Als Nächstes lohnen sich Ebenen-Gruppen, `clouds` und `godrays`. Skripte und Texte zuletzt,
+falls überhaupt.
 
 ### Eigene Wallpaper ohne Wallpaper Engine
 

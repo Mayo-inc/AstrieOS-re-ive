@@ -556,7 +556,7 @@ const EinstellungenHintergrund = {
             name.textContent = String(wallpaper.name || 'Wallpaper');
             const type = document.createElement('span');
             type.className = 'wallpaper-type';
-            type.textContent = wallpaper.web ? 'Web' : this._getTypeLabel(wallpaper.type);
+            type.textContent = wallpaper.web ? (wallpaper.web.szene ? 'Szene' : 'Web') : this._getTypeLabel(wallpaper.type);
             info.append(name, type);
 
             const actions = document.createElement('div');

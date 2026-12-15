@@ -3,7 +3,7 @@
  *   WallpaperImport.oeffnen()          Dialog: Ordner, ZIP oder Video hineinziehen → prüfen → importieren
  *   WallpaperImport.finden(dateien)    [{ pfad, blob }] → erkannte Wallpaper (ohne Oberfläche, speichert nichts)
  *
- *   Video → Live-Hintergrund · Web → abgeschottet (Web_wallpaper.js) · Szene → nur Vorschaubild · Anwendung → geht nie
+ *   Video → Live-Hintergrund · Web → abgeschottet (Web_wallpaper.js) · Szene → eigener Renderer (Szenen_renderer.js) · Anwendung → geht nie
  *
  * Alles aus project.json ist fremde Eingabe: gekürzt, geprüft, nur als Text angezeigt, Pfade bleiben im Ordner.
  * Importiertes bekommt `nurLokal`: „Setup teilen“, „Zusammen gestalten“ und geteilte Sicherungen lassen es weg. */
@@ -74,14 +74,42 @@
         }
         if (w.art === 'web') return webSetzen(w, daten, ordner, nachPfad, holen);
         if (w.art === 'scene') {
+            const fehlt = await szeneSetzen(w, daten, ordner, nachPfad);
+            if (w.status === 'bereit') return w;
             if (w.vorschau) w.status = 'standbild';
             w.grund = w.vorschau
-                ? T('Szenen brauchen einen eigenen Renderer. Bis dahin nehmen wir das Vorschaubild.')
+                ? T('Diese Szene kann unser Renderer noch nicht ({1}). Wir nehmen das Vorschaubild.', fehlt)
                 : T('Diese Art läuft noch nicht, und ein Vorschaubild fehlt.');
             return w;
         }
         w.grund = w.art === 'application' ? T('Windows-Programme laufen nicht im Browser.') : T('Diese Wallpaper-Art kennt AstrieOS nicht.');
         return w;
+    }
+
+    /** Dateien eines Wallpapers, Pfade ab seinem Ordner */
+    function dateienVon(ordner, nachPfad) {
+        const ab = ordner ? ordner.length + 1 : 0;
+        return [...nachPfad.values()].filter(d => !ordner || d.pfad.toLowerCase().startsWith(`${ordner.toLowerCase()}/`)).map(d => ({ pfad: d.pfad.slice(ab), blob: d.blob }));
+    }
+
+    async function szeneSetzen(w, daten, ordner, nachPfad) {
+        const R = window.SzenenRenderer;
+        if (!R || !window.WebWallpaper) return T('nicht geladen');
+        const alle = dateienVon(ordner, nachPfad);
+        if (alle.reduce((s, d) => s + d.blob.size, 0) > MAX_WEB) return T('zu groß');
+        let inhalt, urteil;
+        try {
+            inhalt = await R.lesen(alle);
+            if (!inhalt) return T('scene.pkg fehlt');
+            urteil = R.pruefen(inhalt.paket);
+        } catch (fehler) { return fehler?.message || T('beschädigt'); }
+        if (!urteil.geht) return urteil.fehlt.slice(0, 4).map(x => T(x)).join(', ') || T('keine Bilder');
+        const dateien = alle.filter(d => inhalt.lose ? inhalt.lose.includes(d.pfad) : d.pfad === inhalt.datei);
+        w.groesse = dateien.reduce((s, d) => s + d.blob.size, 0);
+        w.web = { einstieg: '', szene: { datei: inhalt.datei, lose: inhalt.lose }, dateien, eigenschaften: [...R.regler(urteil.hochkant), ...window.WebWallpaper.eigenschaften(daten.general).filter(e => e.name !== 'schemecolor')] };
+        w.status = 'bereit';
+        w.grund = urteil.fehlt.length ? T('Läuft mit unserem Renderer. Noch ohne: {1}.', urteil.fehlt.slice(0, 5).map(x => T(x)).join(', ')) : T('Läuft mit unserem eigenen Renderer.');
+        return '';
     }
 
     function webSetzen(w, daten, ordner, nachPfad, holen) {
@@ -91,8 +119,7 @@
             return w;
         }
         const ab = ordner ? ordner.length + 1 : 0;
-        const dateien = [...nachPfad.values()].filter(d => !ordner || d.pfad.toLowerCase().startsWith(`${ordner.toLowerCase()}/`))
-            .map(d => ({ pfad: d.pfad.slice(ab), blob: d.blob }));
+        const dateien = dateienVon(ordner, nachPfad);
         w.groesse = dateien.reduce((s, d) => s + d.blob.size, 0);
         if (dateien.length > MAX_WEB_DATEIEN || w.groesse > MAX_WEB) { w.grund = T('Dieses Wallpaper ist zu groß.'); return w; }
         w.web = { einstieg: einstieg.pfad.slice(ab), dateien, eigenschaften: window.WebWallpaper?.eigenschaften(daten.general) || [] };
@@ -215,7 +242,7 @@
         const S = window.Sicherung;
         const N = window.Nutzerspeicher;
         if (!S || !N || S._laeuft) return;
-        const d = S._dialog(T('Aus Wallpaper Engine importieren'), T('Videos und Web-Wallpaper laufen sofort, Szenen vorerst als Standbild'));
+        const d = S._dialog(T('Aus Wallpaper Engine importieren'), T('Videos, Web-Wallpaper und einfache Szenen laufen sofort'));
         d.huelle.classList.add('Wi');
         let gefunden = [];
         let lauf = 0;                       // nur die zuletzt gewählten Dateien zählen

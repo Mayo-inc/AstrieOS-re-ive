@@ -35,6 +35,12 @@
     const FEST = { scharf: 0, ausgewogen: 1, sparsam: 3 };
     const MESSEN_MS = 4000;
     const schwach = () => (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 8) <= 2;
+    /** Manche Browser schalten den JIT zur Sicherheit ab. Dann ist reines Rechnen 10- bis 30-mal langsamer. */
+    function ohneJit() {
+        const f = new Float32Array(1e4);
+        const runde = () => { const t = performance.now(); for (let k = 0; k < 100; k++) for (let i = 0; i < 1e4; i++) f[i] = f[i] * 0.5 + i; return performance.now() - t; };
+        return Math.min(runde(), runde(), runde()) > 25;         // 1 Million Schritte: mit JIT etwa 1 bis 9 ms
+    }
     const CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; style-src 'unsafe-inline' blob: data:; img-src blob: data:; media-src blob: data:; font-src blob: data:; connect-src blob: data:; worker-src blob:; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri https://wallpaper.invalid";
     const ns = () => window.Nutzerspeicher;
     const el = (tag, klasse, text) => {
@@ -309,7 +315,7 @@
         },
 
         async _starten(w) {
-            const l = this.lauf = { id: w.id, name: w.name, rahmen: null, port: null, wille: new Set(), gesperrt: new Set(), pausiert: false, antwort: performance.now(), stufe: this._startStufe(w), auto: !(w.web.leistung in FEST), takte: 0, zeit: 0 };
+            const l = this.lauf = { id: w.id, name: w.name, rahmen: null, port: null, wille: new Set(), gesperrt: new Set(), pausiert: false, antwort: performance.now(), stufe: this._startStufe(w), diashow: 0, auto: !(w.web.leistung in FEST), takte: 0, zeit: 0 };
             let paket = null;
             try { paket = await ns().ladeWebPaket(w.id); } catch (fehler) { console.error('[WebWallpaper]', fehler); }
             if (this.lauf !== l) return;
@@ -374,7 +380,7 @@
 
         _startStufe(w) {
             if (w.web.leistung in FEST) return FEST[w.web.leistung];
-            const gemerkt = Number.isInteger(w.web.stufe) ? w.web.stufe : schwach() ? 2 : window.devicePixelRatio >= 2 ? 1 : 0;       // Handys haben sehr viele Pixel
+            const gemerkt = Number.isInteger(w.web.stufe) ? w.web.stufe : w.web.szene ? (schwach() ? 1 : 0) : schwach() ? 2 : window.devicePixelRatio >= 2 ? 1 : 0;       // Handys haben sehr viele Pixel. Unsere Szenen sind sparsam.
             return Math.max(0, Math.min(STUFEN.length - 1, gemerkt));
         },
         _skalieren(l) {
@@ -398,9 +404,18 @@
             if (performance.now() < (l.schonzeit || 0)) return;
             l.takte += takte;
             l.zeit += zeit;
-            if (l.zeit < MESSEN_MS || l.takte < 5) return;
+            if (l.zeit < MESSEN_MS || l.takte < 3) return;
             const geschafft = l.takte / l.zeit * 1000;
             l.takte = l.zeit = 0;
+            // Auf der kleinsten Stufe immer noch eine Diashow: Das wird nichts, kostet aber Akku.
+            if (this._stufe(l) >= STUFEN.length - 1 && geschafft < 7) {
+                if (++l.diashow < 3) return;
+                this.sperre = l.id;
+                this.beenden();
+                this._melden(`${T('„{1}“ ist zu schwer für dieses Gerät. Du siehst das Vorschaubild.', l.name)}${ohneJit() ? ` ${T('In deinem Browser scheint die JavaScript-Beschleunigung (JIT) aus zu sein. Mit ihr oder in einem anderen Browser könnte es laufen.')}` : ''}`);
+                return;
+            }
+            l.diashow = 0;
             if (geschafft >= this._allgemeinWerte().fps * 0.85 || this._stufe(l) >= STUFEN.length - 1) return;
             l.stufe = this._stufe(l) + 1;
             l.schonzeit = performance.now() + 2500;
@@ -415,8 +430,11 @@
             l.port.onmessage = ({ data }) => this._nachricht(l, data);
             l.pausiert = this._pauseNoetig();
             l.antwort = performance.now();
+            // Szenen: Die Seite mit unserem Renderer entsteht erst jetzt, so gilt immer seine neueste Fassung.
+            const szene = l.paket.szene;
+            const dateien = szene ? [...l.paket.dateien, { pfad: 'astrie-szene.html', blob: new Blob([SzenenRenderer.quelltext(szene)]) }] : l.paket.dateien;
             fenster.postMessage({
-                dateien: l.paket.dateien, einstieg: l.paket.einstieg,
+                dateien, einstieg: szene ? 'astrie-szene.html' : l.paket.einstieg, szene: Boolean(szene),
                 werte: alleWerte(l.paket.eigenschaften, this._werte(l.id)),
                 allgemein: this._allgemeinWerte(), ton: this._tonWerte(), pausiert: l.pausiert
             }, '*', [kanal.port2]);
@@ -442,6 +460,9 @@
                 l.wille.add(art);
                 if (art === 'audio') l.musik = window.setInterval(() => this._musik(l), 33);
                 else this._medien();
+            } else if (n.t === 'neustart') {
+                this.beenden();
+                window.setTimeout(() => this.pruefen(), 1500);
             } else if (n.t === 'gesperrt') {
                 if (l.gesperrt.size < 10) l.gesperrt.add(kurz(n.host, 80));
             } else if (n.t === 'fehler') {
