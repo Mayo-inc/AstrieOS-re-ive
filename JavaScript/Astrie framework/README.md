@@ -34,6 +34,7 @@ mitgelieferten Sprach-Laufzeiten (Lua und .NET als WebAssembly). C++-Mods bringe
 | `MODDING.md` | Anleitung und API für Mod-Autoren. |
 | `MODDING-TV.md` | Big Screen: wie der TV-Modus funktioniert und was Mods dort können (Ereignisse `tv`, `controller`, `controller.taste`, `astrie.tv.info()`, Widgets auf der TV-Startseite). |
 | `MODDING-TOUCH.md` | Handy: die Touch-Oberfläche mit drei Designs und was Mods dort können (eigene Apps mit Symbol, Widgets, Ereignis `touch`, `astrie.touch.info()`). Gezeichnet von `../Touch/Touch_material.js` (`_modApps`, `_modWidget`). |
+| `WALLPAPER-ENGINE.md` | Wallpaper Engine guide: Wallpaper aus Steam benutzen (Videos heute, Web-Wallpaper geplant), warum der Workshop nicht direkt geht, Plan für Entwickler. |
 | `../../Res/Laufzeit/` | Lua (wasmoon) und .NET (gebaut mit `Werkzeuge/AstrieDotNet/bauen.sh`). C++ braucht hier nichts. |
 | `../../Res/Mods/` | Beispiel-Mods und -Vorlagen für jede Sprache plus `beispiel-modpack`. |
 
