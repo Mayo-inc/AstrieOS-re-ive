@@ -741,15 +741,19 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             zuletzt = jetzt;
             uhr += dt;
             groesseAnpassen();
-            gl.viewport(0, 0, leinwand.width, leinwand.height);
+            malen(leinwand.width, leinwand.height, einstellungen._astrie_anpassen === 'ganz', dt);
+        }
+
+        function malen(breite, hoehe, ganz, dt) {
+            gl.viewport(0, 0, breite, hoehe);
             const [cr, cg, cb] = vektor(szene.general?.clearcolor, [0, 0, 0]);
             gl.clearColor(cr, cg, cb, 1);
             gl.clear(gl.COLOR_BUFFER_BIT);
             gl.enable(gl.BLEND);
             // Szene füllt den Bildschirm. Was übersteht, verschiebt der Regler „Ausschnitt“.
-            const verh = [leinwand.width / gross[0], leinwand.height / gross[1]];
-            const mass = einstellungen._astrie_anpassen === 'ganz' ? Math.min(...verh) : Math.max(...verh);
-            const sx = 2 * mass / leinwand.width, sy = 2 * mass / leinwand.height;
+            const verh = [breite / gross[0], hoehe / gross[1]];
+            const mass = ganz ? Math.min(...verh) : Math.max(...verh);
+            const sx = 2 * mass / breite, sy = 2 * mass / hoehe;
             const lage = Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1;
             const ueber = [Math.max(0, gross[0] * sx / 2 - 1), Math.max(0, gross[1] * sy / 2 - 1)];
             const kamera = [sx, 0, 0, 0, sy, 0, -mitte[0] * sx - ueber[0] * lage, -mitte[1] * sy + ueber[1] * lage, 1];
@@ -763,6 +767,56 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 for (const x of d.kette) m = mal(m, x._lokal ||= lokal(x));
                 if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(m); } else bildZeichnen(d, m);
             }
+        }
+
+        /** Wo ist das Wichtige? Das Vorschaubild hat der Ersteller darauf zugeschnitten: diesen Ausschnitt in der Szene suchen.
+         *  → Reglerwert 0–100 für diesen Bildschirm, oder null (nicht gefunden oder nichts abgeschnitten). */
+        async function ausschnittFinden(vorschau) {
+            const verh = [innerWidth / gross[0], innerHeight / gross[1]], achse = verh[0] < verh[1] ? 0 : 1;
+            const sichtbarTeil = Math.min(...verh) / Math.max(...verh);
+            if (sichtbarTeil > 0.97) return null;
+            // Szene ganz klein zeichnen und als Graustufen lesen
+            const f = 96 / Math.max(...gross), B = Math.max(8, Math.round(gross[0] * f)), H = Math.max(8, Math.round(gross[1] * f));
+            const tex = gl.createTexture(), puffer = gl.createFramebuffer(), px = new Uint8Array(B * H * 4);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, B, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, puffer);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+            malen(B, H, true, 0);
+            gl.readPixels(0, 0, B, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.deleteFramebuffer(puffer);
+            gl.deleteTexture(tex);
+            const grau = (d, i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+            const bildG = Float32Array.from({ length: B * H }, (_, i) => grau(px, ((H - 1 - Math.floor(i / B)) * B + i % B) * 4));
+            const erstes = await createImageBitmap(vorschau);
+            const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+            const seite = erstes.width / erstes.height, N = 14, M = Math.max(4, Math.round(N / seite));
+            c.width = N; c.height = M;
+            g.imageSmoothingQuality = 'high';
+            g.drawImage(erstes, 0, 0, N, M);
+            erstes.close();
+            const roh = g.getImageData(0, 0, N, M).data;
+            const muster = Float32Array.from({ length: N * M }, (_, i) => grau(roh, i * 4));
+            const normieren = v => { let s = 0; for (const x of v) s += x; s /= v.length; let q = 0; for (let i = 0; i < v.length; i++) { v[i] -= s; q += v[i] * v[i]; } q = Math.sqrt(q) || 1; for (let i = 0; i < v.length; i++) v[i] /= q; return v; };
+            normieren(muster);
+            let best = { wert: 0 };
+            const probe = new Float32Array(N * M);
+            const voll = Math.min(H, B / seite);
+            for (let h = voll; h >= voll * 0.35; h *= 0.92) {
+                const b = h * seite;
+                for (let y = 0; y <= H - h + 0.01; y += 2) for (let x = 0; x <= B - b + 0.01; x += 2) {
+                    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) probe[j * N + i] = bildG[Math.min(H - 1, Math.floor(y + (j + 0.5) / M * h)) * B + Math.min(B - 1, Math.floor(x + (i + 0.5) / N * b))];
+                    normieren(probe);
+                    let w = 0;
+                    for (let i = 0; i < probe.length; i++) w += probe[i] * muster[i];
+                    if (w > best.wert) best = { wert: w, mitte: achse ? (y + h / 2) / H : (x + b / 2) / B };
+                }
+            }
+            if (best.wert < 0.77) return null;         // lieber die Mitte als falsch geraten
+            const ab = Math.max(0, Math.min(1 - sichtbarTeil, best.mitte - sichtbarTeil / 2));
+            return Math.round(ab / (1 - sichtbarTeil) * 100);
         }
 
         function bildZeichnen(d, m) {
@@ -819,6 +873,11 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 for (const pfad of window.astrieSzene.lose) paket.set(pfad, await antwort(pfad.split('/').map(encodeURIComponent).join('/')));
             } else paket = paketLesen(await antwort(name));
             await aufbauen();
+            if (window.astrieSzene.suchen) {
+                // Die Regler kommen erst gleich nach dem Start. Hat jemand den Ausschnitt schon selbst gestellt, sucht hier niemand.
+                const n = await fetch(window.astrieSzene.suchen).then(a => a.blob()).then(ausschnittFinden).catch(() => null);
+                if (n !== null) window.astrieAusschnitt = n;
+            }
             if (/"AUDIOPROCESSING"\s*:\s*[1-3]/.test(JSON.stringify(szene))) window.wallpaperRegisterAudioListener(w => {
                 for (let k = 0; k < 2; k++) for (let i = 0; i < 16; i++) { let s = 0; for (let j = 0; j < 4; j++) s += w[k * 64 + i * 4 + j]; ton[k * 16 + i] = s / 4; }
             });
@@ -871,8 +930,9 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             { name: '_astrie_lage', art: 'slider', text: 'Ausschnitt', wert: hochkant ? 20 : 50, min: 0, max: 100, schritt: 1, ordnung: -1 }
         ],
 
-        quelltext({ datei, lose }) {
-            const skript = `window.astrieSzene = ${JSON.stringify({ datei, lose })};\nconst K = (${kern})();\nwindow.astrieBereit = (async () => (${zeichner})(K)())();\nwindow.astrieBereit.catch(() => {});`;
+        /** suchen: Pfad des Vorschaubilds, wenn der Ausschnitt noch von selbst gewählt werden soll */
+        quelltext({ datei, lose }, suchen = '') {
+            const skript = `window.astrieSzene = ${JSON.stringify({ datei, lose, suchen })};\nconst K = (${kern})();\nwindow.astrieBereit = (async () => (${zeichner})(K)())();\nwindow.astrieBereit.catch(() => {});`;
             return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style></head><body><canvas id="szene"></canvas><script>${skript.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script></body></html>`;
         }
     };

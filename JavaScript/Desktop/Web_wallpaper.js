@@ -320,6 +320,10 @@
             try { paket = await ns().ladeWebPaket(w.id); } catch (fehler) { console.error('[WebWallpaper]', fehler); }
             if (this.lauf !== l) return;
             if (!paket) { this.sperre = w.id; this.beenden(); return; }
+            if (paket.szene) {
+                l.vorschau = await ns()._loadWallpaperBlob(String(w.url).replace('indexeddb:', '')).catch(() => null);
+                if (this.lauf !== l) return;
+            }
             const limit = STUFEN[l.stufe].textur;
             if (limit < Infinity) {
                 const klein = await this._kleineTexturen(w.id, paket, limit).catch(fehler => { console.warn('[WebWallpaper] Texturen:', fehler); return {}; });
@@ -432,7 +436,8 @@
             l.antwort = performance.now();
             // Szenen: Die Seite mit unserem Renderer entsteht erst jetzt, so gilt immer seine neueste Fassung.
             const szene = l.paket.szene;
-            const dateien = szene ? [...l.paket.dateien, { pfad: 'astrie-szene.html', blob: new Blob([SzenenRenderer.quelltext(szene)]) }] : l.paket.dateien;
+            const suchen = szene && l.vorschau && !Object.hasOwn(this._werte(l.id), '_astrie_lage') ? 'astrie-vorschau' : '';
+            const dateien = szene ? [...l.paket.dateien, { pfad: 'astrie-szene.html', blob: new Blob([SzenenRenderer.quelltext(szene, suchen)]) }, ...(suchen ? [{ pfad: suchen, blob: l.vorschau }] : [])] : l.paket.dateien;
             fenster.postMessage({
                 dateien, einstieg: szene ? 'astrie-szene.html' : l.paket.einstieg, szene: Boolean(szene),
                 werte: alleWerte(l.paket.eigenschaften, this._werte(l.id)),
@@ -460,6 +465,10 @@
                 l.wille.add(art);
                 if (art === 'audio') l.musik = window.setInterval(() => this._musik(l), 33);
                 else this._medien();
+            } else if (n.t === 'ausschnitt') {
+                // Gefundenen Ausschnitt merken: Der Regler zeigt ihn an, und beim nächsten Start muss niemand suchen.
+                const wert = Number(n.wert);
+                if (wert >= 0 && wert <= 100 && !Object.hasOwn(this._werte(l.id), '_astrie_lage')) this._werteSpeichern(l.id, { ...this._werte(l.id), _astrie_lage: Math.round(wert) });
             } else if (n.t === 'neustart') {
                 this.beenden();
                 window.setTimeout(() => this.pruefen(), 1500);

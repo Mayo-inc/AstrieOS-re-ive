@@ -156,6 +156,9 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
 - **Zeichnet** Bilder mit Eltern, Farbe und Deckkraft, einfache Partikel und die Effekte `shake`, `opacity`, `pulse`, `scroll`, `waterwaves`,
   `waterflow`, `waterripple`, `foliagesway`, `twirl`, `tint`, `blend`. `shake` und `pulse` reagieren auf Musik.
 - **Ein Shader je Bild:** Alle Effekte eines Bildes werden zu einem Shader zusammengebaut, statt jeden in ein Zwischenbild zu zeichnen.
+- **Ausschnitt von selbst:** Passt die Szene nicht auf den Bildschirm (z. B. am Handy), sucht `ausschnittFinden()` das Vorschaubild in der
+  Szene, denn das ist meist auf das Wichtige zugeschnitten. Richtige Treffer lagen bei 80–94 % Übereinstimmung, falsche bei 64 und 67 %, die
+  Grenze ist 77 %. Der Wert landet im Regler „Ausschnitt“. Selbst gestellte Werte bleiben.
 - **Ohne Dateien aus Wallpaper Engine:** Rauschen, Blüten, Punkte und Lichtstrahlen entstehen im Code und sehen darum etwas anders aus.
 - **Noch nicht:** Ebenen-Gruppen (`composelayer`), Texte, Töne, 3D, Bloom und Unschärfe, Video-Texturen. Skripte laufen nie, es gilt ihr
   Startwert. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.

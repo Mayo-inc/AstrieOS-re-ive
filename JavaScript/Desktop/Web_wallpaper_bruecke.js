@@ -442,6 +442,10 @@ window.WebWallpaperBruecke = function () {
             fertig = true;
             // Unser Szenen-Renderer (Szenen_renderer.js) lädt noch Texturen und meldet sich selbst.
             if (d.szene) try { await window.astrieBereit; } catch (fehler) { console.error('[Wallpaper]', fehler); sagen('fehler', { text: String(fehler?.message || fehler) }); return; }
+            if (d.szene && Number.isFinite(window.astrieAusschnitt)) {
+                d.werte._astrie_lage = { value: window.astrieAusschnitt };
+                sagen('ausschnitt', { wert: window.astrieAusschnitt });
+            }
             tonAnwenden();
             hoerer('applyUserProperties', d.werte);
             hoerer('applyGeneralProperties', d.allgemein);
