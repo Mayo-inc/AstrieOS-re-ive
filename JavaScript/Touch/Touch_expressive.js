@@ -8,6 +8,7 @@
  *   Mediaplayer     Cover in einer Form (jedes Lied hat seine eigene), Welle zum Ziehen, Playlist als Liste
  *   Einstellungen   Bereiche in Gruppen: Aussehen · Ton & Spiele · System
  *
+ * Animationen: Touch_expressive_animation.js
  * Baut auf „Re-ive! Material“ auf (Touch_material.js): Gesten, Suche, Mitteilungen, Mods und Farben kommen von dort.
  * Breite Schrift nur auf Startseite und Schnelleinstellungen, in den Apps normales Google Sans. */
 (() => {

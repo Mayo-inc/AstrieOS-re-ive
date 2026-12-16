@@ -79,8 +79,10 @@ const Touch = {
     schemaSetzen(schema) {
         if (!this.SCHEMATA.includes(schema)) return;
         this._ns()?.setSetting?.('touchSchema', schema);
-        this._schemaAnwenden();
-        this._einstellungZeigen();
+        const tun = () => { this._schemaAnwenden(); this._einstellungZeigen(); };
+        // Designs dürfen den Wechsel animieren (Expressive) – nur wenn sich wirklich etwas ändert
+        const anders = this.aktiv && this.istDunkel() !== document.documentElement.classList.contains('tm-dunkel');
+        if (!anders || !this._designs[this.design]?.schemaWechseln?.(tun)) tun();
     },
 
     /** Klasse tm-dunkel am <html>: jedes Design hat dafür einen eigenen Farbsatz (--tm-*, --to-*, --ts-*). */
@@ -336,6 +338,12 @@ const Touch = {
         return this.offeneFenster().length > 0 || this.offeneOverlays().length > 0;
     },
 
+    /** Wie heim(), aber das Design darf zeigen, wie die App verschwindet (Heimbalken). */
+    heimMitAnimation() {
+        const tun = () => this.heim();
+        if (this.geteilt || !this.appOffen() || !this._designs[this.design]?.appSchliessen?.(tun)) tun();
+    },
+
     /** Zurück zur Startseite: Overlays schließen, Fenster minimieren (laufen weiter, wie am Handy). */
     heim() {
         if (this.geteilt) { this.geteilt = null; this._teiler?.remove(); this._teiler = null; }
@@ -356,15 +364,20 @@ const Touch = {
     },
 
     /** App schließen: das oberste Fenster oder Overlay. */
-    appSchliessen() {
-        const oben = this._oben();
-        if (oben?.el) this._overlayZu(oben.el);
-        else if (oben?.win) window.WindowManager.closeWindow(oben.win.id);
-        this._pruefen();
+    appSchliessen(animiert = false) {
+        const tun = () => {
+            const oben = this._oben();
+            if (oben?.el) this._overlayZu(oben.el);
+            else if (oben?.win) window.WindowManager.closeWindow(oben.win.id);
+            this._pruefen();
+        };
+        // Nur wenn danach die Startseite zu sehen ist (nicht bei geteiltem Bildschirm oder mehreren Apps)
+        const letzte = this.offeneFenster().length + this.offeneOverlays().length === 1;
+        if (!animiert || !letzte || !this._designs[this.design]?.appSchliessen?.(tun)) tun();
     },
 
     /** ← in der App-Leiste und die Zurück-Taste: erst eine Ebene in der App zurück, dann die App zu. */
-    zurueckInApp() {
+    zurueckInApp(animiert = false) {
         const oben = this._oben();
         if (!oben) return false;
         const orbit = window.Orbit;
@@ -377,7 +390,7 @@ const Touch = {
             return true;
         }
         if (this._designs[this.design]?.appZurueck?.(oben)) return true;
-        this.appSchliessen();
+        this.appSchliessen(animiert);
         return true;
     },
 
@@ -416,7 +429,7 @@ const Touch = {
             const outline = b.closest('.Window-outline');
             const win = outline && Object.values(wm?.windows || {}).find(w => w.outline === outline);
             if (win) wm.focusWindow(win.id);
-            this.zurueckInApp();
+            this.zurueckInApp(true);
         });
         b.addEventListener('pointerdown', event => event.stopPropagation());
         return b;
@@ -473,9 +486,9 @@ const Touch = {
                 // Weit hochziehen: Designs mit Fenster-Übersicht (Orbit Touch) zeigen alle offenen Apps
                 const design = this._designs[this.design];
                 if (weg > 220 && design?.uebersicht) { this.heim(); design.uebersicht(); }
-                else this.heim();
+                else this.heimMitAnimation();
             },
-            beiTipp: () => this.heim()
+            beiTipp: () => this.heimMitAnimation()
         });
         balken.addEventListener('keydown', event => {
             if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.heim(); }

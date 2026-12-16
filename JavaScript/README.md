@@ -7,7 +7,7 @@
 | `Apps/` | Apps mit eigenem Fenster | `Browser`, `Dateimanager`, `Einstellungen`, `Erfolgen`, `Markdown_changelog`, `Rueckblick`, `Sternwarte` (+ `Astronomie`), `Klangkasten` (+ `Klangkasten_klang`), `Modwerkstatt` (+ `Modwerkstatt_bloecke`), `Sicherung` |
 | `Medien/` | Musik, osu!, Videos, 3D | `Mediaplayer`, `Fenster_player`, `Osu`, `Storyboard`, `Modell_viewer` |
 | `Orbit/` | Der Desktop-Manager Orbit [in-dev] | `Orbit` (Kern) und `Orbit_*` (Bühne, Desktop, Einstellungen, Sternbilder, Takt, Wurf …) |
-| `Touch/` | Die Oberfläche fürs Handy | `Touch` (Kern), `Touch_material`, `Touch_orbit`, `Touch_sticker`, `Touch_expressive`, `Touch_gesten` |
+| `Touch/` | Die Oberfläche fürs Handy | `Touch` (Kern), `Touch_material`, `Touch_orbit`, `Touch_sticker`, `Touch_expressive` (+ `Touch_expressive_animation`), `Touch_gesten` |
 | `TV/` | Big Screen: TV-Modus mit Controller | `TV_modus`, `TV_ansichten`, `TV_tastatur`, `Controller` |
 | `Astrie framework/` | Eigene Engine-Schicht: GPU-Rendern, 3D, Mods (Kern, Worker, Avatar) und die Modding-Doku | siehe [Astrie framework/README.md](Astrie%20framework/README.md) |
 

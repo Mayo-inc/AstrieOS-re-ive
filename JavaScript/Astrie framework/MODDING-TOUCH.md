@@ -58,7 +58,7 @@ Touch_material.js      Design „Material“ – und die gemeinsame Basis: Schne
                        Suche, Mod-Apps und Mod-Widgets
 Touch_orbit.js         Design „Orbit Touch“ (erbt von Material)
 Touch_sticker.js       Design „Sticker“ (erbt von Material)
-Touch_expressive.js    Design „Expressive“ (erbt von Material)
+Touch_expressive.js    Design „Expressive“ (erbt von Material), Animationen in Touch_expressive_animation.js
 Touch_gesten.js        Seitlich wischen in den Apps (Bereiche, Reiter, Lieder), für alle Designs
 ```
 

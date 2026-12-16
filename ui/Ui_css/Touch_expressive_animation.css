@@ -1,0 +1,56 @@
+/* Animationen für das Touch-Design „Expressive“ – Teil 2 neben Touch_expressive_animation.js (Überblick dort).
+ * Hier: weiche Material-You-Farben, Übergänge des ganzen Bildschirms, Listen in Apps, Antippen. */
+
+/* ------------------------------------------------------------------ Material You: neue Farbe blendet über
+ * Alle --tm-* werden aus --tm-quelle gerechnet (Touch_material.css). Als echte Farbe angemeldet kann der Browser sie überblenden. */
+@property --tm-quelle { syntax: '<color>'; inherits: true; initial-value: #7a4fa3; }
+:root.touch-expressive { transition: --tm-quelle .6s ease; }
+:root.touch-expressive.anim-ruhig { transition: none; }
+
+/* ------------------------------------------------------------------ Ganzer Bildschirm (Klassen setzt _uebergang) */
+html:is(.te-schema, .te-zu)::view-transition-old(root), html:is(.te-schema, .te-zu)::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.te-zu::view-transition-old(root) { z-index: 1; }
+
+/* ------------------------------------------------------------------ Listen in Apps: Zeilen kommen nacheinander
+ * Läuft, sobald eine Zeile neu da ist. translate und scale sind frei, transform gehört dem Antippen. */
+@keyframes te-auf { from { opacity: 0; translate: 0 26px; scale: .96; } }
+@keyframes te-ploppen { from { opacity: 0; scale: .5; rotate: -25deg; } }
+html.touch-expressive :is(.Datein-row, .Achievement-card, .Achievement-stat, .Modb-karte, .Modl-zeile, .Mediaplayer-btn, .On-karte, .Br-kachel, .Tm-design-karte, .Tm-schema-knopf) {
+    animation: te-auf .5s cubic-bezier(.38, 1.21, .22, 1) calc(var(--nr, 8) * 35ms) backwards;
+}
+html.touch-expressive .Tm-treffer { animation: te-auf .3s cubic-bezier(.38, 1.21, .22, 1) backwards; }
+html.touch-expressive :is(.Datein-item-icon, .Br-kachel-icon, .Modl-cover, .Tm-design-haken) { animation: te-ploppen .55s cubic-bezier(.42, 1.67, .21, .9) calc(var(--nr, 8) * 35ms + 60ms) backwards; }
+/* --nr gehört der Zeile, ihr Symbol erbt sie */
+html.touch-expressive :is(.Datein-row, .Achievement-card, .Achievement-stat, .Modb-karte, .Modl-zeile, .Mediaplayer-btn, .On-karte, .Br-kachel, .Tm-design-karte, .Tm-schema-knopf):nth-child(1) { --nr: 0; }
+html.touch-expressive :is(.Datein-row, .Achievement-card, .Achievement-stat, .Modb-karte, .Modl-zeile, .Mediaplayer-btn, .On-karte, .Br-kachel, .Tm-design-karte, .Tm-schema-knopf):nth-child(2) { --nr: 1; }
+html.touch-expressive :is(.Datein-row, .Achievement-card, .Achievement-stat, .Modb-karte, .Modl-zeile, .Mediaplayer-btn, .On-karte, .Br-kachel, .Tm-design-karte, .Tm-schema-knopf):nth-child(3) { --nr: 2; }
+html.touch-expressive :is(.Datein-row, .Achievement-card, .Achievement-stat, .Modb-karte, .Modl-zeile, .Mediaplayer-btn, .On-karte, .Br-kachel, .Tm-design-karte, .Tm-schema-knopf):nth-child(4) { --nr: 3; }
+html.touch-expressive :is(.Datein-row, .Achievement-card, .Achievement-stat, .Modb-karte, .Modl-zeile, .Mediaplayer-btn, .On-karte, .Br-kachel, .Tm-design-karte, .Tm-schema-knopf):nth-child(5) { --nr: 4; }
+html.touch-expressive :is(.Datein-row, .Achievement-card, .Achievement-stat, .Modb-karte, .Modl-zeile, .Mediaplayer-btn, .On-karte, .Br-kachel, .Tm-design-karte, .Tm-schema-knopf):nth-child(6) { --nr: 5; }
+html.touch-expressive :is(.Datein-row, .Achievement-card, .Achievement-stat, .Modb-karte, .Modl-zeile, .Mediaplayer-btn, .On-karte, .Br-kachel, .Tm-design-karte, .Tm-schema-knopf):nth-child(7) { --nr: 6; }
+
+/* Dialoge federn auf */
+@keyframes te-dialog { from { opacity: 0; transform: translateY(40px) scale(.82); } }
+html.touch-expressive .popup-dialog { animation: te-dialog .46s cubic-bezier(.38, 1.21, .22, 1) backwards; }
+
+/* ------------------------------------------------------------------ Antippen: alles gibt etwas nach und federt zurück */
+html.touch-expressive :is(.Tm-k, .Tm-suche, .Tm-not, .Tm-treffer, .Tm-design-karte, .Te-filter-knopf, .Tm-schema-knopf, .Tm-design-ok, .Os-kachel, .Os-schnell-knopf, .Os-zuletzt-knopf,
+    .Datein-row, .Datein-btn, .Achievement-card, .Modb-knopf, .Modb-tag, .Modb-karte, .Mediaplayer-btn, .On-pille, .On-zk, .Br-kachel, .popup-action, .Te-hoch, .Touch-zurueck) { transition-property: transform, border-radius, background-color, flex-grow, opacity; transition-duration: .35s, .4s, .2s, .4s, .2s; transition-timing-function: var(--te-feder), var(--te-feder), ease, var(--te-feder), ease; }
+html.touch-expressive :is(.Tm-k, .Tm-suche, .Tm-treffer, .Tm-design-karte, .Te-filter-knopf, .Tm-schema-knopf, .Tm-design-ok, .Os-schnell-knopf, .Datein-btn, .Modb-knopf, .Modb-tag, .On-pille, .On-zk, .popup-action, .Te-hoch, .Touch-zurueck):active { transform: scale(.94); }
+html.touch-expressive :is(.Os-kachel, .Os-zuletzt-knopf, .Datein-row, .Achievement-card, .Mediaplayer-btn):active { border-radius: 24px; transform: scale(.98); }
+html.touch-expressive .Datein-row:active .Datein-item-icon { clip-path: var(--te-sonne); }
+html.touch-expressive .Datein-item-icon { transition: clip-path .4s var(--te-feder); }
+
+/* Schalter: der Knopf wird beim Drücken dicker */
+html.touch-expressive body:not(.Einstellungen-alt) [data-os-art="schalter"]:active > .Os-schalter::after { scale: 1.18; }
+html.touch-expressive .Osd-schalter:active::after { scale: 1.18; }
+html.touch-expressive :is(.Os-schalter, .Osd-schalter)::after { transition: transform .35s var(--te-feder), scale .25s var(--te-feder), width .2s, height .2s, left .2s, top .2s, background-color .2s; }
+
+/* ------------------------------------------------------------------ „Ruhig“ oder im System weniger Bewegung: nichts davon */
+:root.touch-expressive.anim-ruhig :is(.Window-content, .On, .Br, .Popup, .popup-dialog, .Einstellungen-placeholder, .Mediaplayer-placeholder, .Tm, .Tm-schnell, .Tm-schublade, .Tm-design) :is(*, ::before, ::after):not(.Mediaplayer-title),
+:root.touch-expressive.anim-ruhig .popup-dialog { animation: none; transition-duration: .01ms; }
+@media (prefers-reduced-motion: reduce) {
+    :root.touch-expressive { transition: none; }
+    :root.touch-expressive :is(.Window-content, .On, .Br, .Popup, .popup-dialog, .Einstellungen-placeholder, .Mediaplayer-placeholder, .Tm, .Tm-schnell, .Tm-schublade, .Tm-design) :is(*, ::before, ::after):not(.Mediaplayer-title),
+    :root.touch-expressive .popup-dialog { animation: none; transition-duration: .01ms; }
+}
