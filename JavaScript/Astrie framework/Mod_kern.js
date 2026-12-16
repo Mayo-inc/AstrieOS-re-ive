@@ -1714,7 +1714,7 @@ const AstrieMods = {
                 const an = Boolean(t?.aktiv);
                 return {
                     aktiv: an,
-                    design: an ? t.design : null,                         // 'material' | 'orbit' | 'sticker'
+                    design: an ? t.design : null,                         // 'material' | 'orbit' | 'sticker' | 'expressive'
                     designName: an ? t.DESIGNS?.[t.design]?.name || null : null,
                     modus: t?.modus?.() || 'auto',                        // Einstellung: 'auto' | 'an' | 'aus'
                     appOffen: an && Boolean(t.appOffen?.()),

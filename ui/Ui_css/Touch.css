@@ -39,6 +39,12 @@ html.touch-beatmap .Tm-hg > :is(img, video) { filter: none; transform: none; }
 .Tm-hg > .Touch-bm-sb { position: absolute; left: 50%; top: 50%; width: max(100vw, 133.34vh); height: max(100vh, 75vw); translate: -50% -50%; }
 html.touch body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 
+/* Seitlich wischen blättert (Touch_gesten.js) – der Browser übernimmt hier nur das Scrollen nach oben und unten */
+html.touch :is(.Einstellungen-scroll, .On-inhalt, .Mediaplayer-placeholder, .Tm-sch-liste) { touch-action: pan-y; }
+
+/* Anmeldung: nur so hoch wie wirklich sichtbar – mit 100vh lag „Starten“ in Chrome hinter der Browserleiste */
+html.touch :is(.Gretter-ui, .Gretter-content) { height: 100dvh; min-height: 0; }
+
 /* ------------------------------------------------------------------ Apps im Vollbild */
 html.touch .Window-outline, html.touch .Window-content { border: 0; border-radius: 0 !important; box-shadow: none !important; }
 html.touch .Window-outline { transform: none; }

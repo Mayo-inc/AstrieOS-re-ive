@@ -1,0 +1,424 @@
+/* Touch-Design „Expressive“ (JavaScript/Touch/Touch_expressive.js) – groß & lebendig, nach Material 3 Expressive.
+ * Aufbau: 1 Formen und Schrift · 2 Startseite · 3 Schnelleinstellungen · 4 Alle Apps und Suche · 5 Design-Auswahl ·
+ *         6 Apps allgemein · 7 Mediaplayer · 8 Einstellungen · 9 Bewegung aus
+ * Farben: dieselben --tm-* wie „Re-ive! Material“ (Touch_material.css), also auch Material You, Kontofarbe und dunkel. */
+
+/* ------------------------------------------------------------------ 1 Formen und Schrift
+ * Alle Formen haben 72 Punkte – nur darum kann der Browser die eine weich in die andere verwandeln.
+ * Punkt i: Winkel w = i·5°, Radius r = 50 % · (1 + a·cos(n·w + d)) / (1 + a), dann 50 % + r·sin(w) | 50 % − r·cos(w)
+ * (n Zacken, a Tiefe, d Drehung): Keks 9/.06 · Klee 4/.16/180° · Sonne 12/.07 · Blume 6/.1 · Kreis 1/0 */
+:root.touch-expressive {
+    --te-keks: polygon(50% 0%, 54.3% 1%, 58.2% 3.5%, 61.7% 6.4%, 65.2% 8.3%, 69.1% 9.1%, 73.6% 9.1%, 78.2% 9.7%, 82.1% 11.7%, 84.8% 15.2%, 86.1% 19.7%, 87% 24.1%, 88.4% 27.8%, 90.9% 30.9%, 94.3% 33.9%, 97.5% 37.3%, 99.2% 41.3%, 99% 45.7%, 97.2% 50%, 95% 53.9%, 93.7% 57.7%, 93.6% 61.7%, 94.3% 66.1%, 94.6% 70.8%, 93.3% 75%, 90.3% 78.2%, 86.1% 80.3%, 81.9% 81.9%, 78.5% 84%, 75.9% 87%, 73.6% 90.9%, 70.8% 94.6%, 67.1% 97%, 62.7% 97.5%, 58.2% 96.5%, 53.9% 95%, 50% 94.3%, 46.1% 95%, 41.8% 96.5%, 37.3% 97.5%, 32.9% 97%, 29.2% 94.6%, 26.4% 90.9%, 24.1% 87%, 21.5% 84%, 18.1% 81.9%, 13.9% 80.3%, 9.7% 78.2%, 6.7% 75%, 5.4% 70.8%, 5.7% 66.1%, 6.4% 61.7%, 6.3% 57.7%, 5% 53.9%, 2.8% 50%, 1% 45.7%, 0.8% 41.3%, 2.5% 37.3%, 5.7% 33.9%, 9.1% 30.9%, 11.6% 27.8%, 13% 24.1%, 13.9% 19.7%, 15.2% 15.2%, 17.9% 11.7%, 21.8% 9.7%, 26.4% 9.1%, 30.9% 9.1%, 34.8% 8.3%, 38.3% 6.4%, 41.8% 3.5%, 45.7% 1%);
+    --te-klee: polygon(50% 13.8%, 53.2% 13.5%, 56.6% 12.8%, 60.3% 11.7%, 64.3% 10.6%, 68.7% 9.8%, 73.3% 9.7%, 77.8% 10.4%, 81.9% 12%, 85.4% 14.6%, 88% 18.1%, 89.6% 22.2%, 90.3% 26.7%, 90.2% 31.3%, 89.4% 35.7%, 88.3% 39.7%, 87.2% 43.4%, 86.5% 46.8%, 86.2% 50%, 86.5% 53.2%, 87.2% 56.6%, 88.3% 60.3%, 89.4% 64.3%, 90.2% 68.7%, 90.3% 73.3%, 89.6% 77.8%, 88% 81.9%, 85.4% 85.4%, 81.9% 88%, 77.8% 89.6%, 73.3% 90.3%, 68.7% 90.2%, 64.3% 89.4%, 60.3% 88.3%, 56.6% 87.2%, 53.2% 86.5%, 50% 86.2%, 46.8% 86.5%, 43.4% 87.2%, 39.7% 88.3%, 35.7% 89.4%, 31.3% 90.2%, 26.7% 90.3%, 22.2% 89.6%, 18.1% 88%, 14.6% 85.4%, 12% 81.9%, 10.4% 77.8%, 9.7% 73.3%, 9.8% 68.7%, 10.6% 64.3%, 11.7% 60.3%, 12.8% 56.6%, 13.5% 53.2%, 13.8% 50%, 13.5% 46.8%, 12.8% 43.4%, 11.7% 39.7%, 10.6% 35.7%, 9.8% 31.3%, 9.7% 26.7%, 10.4% 22.2%, 12% 18.1%, 14.6% 14.6%, 18.1% 12%, 22.2% 10.4%, 26.7% 9.7%, 31.3% 9.8%, 35.7% 10.6%, 39.7% 11.7%, 43.4% 12.8%, 46.8% 13.5%);
+    --te-sonne: polygon(50% 0%, 54.2% 1.8%, 57.8% 5.6%, 61.2% 8%, 65.4% 7.6%, 70.4% 6.2%, 75% 6.7%, 77.7% 10.4%, 79% 15.5%, 80.7% 19.3%, 84.5% 21%, 89.6% 22.3%, 93.3% 25%, 93.8% 29.6%, 92.4% 34.6%, 92% 38.8%, 94.4% 42.2%, 98.2% 45.8%, 100% 50%, 98.2% 54.2%, 94.4% 57.8%, 92% 61.2%, 92.4% 65.4%, 93.8% 70.4%, 93.3% 75%, 89.6% 77.7%, 84.5% 79%, 80.7% 80.7%, 79% 84.5%, 77.7% 89.6%, 75% 93.3%, 70.4% 93.8%, 65.4% 92.4%, 61.2% 92%, 57.8% 94.4%, 54.2% 98.2%, 50% 100%, 45.8% 98.2%, 42.2% 94.4%, 38.8% 92%, 34.6% 92.4%, 29.6% 93.8%, 25% 93.3%, 22.3% 89.6%, 21% 84.5%, 19.3% 80.7%, 15.5% 79%, 10.4% 77.7%, 6.7% 75%, 6.2% 70.4%, 7.6% 65.4%, 8% 61.2%, 5.6% 57.8%, 1.8% 54.2%, 0% 50%, 1.8% 45.8%, 5.6% 42.2%, 8% 38.8%, 7.6% 34.6%, 6.2% 29.6%, 6.7% 25%, 10.4% 22.3%, 15.5% 21%, 19.3% 19.3%, 21% 15.5%, 22.3% 10.4%, 25% 6.7%, 29.6% 6.2%, 34.6% 7.6%, 38.8% 8%, 42.2% 5.6%, 45.8% 1.8%);
+    --te-blume: polygon(50% 0%, 54.3% 0.8%, 58.3% 3%, 61.8% 6.1%, 64.8% 9.4%, 67.5% 12.4%, 70.5% 14.6%, 73.8% 16%, 77.8% 16.9%, 82.1% 17.9%, 86.6% 19.3%, 90.5% 21.7%, 93.3% 25%, 94.8% 29.1%, 94.8% 33.7%, 93.9% 38.2%, 92.5% 42.5%, 91.4% 46.4%, 90.9% 50%, 91.4% 53.6%, 92.5% 57.5%, 93.9% 61.8%, 94.8% 66.3%, 94.8% 70.9%, 93.3% 75%, 90.5% 78.3%, 86.6% 80.7%, 82.1% 82.1%, 77.8% 83.1%, 73.8% 84%, 70.5% 85.4%, 67.5% 87.6%, 64.8% 90.6%, 61.8% 93.9%, 58.3% 97%, 54.3% 99.2%, 50% 100%, 45.7% 99.2%, 41.7% 97%, 38.2% 93.9%, 35.2% 90.6%, 32.5% 87.6%, 29.5% 85.4%, 26.2% 84%, 22.2% 83.1%, 17.9% 82.1%, 13.4% 80.7%, 9.5% 78.3%, 6.7% 75%, 5.2% 70.9%, 5.2% 66.3%, 6.1% 61.8%, 7.5% 57.5%, 8.6% 53.6%, 9.1% 50%, 8.6% 46.4%, 7.5% 42.5%, 6.1% 38.2%, 5.2% 33.7%, 5.2% 29.1%, 6.7% 25%, 9.5% 21.7%, 13.4% 19.3%, 17.9% 17.9%, 22.2% 16.9%, 26.2% 16%, 29.5% 14.6%, 32.5% 12.4%, 35.2% 9.4%, 38.2% 6.1%, 41.7% 3%, 45.7% 0.8%);
+    --te-kreis: polygon(50% 0%, 54.4% 0.2%, 58.7% 0.8%, 62.9% 1.7%, 67.1% 3%, 71.1% 4.7%, 75% 6.7%, 78.7% 9%, 82.1% 11.7%, 85.4% 14.6%, 88.3% 17.9%, 91% 21.3%, 93.3% 25%, 95.3% 28.9%, 97% 32.9%, 98.3% 37.1%, 99.2% 41.3%, 99.8% 45.6%, 100% 50%, 99.8% 54.4%, 99.2% 58.7%, 98.3% 62.9%, 97% 67.1%, 95.3% 71.1%, 93.3% 75%, 91% 78.7%, 88.3% 82.1%, 85.4% 85.4%, 82.1% 88.3%, 78.7% 91%, 75% 93.3%, 71.1% 95.3%, 67.1% 97%, 62.9% 98.3%, 58.7% 99.2%, 54.4% 99.8%, 50% 100%, 45.6% 99.8%, 41.3% 99.2%, 37.1% 98.3%, 32.9% 97%, 28.9% 95.3%, 25% 93.3%, 21.3% 91%, 17.9% 88.3%, 14.6% 85.4%, 11.7% 82.1%, 9% 78.7%, 6.7% 75%, 4.7% 71.1%, 3% 67.1%, 1.7% 62.9%, 0.8% 58.7%, 0.2% 54.4%, 0% 50%, 0.2% 45.6%, 0.8% 41.3%, 1.7% 37.1%, 3% 32.9%, 4.7% 28.9%, 6.7% 25%, 9% 21.3%, 11.7% 17.9%, 14.6% 14.6%, 17.9% 11.7%, 21.3% 9%, 25% 6.7%, 28.9% 4.7%, 32.9% 3%, 37.1% 1.7%, 41.3% 0.8%, 45.6% 0.2%);
+    --te-feder: cubic-bezier(.34, 1.56, .64, 1);
+    --te-breit: "Google Sans Flex Breit", "Google Sans", Google-sans, system-ui, sans-serif;
+    --te-note: url("/Res/Bild/Icon/Topbar/music_note_2_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg");
+}
+html.touch-expressive [data-form="keks"] { --form: var(--te-keks); }
+html.touch-expressive [data-form="klee"] { --form: var(--te-klee); }
+html.touch-expressive [data-form="sonne"] { --form: var(--te-sonne); }
+html.touch-expressive [data-form="blume"] { --form: var(--te-blume); }
+html.touch-expressive [data-form="kreis"] { --form: var(--te-kreis); }
+html.touch-expressive [data-farbe="p"] { --fl: var(--tm-p); --auf: var(--tm-onp); }
+html.touch-expressive [data-farbe="pc"] { --fl: var(--tm-pc); --auf: var(--tm-onpc); }
+html.touch-expressive [data-farbe="te"] { --fl: var(--tm-tert); --auf: var(--tm-ontert); }
+html.touch-expressive [data-farbe="s"] { --fl: var(--tm-s3); --auf: var(--tm-onpc); }
+
+/* Teile, die Touch_expressive.js in gemeinsame Apps setzt, gibt es nur hier */
+html:not(.touch-expressive) :is(.Mediaplayer-placeholder :is(.Te-welle, .Te-zeiten, .Te-hoch), .Te-bereiche-titel) { display: none; }
+html:not(.touch-expressive) :is(.Te-bereiche, .Te-bereiche-liste) { display: contents; }
+
+@keyframes te-dreh { to { transform: rotate(360deg); } }
+@keyframes te-welle { to { transform: translateX(-32px); } }
+
+/* Die breite Schrift gehört zum Design: auch mit eigener Systemschrift aus Astrie Studio (die mit !important kommt) */
+html.touch.touch-expressive :is(.Te .Tm-blick b, .Te .Tm-pille h3, .Te .Tm-k b, .Tm-kopf .Te-uhr, .Tm-mitt > span),
+html.touch.touch-expressive :is(.Te .Tm-blick b, .Te .Tm-pille h3, .Te .Tm-k b, .Tm-kopf .Te-uhr, .Tm-mitt > span) * { font-family: var(--te-breit) !important; }
+
+/* Welle: links die Linie, dann der Griff, rechts der Rest. --a = Anteil 0–1 */
+.Te-welle { display: flex; align-items: center; gap: 4px; height: 20px; }
+.Te-welle-voll { flex: none; width: calc((100% - 12px) * var(--a, 0)); height: 20px; overflow: hidden; }
+.Tm .Te-welle svg, .Te-welle svg { display: block; width: 1056px; height: 20px; overflow: visible; animation: te-welle 1.4s linear infinite paused; }
+.Te-welle path { fill: none; stroke: var(--tm-p); stroke-width: 4; vector-effect: non-scaling-stroke; transform-origin: 0 10px; transform: scaleY(.02); transition: transform .45s var(--te-feder); }
+.Te-welle-griff { flex: none; width: 4px; height: 100%; border-radius: 2px; background: var(--tm-p); }
+.Te-welle-rest { flex: 1; min-width: 0; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--tm-p) 30%, transparent); }
+:is(.Tm-pille.spielt, .te-spielt) .Te-welle path { transform: none; }
+:is(.Tm-pille.spielt, .te-spielt) .Te-welle svg { animation-play-state: running; }
+html.touch-app-offen .Te .Te-welle svg { animation-play-state: paused; }
+
+/* ------------------------------------------------------------------ 2 Startseite */
+.Te .Tm-inhalt { padding: 6px 16px 30px; }
+.Te .Tm-status { height: 44px; padding: 4px 26px 0; }
+.Te .Tm-blick { margin: 0 6px; }
+.Te .Tm-blick b { max-width: 340px; font: 800 clamp(38px, 13.3vw, 52px) / 1 var(--te-breit); letter-spacing: -.03em; color: var(--tm-p); text-wrap: balance; }
+.Te .Tm-blick span { margin: 8px 2px 0; font-weight: 500; }
+
+.Te .Tm-pille { height: auto; margin-top: 14px; padding: 16px; border-radius: 36px; flex-direction: column; align-items: stretch; gap: 10px; }
+.Te .Tm-pille::after { display: none; }
+.Te-lied { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.Te-coverform { flex: none; width: 72px; height: 72px; overflow: hidden; clip-path: var(--te-kreis); transition: clip-path .5s var(--te-feder); animation: te-dreh 14s linear infinite paused; }
+.Te .Tm-cov { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 0; background: var(--tm-p) center / cover; box-shadow: none; animation: te-dreh 14s linear infinite reverse paused; }
+.Te .Tm-cov:not([style*="background-image"])::after { content: ""; width: 34px; height: 34px; background: var(--tm-onp); -webkit-mask: var(--te-note) center / contain no-repeat; mask: var(--te-note) center / contain no-repeat; }
+.Te .Tm-pille.spielt .Te-coverform { clip-path: var(--te-keks); }
+.Te .Tm-pille.spielt :is(.Te-coverform, .Tm-cov) { animation-play-state: running; }
+html.touch-app-offen .Te :is(.Te-coverform, .Tm-cov) { animation-play-state: paused; }
+.Te .Tm-pille h3 { font: 800 21px / 1.25 var(--te-breit); }
+.Te .Tm-pille small { font-size: 14px; font-weight: 500; opacity: 1; }
+.Te .Tm-pille.leer .Te-welle { display: none; }
+
+/* Knopfgruppe: der gedrückte Knopf wird breiter, die anderen machen Platz */
+.Te-gruppe-knoepfe { display: flex; gap: 6px; height: 56px; }
+.Te-gruppe-knoepfe > button { flex: 1 1 0; width: auto; height: 100%; margin: 0; padding: 0; display: grid; place-items: center; transition: flex-grow .35s var(--te-feder), border-radius .35s var(--te-feder); }
+.Te-spring { border-radius: 20px; background: var(--tm-karte) !important; color: var(--tm-onpc); }
+.Te-gruppe-knoepfe svg { width: 28px; height: 28px; }
+.Te .Te-gruppe-knoepfe .Tm-pp { flex-grow: 2; border-radius: 28px; }
+.Te .Te-gruppe-knoepfe .Tm-pp[data-symbol="pause"] { border-radius: 20px; }
+.Te-gruppe-knoepfe > button:active { flex-grow: 1.5; }
+.Te .Te-gruppe-knoepfe .Tm-pp:active { flex-grow: 2.6; }
+
+.Te .Tm-kacheln { gap: 8px; margin-top: 8px; }
+.Te .Tm-k { height: 104px; padding: 12px 18px; border-radius: 36px 12px 36px 36px; background: var(--tm-p); color: var(--tm-onp); }
+.Te .Tm-k.tert { border-radius: 12px 36px 36px 36px; background: var(--tm-tert); color: var(--tm-ontert); }
+html.touch-hg .Te .Tm-k:not(.tert) { color: var(--tm-onp); }
+.Te .Tm-k :is(small, b) { flex: none; max-width: 100%; color: inherit; }
+.Te .Tm-k small { font-size: 13px; }
+.Te .Tm-k small:first-child { font-weight: 600; }
+.Te .Tm-k small:not(:first-child) { max-width: calc(100% - 52px); }
+.Te .Tm-k b, .Te .Tm-k.tert b { margin: 0; font: 800 42px / 1.1 var(--te-breit); }
+.Te-k-form { position: absolute; right: 12px; bottom: 12px; width: 54px; height: 54px; display: grid; place-items: center; background: var(--tm-onp); color: var(--tm-p); clip-path: var(--form); transition: clip-path .4s var(--te-feder), transform .4s var(--te-feder); }
+.Tm-k.tert .Te-k-form { background: var(--tm-tert2); color: var(--tm-tert); }
+.Te .Tm-k:active .Te-k-form { clip-path: var(--te-blume); transform: rotate(25deg); }
+
+.Te .Tm-raster { margin: 16px 0 0; row-gap: 12px; }
+html.touch-expressive .Tm-ic { gap: 5px; font-weight: 500; color: var(--tm-t); }
+html.touch-hg .Te .Tm-ic { color: #fff; }
+html.touch-expressive .Tm-ic .Tm-ic-bild { width: 62px; height: 62px; border-radius: 0; background: var(--mod-farbe, var(--fl)); color: var(--auf); box-shadow: none; clip-path: var(--form); transition: clip-path .4s var(--te-feder), transform .4s var(--te-feder); }
+html.touch-expressive .Tm-ic-bild svg { width: 27px; height: 27px; }
+html.touch-expressive .Tm-ic:active .Tm-ic-bild { border-radius: 0; clip-path: var(--te-sonne); transform: scale(1.12) rotate(20deg); }
+html.touch-expressive .Tm-ic:active .Tm-ic-bild[data-form="sonne"] { clip-path: var(--te-klee); }
+
+/* App-Seiten: der Browser blättert (nur seitlich), hoch und runter bleiben Gesten der Startseite */
+.Te-seiten { flex: none; display: flex; margin: 8px -16px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
+.Te-seiten::-webkit-scrollbar { display: none; }
+.Te .Te-seiten > .Tm-raster { flex: 0 0 100%; box-sizing: border-box; align-content: start; margin: 0; padding: 8px 16px 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.Te-punkte { flex: none; display: flex; justify-content: center; gap: 5px; height: 6px; margin-top: 8px; }
+.Te-punkte[hidden] { display: none; }
+.Te-punkte i { width: 6px; height: 6px; border-radius: 3px; background: var(--tm-t2); opacity: .4; transition: width .35s var(--te-feder), opacity .2s ease; }
+.Te-punkte i.an { width: 20px; background: var(--tm-p); opacity: 1; }
+html.touch-hg .Te-punkte i { background: #fff; }
+
+.Te-unten { flex: none; display: flex; gap: 8px; height: 60px; }
+.Te .Tm-suche { flex: 1; min-width: 0; padding: 0 20px; font-weight: 500; box-shadow: none; }
+.Te .Tm-av { width: 60px; height: 60px; border-radius: 0; clip-path: var(--te-keks); transition: clip-path .4s var(--te-feder), transform .4s var(--te-feder); }
+.Te .Tm-av:active { clip-path: var(--te-klee); transform: rotate(20deg); }
+html.touch-hg .Te .Tm-blick b { color: #fff; }
+
+/* Kleine Handys: etwas enger */
+@media (max-height: 800px) {
+    .Te .Tm-blick b { font-size: clamp(32px, 10.5vw, 42px); }
+    .Te-coverform { width: 60px; height: 60px; }
+    .Te .Tm-pille { padding: 14px; gap: 8px; }
+    .Te .Tm-k { height: 94px; }
+    .Te .Tm-k b, .Te .Tm-k.tert b { font-size: 34px; }
+}
+@media (max-height: 740px) {
+    .Te .Tm-blick b { max-width: none; font-size: clamp(26px, 8.4vw, 34px); }
+    .Te-gruppe-knoepfe { height: 48px; }
+    .Te .Te-seiten { margin-top: 4px; }
+    .Te .Tm-raster { row-gap: 8px; }
+    .Te .Tm-ic .Tm-ic-bild { width: 54px; height: 54px; }
+    .Te-unten, .Te .Tm-suche, .Te .Tm-av { height: 52px; }
+    .Te .Tm-av { width: 52px; }
+}
+@media (max-height: 660px) {
+    .Te-coverform { width: 48px; height: 48px; }
+    .Te-gruppe-knoepfe { height: 44px; }
+    .Te .Tm-pille { margin-top: 8px; padding: 12px; }
+    .Te .Tm-k { height: 80px; padding: 8px 16px; }
+    .Te .Tm-k b, .Te .Tm-k.tert b { font-size: 28px; }
+    .Te-k-form { width: 46px; height: 46px; }
+    .Te .Te-seiten { margin-top: 2px; }
+    .Te .Tm-raster { row-gap: 4px; }
+    .Te-punkte { margin-top: 5px; }
+}
+
+/* ------------------------------------------------------------------ 3 Schnelleinstellungen */
+html.touch-expressive .Tm-schatten { background: color-mix(in srgb, var(--tm-p) 45%, var(--tm-s)); }
+html.touch-expressive .Tm-schatten::after { display: none; }
+html.touch-expressive .Tm-unten-hinweis { color: var(--tm-t); font-weight: 500; }
+html.touch-expressive .Tm-blatt { padding-top: 46px; border-radius: 0 0 44px 44px; transition-timing-function: cubic-bezier(.2, 1.1, .3, 1); box-shadow: 0 -60px 0 var(--tm-s1), 0 20px 50px rgb(0 0 0 / .18); }
+html.touch-expressive .Tm-blatt-status { height: 44px; padding: 4px 26px 0; }
+html.touch-expressive .Tm-kopf { padding: 4px 4px 14px; }
+html.touch-expressive .Te-uhr { display: block; font: 800 54px / 1 var(--te-breit); letter-spacing: -.02em; color: var(--tm-p); }
+html.touch-expressive .Te-uhr.lang { font-size: clamp(32px, 10.6vw, 42px); white-space: nowrap; }
+html.touch-expressive .Tm-kopf b { display: block; margin: 4px 2px 0; font-size: 15px; font-weight: 600; }
+html.touch-expressive .Tm-kopf span { margin: 0 2px; }
+html.touch-expressive .Tm-zahn { flex: none; width: 60px; height: 60px; border-radius: 0; background: var(--tm-pc); clip-path: var(--te-keks); transition: clip-path .4s var(--te-feder), transform .4s var(--te-feder); }
+html.touch-expressive .Tm-zahn:active { clip-path: var(--te-sonne); transform: rotate(30deg); }
+html.touch-expressive .Tm-zahn .Tm-maske { width: 28px; height: 28px; }
+
+.Te-regler { flex: none; margin-bottom: 14px; }
+.Te-regler-kopf { display: flex; justify-content: space-between; padding: 0 6px 9px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+html.touch-expressive .Tm-regler { --x: clamp(52px, var(--w, 50%), calc(100% - 14px)); height: 52px; margin: 0; padding: 0; overflow: visible; border-radius: 20px; background: none; }
+html.touch-expressive .Tm-regler > .Tm-regler-text { display: none; }
+html.touch-expressive .Tm-regler::before { content: ""; position: absolute; inset: 0 0 0 calc(var(--x) + 10px); border-radius: 4px 18px 18px 4px; background: var(--tm-s3); }
+html.touch-expressive .Tm-regler::after { content: ""; position: absolute; top: -6px; bottom: -6px; left: var(--x); width: 5px; border-radius: 3px; background: var(--tm-p); transition: transform .25s var(--te-feder); }
+html.touch-expressive .Tm-regler.zieht::after { transform: scaleX(.6); }
+html.touch-expressive .Tm-regler-fuell { inset: 0 auto 0 0; width: calc(var(--x) - 5px); padding-left: 15px; border-radius: 18px 6px 6px 18px; clip-path: none; transition: none; }
+html.touch-expressive .Tm-regler-fuell .Tm-regler-text > span { display: none; }
+html.touch-expressive .Tm-regler-text svg { width: 24px; height: 24px; }
+
+html.touch-expressive .Tm-qs { gap: 8px; }
+html.touch-expressive .Tm-q { height: 72px; padding: 0 14px; border-radius: 36px; font-size: 14px; transition: background .2s ease, border-radius .4s var(--te-feder), transform .3s var(--te-feder); }
+html.touch-expressive .Tm-q.an { border-radius: 22px; }
+html.touch-expressive .Tm-q:active { transform: scale(.96); border-radius: 28px; }
+html.touch-expressive .Tm-q b { font-weight: 600; }
+html.touch-expressive .Tm-q small { font-size: 12.5px; }
+html.touch-expressive :is(.Tm-q-icon, .Tm-q.an .Tm-q-icon) { width: 28px; height: 28px; border-radius: 0; background: none; color: inherit; }
+html.touch-expressive .Tm-q-icon :is(svg, .Tm-maske) { width: 26px; height: 26px; }
+
+html.touch-expressive .Tm-mitt { padding: 0 6px 4px; color: var(--tm-t); }
+html.touch-expressive .Tm-mitt > span { font: 800 18px / 1.2 var(--te-breit); }
+html.touch-expressive .Tm-alle { min-height: 44px; font-size: 14px; font-weight: 700; }
+html.touch-expressive .Tm-not { align-items: center; margin-bottom: 3px; padding: 12px 14px; }
+html.touch-expressive .Tm-not:first-child { border-top-left-radius: 28px; border-top-right-radius: 28px; }
+html.touch-expressive .Tm-not:last-child { border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; }
+html.touch-expressive .Tm-not-icon { width: 46px; height: 46px; border-radius: 0; clip-path: var(--te-sonne); }
+html.touch-expressive .Tm-not:nth-child(3n+2) .Tm-not-icon { clip-path: var(--te-klee); }
+html.touch-expressive .Tm-not:nth-child(3n) .Tm-not-icon { clip-path: var(--te-blume); }
+html.touch-expressive .Tm-not b { font-size: 15px; }
+html.touch-expressive .Tm-not p { font-size: 13px; }
+
+/* Wenig Höhe (kleines Handy oder Browserleisten): enger, damit Mitteilungen im Blatt bleiben und dort scrollen */
+html.touch-expressive .Tm-mitteilungen { flex: 0 1 auto; min-height: 74px; }
+@media (max-height: 760px) {
+    html.touch-expressive .Tm-blatt { max-height: calc(100% - 44px); padding-top: 42px; }
+    html.touch-expressive .Tm-kopf { padding-bottom: 10px; }
+    html.touch-expressive .Te-uhr { font-size: 40px; }
+    html.touch-expressive .Tm-kopf span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html.touch-expressive .Tm-kopf > div { min-width: 0; }
+    html.touch-expressive .Tm-zahn { width: 52px; height: 52px; }
+    .Te-regler { margin-bottom: 10px; }
+    .Te-regler-kopf { padding-bottom: 7px; font-size: 13px; }
+    html.touch-expressive .Tm-regler { height: 40px; }
+    html.touch-expressive .Tm-regler::after { top: -4px; bottom: -4px; }
+    html.touch-expressive .Tm-q { height: 58px; }
+    html.touch-expressive .Tm-mitt { margin-top: 6px; }
+    html.touch-expressive .Tm-blatt-griff { height: 24px; }
+    html.touch-expressive .Tm-unten-hinweis { bottom: 14px; }
+}
+/* Noch weniger (quer gehalten): das ganze Blatt scrollt */
+@media (max-height: 560px) {
+    html.touch-expressive .Tm-blatt { overflow-y: auto; touch-action: pan-y; scrollbar-width: none; }
+}
+
+/* ------------------------------------------------------------------ 4 Alle Apps und Suche (normale Schrift) */
+html.touch-expressive .Tm-sch-kopf { gap: 8px; padding: 4px 16px 14px; }
+html.touch-expressive :is(.Tm-sch-zu, .Touch-zurueck) { background: var(--tm-s3); color: var(--tm-t); transition: border-radius .35s var(--te-feder); }
+html.touch-expressive :is(.Tm-sch-zu, .Touch-zurueck):active { border-radius: 14px; background: var(--tm-s3); }
+html.touch-expressive .Tm-sch-feld { height: 60px; border-radius: 30px; }
+html.touch-expressive .Tm-gruppe { margin: 22px 4px 10px; font-size: 18px; font-weight: 600; letter-spacing: 0; }
+html.touch-expressive .Tm-raster.in-liste { row-gap: 12px; }
+html.touch-hg.touch-expressive .Tm-raster.in-liste .Tm-ic { color: var(--tm-t); }
+.Te-filter { display: flex; gap: 3px; height: 48px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+.Te-filter-knopf {
+    flex: 1 0 auto; padding: 0 12px; border: 0; border-radius: 8px; background: var(--tm-s2); color: var(--tm-t); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
+    transition: border-radius .4s var(--te-feder), flex-grow .4s var(--te-feder), background .2s ease;
+}
+.Te-filter-knopf:first-child { border-radius: 24px 8px 8px 24px; }
+.Te-filter-knopf:last-child { border-radius: 8px 24px 24px 8px; }
+.Te-filter-knopf[aria-pressed="true"] { flex-grow: 2; border-radius: 24px; background: var(--tm-p); color: var(--tm-onp); }
+/* Treffer: zusammenhängende Liste, außen rund, innen fast eckig */
+html.touch-expressive .Tm-treffer { min-height: 68px; margin-bottom: 3px; padding: 8px 14px 8px 12px; border-radius: 8px; background: var(--tm-s1); }
+html.touch-expressive .Tm-gruppe + .Tm-treffer { border-top-left-radius: 26px; border-top-right-radius: 26px; }
+html.touch-expressive .Tm-treffer:is(:last-child, :has(+ .Tm-gruppe)) { border-bottom-left-radius: 26px; border-bottom-right-radius: 26px; }
+html.touch-expressive .Tm-treffer.bester { background: var(--tm-pc); }
+html.touch-expressive .Tm-treffer-bild { width: 48px; height: 48px; border-radius: 0; background: var(--tm-tert); color: var(--tm-ontert); clip-path: var(--te-keks); }
+html.touch-expressive .Tm-treffer:nth-child(3n) .Tm-treffer-bild:not(.voll) { background: var(--tm-p); color: var(--tm-onp); clip-path: var(--te-klee); }
+html.touch-expressive .Tm-treffer:nth-child(3n+1) .Tm-treffer-bild:not(.voll) { background: var(--tm-pc); color: var(--tm-onpc); clip-path: var(--te-kreis); }
+html.touch-expressive .Tm-mw { border-radius: 28px; }
+
+/* ------------------------------------------------------------------ 5 Design-Auswahl */
+html.touch-expressive .Tm-design-blatt { border-radius: 36px 36px 0 0; }
+html.touch-expressive .Tm-design-blatt h3 { font-weight: 600; }
+html.touch-expressive .Tm-design-karten { gap: 3px; }
+html.touch-expressive .Tm-design-karte { border-radius: 8px; background: var(--tm-karte); box-shadow: none; transition: border-radius .4s var(--te-feder); }
+html.touch-expressive .Tm-design-karte:first-child { border-radius: 28px 28px 8px 8px; }
+html.touch-expressive .Tm-design-karte:last-child { border-radius: 8px 8px 28px 28px; }
+html.touch-expressive .Tm-design-karte.an { border-radius: 28px; background: var(--tm-pc); }
+html.touch-expressive .Tm-design-haken { width: 40px; height: 40px; padding: 8px; background: var(--tm-p); color: var(--tm-onp); clip-path: var(--te-keks); }
+html.touch-expressive .Tm-schema-reihe { gap: 3px; padding: 0; background: none; box-shadow: none; }
+html.touch-expressive .Tm-schema-knopf { min-height: 48px; border-radius: 8px; background: var(--tm-s3); color: var(--tm-t); transition: border-radius .4s var(--te-feder), background .2s ease; }
+html.touch-expressive .Tm-schema-knopf:first-child { border-radius: 24px 8px 8px 24px; }
+html.touch-expressive .Tm-schema-knopf:last-child { border-radius: 8px 24px 24px 8px; }
+html.touch-expressive .Tm-schema-knopf.an { border-radius: 24px; background: var(--tm-p); color: var(--tm-onp); }
+/* Mini-Handy in der Auswahl (auch in den anderen Designs zu sehen, darum feste Farben) */
+.v-expressive { background: #fef7ff; }
+.v-expressive i:nth-child(1) { left: 5px; right: 5px; top: 24px; height: 23px; border-radius: 8px; background: #f1dbff; }
+.v-expressive i:nth-child(2) { left: 5px; width: 30px; top: 11px; height: 8px; border-radius: 4px; background: #7a4fa3; }
+.v-expressive i:nth-child(3) { left: 5px; width: 20px; top: 50px; height: 16px; border-radius: 8px 3px 8px 8px; background: #7a4fa3; }
+.v-expressive i:nth-child(4) { right: 5px; width: 20px; top: 50px; height: 16px; border-radius: 3px 8px 8px 8px; background: #ffd8e4; }
+.v-expressive::after { content: ""; position: absolute; left: 5px; right: 5px; bottom: 7px; height: 9px; border-radius: 5px; background: #e7dcee; }
+
+/* ------------------------------------------------------------------ 6 Apps allgemein (normale Schrift) */
+html.touch-expressive .Window-header, html.touch-expressive .Touch-appleiste { height: 64px; gap: 12px; padding: 0 16px; }
+html.touch-expressive :is(.Window-title-bold, .Touch-appleiste b) { font-size: 20px; font-weight: 600; }
+html.touch-expressive .Touch-appleiste b { flex: 1; min-width: 0; }
+
+/* Auswahl-Reihen (Filter, Plattform, Stärke) als Knopfgruppe wie oben in „Alle Apps“ */
+html.touch-expressive :is(.Achievement-filters, .Modb-plattformen, .On-segment) { gap: 3px; overflow: visible; border: 0; border-radius: 0; background: none; }
+html.touch-expressive :is(.Achievement-filters, .Modb-plattformen, .On-segment) button, html.touch-expressive :is(.Achievement-filters, .Modb-plattformen, .On-segment) button + button { min-height: 46px; border: 0; border-radius: 8px; background: var(--tm-s3); color: var(--tm-t); font-weight: 500; transition: border-radius .4s var(--te-feder), background-color .2s ease; }
+html.touch-expressive :is(.Achievement-filters, .Modb-plattformen, .On-segment) button:first-child { border-radius: 23px 8px 8px 23px; }
+html.touch-expressive :is(.Achievement-filters, .Modb-plattformen, .On-segment) button:last-child { border-radius: 8px 23px 23px 8px; }
+html.touch-expressive :is(.Achievement-filters, .Modb-plattformen, .On-segment) button:is([aria-pressed="true"], [aria-checked="true"], .an) { border-radius: 23px; background: var(--tm-p); color: var(--tm-onp); }
+html.touch-expressive .Achievement-filters button[aria-pressed="true"]::before { content: none; }
+html.touch-expressive .Modb-tag { border: 0; background: var(--tm-s2); transition: border-radius .4s var(--te-feder); }
+html.touch-expressive .Modb-tag[aria-pressed="true"] { border-radius: 17px; background: var(--tm-p); color: var(--tm-onp); }
+
+/* Knöpfe werden beim Drücken eckiger */
+html.touch-expressive :is(.Modb-knopf, .On-pille, .Datein-btn, .Modl-pfeil, .Info-kopieren) { transition: border-radius .35s var(--te-feder); }
+html.touch-expressive :is(.Modb-knopf, .On-pille, .Modl-pfeil, .Info-kopieren):active { border-radius: 12px; }
+
+/* Listen: zusammenhängende Karten, außen rund, innen fast eckig; Symbole in Formen */
+html.touch-expressive .Datein-list { border-radius: 26px; background: none; }
+html.touch-expressive .Datein-row { min-height: 70px; margin: 0 0 3px; border: 0; border-radius: 8px; background: var(--tm-s1); }
+html.touch-expressive .Datein-row:hover { background: var(--tm-s1); }
+html.touch-expressive .Datein-row:active { background: var(--tm-s2); }
+html.touch-expressive :is(.Datein-row, .Modl-zeile):first-child { border-top-left-radius: 26px; border-top-right-radius: 26px; }
+html.touch-expressive :is(.Datein-row, .Modl-zeile):last-child { border-bottom-left-radius: 26px; border-bottom-right-radius: 26px; }
+html.touch-expressive .Datein-item-icon { width: 46px; height: 46px; border-radius: 0; clip-path: var(--te-kreis); }
+html.touch-expressive .Datein-item-icon.is-folder { clip-path: var(--te-keks); }
+html.touch-expressive .Datein-row:nth-child(3n+2) .Datein-item-icon.is-folder { background: var(--tm-tert); clip-path: var(--te-klee); }
+html.touch-expressive .Datein-row:nth-child(3n) .Datein-item-icon.is-folder { background: var(--tm-s3); clip-path: var(--te-blume); }
+html.touch-expressive .Datein-item-name { font-weight: 500; }
+html.touch-expressive .Datein-root { border-radius: 0; clip-path: var(--te-keks); }
+html.touch-expressive .Modl-liste { gap: 3px; }
+html.touch-expressive .Modl-zeile { border-radius: 8px; }
+html.touch-expressive .Modl-cover { border-radius: 0; clip-path: var(--te-keks); }
+html.touch-expressive :is(.Modb-karte, .Achievement-profile, .Achievement-collection, .On-karte) { border-radius: 32px; }
+html.touch-expressive .Achievement-grid { gap: 3px; }
+html.touch-expressive .Achievement-card { border-radius: 8px; }
+html.touch-expressive .Achievement-card:first-child { border-radius: 24px 24px 8px 8px; }
+html.touch-expressive .Achievement-card:last-child { border-radius: 8px 8px 24px 24px; }
+html.touch-expressive :is(.Achievement-profile-identity h1, .Achievement-collection-header h2, .Modb-inhalt h3, .On-name h1, .Changelog_h_titel) { font-weight: 600; }
+html.touch-expressive .Br-kachel-icon { border-radius: 0; clip-path: var(--te-keks); transition: clip-path .4s var(--te-feder); }
+html.touch-expressive .Br-kachel:nth-child(3n+2) .Br-kachel-icon { clip-path: var(--te-klee); }
+html.touch-expressive .Br-kachel:nth-child(3n) .Br-kachel-icon { clip-path: var(--te-blume); }
+html.touch-expressive .Br-kachel:active .Br-kachel-icon { clip-path: var(--te-sonne); }
+html.touch-expressive .On-ico { border-radius: 0; clip-path: var(--te-keks); }
+
+/* ------------------------------------------------------------------ 7 Mediaplayer
+ * Oben die Musik auf der Akzentfläche, darunter die Playlist. Die Rundung dazwischen malt die Playlist selbst (::after). */
+html.touch-expressive .Mediaplayer-placeholder { padding: 0 !important; background: var(--tm-pc) !important; color: var(--tm-onpc); scrollbar-width: none; }
+html.touch-expressive .Mediaplayer-placeholder > .Touch-appleiste { background: var(--tm-pc); color: var(--tm-onpc); }
+.Te-hoch { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 16px; background: var(--tm-p); color: var(--tm-onp); cursor: pointer; transition: border-radius .35s var(--te-feder); }
+.Te-hoch:active { border-radius: 24px; }
+html.touch-expressive .Mediaplayer-cover { border-radius: 36px; box-shadow: none; background: var(--tm-p); }
+html.touch-expressive .te-form .Mediaplayer-cover { width: min(60vw, 32vh, 300px); margin: 6px auto 0; aspect-ratio: 1; border-radius: 0; clip-path: var(--te-kreis); transition: clip-path .6s var(--te-feder); animation: te-dreh 40s linear infinite paused; }
+html.touch-expressive .te-form.te-spielt .Mediaplayer-cover { clip-path: var(--form); animation-play-state: running; }
+html.touch-expressive .te-form .cover-overlay { animation: te-dreh 40s linear infinite reverse paused; }
+html.touch-expressive .te-form.te-spielt .cover-overlay { animation-play-state: running; }
+/* Kein Cover: Note auf der Akzentfarbe (wie auf der Startseite) statt des Standard-Banners */
+html.touch-expressive .te-ohne-cover .cover-overlay > * { visibility: hidden; }
+html.touch-expressive .te-ohne-cover .cover-overlay::after { content: ""; position: absolute; inset: 30%; background: var(--tm-onp); -webkit-mask: var(--te-note) center / contain no-repeat; mask: var(--te-note) center / contain no-repeat; }
+html.touch-expressive .Mediaplayer-title-wrap { margin: 16px 22px 0; text-align: center; }
+html.touch-expressive .Mediaplayer-title { font-size: 28px; font-weight: 600; line-height: 1.25; }
+html.touch-expressive .Mediaplayer-arthur { margin: 2px 22px 0; color: inherit; text-align: center; }
+html.touch-expressive .Mediaplayer-playing { position: relative; display: block; margin: 12px 22px 0; }
+html.touch-expressive .Mediaplayer-playing p { display: none; }
+html.touch-expressive .Mediaplayer-playing .Te-welle { height: 32px; }
+html.touch-expressive .Mediaplayer-playing .Te-welle-griff { width: 5px; height: 28px; border-radius: 3px; }
+html.touch-expressive .Mediaplayer-seek { position: absolute; z-index: 1; top: 0; left: 0; width: 100%; height: 32px; margin: 0; opacity: 0; cursor: pointer; }
+html.touch-expressive .Mediaplayer-seek:focus-visible ~ .Te-welle { outline: 3px solid var(--tm-p); outline-offset: 3px; border-radius: 8px; }
+.Te-zeiten { display: flex; justify-content: space-between; margin-top: 2px; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+html.touch-expressive .Mediaplayer-maincore { position: relative; z-index: 1; display: flex; gap: 6px; height: 68px; margin: 0; padding: 12px 18px 0; box-sizing: content-box; }
+html.touch-expressive .Mediaplayer-maincore-left { display: none; }
+html.touch-expressive :is(.Mediaplayer-maincore-center, .Mediaplayer-maincore-right) { display: contents; }
+html.touch-expressive .Mediaplayer-maincore .Mediaplayer-maincore-btn {
+    flex: 1 1 0; width: auto; min-width: 0; height: 68px; margin: 0; border-radius: 22px; background: var(--tm-karte);
+    transition: flex-grow .35s var(--te-feder), border-radius .35s var(--te-feder), background .2s ease;
+}
+html.touch-expressive .Mediaplayer-maincore .Mediaplayer-maincore-btn:active { flex-grow: 1.4; transform: none; }
+html.touch-expressive .Mediaplayer-maincore [data-player-shuffle] { order: -1; }
+html.touch-expressive .Mediaplayer-maincore .Mediaplayer-maincore-btn[data-player-shuffle][aria-pressed="true"] { border-radius: 34px; background: var(--tm-tert2); }
+html.touch-expressive:not(.tm-dunkel) .Mediaplayer-maincore-btn[data-player-shuffle][aria-pressed="true"] img { filter: none; }
+html.touch-expressive.tm-dunkel .Mediaplayer-maincore-btn[data-player-shuffle][aria-pressed="true"] img { filter: brightness(0) invert(.2); }
+html.touch-expressive .Mediaplayer-maincore .Mediaplayer-maincore-btn[data-player-toggle] { flex-grow: 1.9; border-radius: 34px; background: var(--tm-p); }
+html.touch-expressive .te-spielt .Mediaplayer-maincore .Mediaplayer-maincore-btn[data-player-toggle] { border-radius: 24px; }
+html.touch-expressive .Mediaplayer-maincore .Mediaplayer-maincore-btn[data-player-toggle]:active { flex-grow: 2.6; }
+html.touch-expressive.tm-dunkel .Mediaplayer-maincore-btn[data-player-toggle] img { filter: brightness(0) invert(.15) !important; }
+html.touch-expressive .Mediaplayer-visualizer { position: relative; z-index: 1; margin: 14px 20px 0; }
+
+html.touch-expressive .Mediaplayer-box-menu, html.touch-expressive .Mediaplayer-box-menu.Open { position: relative; flex: 1 0 auto; margin: -22px 0 0; padding: 58px 16px 28px; border-radius: 0; background: var(--tm-s); color: var(--tm-t); }
+html.touch-expressive .Mediaplayer-box-menu::before { margin: 0 6px 8px; font-size: 18px; }
+html.touch-expressive .Mediaplayer-box-menu::after { content: ""; position: absolute; top: -1px; left: 0; right: 0; height: 45px; border-radius: 0 0 44px 44px; background: var(--tm-pc); }
+html.touch-expressive .Mediaplayer-tools { display: none; }
+html.touch-expressive .Mediaplayer-btn {
+    display: grid; grid-template: "titel weg" auto "von weg" auto / minmax(0, 1fr) 44px; align-content: center; align-items: center; column-gap: 8px;
+    position: relative; min-height: 64px; box-sizing: border-box; margin: 0 0 3px; padding: 8px 8px 8px 66px; border-radius: 8px; background: var(--tm-s1) !important;
+    transition: border-radius .4s var(--te-feder), background-color .2s ease, transform .14s ease;
+}
+html.touch-expressive .Mediaplayer-btn:first-child { border-radius: 26px 26px 8px 8px; }
+html.touch-expressive .Mediaplayer-btn:last-child { border-radius: 8px 8px 26px 26px; }
+html.touch-expressive .Mediaplayer-btn:is([aria-current="true"], :only-child) { border-radius: 32px; }
+html.touch-expressive .Mediaplayer-btn::before { content: ""; position: absolute; left: 10px; top: 50%; width: 46px; height: 46px; margin-top: -23px; background: var(--fl, var(--tm-tert)); clip-path: var(--form, var(--te-keks)); }
+html.touch-expressive .Mediaplayer-btn::after { content: ""; position: absolute; left: 23px; top: 50%; width: 20px; height: 20px; margin-top: -10px; background: var(--auf, var(--tm-ontert)); -webkit-mask: var(--te-note) center / contain no-repeat; mask: var(--te-note) center / contain no-repeat; }
+html.touch-expressive .Mediaplayer-btn-title { grid-area: titel; min-width: 0; max-width: 100%; margin: 0; font-size: 15px; font-weight: 500; text-align: left; }
+html.touch-expressive .Mediaplayer-btn-artour { grid-area: von; min-width: 0; max-width: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+html.touch-expressive .Mediaplayer-btn-nuke { grid-area: weg; margin: 0; }
+html.touch-expressive .Mediaplayer-box-scroll .Mediaplayer-btn[aria-current="true"] .Mediaplayer-btn-artour { color: inherit; }
+
+/* ------------------------------------------------------------------ 8 Einstellungen */
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content { grid-template-rows: auto auto minmax(0, 1fr) !important; }
+html.touch-expressive body:not(.Einstellungen-alt) .Os-kopf { flex-wrap: wrap; height: auto; padding: 8px 16px 6px; }
+html.touch-expressive body:not(.Einstellungen-alt) .Os-kopf b { flex: 1 0 100%; margin: 12px 6px 4px; font-size: 38px; font-weight: 600; line-height: 1.15; letter-spacing: -.01em; }
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-suche { height: 56px; }
+/* In einem Bereich: nur ← und der große Titel des Bereichs */
+html.touch-expressive body:not(.Einstellungen-alt) .PLaceholder-content:has(.Os-seite.an:not([data-seite="uebersicht"])):not(:has(.Os-sucht)) :is(.Os-kopf b, .Os-nav) { display: none !important; }
+/* Übersicht gescrollt: großer Titel rückt neben das ←, die Suche macht Platz (kommt oben wieder) */
+html.touch-expressive body:not(.Einstellungen-alt) .te-gescrollt .Os-kopf { flex-wrap: nowrap; }
+html.touch-expressive body:not(.Einstellungen-alt) .te-gescrollt .Os-kopf b { flex: 1 1 auto; margin: 0 8px; font-size: 20px; letter-spacing: 0; }
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder .te-gescrollt .Os-nav { display: none; }
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-titel { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 4px; padding: 0 6px; }
+html.touch-expressive body:not(.Einstellungen-alt) .Os-titel h2 { font-size: 34px; font-weight: 600; line-height: 1.15; }
+html.touch-expressive body:not(.Einstellungen-alt) .Os-sucht .Os-titel h2 { font-size: 18px; color: var(--tm-p); }
+html.touch-expressive body:not(.Einstellungen-alt) .Os-gruppe-titel, .Te-bereiche-titel { margin: 20px 8px 8px; font-size: 15px; font-weight: 600; color: var(--tm-p); }
+.Te-bereiche-titel { font-family: inherit; }
+
+html.touch-expressive .Einstellungen-placeholder .Os-schnell { gap: 8px; }
+html.touch-expressive .Einstellungen-placeholder .Os-schnell-knopf { min-height: 60px; border-radius: 30px; background: var(--tm-s3); font-weight: 500; transition: border-radius .4s var(--te-feder), background-color .2s ease, transform .3s var(--te-feder); }
+html.touch-expressive .Einstellungen-placeholder .Os-schnell-knopf[aria-pressed="true"] { border-radius: 20px; }
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-kacheln { display: block; overflow: visible; border-radius: 0; }
+.Te-bereiche-liste { display: grid; gap: 3px; overflow: hidden; border-radius: 26px; }
+html.touch-expressive .Einstellungen-placeholder .Os-kachel { grid-template-columns: 48px minmax(0, 1fr); align-content: center; column-gap: 14px; padding: 8px 14px 8px 12px; border-radius: 8px; }
+html.touch-expressive .Einstellungen-placeholder .Os-kachel b { font-weight: 500; }
+html.touch-expressive .Einstellungen-placeholder .Os-blase { width: 48px; height: 48px; border-radius: 0; box-shadow: none; clip-path: var(--te-keks); transition: clip-path .4s var(--te-feder), transform .4s var(--te-feder); }
+html.touch-expressive .Einstellungen-placeholder .Os-kachel:nth-child(4n+2) .Os-blase { background: var(--tm-tert) !important; clip-path: var(--te-klee); }
+html.touch-expressive .Einstellungen-placeholder .Os-kachel:nth-child(4n+3) .Os-blase { background: var(--tm-pc) !important; clip-path: var(--te-kreis); }
+html.touch-expressive .Einstellungen-placeholder .Os-kachel:nth-child(4n) .Os-blase { background: var(--tm-tert2) !important; clip-path: var(--te-sonne); }
+html.touch-expressive .Einstellungen-placeholder .Os-kachel:active .Os-blase { clip-path: var(--te-blume); transform: rotate(20deg); }
+/* Symbole: auf hellen Formen dunkel, auf dunklen hell (--tm-icon-filter ist im dunklen Schema „none“) */
+html.touch-expressive:not(.tm-dunkel) .Einstellungen-placeholder .Os-kachel:is(:nth-child(4n+2), :nth-child(4n+3)) .Os-blase img[src*="FFFFFF"] { filter: brightness(0) invert(.14); }
+html.touch-expressive.tm-dunkel .Einstellungen-placeholder .Os-kachel:is(:nth-child(4n+1), :nth-child(4n)) .Os-blase img[src*="FFFFFF"] { filter: brightness(0) invert(.15); }
+
+/* Zeilen: zusammenhängende Liste, außen rund, innen fast eckig */
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder :is(.Einstellungen-links, .Os-zuletzt) { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; align-content: start; gap: 3px; overflow: hidden; border-radius: 26px; background: none; }
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder :is(.Einstellungen-links > .Placeholder-btn, .Os-zuletzt-knopf) { min-height: 68px; border: 0; border-radius: 8px; background: var(--tm-s1); }
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-links > .Placeholder-btn:hover { background: var(--tm-s1); }
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-links > .Placeholder-btn:active { background: var(--tm-s2); }
+html.touch-expressive body:not(.Einstellungen-alt) .Os-text b { font-weight: 500; }
+html.touch-expressive body:not(.Einstellungen-alt) .Os-wert { border-radius: 14px; background: var(--tm-pc); font-weight: 500; }
+html.touch-expressive :is(.Osd-karte, .Osd-kachel) { border-radius: 26px; }
+/* Schalter: randlos, der Knopf federt */
+html.touch-expressive body:not(.Einstellungen-alt) .Os-schalter, html.touch-expressive .Osd-schalter { border-color: var(--tm-s3); }
+html.touch-expressive body:not(.Einstellungen-alt) .Os-schalter::after { transition: transform .35s var(--te-feder), width .2s, height .2s, left .2s, top .2s; }
+
+/* ------------------------------------------------------------------ 9 Bewegung aus („Ruhig“ oder im System weniger Bewegung) */
+:root.touch-expressive.anim-ruhig :is(.Tm, .Tm-schnell, .Tm-schublade, .Tm-design, .Mediaplayer-placeholder, .Einstellungen-placeholder) :is(*, ::before, ::after):not(.Mediaplayer-title) { animation: none; transition-duration: .01ms; }
+:root.touch-expressive.anim-ruhig :is(.Tm-ic-bild, .Te-k-form, .Tm-av, .Tm-zahn, .Os-blase) { transform: none !important; }
+@media (prefers-reduced-motion: reduce) {
+    :root.touch-expressive :is(.Tm, .Tm-schnell, .Tm-schublade, .Tm-design, .Mediaplayer-placeholder, .Einstellungen-placeholder) :is(*, ::before, ::after):not(.Mediaplayer-title) { animation: none; transition-duration: .01ms; }
+}

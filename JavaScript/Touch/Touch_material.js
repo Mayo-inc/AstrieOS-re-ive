@@ -230,7 +230,7 @@
             if (!a || !T().aktiv || T()._designs?.[T().design] !== this) return;
             const seite = document.querySelector('.Einstellungen-placeholder.Open .Os-seite.an');
             if (!seite) return;
-            const zurueck = id === 'uebersicht';
+            const zurueck = id === 'uebersicht' || T().seiteVonLinks; // nach rechts gewischt (Touch_gesten.js)
             seite.animate([
                 { transform: `translateX(${zurueck ? -28 : 28}px)`, opacity: 0 },
                 { transform: 'none', opacity: 1 }
@@ -722,7 +722,7 @@
             if (this._akku) {
                 const prozent = Math.round(this._akku.level * 100);
                 const rest = this._akku.charging ? this._akku.chargingTime : this._akku.dischargingTime;
-                const std = Number.isFinite(rest) && rest > 0 ? Math.round(rest / 3600) : null;
+                const std = Number.isFinite(rest) && rest > 0 && rest < 72 * 3600 ? Math.round(rest / 3600) : null; // manche Handys melden Fantasiewerte (4796 Std.)
                 unter = `Akku ${prozent} %${this._akku.charging ? ' · lädt' : ''}${std ? ` · ~${std} Std.` : ''}`;
             } else {
                 unter = `${window.Menue?._konto?.()?.name || 'Gast!'} · AstrieOS`;
@@ -1001,7 +1001,7 @@
             const n = q.trim().toLowerCase();
             const eigene = [
                 { titel: 'Schnelleinstellungen', unter: 'Helligkeit, Lautstärke, Mitteilungen', worte: 'schnell quick helligkeit lautstärke mitteilungen benachrichtigungen', los: () => this.schnellAuf() },
-                { titel: 'Design wechseln', unter: 'Touch-Oberfläche: Material, Orbit Touch, Sticker', worte: 'design aussehen touch theme stil orbit sticker material', los: () => { this.schnellAuf(); this.designAuf(); } }
+                { titel: 'Design wechseln', unter: 'Touch-Oberfläche: Material, Orbit Touch, Sticker, Expressive', worte: 'design aussehen touch theme stil orbit sticker material expressive', los: () => { this.schnellAuf(); this.designAuf(); } }
             ].filter(b => `${b.titel} ${b.worte}`.toLowerCase().includes(n));
             treffer.push(...eigene.map(b => ({ gruppe: 'befehle', icon: ICON('settings'), ...b })));
             // Apps von Mods (Verknüpfungen) – die Orbit-Suche kennt sie nicht

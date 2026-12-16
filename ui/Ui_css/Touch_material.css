@@ -27,7 +27,7 @@
     --tm-info: #a3c9ff; --tm-erfolg: #8fd9a8; --tm-warnung: #f5bf48; --tm-trophae: #f0c34a;
 }
 /* Material dunkel: Material-3-Dunkelschema aus dem Lila des Mockups */
-:root.touch-material.tm-dunkel {
+:root:is(.touch-material, .touch-expressive).tm-dunkel {
     --tm-p: #dcb8ff; --tm-pc: #5c3a83; --tm-onpc: #f1dbff;
     --tm-s: #151218; --tm-s1: #1d1a20; --tm-s2: #232026; --tm-s3: #2e2a31;
     --tm-t: #e8e0e8; --tm-t2: #cdc3cf;
@@ -51,7 +51,7 @@
         --tm-schatten-a: oklch(from var(--tm-quelle) 0.75 0.1 h);
         --tm-schatten-b: oklch(from var(--tm-quelle) 0.78 0.08 calc(h + 70));
     }
-    :root.touch-material.tm-dunkel.tm-eigene-farbe {
+    :root:is(.touch-material, .touch-expressive).tm-dunkel.tm-eigene-farbe {
         --tm-p: oklch(from var(--tm-quelle) 0.82 0.1 h);
         --tm-pc: oklch(from var(--tm-quelle) 0.38 0.09 h);
         --tm-onpc: oklch(from var(--tm-quelle) 0.92 0.05 h);
@@ -183,6 +183,8 @@
 }
 .Tm-schnell.ist-offen .Tm-blatt { transform: none; }
 .Tm-schnell.zieht .Tm-blatt { transition: none; }
+/* Geschlossen darf unten nichts vom Blatt (Schatten, Griff) in die Apps ragen */
+html.touch .Tm-schnell:not(.ist-offen, .zieht) .Tm-blatt { visibility: hidden; transition: transform .34s cubic-bezier(.2, .9, .3, 1), visibility 0s .34s; }
 .Tm-blatt-status { position: absolute; top: 0; left: 0; right: 0; }
 .Tm-kopf { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 8px 14px; }
 .Tm-kopf b { font-size: 22px; font-weight: 500; }
@@ -336,6 +338,8 @@ html.touch-hg .Tm-hg { display: block; }
 }
 html.touch-hg .Tm { background: #111; color: #fff; }
 html.touch-hg :is(.Tm-status, .Tm-blick b) { color: #fff; text-shadow: 0 1px 6px rgb(0 0 0 / .35); }
+/* Im Blatt der Schnelleinstellungen liegt kein Bild dahinter → normale Textfarbe */
+html.touch-hg .Tm-status.Tm-blatt-status { color: inherit; text-shadow: none; }
 html.touch-hg .Tm-blick span { color: rgb(255 255 255 / .85); text-shadow: 0 1px 6px rgb(0 0 0 / .35); }
 html.touch-hg .Tm-ic { color: #fff; text-shadow: 0 1px 5px rgb(0 0 0 / .55); }
 /* In der App-Liste (eigener heller Grund) wieder normale Schrift */

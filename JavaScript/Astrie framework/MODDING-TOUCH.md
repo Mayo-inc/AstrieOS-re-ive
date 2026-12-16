@@ -1,7 +1,7 @@
 # Touch: Mods am Handy
 
 AstrieOS hat eine eigene **Touch-Oberfläche** für Handys und Tablets: Startseite statt Desktop, Apps im
-Vollbild, Wischgesten und drei Designs zur Wahl. Diese Seite erklärt, wie sie funktioniert und wie deine Mod
+Vollbild, Wischgesten und vier Designs zur Wahl. Diese Seite erklärt, wie sie funktioniert und wie deine Mod
 dort aussieht: **App-Symbol, eigene App, Widgets** und das Ereignis `touch`.
 Die Grundlagen (mod.json, Erlaubnisse, Sprachen) stehen in [MODDING.md](MODDING.md).
 
@@ -19,19 +19,20 @@ zählt, wie oft sie angetippt wird, und zeigt als Widget, welches Design gerade 
 - **Aus**: nie. Dann gibt es auch am Handy den normalen Desktop.
 - Zum schnellen Testen: `http://localhost:8080/?touch=an`.
 
-### Die drei Designs
+### Die vier Designs
 
 Das Design wählt man in den **Schnelleinstellungen → Design** (oder Einstellungen → Touch & Handy).
 Dort gibt es auch das **Farbschema**: Wie das System (schaltet mit dem Handy um), Hell oder Dunkel. Es gilt für
-alle drei Designs und die Apps.
+alle Designs und die Apps.
 
 | Design | Stil | Startseite |
 |---|---|---|
 | **Re-ive! Material** (`material`) | Weich & vertraut, Material You | Uhr, Suchleiste, App-Raster, Dock |
 | **Orbit Touch** (`orbit`) | Glas & Licht (dunkles Glas oder helles Milchglas) | Uhr, „Läuft gerade“ mit Wellenform, Sternbilder, Dock mit Kern |
 | **Sticker** (`sticker`) | Laut & verspielt, dicke Ränder | Begrüßung, „Weiter spielen“, bunte Kacheln, Tab-Leiste unten |
+| **Expressive** (`expressive`) | Groß & lebendig, nach Material 3 Expressive | Breite Begrüßung, Musik-Karte mit Welle, Apps in Formen (Keks, Klee, Sonne, Blume) |
 
-Alle drei teilen sich dasselbe Innenleben: Schnelleinstellungen (von oben wischen), App-Liste und Suche
+Alle vier teilen sich dasselbe Innenleben: Schnelleinstellungen (von oben wischen), App-Liste und Suche
 (von unten wischen oder Suche antippen), Apps im Vollbild und „Zurück“.
 
 ### Gesten
@@ -42,6 +43,9 @@ Alle drei teilen sich dasselbe Innenleben: Schnelleinstellungen (von oben wische
 | Von unten nach oben wischen | App-Liste und Suche |
 | Heimbalken unten hochwischen | Zur Startseite (Orbit Touch: weit hochwischen = Übersicht der offenen Apps) |
 | Seitlich wischen (Orbit Touch) | Sternbild wechseln |
+| Seitlich wischen (Expressive) | Startseite: nächste App-Seite · Musik-Karte: nächstes Lied · Alle Apps: nächster Filter |
+| Seitlich wischen in Einstellungen und Konto | Nächster oder voriger Bereich bzw. Reiter |
+| Seitlich wischen auf dem Cover im Mediaplayer | Nächstes oder voriges Lied |
 | Karte in der Übersicht halten (Orbit Touch) | **Teilen**: zwei Apps übereinander, der Teiler in der Mitte lässt sich ziehen |
 | Kachel halten (Sticker) | Kacheln wackeln und lassen sich umsortieren |
 | Zurück-Taste / Zurück-Geste | Schließt das oberste Blatt, sonst zurück zur Startseite |
@@ -54,6 +58,8 @@ Touch_material.js      Design „Material“ – und die gemeinsame Basis: Schne
                        Suche, Mod-Apps und Mod-Widgets
 Touch_orbit.js         Design „Orbit Touch“ (erbt von Material)
 Touch_sticker.js       Design „Sticker“ (erbt von Material)
+Touch_expressive.js    Design „Expressive“ (erbt von Material)
+Touch_gesten.js        Seitlich wischen in den Apps (Bereiche, Reiter, Lieder), für alle Designs
 ```
 
 Deine Mod läuft wie immer in einem **eigenen Worker** und sieht die Seite nicht. Sie liefert nur **Inhalt**
@@ -133,7 +139,7 @@ Es sind dieselben Daten wie auf dem Orbit-Desktop und im TV-Modus: Titel, große
 Untertitel, bis zu 5 Zeilen, Fortschrittsbalken und bis zu 3 Knöpfe. **Knöpfe** lassen sich antippen und kommen
 wie gewohnt als `widget.knopf` bei deiner Mod an. Ein Update (`widget.zeigen` erneut) zeichnet das Widget sofort neu.
 
-Alle drei Designs gibt es **hell und dunkel** (Einstellung „Farbschema“: Wie das System, Hell, Dunkel). Wähle die
+Alle Designs gibt es **hell und dunkel** (Einstellung „Farbschema“: Wie das System, Hell, Dunkel). Wähle die
 Widget-`farbe` so, dass sie auf beiden lesbar ist (mittlere Helligkeit), oder frag `astrie.touch.info().dunkel` ab.
 Die Widget-`farbe` färbt in Material und Orbit Touch die Zahl und den Balken. In Sticker bleibt beides
 schwarz (Tinte), damit es auf jeder Sticker-Farbe lesbar ist.
@@ -143,7 +149,7 @@ schwarz (Tinte), damit es auf jeder Sticker-Farbe lesbar ist.
 ```js
 astrie.on('touch', ({ aktiv, design }) => {});
 // aktiv:  Touch-Oberfläche an (true) oder aus (false)
-// design: 'material' | 'orbit' | 'sticker' – kommt auch, wenn nur das Design gewechselt wird
+// design: 'material' | 'orbit' | 'sticker' | 'expressive' – kommt auch, wenn nur das Design gewechselt wird
 ```
 
 Braucht **keine Erlaubnis**.
@@ -154,8 +160,8 @@ Braucht **keine Erlaubnis**.
 const t = await astrie.touch.info();
 // {
 //   aktiv: true,                 // läuft die Touch-Oberfläche?
-//   design: 'sticker',           // 'material' | 'orbit' | 'sticker' (null, wenn aus)
-//   designName: 'Sticker',       // Name zum Anzeigen ('Re-ive! Material', 'Orbit Touch', 'Sticker')
+//   design: 'sticker',           // 'material' | 'orbit' | 'sticker' | 'expressive' (null, wenn aus)
+//   designName: 'Sticker',       // Name zum Anzeigen ('Re-ive! Material', 'Orbit Touch', 'Sticker', 'Expressive')
 //   modus: 'auto',               // Einstellung: 'auto' | 'an' | 'aus'
 //   appOffen: false,             // ist gerade eine App (Fenster) im Vollbild offen?
 //   geteilt: false,              // sind zwei Apps geteilt (übereinander)?
@@ -278,7 +284,7 @@ astrie::on("touch", [](const astrie::Wert& daten) { astrie::log("Design:", daten
 - **Knöpfe mit Wörtern:** „Zurücksetzen“ statt „↺“. Knöpfe sind am Handy mindestens 40 px hoch.
 - **Akku schonen:** `widget.zeigen` nicht im Sekundentakt. Bei `inaktiv` ({ inactive: true }) Timer anhalten,
   denn am Handy wird der Tab oft in den Hintergrund geschoben.
-- **Alle drei Designs ansehen, hell und dunkel:** Dein Symbol steht auf hellem und dunklem Grund (Material),
+- **Alle vier Designs ansehen, hell und dunkel:** Dein Symbol steht auf hellem und dunklem Grund (Material),
   auf Milchglas oder dunklem Glas (Orbit Touch) und mit dicker Kontur auf Farbe (Sticker).
 
 ## Testen ohne Handy
@@ -288,7 +294,7 @@ astrie::on("touch", [](const astrie::Wert& daten) { astrie::log("Design:", daten
    (Firefox: Strg + Umschalt + M, Chrome: Strg + Umschalt + M) und ein Handy wählen, z. B. 390 × 844.
 3. Mod installieren: Einstellungen (in der App-Liste) → Modding → Mod installieren.
 4. App-Liste öffnen (von unten wischen): Gruppe „Mods“ und „Von deinen Mods“.
-5. Design wechseln (von oben wischen → Design) und dein Symbol in allen drei Designs ansehen.
+5. Design wechseln (von oben wischen → Design) und dein Symbol in allen vier Designs ansehen.
 
 Mit einem echten Handy im selben WLAN: `http://<IP deines PCs>:8080` öffnen. Über USB geht es mit
 `adb reverse tcp:8080 tcp:8080` und `http://localhost:8080` im Handy-Browser, Fehler siehst du dann unter

@@ -7,7 +7,7 @@
  *   - Bilder liegen nur auf diesem Gerät (IndexedDB „astrieos_studio“). Beim Hinzufügen wird jedes Bild neu gezeichnet:
  *     Damit fallen EXIF, Ort und Kameradaten weg. „privat“ heißt: geht nie mit, wenn geteilt wird.
  *   - Anzeige: Desktop = eigene Ebene über dem Hintergrund und unter den Fenstern (Re-ive! und Orbit).
- *     Handy = eine Fläche auf der Startseite (alle drei Touch-Designs setzen dafür einen Platzhalter .As-handy-platz).
+ *     Handy = eine Fläche auf der Startseite (alle Touch-Designs setzen dafür einen Platzhalter .As-handy-platz).
  *     Big Screen = Ebene im TV-Modus.
  * Der Editor steht in Studio_editor.js, das Aussehen in ui/Ui_css/Studio.css. */
 (() => {

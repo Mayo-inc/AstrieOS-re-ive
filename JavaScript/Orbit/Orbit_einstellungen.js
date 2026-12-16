@@ -459,6 +459,7 @@
             this.osKacheln.replaceChildren(...SEITEN.filter(def => def.id !== 'uebersicht' && this.osSeiten[def.id]).map(def => {
                 const kachel = el('button', 'Os-kachel');
                 kachel.type = 'button';
+                kachel.dataset.bereich = def.id;
                 const blase = el('span', 'Os-blase');
                 if (def.farbe) blase.style.background = `linear-gradient(135deg, ${def.farbe[0]}, ${def.farbe[1]})`;
                 const bild = el('img');
@@ -477,6 +478,7 @@
                 kachel.addEventListener('click', () => this._osSeite(def.id));
                 return kachel;
             }));
+            document.dispatchEvent(new CustomEvent('astrie-einstellungen-uebersicht')); // Touch-Design „Expressive“ gruppiert die Bereiche
             // Zuletzt geändert
             const liste = this._osZuletzt().slice(0, 5);
             this.osZuletztTitel.hidden = !liste.length;

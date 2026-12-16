@@ -3,9 +3,10 @@
  * Auf einem 6-Zoll-Bildschirm kann man keine kleinen Fenster ziehen. Darum gibt es dort eine eigene
  * Oberfläche: eine Startseite statt Desktop, Apps immer im Vollbild, Gesten statt Tastenkürzel.
  * Wie die Oberfläche aussieht, bestimmt das gewählte Design:
- *   material  Re-ive! Material – weich & vertraut (fertig, JavaScript/Touch/Touch_material.js)
- *   orbit     Orbit Touch – Glas & Licht (kommt)
- *   sticker   Sticker – laut & verspielt (kommt)
+ *   material    Re-ive! Material – weich & vertraut (fertig, JavaScript/Touch/Touch_material.js)
+ *   orbit       Orbit Touch – Glas & Licht (JavaScript/Touch/Touch_orbit.js)
+ *   sticker     Sticker – laut & verspielt (JavaScript/Touch/Touch_sticker.js)
+ *   expressive  Expressive – groß & lebendig, nach Material 3 Expressive (JavaScript/Touch/Touch_expressive.js)
  *
  * Gemeinsam für alle Designs (diese Datei):
  *   - Einschalten: „Touch-Oberfläche“ Automatisch (Touchscreen + Handy-Größe) | An | Aus,
@@ -13,6 +14,7 @@
  *   - Apps füllen den Bildschirm (Fenster maximiert, Titelleiste nicht ziehbar)
  *   - Heimbalken unten: hochwischen oder tippen = zurück zur Startseite; Zurück-Taste des Handys auch
  *   - Touch.wischen(): kleine Gesten-Hilfe für die Designs
+ * Seitlich wischen in den Apps (Bereiche, Reiter, Lieder): Touch_gesten.js
  * Einstellungen → Touch & Handy (ui/Einstellungen.html). Aussehen: ui/Ui_css/Touch.css. */
 const Touch = {
     MODI: ['auto', 'an', 'aus'],
@@ -23,7 +25,8 @@ const Touch = {
     DESIGNS: {
         material: { name: 'Re-ive! Material', info: 'Weich & vertraut', fertig: true },
         orbit: { name: 'Orbit Touch', info: 'Glas & Licht', fertig: true },
-        sticker: { name: 'Sticker', info: 'Laut & verspielt', fertig: true }
+        sticker: { name: 'Sticker', info: 'Laut & verspielt', fertig: true },
+        expressive: { name: 'Expressive', info: 'Groß & lebendig', fertig: true }
     },
     // Overlays, die wie Apps zählen (Fenster kennt der WindowManager selbst).
     // leiste: wohin das ← kommt; mit titel wird eine eigene Leiste (← + Titel) davorgesetzt.
