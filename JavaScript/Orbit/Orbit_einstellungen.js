@@ -213,7 +213,7 @@
                     liste.dataset.osText = `${c.titel} ${c.info} ${liste.textContent}`;
                     abschnitt.querySelector(c.oeffner)?.classList.add('Os-versteckt');
                 });
-                abschnitt.querySelectorAll('.Placeholder-btn').forEach(zeile => this._osZeile(zeile, id));
+                abschnitt.querySelectorAll('.Placeholder-btn:not(.osu-skin-select)').forEach(zeile => this._osZeile(zeile, id));
                 abschnitt.querySelectorAll('.Einstellungen-links').forEach(links => {
                     const sichtbar = [...links.children].filter(k => !k.classList.contains('Os-versteckt') && !k.hidden && k.tagName !== 'INPUT');
                     links.classList.toggle('Os-leer-links', !sichtbar.length);
@@ -253,9 +253,10 @@
             if (zeile.dataset.osArt) return;
             const span = zeile.querySelector(':scope > p > span');
             let art;
-            if (zeile.querySelector('input[type="range"]')) art = 'regler';
+            // „eigen“ zuerst: Diese Zeilen bringen Name und Wert selbst mit (auch wenn ein Regler darin steckt)
+            if (zeile.matches('.Settings-debug-toggle, .Settings-version-check, .Materialyou-live-interval')) art = 'eigen';
+            else if (zeile.querySelector('input[type="range"]')) art = 'regler';
             else if (zeile.querySelector('select')) art = 'auswahl';
-            else if (zeile.matches('.Settings-debug-toggle, .Settings-version-check, .Materialyou-live-interval')) art = 'eigen';
             else if (zeile.classList.contains('Info-zeile')) art = 'info'; // nur lesen (Über AstrieOS)
             else if (span) art = /^(an|aus)$/i.test(roh(span).trim()) ? 'schalter' : 'wahl';
             else art = 'aktion';

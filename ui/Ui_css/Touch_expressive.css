@@ -412,6 +412,14 @@ html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder .E
 html.touch-expressive body:not(.Einstellungen-alt) .Os-text b { font-weight: 500; }
 html.touch-expressive body:not(.Einstellungen-alt) .Os-wert { border-radius: 14px; background: var(--tm-pc); font-weight: 500; }
 html.touch-expressive :is(.Osd-karte, .Osd-kachel) { border-radius: 26px; }
+html.touch-expressive body:not(.Einstellungen-alt) .Einstellungen-placeholder :is(.osu-skin-overview, .Einstellungen-hintergrund-display) { border-radius: 26px; }
+html.touch-expressive .Einstellungen-placeholder :is(.Hintergrund-header, .osu-skin-header p) { font-weight: 600; }
+html.touch-expressive .Einstellungen-placeholder .wallpaper-gallery { gap: 3px; overflow: hidden; border-radius: 20px; }
+html.touch-expressive .Einstellungen-placeholder .wallpaper-item { border-radius: 8px; transition: border-radius .4s var(--te-feder); }
+html.touch-expressive .Einstellungen-placeholder .wallpaper-item.active { border-radius: 24px; }
+html.touch-expressive .Einstellungen-placeholder .wallpaper-actions button { border-radius: 0; clip-path: var(--te-keks); }
+html.touch-expressive .Einstellungen-placeholder :is(.Hintergrund-nutzer-upload, .Hintergrund-audio-erlauben, .Hintergrund-nutzer-wallhaven, .osu-skin-remove) { transition: border-radius .35s var(--te-feder); }
+html.touch-expressive .Einstellungen-placeholder :is(.Hintergrund-nutzer-upload, .Hintergrund-audio-erlauben, .Hintergrund-nutzer-wallhaven, .osu-skin-remove):active { border-radius: 12px; }
 /* Schalter: randlos, der Knopf federt */
 html.touch-expressive body:not(.Einstellungen-alt) .Os-schalter, html.touch-expressive .Osd-schalter { border-color: var(--tm-s3); }
 html.touch-expressive body:not(.Einstellungen-alt) .Os-schalter::after { transition: transform .35s var(--te-feder), width .2s, height .2s, left .2s, top .2s; }

@@ -1,6 +1,7 @@
 importScripts('/version.js');
 
-const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v1`;
+// Dateien geändert, aber dieselbe Version? Zahl am Ende erhöhen – sonst behalten Browser die alten Dateien.
+const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v2`;
 // Laufzeit-Cache für Res/ (Schriften, Bilder, Sounds). HTML/JS bleiben bewusst draußen, damit nach einem
 // Update nie eine alte UI-Datei zur neuen App-Shell passt.
 // Eigener Präfix, damit er ein Versions-Update überlebt – veraltete Dateien frischt stale-while-revalidate auf.
@@ -38,7 +39,8 @@ const APP_SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
+    // no-cache: jede Datei beim Server nachfragen (unverändert = 304), sonst landen alte aus dem Browser-Cache im neuen Speicher
+    event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'no-cache' })))));
 });
 
 self.addEventListener('activate', (event) => {

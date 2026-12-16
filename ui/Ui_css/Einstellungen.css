@@ -54,7 +54,8 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-scroll { 
 body:not(.Einstellungen-alt) .Os-nav { scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
 /* Solange die Einstellungen offen sind, liegt das Wasserzeichen dahinter (das in-dev-Schild an der Leiste bleibt) */
 body.is-orbit:has(.Einstellungen-placeholder.Open:not(.Of-im-fenster)) .Early-access { z-index: 4999999; }
-body:not(.Einstellungen-alt) .Einstellungen-placeholder .Materialyou-live-interval { display: grid; gap: 8px; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-btn.Materialyou-live-interval { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 8px; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder .osu-skin-upload { display: flex; text-align: left; }
 body:not(.Einstellungen-alt) .Os-seite { display: none; }
 body:not(.Einstellungen-alt) .Os-seite.an, body:not(.Einstellungen-alt) .Os-sucht .Os-seite.Os-fund { display: block; }
 body:not(.Einstellungen-alt) .Os-sucht .Os-seite.an:not(.Os-fund) { display: none; }
