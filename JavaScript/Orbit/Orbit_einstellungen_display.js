@@ -308,6 +308,21 @@
                 this._ruheZeigen();
             });
             ruheZeile.append(ruheLabel, this.ruheWert, this.ruhe);
+            this.ruheDauerZeile = el('div', 'Osd-zeile Osd-regler-zeile Osd-ruhe');
+            const dauerLabel = el('label', 'Osd-label', tr('Ausblenden dauert'));
+            dauerLabel.htmlFor = 'Osd-ruhe-dauer';
+            this.ruheDauer = el('input', 'Osd-regler');
+            this.ruheDauer.type = 'range';
+            this.ruheDauer.id = 'Osd-ruhe-dauer';
+            this.ruheDauer.min = '0';
+            this.ruheDauer.step = '1';
+            this.ruheDauerWert = el('output', 'Osd-wert');
+            this.ruheDauerWert.htmlFor = 'Osd-ruhe-dauer';
+            this.ruheDauer.addEventListener('input', () => {
+                window.UiRuhe?.dauerSetzen(UiRuhe.DAUERN[Number(this.ruheDauer.value)]);
+                this._ruheZeigen();
+            });
+            this.ruheDauerZeile.append(dauerLabel, this.ruheDauerWert, this.ruheDauer);
             this.ruheFenster = el('button', 'Osd-schalter');
             this.ruheFenster.type = 'button';
             this.ruheFenster.setAttribute('role', 'switch');
@@ -347,7 +362,7 @@
             links.append(
                 karte('Material you', zeile('Material You', this.mySchalter), zeile('Farbe synchronisieren', quelle.huelle), zeile('Matugen Palette', palette.huelle)),
                 karte('Desktop', zeile('Menü-Stil', menue.huelle), zeile('Dein Hintergrund', this.hgLeiste), blurZeile,
-                    ruheZeile, this.ruheFensterZeile)
+                    ruheZeile, this.ruheDauerZeile, this.ruheFensterZeile)
             );
 
             // Rechte Spalte: Vorschau
@@ -456,7 +471,10 @@
             fuellen(this.ruhe);
             this.ruheWert.textContent = tr(R.NAMEN[R.zeit()]);
             this.ruheFenster.setAttribute('aria-checked', String(R.mitFenstern()));
-            this.ruheFensterZeile.hidden = R.zeit() === 'aus';
+            R.dauerZeigen(this.ruheDauer);
+            fuellen(this.ruheDauer);
+            this.ruheDauerWert.textContent = tr(R.dauerName());
+            this.ruheDauerZeile.hidden = this.ruheFensterZeile.hidden = R.zeit() === 'aus';
         },
 
         auffrischen() {
