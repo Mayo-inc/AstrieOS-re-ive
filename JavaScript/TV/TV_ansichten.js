@@ -1476,7 +1476,7 @@ TVAnsichten.ANSICHTEN.anpassen = {
         rechts.append(
             zeile('r-offen', '„Geöffnet“ zeigen', 'Minimierte Apps als Reihe', '', { an: reihen.offen, umschalten: () => reiheSetzen('offen', !reihen.offen) }),
             zeile('r-weiter', '„Weiterspielen“ zeigen', 'Laufende Musik und zuletzt geöffnete Dateien', '', { an: reihen.weiter, umschalten: () => reiheSetzen('weiter', !reihen.weiter) }),
-            zeile('r-mods', '„Von deinen Mods“ zeigen', 'Widgets deiner Mods (astrie.widget)', '', { an: reihen.mods, umschalten: () => reiheSetzen('mods', !reihen.mods) })
+            zeile('r-mods', '„Von deinen Mods“ zeigen', 'Symbole und Widgets deiner Mods', '', { an: reihen.mods, umschalten: () => reiheSetzen('mods', !reihen.mods) })
         );
         rechts.append(this._el('h2', 'Tv-titel Tv-an-unter', 'Apps · A zeigen/verstecken · ◀ ▶ verschieben'));
         const apps = tv.tvApps({ alle: true });
@@ -1524,6 +1524,83 @@ TVAnsichten.ANSICHTEN.anpassen = {
             if (ziel) window.Controller?.fokussieren?.(ziel);
         }
         ctx.hinweise([['A', 'Ändern'], ['B', 'Zurück']], '◀ ▶ Wert ändern / App verschieben');
+    }
+};
+
+// ==================================================================== Wallpaper
+/* Galerie: A wählt aus (beim laufenden lebendigen Wallpaper öffnet A die Einstellungen), X stellt jedes lebendige ein, Y zeigt nur den Hintergrund. */
+TVAnsichten.ANSICHTEN.wallpaper = {
+    titel: 'Wallpaper',
+    icon: '/Res/Bild/Icon/EInstellungen/Hintergrund formaten/image_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+    farbe: 'b8',
+
+    bauen(ctx) {
+        const A = this.ANSICHTEN.wallpaper;
+        const neu = () => { if (ctx.aktuell()) A._zeigen.call(this, ctx, document.activeElement?.dataset?.wallpaper); };
+        ctx.an(window, 'astrie-web-wallpaper', neu);
+        ctx.an(window, 'astrie-mods-changed', neu);
+        A._zeigen.call(this, ctx);
+    },
+
+    _liste() {
+        const N = window.Nutzerspeicher, live = window.WebWallpaper?.lauf, vonMod = [...(window.WebWallpaper?.mods.values() || [])].find(w => w.id === live?.id);
+        const aktiv = vonMod?.id || N?.hintergrundLaden?.().wallpaperId;
+        const liste = (N?.ladeWallpaperListe?.() || []).map(w => ({ id: w.id, name: String(w.name || 'Wallpaper'), art: w.web ? (w.web.szene ? 'Szene' : 'Web') : w.type === 'video' ? 'Video' : w.type === 'live' ? 'Animiert' : 'Bild', bild: w.thumbnail || (w.type === 'video' ? '' : w.url), live: Boolean(w.web), fremd: Boolean(w.nurLokal), gewaehlt: !aktiv && w.isCurrent }));
+        if (vonMod) liste.unshift({ id: vonMod.id, name: vonMod.name, art: 'Aus einer Mod', bild: vonMod.vorschau, live: true, fremd: true });
+        return liste.map(w => ({ ...w, aktiv: w.id === aktiv || Boolean(w.gewaehlt) }));
+    },
+
+    _zeigen(ctx, fokusId = null) {
+        const A = this.ANSICHTEN.wallpaper, N = window.Nutzerspeicher, liste = A._liste();
+        ctx.wpListe = liste;
+        ctx.unter(liste.find(w => w.aktiv)?.name || '');
+        if (!liste.length) {
+            const leer = this._el('div', 'Tv-a-leer');
+            leer.append(this._el('b', null, 'Noch keine Wallpaper'), this._el('span', null, 'Importiere welche am Desktop: Einstellungen → Desktop.'));
+            ctx.inhalt.replaceChildren(leer);
+            ctx.hinweise([['B', 'Zurück']]);
+            return;
+        }
+        const raster = this._el('div', 'Tv-df-raster Tv-wp-raster');
+        for (const w of liste) {
+            const k = this._knopf(`Tv-df-karte${w.aktiv ? ' ist-aktiv Ct-start' : ''}`, null, () => A._waehlen.call(this, ctx, w));
+            k.dataset.wallpaper = w.id;
+            const bild = this._el('span', 'Tv-df-bild b7'), name = this._el('span', 'Tv-df-name'), titel = this._el('b', null, w.name), unter = this._el('small');
+            if (w.fremd) titel.translate = false;        // Titel gehören dem Ersteller
+            unter.append(this._el('span', null, w.art));
+            if (w.aktiv) unter.append(' · ', this._el('span', 'Tv-wp-an', 'Läuft gerade'));
+            name.append(titel, unter);
+            k.append(bild, name);
+            raster.append(k);
+            if (w.bild instanceof Blob) {
+                const url = URL.createObjectURL(w.bild);
+                ctx.weg(() => URL.revokeObjectURL(url));
+                bild.style.backgroundImage = this._bildUrl(url);
+            } else if (w.bild) Promise.resolve(N.resolveWallpaperUrl(w.bild)).then(url => { bild.style.backgroundImage = this._bildUrl(url); }).catch(() => {});
+        }
+        ctx.inhalt.replaceChildren(raster);
+        const hinweise = w => ctx.hinweise([['A', w?.aktiv && w.live ? 'Einstellen' : 'Auswählen'], ...(w?.live && !w.aktiv ? [['X', 'Einstellen']] : []), ['Y', 'Vorschau'], ['B', 'Zurück']]);
+        ctx.an(raster, 'astrie-fokus', event => hinweise(liste.find(w => w.id === event.target.closest('[data-wallpaper]')?.dataset.wallpaper)));
+        hinweise(liste.find(w => w.aktiv));
+        const ziel = fokusId && raster.querySelector(`[data-wallpaper="${CSS.escape(fokusId)}"]`);
+        if (ziel && !window.WallpaperRegler?.offen()) window.Controller?.fokussieren?.(ziel);
+    },
+
+    async _waehlen(ctx, w) {
+        if (w.aktiv) { if (w.live) window.WebWallpaper.regler(w.id); return; }
+        this._ton('default-select');
+        window.WebWallpaper?.freigeben(w.id);
+        const ok = await window.Nutzerspeicher.setzeWallpaperAlsAktiv(w.id);
+        if (!ok) window.Popup?.toast?.('Hintergrund konnte nicht geladen oder gespeichert werden.', { title: w.name, type: 'error' });
+        if (ctx.aktuell()) this.ANSICHTEN.wallpaper._zeigen.call(this, ctx, w.id);
+    },
+
+    taste(name, ctx) {
+        if (name === 'Y') { window.UiRuhe?.vorschau(); return true; }
+        if (name !== 'X') return false;
+        const w = ctx.wpListe?.find(x => x.id === document.activeElement?.dataset?.wallpaper);
+        if (w?.live) window.WebWallpaper.regler(w.id);
+        return true;
     }
 };
 

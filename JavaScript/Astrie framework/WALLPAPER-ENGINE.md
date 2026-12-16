@@ -143,8 +143,8 @@ So ist es gelöst:
   eine Ebene unter die Startseite, deren Hintergrund dann durchsichtig ist (`ww-touch`, `ww-tv` am `<html>`). Am Handy kommen Tipper auf
   freie Stellen im Wallpaper an. Bei offener App oder TV-Ansicht ist Pause. Mit Unschärfe am Big Screen läuft mindestens Stufe 3.
 
-Geht noch nicht: Dateien aus dem Internet (CDN), `importScripts` mit relativem Pfad, eingebettete HTML-Seiten, die Regler-Arten
-`file` und `directory` und Musik aus dem Fenster-Player (nur der Mediaplayer zählt).
+Geht noch nicht: Dateien aus dem Internet (CDN), `importScripts` mit relativem Pfad, eingebettete HTML-Seiten, die Regler-Art
+`directory` und Musik aus dem Fenster-Player (nur der Mediaplayer zählt).
 
 ### Stufe 3: Szenen (Anfang gebaut)
 

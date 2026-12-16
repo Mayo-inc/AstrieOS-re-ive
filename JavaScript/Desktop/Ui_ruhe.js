@@ -8,6 +8,8 @@
  * Touch: Auf der Startseite bleibt deren Hintergrund stehen, scharf und ohne Schleier. Ist er ausgeschaltet, passiert nichts.
  * Big Screen: Die ganze Startseite verschwindet, darunter liegt das scharfe Wallpaper des Desktops.
  * Nie: bei großen Ansichten (Anmeldung, Bühne, Einstellungen, Apps …) und solange ein Video läuft.
+ * Vorschau: `UiRuhe.vorschau()` blendet sofort alles aus, nur Hintergrund und Wasserzeichen bleiben (`ui-vorschau`). Die Maus
+ * bewegt dann nur noch das Wallpaper. Klick, Tipp, Taste oder Controller-Knopf holt alles zurück.
  * Wer ausblendet oder zurückholt, meldet das als `astrie-ui-ruhe` (Web_wallpaper.js rechnet dann scharf).
  * Aussehen: `ui-ruht` / `ui-weg` / `ui-weckt` und --ui-ruhe-dauer auf <html>, Regeln in index.css. */
 const UiRuhe = {
@@ -77,6 +79,7 @@ const UiRuhe = {
     /** Jemand ist da. */
     aktiv() {
         this._zuletzt = performance.now();
+        if (this._vorschau) return;
         if (this.ruht) this._wecken();
     },
 
@@ -109,8 +112,47 @@ const UiRuhe = {
         window.dispatchEvent(new CustomEvent('astrie-ui-ruhe', { detail: { ruht: this.ruht } }));
     },
 
+    /** Nur Hintergrund und Wasserzeichen zeigen, bis jemand klickt, tippt oder eine Taste drückt. */
+    vorschau() {
+        if (this._vorschau) return;
+        const html = document.documentElement;
+        window.clearTimeout(this._uhr);
+        window.clearTimeout(this._wegUhr);
+        window.clearTimeout(this._weckUhr);
+        this._uhr = 0;
+        this._vorschau = this.ruht = this._weg = true;
+        this._padLos = false;
+        html.style.setProperty('--ui-ruhe-dauer', '.35s');
+        html.classList.remove('ui-weckt');
+        html.classList.add('ui-ruht', 'ui-weg', 'ui-vorschau');
+        const hinweis = this._hinweis = document.createElement('p');
+        hinweis.className = 'Ui-vorschau-hinweis';
+        hinweis.setAttribute('role', 'status');
+        hinweis.textContent = 'Tippen oder Taste drücken holt alles zurück';
+        document.body.append(hinweis);
+        window.setTimeout(() => hinweis.remove(), 2800);
+        this._melden();
+    },
+
+    /** true = die Vorschau lief */
+    vorschauAus() {
+        if (!this._vorschau) return false;
+        this._vorschau = false;
+        this._hinweis?.remove();
+        document.documentElement.classList.remove('ui-vorschau');
+        this._zuletzt = performance.now();
+        this._wecken();
+        return true;
+    },
+
     /** Controller.js fragt pro Bild: Holt dieser Druck nur die Oberfläche zurück? Gilt, bis alles losgelassen ist. */
     controller(gamepad) {
+        if (this._vorschau) {
+            // Der Knopf, der die Vorschau gestartet hat, muss erst losgelassen werden. Sticks zählen nicht.
+            if (!gamepad.buttons.some(k => k.pressed)) this._padLos = true;
+            else if (this._padLos) { this.vorschauAus(); this._pads.add(gamepad.index); }
+            return true;
+        }
         const sticks = gamepad.axes.slice(0, gamepad.mapping === 'standard' ? 4 : 2);
         if (!gamepad.buttons.some(k => k.pressed || k.value > 0.3) && !sticks.some(a => Math.abs(a) > 0.3)) {
             this._pads.delete(gamepad.index);
@@ -224,7 +266,10 @@ const UiRuhe = {
             this.aktiv();
         }, opt);
         // Der Tipp, der alles zurückholt, soll nicht gleich den Knopf drücken, der unter dem Finger auftaucht
-        window.addEventListener('pointerdown', event => { this._tippSchlucken = this._weg && event.pointerType !== 'mouse'; }, opt);
+        window.addEventListener('pointerdown', event => {
+            if (this._vorschau) { this._tippSchlucken = true; this.vorschauAus(); event.stopImmediatePropagation(); return; }
+            this._tippSchlucken = this._weg && event.pointerType !== 'mouse';
+        }, opt);
         window.addEventListener('click', event => {
             if (!this._tippSchlucken || !event.isTrusted) return;
             this._tippSchlucken = false;
@@ -233,6 +278,12 @@ const UiRuhe = {
         }, true);
         ['pointerdown', 'wheel', 'touchstart', 'touchmove', 'input', 'dragover'].forEach(typ => window.addEventListener(typ, () => this.aktiv(), opt));
         window.addEventListener('keydown', event => {
+            if (this._vorschau) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                if (!event.repeat) this.vorschauAus();
+                return;
+            }
             const schlief = this._weg;
             this._tippSchlucken = false;
             this.aktiv();

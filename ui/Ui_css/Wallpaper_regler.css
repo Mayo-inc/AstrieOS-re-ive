@@ -1,0 +1,162 @@
+/* Einstellungen eines lebendigen Wallpapers (JavaScript/Desktop/Wallpaper_regler.js) – baut auf dem Sicherung-Dialog (.Sg) auf.
+ * Desktop: Leiste rechts · Touch und schmale Fenster: Blatt von unten · Big Screen: große Leiste rechts.
+ * Farben stehen nur hier oben, die Touch-Designs (hell und dunkel) setzen ihre eigenen ein. */
+.Sg.Wr {
+    --wr-p: var(--orbit-akzent, #bd82eb); --wr-auf-p: var(--orbit-auf-akzent, #21182b);
+    --wr-t: #fff; --wr-t2: rgb(255 255 255 / .66); --wr-karte: rgb(255 255 255 / .055); --wr-feld: rgb(255 255 255 / .12); --wr-liste: #2a2133; --wr-u: 1px;
+    place-items: stretch end; padding: 72px 16px 84px; background: none; backdrop-filter: none; pointer-events: none;
+}
+.Sg.Wr.Open { background: none; backdrop-filter: none; }
+.Wr .Sg-box { width: min(440px, 100%); max-height: none; pointer-events: auto; transform: translateX(40px); transition: opacity .2s ease, transform .35s cubic-bezier(.2, .9, .3, 1.08); box-shadow: 0 20px 60px rgb(0 0 0 / .45); }
+.Wr.Open .Sg-box { transform: none; }
+.Wr .Sg-kopf { padding: 18px 20px 12px; }
+.Wr .Sg-titel b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Wr .Sg-inhalt { padding: 4px 14px 14px; scroll-padding: 12px; overscroll-behavior: contain; }
+.Wr .Sg-fuss { padding: 12px 14px; }
+.Wr .Sg-fuss .Sg-knopf { flex: 1; white-space: nowrap; }
+.Wr-auge { display: grid; place-items: center; padding: 0; }
+.Wr-auge svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.Wr .Wr-auge:hover { background: var(--wr-feld); }
+.Wr-griff { display: none; }
+.Wr [hidden] { display: none !important; }
+.Wr :focus-visible { outline: 2px solid var(--wr-p); outline-offset: 2px; }
+
+.Wr :is(.Wr-griff, .Sg-kopf) { user-select: none; }
+
+/* Tabs */
+.Wr-tabs { display: flex; flex: none; flex-wrap: wrap; gap: 5px; padding: 0 14px 12px; scrollbar-width: none; }
+.Wr .Wr-tab { flex: 1 0 auto; height: calc(34 * var(--wr-u)); padding: 0 calc(11 * var(--wr-u)); border: 0; border-radius: calc(11 * var(--wr-u)); background: var(--wr-feld); color: var(--wr-t); font-size: calc(13 * var(--wr-u)); font-weight: 600; white-space: nowrap; cursor: pointer; transition: border-radius .3s cubic-bezier(.2, .9, .3, 1.4), background-color .2s; }
+.Wr .Wr-tab[aria-selected="true"] { border-radius: 99px; background: var(--wr-p); color: var(--wr-auf-p); }
+
+/* Karten und Zeilen */
+.Wr-karte { overflow: hidden; margin-bottom: 10px; border-radius: calc(20 * var(--wr-u)); background: var(--wr-karte); }
+.Wr-karte:empty { display: none; }
+.Wr-titel, .Wr-text, .Wr-hinweis { margin: 12px 8px 8px; font-size: calc(13 * var(--wr-u)); line-height: 1.45; overflow-wrap: anywhere; color: var(--wr-t2); }
+.Wr-titel { font-weight: 700; color: var(--wr-p); }
+.Wr-hinweis { margin: 0 0 10px; padding: 10px 14px; border-radius: 16px; background: rgb(245 198 107 / .14); color: #ffdfa6; }
+.Wr-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--wr-u)) calc(10 * var(--wr-u)); min-height: calc(50 * var(--wr-u)); box-sizing: border-box; padding: calc(8 * var(--wr-u)) calc(14 * var(--wr-u)); color: var(--wr-t); font-size: calc(14 * var(--wr-u)); }
+.Wr-zeile:not([hidden]) ~ .Wr-zeile { box-shadow: 0 -1px 0 color-mix(in srgb, var(--wr-t) 8%, transparent); }
+.Wr-zeile > label { flex: 1 1 0; min-width: 40%; overflow-wrap: anywhere; }
+.Wr-feld { display: flex; align-items: center; gap: calc(10 * var(--wr-u)); min-width: 0; max-width: 100%; }
+/* Regler, Farben und Knopfreihen brauchen die ganze Breite */
+.Wr-zeile:is([data-art="slider"], [data-art="color"], [data-art="file"], [data-art="textinput"]) > .Wr-feld, .Wr-zeile:has(.Wr-wahl) > .Wr-feld { flex: 1 0 100%; }
+.Wr .Wr-zurueck { display: grid; place-items: center; flex: none; width: calc(30 * var(--wr-u)); height: calc(30 * var(--wr-u)); margin: -4px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--wr-t2); cursor: pointer; }
+.Wr-zurueck svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.Wr-dateiname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wr-t2); }
+.Wr-dateiname:empty { display: none; }
+
+/* Felder */
+.Wr-zeile :is(select, input[type="text"]) { box-sizing: border-box; min-width: 0; height: calc(38 * var(--wr-u)); padding: 0 calc(12 * var(--wr-u)); border: 0; border-radius: calc(12 * var(--wr-u)); background-color: var(--wr-feld); color: var(--wr-t); font: inherit; }
+.Wr-zeile input[type="text"] { width: 100%; }
+.Wr-zeile select { max-width: calc(230 * var(--wr-u)); text-overflow: ellipsis; cursor: pointer; }
+.Wr-zeile option { background: var(--wr-liste); color: var(--wr-t); }
+.Wr-zeile output { flex: none; min-width: calc(38 * var(--wr-u)); text-align: right; font-variant-numeric: tabular-nums; color: var(--wr-t2); }
+
+.Wr .Wr-schalter { appearance: none; position: relative; flex: none; width: calc(50 * var(--wr-u)); height: calc(30 * var(--wr-u)); margin: 0; border-radius: 99px; background: var(--wr-feld); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--wr-t) 35%, transparent); cursor: pointer; transition: background-color .2s, box-shadow .2s; }
+.Wr-schalter::before { content: ""; position: absolute; left: 22%; top: 50%; width: 32%; aspect-ratio: 1; border-radius: 50%; background: var(--wr-t2); translate: 0 -50%; transition: left .3s cubic-bezier(.2, .9, .3, 1.4), width .2s, background-color .2s; }
+.Wr .Wr-schalter:checked { background: var(--wr-p); box-shadow: none; }
+.Wr-schalter:checked::before { left: 47%; width: 44%; background: var(--wr-auf-p); }
+
+/* Schieber: dicke Spur mit schmalem Griff wie in Material 3 Expressive */
+.Wr .Wr-schieber { --spur: calc(14 * var(--wr-u)); appearance: none; flex: 1; width: 0; min-width: 0; height: calc(30 * var(--wr-u)); margin: 0; border-radius: 10px; background: none; cursor: pointer; touch-action: pan-y; }
+.Wr-schieber::-webkit-slider-runnable-track { height: var(--spur); border-radius: 99px; background: linear-gradient(to right, var(--wr-p) var(--voll), var(--wr-feld) var(--voll)); }
+.Wr-schieber::-moz-range-track { height: var(--spur); border-radius: 99px; background: linear-gradient(to right, var(--wr-p) var(--voll), var(--wr-feld) var(--voll)); }
+.Wr-schieber::-webkit-slider-thumb { appearance: none; width: calc(6 * var(--wr-u)); height: calc(28 * var(--wr-u)); margin-top: calc((var(--spur) - 28 * var(--wr-u)) / 2); border-radius: 99px; background: var(--wr-t); }
+.Wr-schieber::-moz-range-thumb { width: calc(6 * var(--wr-u)); height: calc(28 * var(--wr-u)); border: 0; border-radius: 99px; background: var(--wr-t); }
+
+.Wr-wahl { display: flex; flex: 1; gap: 3px; }
+.Wr .Wr-wahl button { flex: 1 1 auto; min-height: calc(38 * var(--wr-u)); padding: 0 calc(9 * var(--wr-u)); border: 0; border-radius: calc(9 * var(--wr-u)); background: var(--wr-feld); color: var(--wr-t); font-size: calc(13 * var(--wr-u)); cursor: pointer; transition: border-radius .3s cubic-bezier(.2, .9, .3, 1.4), background-color .2s; }
+.Wr .Wr-wahl button[aria-pressed="true"] { border-radius: 99px; background: var(--wr-p); color: var(--wr-auf-p); font-weight: 600; }
+
+.Wr-farben { display: flex; flex: 1; justify-content: space-between; gap: 4px; }
+.Wr-farben > * { box-sizing: border-box; flex: none; width: calc(34 * var(--wr-u)); height: calc(34 * var(--wr-u)); padding: 0; border: 0; border-radius: 50%; cursor: pointer; }
+.Wr .Wr-farben button { background: var(--f); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2); transition: border-radius .3s; }
+.Wr .Wr-farben button[aria-pressed="true"] { border-radius: 30%; outline: 2px solid var(--wr-t); outline-offset: 2px; }
+.Wr-farben input { appearance: none; overflow: hidden; background: conic-gradient(red, #ff0, lime, cyan, blue, magenta, red); }
+.Wr-farben input::-webkit-color-swatch-wrapper { padding: 7px; }
+.Wr-farben input::-webkit-color-swatch { border: 2px solid #fff; border-radius: 50%; }
+.Wr-farben input::-moz-color-swatch { border: 7px solid transparent; border-radius: 50%; background-clip: padding-box; }
+
+@media (hover: hover) {
+    .Wr .Wr-tab:hover:not([aria-selected="true"]), .Wr .Wr-wahl button:hover:not([aria-pressed="true"]), .Wr .Wr-zurueck:hover { background: color-mix(in srgb, var(--wr-t) 20%, transparent); }
+}
+
+/* ------------------------------------------------------------------ Touch: Blatt von unten */
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Wr {
+    --wr-p: var(--tm-p); --wr-auf-p: var(--tm-onp); --wr-t: var(--tm-t); --wr-t2: var(--tm-t2); --wr-karte: var(--tm-s1); --wr-feld: var(--tm-s3); --wr-liste: var(--tm-s2);
+}
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Sg.Wr.Open { background: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Wr-hinweis { background: var(--tm-warnc); color: var(--tm-onwarnc); }
+html.touch .Sg.Wr { --wr-u: 1.12px; place-items: end center; padding: 0; }
+html.touch .Wr .Sg-box { width: min(640px, 100%); height: min(54vh, 560px); border-radius: 30px 30px 0 0; border-width: 0; padding-bottom: env(safe-area-inset-bottom, 0px); transform: translateY(60%); transition: opacity .2s ease, transform .38s cubic-bezier(.2, .9, .3, 1.05), height .35s cubic-bezier(.2, .9, .3, 1); }
+html.touch .Wr.gross .Sg-box { height: 90vh; }
+html.touch .Wr.Open .Sg-box { transform: none; }
+html.touch .Wr-griff { display: grid; place-items: center; flex: none; height: 24px; cursor: grab; touch-action: none; }
+html.touch .Wr-griff::before { content: ""; width: 36px; height: 4px; border-radius: 9px; background: var(--wr-t2); }
+html.touch .Wr .Sg-kopf { align-items: center; padding: 0 16px 10px 20px; touch-action: none; }
+html.touch .Wr .Sg-titel b { font-size: 19px; }
+html.touch .Wr .Sg-zu { width: 44px; height: 44px; border-radius: 50%; }
+html.touch .Wr-tabs { flex-wrap: nowrap; }
+html.touch .Wr .Wr-tab { height: 44px; padding: 0 18px; border-radius: 15px; }
+html.touch .Wr .Wr-tab[aria-selected="true"] { border-radius: 99px; }
+html.touch .Wr-zeile { min-height: 56px; }
+html.touch .Wr-zeile :is(select, input[type="text"]), html.touch .Wr .Wr-wahl button { height: 44px; font-size: 16px; }
+html.touch .Wr .Wr-wahl button { font-size: 14px; }
+html.touch .Wr .Wr-schieber { height: 44px; --spur: 18px; }
+html.touch .Wr .Wr-zurueck { width: 44px; height: 44px; margin: -8px 0; }
+
+/* Schmale Fenster ohne Touch-Modus */
+@media (max-width: 620px) {
+    html:not(.touch, .tv-modus) .Sg.Wr { place-items: end stretch; padding: 0; }
+    html:not(.touch, .tv-modus) .Wr .Sg-box { width: 100%; height: 56vh; border-radius: 28px 28px 0 0; }
+    html:not(.touch, .tv-modus) .Wr-tabs { flex-wrap: nowrap; }
+}
+/* Handy quer: zu niedrig für ein Blatt, darum wie am Desktop rechts */
+@media (max-height: 480px) and (orientation: landscape) {
+    html.touch .Sg.Wr { place-items: stretch end; }
+    html.touch .Wr .Sg-box, html.touch .Wr.gross .Sg-box { width: min(380px, 60vw); height: 100vh; border-radius: 28px 0 0 28px; transform: translateX(40px); }
+    html.touch .Wr.Open .Sg-box { transform: none; }
+    html.touch .Wr-griff { display: none; }
+    html.touch .Wr .Sg-kopf { padding-top: 12px; }
+}
+
+/* ------------------------------------------------------------------ Big Screen */
+.Sg.Wr.Wr-tv { --wr-u: calc(1.28px * var(--tv-faktor, 1)); --wr-p: var(--tv-akzent); --wr-auf-p: #17121f; padding: 4vh 3vw; }
+.Wr-tv .Sg-box { width: calc(500px * var(--tv-faktor, 1)); max-width: 60vw; border-radius: calc(30 * var(--wr-u)); background: rgb(18 13 26 / .96); }
+.Wr-tv .Sg-titel b { font-size: calc(22 * var(--wr-u)); }
+.Wr-tv .Sg-titel span { font-size: calc(13 * var(--wr-u)); }
+.Wr-tv .Sg-zu { display: none; }
+.Wr-tv .Wr-tabs { flex-wrap: nowrap; }
+.Wr-tv .Wr-zeile { padding-block: calc(10 * var(--wr-u)); }
+.Wr-tv .Sg-fuss .Sg-knopf { height: calc(42 * var(--wr-u)); font-size: calc(14 * var(--wr-u)); }
+.Wr-tv .Wr-zurueck { pointer-events: none; }
+.Wr-tv .Wr-feld:has(> select) { flex: 1 0 100%; }
+.Wr-tv .Wr-zeile select { appearance: none; flex: 1; max-width: none; text-align-last: center; }
+.Wr-tv .Wr-feld:has(> select)::before { content: "◀"; } .Wr-tv .Wr-feld:has(> select)::after { content: "▶"; }
+.Wr-tv .Wr-feld:has(> select)::before, .Wr-tv .Wr-feld:has(> select)::after { font-size: .7em; color: var(--wr-t2); }
+.Wr-tv .Wr-feld:has(> .Ct-fokus)::before, .Wr-tv .Wr-feld:has(> .Ct-fokus)::after { color: var(--wr-p); }
+.Wr-tv .Wr-zeile:has(.Ct-fokus) { background: color-mix(in srgb, var(--wr-t) 12%, transparent); }
+.Wr-tv .Ct-fokus { outline: calc(3 * var(--wr-u)) solid #fff !important; outline-offset: 2px; }
+.Wr-tv .Tv-hinweise { flex: none; justify-content: center; flex-wrap: wrap; gap: 4px calc(14 * var(--wr-u)); padding: 0 12px calc(12 * var(--wr-u)); font-size: calc(12.5 * var(--wr-u)); }
+
+/* ------------------------------------------------------------------ Blick frei aufs Wallpaper, solange die Leiste offen ist */
+html.ww-ansicht body > :is(.Einstellungen-placeholder, .Window-content, .Window-outline, .Tm, .To, .Ts, .Tv-start, .Tv-ansicht, .Touch-heimbalken) { visibility: hidden !important; opacity: 0 !important; }
+
+html.ww-ansicht.tv-modus body > :not(.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Sg, .Popup, .popup-dialog, .Tv-tastatur, .Aw-ebene, .Bn-stapel, .Osu-kiai-layer, .Osu-kiai-licht) { visibility: hidden !important; opacity: 0 !important; }
+
+/* Das Wallpaper rückt in die Mitte der freien Fläche. Wo es am Rand endet, läuft es hinter der Leiste ins Dunkle. */
+.Desktop-web-wallpaper { transition: translate .45s cubic-bezier(.2, .9, .3, 1); }
+html.ww-ansicht .Ww-buehne { --wr-breit: 456px; background: #0b0810; }
+html.ww-ansicht.tv-modus .Ww-buehne { --wr-breit: calc(min(500px * var(--tv-faktor, 1), 60vw) + 3vw); }
+html.ww-ansicht .Desktop-web-wallpaper { translate: calc(var(--wr-breit) / -2); }
+html.ww-ansicht .Ww-buehne::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(to left, #0b0810 calc(var(--wr-breit) / 2 + 4px), transparent calc(var(--wr-breit) + 30px)); }
+html.ww-ansicht.touch .Desktop-web-wallpaper { translate: 0 max(-27vh, -280px); }
+html.ww-ansicht.touch .Ww-buehne::after { display: none; }
+@media (max-width: 620px) {
+    html.ww-ansicht:not(.touch, .tv-modus) .Desktop-web-wallpaper { translate: 0 -28vh; }
+    html.ww-ansicht:not(.touch, .tv-modus) .Ww-buehne::after { display: none; }
+}
+@media (max-height: 480px) and (orientation: landscape) { html.ww-ansicht.touch .Desktop-web-wallpaper { translate: max(-190px, -30vw); } }
+
+@media (prefers-reduced-motion: reduce) { .Wr *, .Wr .Sg-box { transition: none !important; } }
+:root.anim-ruhig .Wr :is(*, .Sg-box) { transition: none !important; }

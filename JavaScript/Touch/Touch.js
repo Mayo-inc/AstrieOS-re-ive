@@ -688,6 +688,8 @@ const Touch = {
         // Zurück-Taste: erst die offene App zur Startseite, dann wie gewohnt
         window.addEventListener('popstate', () => {
             if (!this.aktiv) return;
+            if (window.UiRuhe?.vorschauAus?.()) { history.pushState({ astrieTouch: true }, ''); return; }
+            if (window.WallpaperRegler?.zurueck()) { if (this.appOffen()) history.pushState({ astrieTouch: true }, ''); return; }
             if (this._designs[this.design]?.zurueck?.()) return;
             if (this.appOffen()) {
                 this.zurueckInApp();

@@ -54,6 +54,9 @@
 
     // ------------------------------------------------------------------ Regler aus project.json (fremde Eingabe)
 
+    /** Regler „file“: was der Nutzer wählen darf, nach „fileType“. [Endungen, höchstens MB] */
+    const DATEIARTEN = { bild: [['png', 'jpg', 'jpeg', 'webp', 'gif', 'avif', 'bmp', 'svg'], 40], video: [['webm', 'mp4', 'm4v', 'ogv'], 200], font: [['ttf', 'otf', 'woff', 'woff2'], 15] };
+
     const NAMEN = { schemecolor: 'Farbschema' };
     const kurz = (wert, max) => String(wert ?? '').replace(/<[^>]*>/g, ' ').replace(/[\u0000-\u001f\u007f‪-‮⁦-⁩]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
     const zahl = (wert, sonst) => wert !== null && wert !== '' && Number.isFinite(Number(wert)) ? Number(wert) : sonst;
@@ -87,8 +90,10 @@
                 e.optionen = (Array.isArray(p.options) ? p.options : []).slice(0, 200).filter(o => o && ['string', 'number', 'boolean'].includes(typeof o.value))
                     .map(o => ({ text: lesbar(o.label, String(o.value)), wert: typeof o.value === 'string' ? o.value.slice(0, 500) : o.value }));
                 e.wert = ['string', 'number', 'boolean'].includes(typeof p.value) ? p.value : e.optionen[0]?.wert ?? '';
-            } else if (['textinput', 'file', 'directory', 'scenetexture'].includes(art)) e.wert = typeof p.value === 'string' ? p.value.slice(0, 2000) : '';
-            else if (!['text', 'group'].includes(art)) continue;
+            } else if (['textinput', 'file', 'directory', 'scenetexture'].includes(art)) {
+                e.wert = typeof p.value === 'string' ? p.value.slice(0, 2000) : '';
+                if (art === 'file') e.dateiart = Object.hasOwn(DATEIARTEN, p.fileType) ? p.fileType : 'bild';
+            } else if (!['text', 'group'].includes(art)) continue;
             if (typeof p.condition === 'string' && p.condition.trim()) e.wenn = p.condition.slice(0, 500);
             aus.push(e);
         }
@@ -131,7 +136,7 @@
         const oder = () => { let w = und(); while (teile[i] === '||') { i++; const b = und(); w = w || b; } return w; };
         try { const w = oder(); return i === teile.length ? Boolean(w) : true; } catch { return true; }
     }
-    const einstellbar = e => ['slider', 'bool', 'color', 'combo', 'textinput'].includes(e.art);
+    const einstellbar = e => ['slider', 'bool', 'color', 'combo', 'textinput', 'file'].includes(e.art);
     const alleWerte = (liste, werte) => Object.fromEntries(liste.filter(e => e.wert !== null).map(e => [e.name, { value: wertVon(e, werte) }]));
     const zuHex = w => `#${w.trim().split(/\s+/).map(x => Math.round(Math.min(1, Math.max(0, Number(x) || 0)) * 255).toString(16).padStart(2, '0')).join('')}`;
     const vonHex = h => [1, 3, 5].map(i => Number((parseInt(h.slice(i, i + 2), 16) / 255).toFixed(5))).join(' ');
@@ -370,6 +375,10 @@
                 if (this.lauf !== l) return;
                 paket = { ...paket, dateien: paket.dateien.map(d => Object.hasOwn(klein, d.pfad) ? { pfad: d.pfad, blob: klein[d.pfad] } : d) };
             }
+            // Dateien, die der Nutzer für Regler gewählt hat, liegen scheinbar im Ordner _nutzer/
+            const nutzer = await ns().ladeWebPaket(w.id, '_nutzer').catch(() => null);
+            if (this.lauf !== l) return;
+            if (nutzer) paket = { ...paket, dateien: [...paket.dateien, ...Object.values(nutzer.dateien).map(({ pfad, blob }) => ({ pfad, blob }))] };
             l.paket = paket;
             const attribut = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
             const kopf = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">`;
@@ -396,8 +405,9 @@
         _modus() {
             const tv = window.TVModus;
             // Ist die Oberfläche ausgeblendet (Ui_ruhe.js), sieht man am Big Screen den Desktop: scharf und nicht abgedunkelt
-            if (tv?.aktiv && window.UiRuhe?.ruht) return 'desktop';
+            if (tv?.aktiv && (window.UiRuhe?.ruht || this.ansicht)) return 'desktop';
             if (tv?.aktiv) return tv.einstellung('tvHintergrund', 'desktop') === 'desktop' ? 'tv' : 'zu';
+            if (window.Touch?.aktiv && this.ansicht) return 'touch';
             if (window.Touch?.aktiv) return document.documentElement.classList.contains('touch-hg') && !window.TouchBeatmap?.track ? 'touch' : 'zu';
             return 'desktop';
         },
@@ -567,7 +577,7 @@
             if (this._akku && !this._akku.charging && this._akku.level <= 0.2) return true;
             const modus = this._modus();
             if (modus === 'zu') return true;
-            if (window.UiRuhe?.ruht) return false; // Startseite und Fenster sind durchsichtig
+            if (window.UiRuhe?.ruht || this.ansicht) return false; // Startseite und Fenster sind durchsichtig
             if (modus !== 'desktop') {
                 const start = modus === 'tv' ? window.TVModus.start : window.Touch._designs?.[window.Touch.design]?.root;
                 return !start || (modus === 'touch' && window.Touch.appOffen()) || Boolean(window.AstrieVideoWaechter && !AstrieVideoWaechter._sichtbar(start));
@@ -817,95 +827,28 @@
             return N.speichereWallpaperListe(liste);
         },
 
-        async regler(id) {
-            const S = window.Sicherung;
+        /** Datei für einen Regler merken (datei = null: wieder weg). Gibt ihren scheinbaren Pfad zurück. */
+        async _nutzerdatei(id, e, datei) {
             const N = ns();
-            const w = this._finden(id);
-            if (!S || !w?.web || S._laeuft) return;
-            let paket = w.paket;
-            if (!paket) try { paket = await N.ladeWebPaket(id); } catch { paket = null; }
-            const liste = paket?.eigenschaften || [];
-            const d = S._dialog(w.name, T('Einstellungen von diesem Wallpaper'));
-            d.huelle.classList.add('Ww');
-            d.titel.querySelector('b').translate = false;
-            // Beschriftungen aus dem Wallpaper bleiben, wie der Ersteller sie schrieb. Nur unsere eigenen werden übersetzt.
-            const eigen = e => e.name.startsWith('_astrie_') || e.text === NAMEN[e.name];
-            const beschriftung = (tag, e, text) => { const n = el(tag, '', eigen(e) ? T(text) : text); n.translate = eigen(e); return n; };
-            let werte = { ...this._werte(id) };          // was gilt (bei Mods samt ihren Startwerten)
-            let eigene = { ...w.web.werte };             // was der Nutzer selbst gestellt hat – nur das wird gespeichert
-            let uhr = 0;
-            const aendern = (e, wert) => {
-                werte[e.name] = eigene[e.name] = wert;
-                sichtbarkeit();
-                window.clearTimeout(uhr);
-                uhr = window.setTimeout(() => this._werteSpeichern(id, eigene), 250);
-                if (this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'werte', werte: { [e.name]: { value: wert } } });
-            };
-            const bedingt = [];                          // [Zeile, Bedingung]
-            const sichtbarkeit = () => {
-                if (!bedingt.length) return;
-                const alle = Object.fromEntries(liste.filter(e => e.wert !== null).map(e => [e.name, wertVon(e, werte)]));
-                for (const [zeile, wenn] of bedingt) zeile.hidden = !bedingung(wenn, alle);
-            };
-            const zeichnen = () => {
-                d.inhalt.replaceChildren();
-                bedingt.length = 0;
-                const netz = this.lauf?.id === id ? [...this.lauf.gesperrt] : [];
-                if (netz.length) d.inhalt.append(el('p', 'Ww-hinweis', T('Dieses Wallpaper wollte etwas aus dem Internet laden ({1}). Das ist gesperrt, darum kann etwas fehlen.', netz.join(', '))));
-                if (this.lauf?.id !== id) d.inhalt.append(el('p', 'Ww-hinweis', T('Das Wallpaper läuft gerade nicht. Änderungen siehst du, sobald es läuft.')));
-                const leistung = el('label', 'Ww-zeile');
-                const wahl = el('select');
-                const jetzt = this._finden(id)?.web?.leistung || 'auto';
-                for (const [k, name] of Object.entries(LEISTUNG)) { const o = el('option', '', T(name)); o.value = k; o.selected = k === jetzt; wahl.append(o); }
-                wahl.addEventListener('change', () => {
-                    this._webMerken(id, { leistung: wahl.value, stufe: undefined });
-                    if (this.lauf?.id === id) { this.beenden(); this.pruefen(); }
-                });
-                leistung.append(el('span', '', T('Leistung (Auflösung und Bildrate)')), wahl);
-                d.inhalt.append(leistung);
-                for (const e of liste) {
-                    if (e.art === 'text' || e.art === 'group') { const n = beschriftung('p', e, e.text); n.className = e.art === 'group' ? 'Ww-text Ww-gruppe' : 'Ww-text'; if (e.wenn) bedingt.push([n, e.wenn]); d.inhalt.append(n); continue; }
-                    if (!einstellbar(e)) continue;
-                    const wert = wertVon(e, werte);
-                    const zeile = el('label', 'Ww-zeile');
-                    zeile.translate = eigen(e);
-                    let feld;
-                    if (e.art === 'combo') {
-                        feld = el('select');
-                        e.optionen.forEach((o, i) => { const opt = beschriftung('option', e, o.text); opt.value = String(i); opt.selected = o.wert === wert; feld.append(opt); });
-                        feld.addEventListener('change', () => aendern(e, e.optionen[Number(feld.value)].wert));
-                    } else {
-                        feld = el('input');
-                        feld.type = { slider: 'range', bool: 'checkbox', color: 'color', textinput: 'text' }[e.art];
-                        if (e.art === 'bool') { feld.checked = wert; feld.addEventListener('change', () => aendern(e, feld.checked)); }
-                        else if (e.art === 'color') { feld.value = zuHex(wert); feld.addEventListener('input', () => aendern(e, vonHex(feld.value))); }
-                        else if (e.art === 'textinput') { feld.maxLength = 2000; feld.value = wert; feld.addEventListener('input', () => aendern(e, feld.value)); }
-                        else Object.assign(feld, { min: e.min, max: e.max, step: e.schritt, value: wert });
-                    }
-                    zeile.append(beschriftung('span', e, e.text), feld);
-                    if (e.art === 'slider') {
-                        const anzeige = el('output', '', String(wert));
-                        feld.addEventListener('input', () => { anzeige.textContent = feld.value; aendern(e, Number(feld.value)); });
-                        zeile.append(anzeige);
-                    }
-                    if (e.wenn) bedingt.push([zeile, e.wenn]);
-                    d.inhalt.append(zeile);
-                }
-                sichtbarkeit();
-                if (!liste.some(einstellbar)) d.inhalt.append(el('p', 'Ww-text', T('Dieses Wallpaper hat keine Einstellungen.')));
-            };
-            zeichnen();
-            const zurueck = S._knopf(T('Zurücksetzen'), 'leise', () => {
-                window.clearTimeout(uhr);
-                eigene = {};
-                werte = { ...w.start };
-                this._werteSpeichern(id, eigene);
-                if (this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'werte', werte: alleWerte(liste, werte) });
-                zeichnen();
-            });
-            zurueck.disabled = !liste.some(einstellbar);
-            d.fuss.append(el('span', 'Sg-summe'), zurueck, S._knopf(T('Fertig'), 'haupt', () => S._schliessen()));
-        }
+            const dateien = { ...(await N.ladeWebPaket(id, '_nutzer'))?.dateien };
+            delete dateien[e.name];
+            let pfad = '';
+            if (datei) {
+                // Jedes Mal ein neuer Name: So merkt das Wallpaper, dass es eine andere Datei ist.
+                pfad = `_nutzer/${e.name.replace(/[^\w-]/g, '_')}-${Date.now().toString(36)}.${datei.name.split('.').pop().toLowerCase()}`;
+                dateien[e.name] = { pfad, name: datei.name.slice(0, 200), blob: new Blob([await datei.arrayBuffer()]) };
+            }
+            if (Object.keys(dateien).length) await N._storeWallpaperRecord({ id: `${id}_web_nutzer`, type: 'web', web: { dateien } });
+            else await N._deleteWallpaperBlob(`${id}_web_nutzer`);
+            if (datei && this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'datei', pfad, blob: dateien[e.name].blob });
+            return pfad;
+        },
+
+        /** Zahnrad-Fenster (Wallpaper_regler.js) */
+        regler(id) { return window.WallpaperRegler?.oeffnen(id); },
+        hilfen: { T, el, NAMEN, LEISTUNG, DATEIARTEN, wertVon, bedingung, einstellbar, alleWerte, zuHex, vonHex },
+        /** Solange die Regler offen sind, zeigen Touch und Big Screen das Wallpaper scharf und ohne Schleier. */
+        ansichtSetzen(an) { this.ansicht = an; this._modusPruefen(); }
     };
 
     window.WebWallpaper = WebWallpaper;

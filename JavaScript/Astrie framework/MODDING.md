@@ -284,7 +284,9 @@ await astrie.wallpaper.info();                                     // { art, nam
 ```
 
 Regler mit `"condition": "art.value == 'name'"` erscheinen nur, wenn die Bedingung stimmt (`==`, `!=`, `<`, `>`, `&&`, `||`, `!`, Klammern).
-`"type": "group"` macht eine Überschrift.
+`"type": "group"` macht eine Überschrift. Ab drei Überschriften werden daraus Tabs.
+`"type": "file"` lässt den Nutzer eine eigene Datei wählen, mit `"fileType"`: `"font"` (TTF, OTF, WOFF), `"video"` oder ohne Angabe ein Bild. Der Wert
+ist ihr Pfad (leer = keine), laden mit `fetch('file:///' + wert)`. Die Datei bleibt im Browser des Nutzers, die Mod sieht sie nie.
 
 Was der Nutzer im Zahnrad-Fenster einstellt, merkt sich AstrieOS, und es gewinnt beim nächsten Start gegen die Werte aus `setzen`. Werte aus
 `regler` gelten nur bis zum nächsten Start. Erlaubt sind Web-Wallpaper ohne Internet, Szenen und Videos. Nimm nur Wallpaper, die du selbst

@@ -70,7 +70,8 @@ const TVModus = {
     tvApps({ alle = false } = {}) {
         const apps = (window.Menue?.apps?.() || []).filter(app => app.id !== 'debug');
         const mpIndex = apps.findIndex(app => app.id === 'mediaplayer');
-        apps.splice(mpIndex + 1, 0, { id: 'osu', name: 'osu!', icon: '/Res/Bild/Icon/Window/file_osu.svg', farbe: 'b4', info: 'Beatmaps spielen – mit dem Controller', los: () => window.TVAnsichten?.oeffnen?.('osu') });
+        apps.splice(mpIndex + 1, 0, { id: 'osu', name: 'osu!', icon: '/Res/Bild/Icon/Window/file_osu.svg', farbe: 'b4', info: 'Beatmaps spielen – mit dem Controller', los: () => window.TVAnsichten?.oeffnen?.('osu') },
+            { id: 'wallpaper', name: 'Wallpaper', icon: '/Res/Bild/Icon/EInstellungen/Hintergrund formaten/image_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', farbe: 'b8', info: 'Wallpaper auswählen und einstellen', los: () => window.TVAnsichten?.oeffnen?.('wallpaper') });
         const cfg = this.einstellung('tvApps', {}) || {};
         const ordnung = Array.isArray(cfg.ordnung) ? cfg.ordnung : [];
         const aus = new Set(Array.isArray(cfg.aus) ? cfg.aus : []);
@@ -418,14 +419,14 @@ const TVModus = {
         }, 15000);
     },
 
-    /** Reihe „Von deinen Mods“: Widgets der laufenden Mods; Knöpfe darin gehen an die Mod („widget.knopf“). */
+    /** Reihe „Von deinen Mods“: Symbole und Widgets der laufenden Mods; Knöpfe darin gehen an die Mod („widget.knopf“). */
     _modsZeigen() {
         if (!this.modReihe) return;
         const widgets = this.modsAus ? [] : (window.AstrieMods?.alleWidgets?.() || []);
-        this.modTitel.hidden = !widgets.length;
-        this.modReihe.hidden = !widgets.length;
+        const symbole = this.modsAus ? [] : (window.AstrieMods?.alleVerknuepfungen?.() || []);
+        this.modTitel.hidden = this.modReihe.hidden = !widgets.length && !symbole.length;
         const fokus = this.modReihe.contains(document.activeElement) ? document.activeElement.dataset.tvMod : null;
-        this.modReihe.replaceChildren(...widgets.map(w => {
+        this.modReihe.replaceChildren(...symbole.map(v => this._modSymbol(v)), ...widgets.map(w => {
             const karte = this._el('div', 'Tv-mod-karte');
             if (w.farbe) karte.style.setProperty('--mod-farbe', w.farbe);
             const kopf = this._el('div', 'Tv-mod-kopf');
@@ -476,6 +477,25 @@ const TVModus = {
         }
     },
 
+    /** Desktop-Symbol einer Mod (astrie.desktop.verknuepfung) als Karte */
+    _modSymbol(v) {
+        const karte = this._el('button', 'Tv-mod-karte Tv-mod-symbol');
+        karte.type = 'button';
+        karte.dataset.tvMod = `symbol|${v.modId}|${v.id}`;
+        if (v.farbe) karte.style.setProperty('--mod-farbe', v.farbe);
+        const kopf = this._el('span', 'Tv-mod-kopf'), titel = this._el('span', 'Tv-mod-titel');
+        if (v.bild) kopf.append(this._img(v.bild, 'Tv-mod-bild'));
+        titel.append(this._el('b', null, v.name), this._el('small', null, v.mod));
+        kopf.append(titel);
+        karte.append(kopf);
+        if (v.beschreibung) karte.append(this._el('span', 'Tv-mod-unter', v.beschreibung));
+        karte.addEventListener('click', () => {
+            this._ton('default-select');
+            if (!window.AstrieMods.verknuepfungOeffnen(v.modId, v.id)) window.Popup?.toast?.(`„${v.mod}“ reagiert gerade nicht auf die Verknüpfung.`, { title: v.name, type: 'warning' });
+        });
+        return karte;
+    },
+
     _offenZeigen() {
         if (!this.offenReihe) return;
         const wm = window.WindowManager;
@@ -509,7 +529,7 @@ const TVModus = {
     },
 
     /** Diese Apps haben im TV-Modus eine eigene große Ansicht (JavaScript/TV/TV_ansichten.js). */
-    TV_ANSICHT: { mediaplayer: ['mediaplayer'], datein: ['datein'], erfolge: ['erfolge'], modbibliothek: ['mods'], modloader: ['mods', { tab: 'installiert' }], osu: ['osu'] },
+    TV_ANSICHT: { mediaplayer: ['mediaplayer'], datein: ['datein'], erfolge: ['erfolge'], modbibliothek: ['mods'], modloader: ['mods', { tab: 'installiert' }], osu: ['osu'], wallpaper: ['wallpaper'] },
 
     _appStarten(app) {
         if (!app) return;
@@ -627,6 +647,9 @@ const TVModus = {
         aktionen.append(aktion('Geöffnete Apps', () => { this.schnellmenueZu(true); window.TVAnsichten?.oeffnen?.('wechsler'); }),
             aktion('Ein / Aus', () => { this.schnellmenueZu(true); window.TVAnsichten?.oeffnen?.('einaus'); }),
             aktion('Anpassen', () => { this.schnellmenueZu(true); window.TVAnsichten?.oeffnen?.('anpassen'); }));
+        aktionen.append(aktion('Vorschau', () => { this.schnellmenueZu(true); window.UiRuhe?.vorschau(); }));
+        const live = window.WebWallpaper?.info?.();
+        if (live) aktionen.append(aktion('Wallpaper einstellen', () => { this.schnellmenueZu(true); window.WebWallpaper.regler(live.id); }));
         if (this.aktiv) {
             aktionen.append(aktion('Startseite', () => this.startseiteZeigen()), aktion('TV-Modus beenden', () => this.beenden()));
         } else {
@@ -763,7 +786,7 @@ const TVModus = {
         // Alle Fenster zu/minimiert → zurück auf die Startseite fokussieren
         window.addEventListener('astrie-window-minimized', () => this._fokusZurueck());
         window.addEventListener('astrie-window-closed', () => window.setTimeout(() => this._fokusZurueck(), 200));
-        window.addEventListener('astrie-mod-widgets', () => this._modsZeigen());
+        ['astrie-mod-widgets', 'astrie-mod-verknuepfungen', 'astrie-mods-changed'].forEach(typ => window.addEventListener(typ, () => this._modsZeigen()));
         window.addEventListener('astrie-eingabe', () => this.tastenAuffrischen());
         window.addEventListener('astrie-window-opened', event => {
             this._offenZeigen();

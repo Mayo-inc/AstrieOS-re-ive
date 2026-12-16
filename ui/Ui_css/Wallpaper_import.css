@@ -44,19 +44,3 @@ html.ww-tv .Tv-start > .Tv-hg { background: none; filter: none; }
 /* Ohne Maus gibt es kein Darüberfahren: Knöpfe der Galerie immer zeigen */
 @media (hover: none) { .wallpaper-actions { opacity: 1; } }
 :is(html.touch, html.tv-modus) .wallpaper-actions { opacity: 1; }
-
-/* Regler eines Web-Wallpapers */
-.Ww-zeile { display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 4px 12px; border-radius: 12px; font-size: 14px; }
-.Ww-zeile:hover { background: rgb(255 255 255 / 0.05); }
-.Ww-zeile > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.Ww-zeile input, .Ww-zeile select { accent-color: var(--orbit-akzent, #bd82eb); font: inherit; }
-.Ww-zeile input[type="range"] { width: min(220px, 40%); }
-.Ww-zeile input[type="checkbox"] { width: 20px; height: 20px; }
-.Ww-zeile input[type="color"] { width: 52px; height: 32px; padding: 2px; border: 0; border-radius: 8px; background: rgb(255 255 255 / 0.12); }
-.Ww-zeile :is(input[type="text"], select) { width: min(240px, 50%); height: 36px; padding: 0 10px; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 10px; background: #2a2133; color: #fff; }
-.Ww-zeile output { width: 48px; font-size: 13px; text-align: right; color: rgb(255 255 255 / 0.7); }
-.Ww-zeile :focus-visible { outline: 2px solid var(--orbit-akzent, #bd82eb); outline-offset: 2px; }
-[hidden]:is(.Ww-zeile, .Ww-text) { display: none; }
-.Ww-gruppe { margin-top: 20px !important; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / 0.1); color: var(--orbit-akzent, #bd82eb) !important; }
-.Ww-text { margin: 12px 12px 4px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; color: rgb(255 255 255 / 0.72); }
-.Ww-hinweis { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: rgb(245 198 107 / 0.1); font-size: 12.5px; line-height: 1.45; color: #ffdfa6; }

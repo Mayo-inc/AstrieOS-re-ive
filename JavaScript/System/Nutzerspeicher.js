@@ -863,7 +863,7 @@ const Nutzerspeicher = {
         const [entfernt] = wallpapers.splice(index, 1);
         if (!this.speichereWallpaperListe(wallpapers)) return false;
         // Die Datei kann eine andere ID haben als der Galerie-Eintrag, dazu kommt evtl. ein Vorschaubild.
-        const blobIds = new Set([id, ...(entfernt.web ? [`${id}_web`, `${id}_web_klein`] : []), ...[entfernt.url, entfernt.thumbnail]
+        const blobIds = new Set([id, ...(entfernt.web ? [`${id}_web`, `${id}_web_klein`, `${id}_web_nutzer`] : []), ...[entfernt.url, entfernt.thumbnail]
             .filter(wert => typeof wert === 'string' && wert.startsWith('indexeddb:'))
             .map(wert => wert.slice('indexeddb:'.length))]);
         for (const blobId of blobIds) {

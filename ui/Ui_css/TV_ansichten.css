@@ -386,6 +386,14 @@ html.tv-modus .Bn-stapel { zoom: var(--tv-faktor, 1); }
 .Tv-mod-knopf { padding: calc(8 * var(--u)) calc(16 * var(--u)); border: 3px solid transparent; border-radius: 99px; background: rgb(255 255 255 / 0.14); color: #fff; font: inherit; font-size: calc(15 * var(--u)); cursor: pointer; }
 .Tv-mod-knopf.Ct-fokus { outline: none !important; border-color: #fff; background: rgb(255 255 255 / 0.28); }
 
+.Tv-mod-symbol { justify-content: space-between; min-height: calc(120 * var(--u)); font: inherit; text-align: left; cursor: pointer; }
+
+/* ------------------------------------------------------------------ Wallpaper */
+.Tv-a-wallpaper .Tv-a-inhalt { display: flex; flex-direction: column; }
+.Tv-wp-raster { flex: 1; min-height: 0; grid-template-columns: repeat(auto-fill, minmax(calc(250 * var(--u)), 1fr)); }
+.Tv-wp-raster .ist-aktiv { border-color: color-mix(in srgb, var(--tv-akzent) 75%, transparent); }
+.Tv-wp-an { color: var(--tv-akzent); }
+
 /* ------------------------------------------------------------------ Anpassen */
 .Tv-a-anpassen .Tv-a-inhalt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3vw; }
 .Tv-an-spalte { display: flex; flex-direction: column; gap: calc(10 * var(--u)); min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 10px 14px 30px; margin: -10px -14px 0; scroll-padding: 30px 0; }

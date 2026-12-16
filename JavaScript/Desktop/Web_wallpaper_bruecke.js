@@ -476,6 +476,7 @@ window.WebWallpaperBruecke = function () {
         port = event.ports[0];
         port.onmessage = ({ data: n }) => {
             if (n.t === 'ping') { sagen('pong', { takte, zeit: taktZeit }); takte = taktZeit = 0; }
+            else if (n.t === 'datei') dateien.set(n.pfad.toLowerCase(), { pfad: n.pfad, blob: n.blob });      // vom Nutzer gewählt (Regler „file“)
             else if (n.t === 'werte') hoerer('applyUserProperties', n.werte);
             else if (n.t === 'allgemein') { fps = n.allgemein.fps; hoerer('applyGeneralProperties', n.allgemein); }
             else if (n.t === 'pause') pauseSetzen(n.an);
