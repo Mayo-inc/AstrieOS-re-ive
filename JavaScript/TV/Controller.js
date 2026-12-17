@@ -442,6 +442,7 @@ const Controller = {
     // Auswahl-Zeilen schalten beim Klick nur vorwärts. Wo die Liste bekannt ist, geht ◀ auch rückwärts.
     RUECKWAERTS: [
         ['#Animationen-stufe', () => window.Animationen && [Animationen.STUFEN, Animationen.stufe(), v => Animationen.setzen(v)]],
+        ['#Advent-schnee', () => window.Advent && [Advent.MENGEN, Advent.menge(), v => Advent.mengeSetzen(v)]],
         ['#Menue-stil', () => window.Menue && [Menue.STILE, Menue.stil(), v => Menue.setzen(v)]],
         ['#Intro-stil', () => window.Intro && [Intro.WAHL, Intro.wahl(), v => Intro.setzen(v)]],
         ['#Osu-hitsound-set', () => window.Osu && [Object.keys(Osu.HITSOUND_SETS), Osu.standardSet(), v => Osu.setStandardSet(v)]],

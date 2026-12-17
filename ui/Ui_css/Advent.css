@@ -1,0 +1,46 @@
+/* Besonderer Advents-Monat (JavaScript/Desktop/Advent.js). Über Hintergrund und Desktop-Widgets, hinter Fenstern und Leisten. */
+.Advent { position: fixed; inset: 0; z-index: 17; overflow: hidden; pointer-events: none; animation: Advent-rein 1.6s ease both; }
+.Advent [hidden] { display: none; }
+.Advent canvas { position: absolute; left: 0; width: 100%; pointer-events: none; }
+.Advent-schnee { top: 0; height: 100%; }
+.Advent-lichter { top: 0; height: 92px; }
+@keyframes Advent-rein { from { opacity: 0; } }
+
+/* Touch und Big Screen: über der Startseite, unter geöffneten Apps */
+html.touch .Advent { z-index: 44000; }
+html.tv-modus .Advent { z-index: 440000; }
+html.touch .Advent-kranz, html.tv-modus .Advent-kranz, html.ui-vorschau .Advent-kranz { display: none; }
+/* Auf der Startseite liegt Schrift darunter */
+html.touch .Advent :is(.Advent-schnee, .Advent-lichter) { opacity: .75; }
+
+.Advent-schein {
+    position: absolute; inset: 35% -10% -12%;
+    background: radial-gradient(ellipse at 50% 100%, rgb(255 150 60 / .34), rgb(255 120 40 / .13) 45%, transparent 72%);
+    opacity: .86;
+}
+
+.Advent-kranz { position: absolute; right: 22px; bottom: 16px; width: clamp(150px, 13vw, 230px); color: #fff; font-family: Google-sans, system-ui, sans-serif; text-align: center; }
+.Advent-kranz svg { display: block; width: 100%; overflow: visible; }
+.Advent-kranz p { display: grid; gap: 1px; margin: 2px 0 0; text-shadow: 0 1px 5px rgb(0 0 0 / .8); }
+.Advent-kranz b { font-size: 15px; font-weight: 600; }
+.Advent-kranz small { font-size: 12.5px; opacity: .88; }
+.Advent-kerze { outline: none; }
+.Advent-kerze.darf { pointer-events: auto; cursor: pointer; }
+.Advent-kerze:focus-visible > rect:last-child { stroke: #fff; stroke-width: 2; }
+.Advent-hof, .Advent-flamme, .Advent-schmelze { opacity: 0; transition: opacity .35s ease; }
+.brennt > .Advent-hof, .brennt .Advent-flamme, .brennt > .Advent-schmelze { opacity: 1; }
+.Advent-rauch { opacity: 0; }
+.raucht:not(.brennt) > .Advent-rauch { animation: Advent-rauch 1.8s ease-out; }
+@keyframes Advent-rauch { 0% { opacity: 0; transform: translateY(6px); } 25% { opacity: .7; } 100% { opacity: 0; transform: translateY(-16px); } }
+
+.Advent.ist-ruhig, .Advent.ist-ruhig * { animation: none !important; transition: none !important; }
+/* Wer gerade nichts davon sieht, soll auch nichts dafür bezahlen */
+html.touch-app-offen .Advent { visibility: hidden; }
+html.ui-weg .Advent-kerze { pointer-events: none !important; }
+
+/* Einstellungen: Einzelheiten erst, wenn der Advent an ist */
+.Advent-zeile[hidden] { display: none !important; }
+/* Orbit: über der Leiste */
+body.is-orbit .Advent-kranz { bottom: 88px; }
+/* Expressive: Die große Begrüßung fängt gleich unter der Statuszeile an */
+html.touch-expressive .Advent .Advent-lichter { opacity: .5; }

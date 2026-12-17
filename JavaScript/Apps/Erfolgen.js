@@ -96,6 +96,11 @@ const achievementDefinitions = [
         progress: () => ({ current: new Date().getMonth() === 9 ? 1 : 0, target: 1 })
     },
     {
+        id: 'advent', title: 'Vorfreude', description: 'Öffne AstrieOS im Dezember.',
+        category: 'Saison', isUnlocked: () => new Date().getMonth() === 11,
+        progress: () => ({ current: new Date().getMonth() === 11 ? 1 : 0, target: 1 })
+    },
+    {
         id: 'error', title: 'Oops …', description: 'AstrieOS hat einen Fehler entdeckt.',
         category: 'Geheim', isUnlocked: data => data.errors >= 1,
         progress: data => ({ current: data.errors, target: 1 })
