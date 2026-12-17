@@ -61,7 +61,7 @@
             // ---------------------------------------------------------- Werte
 
             // Beschriftungen aus dem Wallpaper bleiben, wie der Ersteller sie schrieb. Nur unsere eigenen werden übersetzt.
-            const eigen = e => e.name.startsWith('_astrie_') || e.text === NAMEN[e.name];
+            const eigen = e => Boolean(paket?.live2d) || e.name.startsWith('_astrie_') || e.text === NAMEN[e.name];
             const beschriftung = (tag, e, text, klasse = '') => { const n = el(tag, klasse, eigen(e) ? T(text) : text); n.translate = eigen(e); return n; };
             let werte = { ...W()._werte(id) };           // was gilt (bei Mods samt ihren Startwerten)
             let eigene = { ...w.web.werte };             // was der Nutzer selbst gestellt hat – nur das wird gespeichert
@@ -86,6 +86,7 @@
             };
             const einzelnZurueck = async e => {
                 if (e.art === 'file' && namen[e.name]) { await W()._nutzerdatei(id, e, null).catch(() => {}); delete namen[e.name]; }
+                if (e.art === 'directory' && namen[e.name]) { await W()._nutzerordner(id, e, []).catch(() => {}); delete namen[e.name]; }
                 delete eigene[e.name];
                 werte[e.name] = standard(e);
                 const alt = zeilen.get(e.name).zeile, hatte = alt.contains(document.activeElement);
@@ -189,6 +190,35 @@
                         }
                     });
                     return [name, S._knopf(T('Datei wählen'), 'leise', () => eingabe.click()), eingabe];
+                },
+                directory(e, wert) {
+                    const MAX = 300, MAX_MB = 500, arten = [...DATEIARTEN.bild[0], ...DATEIARTEN.video[0]];
+                    const name = el('span', 'Wr-dateiname', wert && namen[e.name] || ''), eingabe = el('input');
+                    eingabe.type = 'file';
+                    eingabe.multiple = true;
+                    // Am Handy gibt es keine Ordner-Auswahl: dort mehrere Dateien auf einmal
+                    if (window.Touch?.aktiv) eingabe.accept = arten.map(x => `.${x}`).join(','); else eingabe.webkitdirectory = true;
+                    eingabe.hidden = true;
+                    eingabe.addEventListener('change', async () => {
+                        const alle = [...eingabe.files].filter(f => arten.includes(f.name.split('.').pop().toLowerCase())).sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
+                        const gab = eingabe.files.length;
+                        eingabe.value = '';
+                        if (!gab) return;
+                        if (!alle.length) { W()._melden(T('In diesem Ordner sind keine Bilder oder Videos.')); return; }
+                        let groesse = 0;
+                        const passt = alle.slice(0, MAX).filter(f => (groesse += f.size) <= MAX_MB * 1048576);
+                        if (passt.length < alle.length) W()._melden(T('Das sind sehr viele Dateien. Genommen werden die ersten {1}.', passt.length));
+                        if (!passt.length) return;
+                        try {
+                            const pfad = await W()._nutzerordner(id, e, passt);
+                            name.textContent = namen[e.name] = T('{1} Dateien', passt.length);
+                            aendern(e, pfad);
+                        } catch (fehler) {
+                            console.error('[Wallpaper_regler]', fehler);
+                            W()._melden(T('„{1}“ konnte nicht gespeichert werden.', e.text));
+                        }
+                    });
+                    return [name, S._knopf(T(window.Touch?.aktiv ? 'Dateien wählen' : 'Ordner wählen'), 'leise', () => eingabe.click()), eingabe];
                 }
             };
             let nr = 0;
@@ -306,6 +336,7 @@
                 uhr = 0;
                 eigene = {};
                 werte = { ...w.start };
+                for (const e of liste) if (e.art === 'directory' && namen[e.name]) W()._ordnerSenden(id, e, []);
                 for (const k of Object.keys(namen)) delete namen[k];
                 N._deleteWallpaperBlob(`${id}_web_nutzer`).catch(() => {});
                 W()._werteSpeichern(id, eigene);

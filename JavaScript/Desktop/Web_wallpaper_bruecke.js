@@ -6,9 +6,13 @@
  *   1. Dateien: kommen per Nachricht, bekommen hier blob:-Adressen. Alle Dateien liegen scheinbar unter BASIS;
  *      Verweise darauf (HTML, CSS, Module, src-Setter, fetch, XHR …) werden auf die blob:-Adresse umgebogen.
  *   2. API: wallpaperPropertyListener, wallpaperRegister…Listener – wie docs.wallpaperengine.io/en/web.
- *   3. Pause und FPS-Limit: requestAnimationFrame, Timer, Videos, Ton und CSS-Animationen. */
-window.WebWallpaperBruecke = function () {
+ *   3. Pause und FPS-Limit: requestAnimationFrame, Timer, Videos, Ton und CSS-Animationen.
+ *   4. Eingebettete Seiten (<iframe src="uhr.html">): bekommen diese Brücke noch einmal (`kind`). Die Brücke darüber gibt Dateien,
+ *      Regler, Pause, Musik und Maus an sie weiter.
+ * Dateien von einem CDN hat der Import schon geholt (Wallpaper_netz.js): `netz` sagt, welche Adresse welche Datei ist. */
+window.WebWallpaperBruecke = function bruecke(kind) {
     'use strict';
+    const CHEF = kind ? window.parent : window.top;      // von dort kommen Dateien und Nachrichten
     const BASIS = 'https://wallpaper.invalid/';    // .invalid gibt es nie: Was nicht gefunden wird, geht nirgendwohin
     const TYPEN = {
         html: 'text/html', htm: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', txt: 'text/plain',
@@ -29,8 +33,11 @@ window.WebWallpaperBruecke = function () {
     const dateien = new Map();      // Pfad klein → { pfad, blob, text?, url? }
     const zurueck = new Map();      // blob:-Adresse → scheinbare Adresse
     let seite = BASIS;              // scheinbare Adresse der HTML-Datei
+    let netz = new Map();           // Adresse im Internet → Pfad der mitgebrachten Datei
+    let netzVon = new Map();        // und zurück
 
-    const scheinbar = pfad => BASIS + pfad.split('/').map(encodeURIComponent).join('/');
+    const scheinbar = pfad => netzVon.get(pfad) || BASIS + pfad.split('/').map(encodeURIComponent).join('/');
+    const netzAdresse = url => url.href.replace(/^http:/, 'https:').replace(/#.*$/, '');
 
     function finden(adresse, basis = seite) {
         let a = String(adresse).trim();
@@ -38,7 +45,10 @@ window.WebWallpaperBruecke = function () {
         a = a.replace(/^file:\/*/i, '/').replace(/\\/g, '/');   // Wallpaper schreiben oft 'file:///' + Pfad
         let url;
         try { url = new URL(a, basis); } catch { return null; }
-        if (!url.href.startsWith(BASIS)) return null;
+        if (!url.href.startsWith(BASIS)) {
+            const datei = netz.size && dateien.get(netz.get(netzAdresse(url))?.toLowerCase());
+            return datei ? { datei, hash: url.hash } : null;
+        }
         let pfad = url.pathname.slice(1);
         try { pfad = decodeURIComponent(pfad); } catch { /* einzelnes % im Namen */ }
         const datei = dateien.get(pfad.toLowerCase());
@@ -81,6 +91,93 @@ window.WebWallpaperBruecke = function () {
             .replace(/\bimport\.meta\.url\b/g, JSON.stringify(adresse));
     }
 
+    // Worker haben keine Import-Map und lösen Adressen selbst auf. Also eine Karte mitgeben und ihre Lade-Funktionen umbiegen.
+    let arbeiterKopf = null;
+    const blobs = new Map();        // blob:-Adressen mit Skripten, die das Wallpaper selbst gebaut hat
+    function kopfFuerArbeiter(basis) {
+        if (!arbeiterKopf || arbeiterKopf.zahl !== dateien.size) {
+            const karte = {};
+            for (const d of dateien.values()) karte[scheinbar(d.pfad).toLowerCase()] = urlVon(d);
+            for (const [a, p] of netz) if (dateien.has(p.toLowerCase())) karte[a.toLowerCase()] = urlVon(dateien.get(p.toLowerCase()));
+            arbeiterKopf = { zahl: dateien.size, karte: JSON.stringify(karte) };
+        }
+        return `(${function (karte, basis) {
+            const auf = u => {
+                const roh = typeof Request === 'function' && u instanceof Request ? u.url : String(u);
+                if (/^(data|blob):/i.test(roh)) return u;
+                try { return karte[new URL(roh.replace(/^file:\/*/i, '/'), basis).href.replace(/^http:/, 'https:').replace(/#.*$/, '').toLowerCase()] || u; } catch { return u; }
+            };
+            if (typeof importScripts === 'function') { const n = self.importScripts; self.importScripts = (...l) => n.apply(self, l.map(auf)); }
+            const nF = self.fetch;
+            self.fetch = (u, o) => { const z = auf(u); return z === u ? nF.call(self, u, o) : nF.call(self, z); };
+            const nO = XMLHttpRequest.prototype.open;
+            XMLHttpRequest.prototype.open = function (m, u, ...rest) { return nO.call(this, m, auf(u), ...rest); };
+        }})(${arbeiterKopf.karte}, ${JSON.stringify(basis)});\n`;
+    }
+    /** Modul, in dem alle Importe auf blob:-Adressen zeigen.
+     *  Im Kreis importierte Dateien gehen so nicht. */
+    function modulUrl(d, stapel = []) {
+        if (d.modul) return d.modul;
+        const basis = scheinbar(d.pfad);
+        const js = d.text.replace(/(\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\2/g, (ganz, vor, q, ziel) => {
+            const f = finden(ziel, basis);
+            return !f || f.datei.text == null || stapel.includes(f.datei) ? ganz : `${vor}${q}${modulUrl(f.datei, [...stapel, d])}${q}`;
+        }).replace(/\bimport\.meta\.url\b/g, JSON.stringify(basis));
+        return d.modul = URL.createObjectURL(new Blob([js], { type: 'text/javascript' }));
+    }
+    function arbeiter(ziel, optionen) {
+        const f = finden(ziel);
+        if (f && optionen?.type === 'module' && f.datei.text != null) {
+            // Ein echter Modul-Worker dürfte in Chromium nur von data: starten und käme dann nicht an die Dateien. Also ein normaler, der das Modul
+            // nachlädt. Nachrichten, die vorher ankommen, hebt er auf.
+            const start = `const p = [], h = e => { p.push(e); e.stopImmediatePropagation(); };
+self.addEventListener('message', h);
+const los = () => { self.removeEventListener('message', h); for (const e of p) self.dispatchEvent(new MessageEvent('message', { data: e.data, ports: [...e.ports] })); };
+import(${JSON.stringify(modulUrl(f.datei))}).then(los, e => { los(); setTimeout(() => { throw e; }); });`;
+            return URL.createObjectURL(new Blob([kopfFuerArbeiter(scheinbar(f.datei.pfad)), `(() => {${start}})();`], { type: 'text/javascript' }));
+        }
+        // Auch selbst gebaute Worker (Blob) dürfen mitgebrachte Dateien laden
+        const eigener = !f && optionen?.type !== 'module' && blobs.get(String(ziel));
+        if (!eigener && f?.datei.text == null) return ersetzen(ziel);
+        const basis = f ? scheinbar(f.datei.pfad) : seite, inhalt = f ? f.datei.text : eigener;
+        return URL.createObjectURL(new Blob([kopfFuerArbeiter(basis), inhalt], { type: 'text/javascript' }));
+    }
+
+    // ------------------------------------------------------------------ Eingebettete Seiten
+
+    const TIEFE = 3;
+    let tiefe = 0;
+    const kinder = new Set();       // { rahmen, port }
+    const kindHtml = () => `<!DOCTYPE html><html><head><meta charset="utf-8"><script>(${String(bruecke).replace(/<\/script/gi, '<\\/script')})(true)</script></head><body></body></html>`;
+    /** Zeigt der Rahmen auf eine Seite des Wallpapers? Dann lädt er die Brücke, und die holt sich die Seite. */
+    function rahmenSetzen(el, adresse) {
+        const f = finden(adresse);
+        if (!f || !/^html?$/.test(endung(f.datei.pfad)) || tiefe >= TIEFE) return false;
+        el.removeAttribute('src');
+        el.removeAttribute('sandbox');          // er erbt unsere Abschottung, und ohne Skripte liefe die Brücke nicht
+        nativAttr.set.call(el, 'data-astrie-seite', f.datei.pfad);
+        nativAttr.set.call(el, 'srcdoc', kindHtml());
+        return true;
+    }
+    const kinderSagen = n => {
+        for (const k of kinder) if (k.rahmen.isConnected) k.port.postMessage(n); else { k.port.close(); kinder.delete(k); }
+    };
+    let start = null;               // womit wir selbst angefangen haben, auf dem neuesten Stand
+    function kindAnnehmen(e) {
+        if (e.data?.astrieWallpaper !== 'bereit') return;
+        const rahmen = [...document.querySelectorAll('iframe[data-astrie-seite]')].find(r => r.contentWindow === e.source);
+        if (!rahmen) return;
+        e.stopImmediatePropagation();
+        for (const k of kinder) if (k.rahmen === rahmen) { k.port.close(); kinder.delete(k); }
+        const kanal = new MessageChannel(), k = { rahmen, port: kanal.port1 };
+        kinder.add(k);
+        k.port.onmessage = ({ data: n }) => {
+            if (n.t === 'will') { sagen('will', { art: n.art }); if (zuletzt[n.art]) k.port.postMessage({ t: 'medien', art: n.art, wert: zuletzt[n.art] }); }
+            else if (n.t === 'gesperrt') sagen('gesperrt', { host: n.host });
+        };
+        e.source.postMessage({ ...start, dateien: [...dateien.values()].map(({ pfad, blob }) => ({ pfad, blob })), einstieg: rahmen.getAttribute('data-astrie-seite'), tiefe: tiefe + 1, allgemein: { ...start.allgemein, fps }, ton, pausiert }, '*', [kanal.port2]);
+    }
+
     const VERWEISE = ['src', 'href', 'poster', 'data', 'xlink:href'];
     const istLink = el => /^(a|area|base)$/i.test(el.localName);
     function srcsetUmschreiben(wert) {
@@ -92,7 +189,7 @@ window.WebWallpaperBruecke = function () {
     function elementUmschreiben(el) {
         if (!istLink(el)) for (const name of VERWEISE) {
             const alt = nativAttr.get.call(el, name);
-            if (!alt) continue;
+            if (!alt || name === 'src' && el.localName === 'iframe' && rahmenSetzen(el, alt)) continue;
             const neu = ersetzen(alt);
             if (neu !== alt) nativAttr.set.call(el, name, neu);
         }
@@ -140,7 +237,10 @@ window.WebWallpaperBruecke = function () {
             // Mit Ton startet kein Browser ein Video von selbst. Stumm anfangen, den Wunsch merken.
             if (/^(video|audio)$/.test(el.localName) && !el.hasAttribute('muted')) { el.setAttribute('muted', ''); el.setAttribute('data-astrie-ton', ''); }
         }
-        const kopf = [];
+        // Wallpaper Engine zeigt nie Scrollleisten
+        const ohneLeisten = doc.createElement('style');
+        ohneLeisten.textContent = 'html,body{scrollbar-width:none}::-webkit-scrollbar{display:none}';
+        const kopf = [ohneLeisten];
         const basis = doc.createElement('base');
         basis.href = seite;
         kopf.push(basis);
@@ -164,10 +264,16 @@ window.WebWallpaperBruecke = function () {
                 set(w) { d.set.call(this, typeof w === 'string' || w instanceof URL ? ersetzen(w) : w); }
             });
         };
+        const rahmenSrc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'src');
+        Object.defineProperty(HTMLIFrameElement.prototype, 'src', {
+            configurable: true, enumerable: true,
+            get() { const p = this.getAttribute('data-astrie-seite'); return p && !this.hasAttribute('src') ? scheinbar(p) : rahmenSrc.get.call(this); },
+            set(w) { if (!rahmenSetzen(this, w)) rahmenSrc.set.call(this, w); }
+        });
         [[window.HTMLImageElement, 'src'], [window.HTMLMediaElement, 'src'], [window.HTMLSourceElement, 'src'], [window.HTMLScriptElement, 'src'],
             [window.HTMLLinkElement, 'href'], [window.HTMLVideoElement, 'poster'], [window.HTMLTrackElement, 'src']].forEach(([k, n]) => setter(k, n));
         const verweis = (el, name) => !istLink(el) && VERWEISE.includes(String(name).toLowerCase());
-        Element.prototype.setAttribute = function (name, wert) { return nativAttr.set.call(this, name, verweis(this, name) ? ersetzen(wert) : wert); };
+        Element.prototype.setAttribute = function (name, wert) { if (this.localName === 'iframe' && String(name).toLowerCase() === 'src' && rahmenSetzen(this, wert)) return; return nativAttr.set.call(this, name, verweis(this, name) ? ersetzen(wert) : wert); };
         Element.prototype.setAttributeNS = function (ns, name, wert) { return nativAttr.setNS.call(this, ns, name, verweis(this, name) ? ersetzen(wert) : wert); };
 
         const nFetch = window.fetch;
@@ -182,7 +288,7 @@ window.WebWallpaperBruecke = function () {
         };
         if (window.Worker) {
             const N = window.Worker;
-            window.Worker = class Worker extends N { constructor(ziel, o) { super(ersetzen(ziel), o); } };
+            window.Worker = class Worker extends N { constructor(ziel, o) { super(arbeiter(ziel, o), o?.type === 'module' && finden(ziel) ? { ...o, type: 'classic' } : o); } };
         }
         if (window.FontFace) {
             const N = window.FontFace;
@@ -195,6 +301,12 @@ window.WebWallpaperBruecke = function () {
             constructor(adresse, b) { super(adresse, basisOk(b)); }
             static canParse(adresse, b) { return NURL.canParse ? NURL.canParse(adresse, basisOk(b)) : true; }
         };
+        window.URL.createObjectURL = b => {
+            const url = NURL.createObjectURL(b);
+            if (b instanceof Blob && b.size < 5e6 && (!b.type || /javascript/i.test(b.type))) blobs.set(url, b);
+            return url;
+        };
+        window.URL.revokeObjectURL = url => { blobs.delete(String(url)); NURL.revokeObjectURL(url); };
         const NAudio = window.Audio;
         window.Audio = function Audio(ziel) { return ziel === undefined ? new NAudio() : new NAudio(ersetzen(ziel)); };
         window.Audio.prototype = NAudio.prototype;
@@ -413,7 +525,19 @@ window.WebWallpaperBruecke = function () {
                 return () => extras[art].delete(fn);
             }
         });
-        window.wallpaperRequestRandomFileForProperty = () => {};     // Ordner-Eigenschaften gibt es hier nicht
+        window.wallpaperRequestRandomFileForProperty = (name, fn) => {
+            const pfade = ordner[name]?.pfade;
+            if (pfade?.length && typeof fn === 'function') nativ.timeout(() => fn(name, pfade[Math.floor(Math.random() * pfade.length)]));
+        };
+    }
+    /** Regler „directory“: { name: { modus, pfade } }. Bei „fetchall“ bekommt das Wallpaper die ganze Liste, sonst fragt es nach einzelnen. */
+    const ordner = {};
+    function ordnerSetzen(name, modus, pfade) {
+        const alt = ordner[name]?.pfade || [];
+        ordner[name] = { modus, pfade };
+        if (modus !== 'fetchall') return;
+        if (alt.length) hoerer('userDirectoryFilesRemoved', name, alt);
+        if (pfade.length) hoerer('userDirectoryFilesAddedOrChanged', name, pfade);
     }
 
     let unterMaus = null, gefangen = null, gedrueckt = false, letzte = null;
@@ -432,6 +556,8 @@ window.WebWallpaperBruecke = function () {
         const tasten = { buttons: gedrueckt ? 1 : 0, movementX: weg[0], movementY: weg[1] };
         const ziel = gefangen?.isConnected ? gefangen : document.elementFromPoint(x, y) || document.documentElement;
         if (!ziel) return;
+        const k = ziel.localName === 'iframe' && [...kinder].find(x => x.rahmen === ziel);
+        if (k) { const r = ziel.getBoundingClientRect(); k.port.postMessage({ t: 'maus', art, x: x - r.left - ziel.clientLeft, y: y - r.top - ziel.clientTop }); return; }
         const senden = (el, typ, bubbles = true, mehr = {}) => {
             const o = { bubbles, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, ...tasten, ...mehr };
             el.dispatchEvent(typ.includes('pointer') && window.PointerEvent ? new PointerEvent(typ, { ...o, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: typ === 'pointermove' ? -1 : 0, pressure: gedrueckt ? 0.5 : 0 }) : new MouseEvent(typ, o));
@@ -453,6 +579,10 @@ window.WebWallpaperBruecke = function () {
 
     async function los(d) {
         for (const { pfad, blob } of d.dateien) dateien.set(pfad.toLowerCase(), { pfad, blob });
+        netz = new Map(Object.entries(d.netz || {}));
+        netzVon = new Map([...netz].map(([a, p]) => [p, a]));
+        tiefe = d.tiefe || 0;
+        start = { ...d, dateien: null };
         await Promise.all([...dateien.values()].map(async x => { if (/^(css|m?js)$/.test(endung(x.pfad))) x.text = await x.blob.text(); }));
         seite = scheinbar(d.einstieg);
         fps = d.allgemein.fps;
@@ -470,6 +600,7 @@ window.WebWallpaperBruecke = function () {
         if (!d.szene && d.sparsam) ohneKantenglaettung();
 
         document.open();                       // räumt alle Ereignis-Empfänger weg, darum erst danach anmelden
+        if (!d.szene) window.addEventListener('message', kindAnnehmen);
         beobachten();
         const gesperrt = new Set();
         document.addEventListener('securitypolicyviolation', e => {
@@ -503,6 +634,7 @@ window.WebWallpaperBruecke = function () {
             tonAnwenden();
             hoerer('applyUserProperties', d.werte);
             hoerer('applyGeneralProperties', d.allgemein);
+            for (const [name, o] of Object.entries(d.ordner || {})) ordnerSetzen(name, o.modus, o.pfade);
             if (d.pausiert) pauseSetzen(true);
             sagen('fertig');
             // Szene ist auf der Grafikkarte: Paket und Adressen freigeben, das sind oft über 100 MB.
@@ -514,13 +646,21 @@ window.WebWallpaperBruecke = function () {
         document.close();
     }
 
-    window.addEventListener('message', function start(event) {
-        if (event.source !== window.top || !event.ports[0]) return;
-        window.removeEventListener('message', start);
+    window.addEventListener('message', function anfang(event) {
+        if (event.source !== CHEF || !event.ports[0]) return;
+        window.removeEventListener('message', anfang);
         port = event.ports[0];
         port.onmessage = ({ data: n }) => {
+            // Was für uns gilt, gilt auch für eingebettete Seiten. Regler, Ordner und Ton merken, falls später noch eine dazukommt.
+            if (start) {
+                if (n.t === 'werte') Object.assign(start.werte, n.werte);
+                else if (n.t === 'allgemein') start.allgemein = n.allgemein;
+                else if (n.t === 'ordner') start.ordner = { ...start.ordner, [n.name]: { modus: n.modus, pfade: n.dateien.map(x => x.pfad) } };
+            }
+            if (kinder.size && n.t !== 'ping' && n.t !== 'maus') kinderSagen(n);
             if (n.t === 'ping') { sagen('pong', { takte, zeit: taktZeit }); takte = taktZeit = 0; }
             else if (n.t === 'datei') dateien.set(n.pfad.toLowerCase(), { pfad: n.pfad, blob: n.blob });      // vom Nutzer gewählt (Regler „file“)
+            else if (n.t === 'ordner') { for (const x of n.dateien) dateien.set(x.pfad.toLowerCase(), x); ordnerSetzen(n.name, n.modus, n.dateien.map(x => x.pfad)); }
             else if (n.t === 'werte') hoerer('applyUserProperties', n.werte);
             else if (n.t === 'allgemein') { fps = n.allgemein.fps; hoerer('applyGeneralProperties', n.allgemein); }
             else if (n.t === 'pause') pauseSetzen(n.an);
@@ -531,5 +671,5 @@ window.WebWallpaperBruecke = function () {
         };
         los(event.data).catch(fehler => { console.error('[Wallpaper]', fehler); sagen('fehler', { text: String(fehler?.message || fehler) }); });
     });
-    window.top.postMessage({ astrieWallpaper: 'bereit' }, '*');
+    CHEF.postMessage({ astrieWallpaper: 'bereit' }, '*');
 };

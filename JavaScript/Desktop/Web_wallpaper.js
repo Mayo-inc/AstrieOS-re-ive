@@ -92,6 +92,7 @@
                 e.wert = ['string', 'number', 'boolean'].includes(typeof p.value) ? p.value : e.optionen[0]?.wert ?? '';
             } else if (['textinput', 'file', 'directory', 'scenetexture'].includes(art)) {
                 e.wert = typeof p.value === 'string' ? p.value.slice(0, 2000) : '';
+                if (art === 'directory') { e.modus = String(p.mode).toLowerCase() === 'fetchall' ? 'fetchall' : 'ondemand'; e.wert = ''; }
                 if (art === 'file') e.dateiart = Object.hasOwn(DATEIARTEN, p.fileType) ? p.fileType : 'bild';
             } else if (!['text', 'group'].includes(art)) continue;
             if (typeof p.condition === 'string' && p.condition.trim()) e.wenn = p.condition.slice(0, 500);
@@ -136,18 +137,25 @@
         const oder = () => { let w = und(); while (teile[i] === '||') { i++; const b = und(); w = w || b; } return w; };
         try { const w = oder(); return i === teile.length ? Boolean(w) : true; } catch { return true; }
     }
-    const einstellbar = e => ['slider', 'bool', 'color', 'combo', 'textinput', 'file'].includes(e.art);
+    const einstellbar = e => ['slider', 'bool', 'color', 'combo', 'textinput', 'file', 'directory'].includes(e.art);
     const alleWerte = (liste, werte) => Object.fromEntries(liste.filter(e => e.wert !== null).map(e => [e.name, { value: wertVon(e, werte) }]));
     const zuHex = w => `#${w.trim().split(/\s+/).map(x => Math.round(Math.min(1, Math.max(0, Number(x) || 0)) * 255).toString(16).padStart(2, '0')).join('')}`;
     const vonHex = h => [1, 3, 5].map(i => Number((parseInt(h.slice(i, i + 2), 16) / 255).toFixed(5))).join(' ');
 
     // ------------------------------------------------------------------ Musik: 2 × 64 Werte von Bass bis Höhen
 
+    /** Läuft Musik in einem Fenster (Fenster_player.js)? Der Mediaplayer geht vor, sonst zählt das zuletzt geöffnete Fenster. */
+    const fensterLied = () => {
+        const mp = window.Mediaplayer?.audio;
+        if (mp && !mp.paused) return null;
+        return [...(window.FensterPlayer?.players || [])].reverse().find(p => p.media && !p.closed && !p.media.paused && p.nodes?.analyser) || null;
+    };
+
     const Musik = {
         knoten: null,
         verbinden() {
-            const mp = window.Mediaplayer;
-            const quelle = mp?.analyser;
+            const mp = window.Mediaplayer, fenster = fensterLied();
+            const quelle = fenster ? fenster.nodes.analyser : mp?.analyser;
             if (!quelle) {
                 if (mp?.audio && !mp.audio.paused && !this.wartet) {
                     this.wartet = true;
@@ -156,6 +164,7 @@
                 return null;
             }
             if (this.knoten?.quelle === quelle) return this.knoten;
+            this.trennen();
             const ctx = quelle.context;
             const stereo = ctx.createGain();         // Mono-Lieder sollen auf beiden Seiten ausschlagen
             stereo.channelCount = 2;
@@ -187,7 +196,7 @@
             const aus = new Float32Array(128);
             const mp = window.Mediaplayer;
             const k = this.verbinden();
-            if (!k || !mp.audio || mp.audio.paused) return aus;
+            if (!k || !fensterLied() && (!mp?.audio || mp.audio.paused)) return aus;
             k.seiten.forEach((a, seite) => {
                 a.getFloatFrequencyData(k.db);
                 for (let i = 0; i < 64; i++) {
@@ -378,7 +387,8 @@
             // Dateien, die der Nutzer für Regler gewählt hat, liegen scheinbar im Ordner _nutzer/
             const nutzer = await ns().ladeWebPaket(w.id, '_nutzer').catch(() => null);
             if (this.lauf !== l) return;
-            if (nutzer) paket = { ...paket, dateien: [...paket.dateien, ...Object.values(nutzer.dateien).map(({ pfad, blob }) => ({ pfad, blob }))] };
+            if (nutzer) paket = { ...paket, dateien: [...paket.dateien, ...Object.values(nutzer.dateien).flatMap(x => x.liste || [x]).map(({ pfad, blob }) => ({ pfad, blob }))] };
+            l.ordner = Object.fromEntries(Object.entries(nutzer?.dateien || {}).filter(([, x]) => x.liste).map(([name, x]) => [name, { modus: x.modus, pfade: x.liste.map(d => d.pfad) }]));
             if (paket.live2d) {
                 const dazu = await window.Live2DWallpaper?.laufzeit(l.stufe < 2).catch(fehler => { console.warn('[WebWallpaper] Live2D:', fehler); return null; });
                 if (this.lauf !== l) return;
@@ -501,7 +511,7 @@
             const suchen = szene && l.vorschau && !Object.hasOwn(this._werte(l.id), '_astrie_lage') ? 'astrie-vorschau' : '';
             const dateien = szene ? [...l.paket.dateien, { pfad: 'astrie-szene.html', blob: new Blob([SzenenRenderer.quelltext(szene, suchen)]) }, ...(suchen ? [{ pfad: suchen, blob: l.vorschau }] : [])] : l.paket.dateien;
             fenster.postMessage({
-                dateien, einstieg: szene ? 'astrie-szene.html' : l.paket.einstieg, szene: Boolean(szene || l.paket.live2d), live2d: Boolean(l.paket.live2d), ohneBild: Boolean(l.paket.live2d && !this._finden(l.id)?.web?.vorschau), sparsam: l.stufe >= 2,
+                dateien, netz: l.paket.netz || null, ordner: l.ordner, einstieg: szene ? 'astrie-szene.html' : l.paket.einstieg, szene: Boolean(szene || l.paket.live2d), live2d: Boolean(l.paket.live2d), ohneBild: Boolean(l.paket.live2d && !this._finden(l.id)?.web?.vorschau), sparsam: l.stufe >= 2,
                 werte: alleWerte(l.paket.eigenschaften, this._werte(l.id)),
                 allgemein: this._allgemeinWerte(), ton: this._tonWerte(), pausiert: l.pausiert
             }, '*', [kanal.port2]);
@@ -582,6 +592,7 @@
 
         _takt(l) {
             this._playerAnmelden();
+            if (window.FensterPlayer?.players?.size || l.fenster) this._medien();      // gleiche Werte werden nicht doppelt geschickt
             this._modusPruefen();
             const jetzt = performance.now();
             // Nach Ruhezustand oder verstecktem Tab neu zählen, sonst sähe jede Pause wie ein Hänger aus.
@@ -640,7 +651,7 @@
 
         _musik(l) {
             if (l.pausiert || !l.fertig) return;
-            const spielt = Boolean(window.Mediaplayer?.audio && !Mediaplayer.audio.paused);
+            const spielt = Boolean(window.Mediaplayer?.audio && !Mediaplayer.audio.paused || fensterLied());
             // Ohne Musik Nullen, aber seltener. Ganz aufhören darf es nicht: Manche Wallpaper melden sonst „kein Ton“.
             if (!spielt && performance.now() - (l.stille || 0) < 200) return;
             l.stille = performance.now();
@@ -650,7 +661,9 @@
         async _medien() {
             const l = this.lauf;
             const mp = window.Mediaplayer;
-            if (!l?.port || !mp || ![...l.wille].some(a => a !== 'audio')) return;
+            const fenster = fensterLied() || (l?.fenster && !l.fenster.closed && !(mp?.audio && !mp.audio.paused) ? l.fenster : null);      // auch, wenn es gerade pausiert
+            if (!l?.port || !mp && !fenster || ![...l.wille].some(a => a !== 'audio')) return;
+            l.fenster = fenster;
             const senden = (art, wert) => {
                 if (this.lauf !== l || !l.wille.has(art)) return;
                 const neu = JSON.stringify(wert);
@@ -659,14 +672,16 @@
                 l.medien[art] = neu;
                 l.port.postMessage({ t: 'medien', art, wert });
             };
-            const a = mp.audio;
-            const track = mp.tracks?.[mp.currentIndex];
+            const a = fenster ? fenster.media : mp.audio;
+            const osu = fenster?.osu?.maps?.[fenster.osu.index], map = osu?.beatmap;
+            const track = fenster ? { title: map?.title || String(fenster.entry?.name || '').replace(/\.[^.]+$/, ''), artist: map?.artist || '' } : mp.tracks?.[mp.currentIndex];
             senden('status', { enabled: true });
             senden('titel', { title: track?.title || '', artist: track?.artist || '', subTitle: '', albumTitle: track?.album || '', albumArtist: '', genres: '', contentType: track ? 'music' : '' });
             senden('wiedergabe', { state: !track || !a?.src ? 0 : a.paused ? 2 : 1 });
             if (Number.isFinite(a?.duration)) senden('zeit', { position: Math.floor(a.currentTime), duration: Math.floor(a.duration) });
-            if (l.wille.has('cover') && l.coverUrl !== (mp.coverArtUrl || '')) {
-                const url = l.coverUrl = mp.coverArtUrl || '';
+            const bild = fenster ? fenster.coverUrl || osu?.coverUrl || '' : mp.coverArtUrl || '';
+            if (l.wille.has('cover') && l.coverUrl !== bild) {
+                const url = l.coverUrl = bild;
                 const cover = await coverLesen(url);
                 if (l.coverUrl === url) senden('cover', cover);
             }
@@ -809,14 +824,14 @@
         /** Meldet jeden Schlag einmal. Mit osu!-Beatmap genau nach den Timing-Points, sonst aus dem Bass geschätzt. */
         _schlag(l) {
             if (l.pausiert || !l.fertig) return;
-            const mp = window.Mediaplayer, audio = mp?.audio, s = l.schlag ||= { nr: null, schnitt: 0, zuletzt: 0, abstaende: [], zahl: 0, spielt: false, bass: 0 };
+            const fenster = fensterLied(), mp = window.Mediaplayer, audio = fenster ? fenster.media : mp?.audio, s = l.schlag ||= { nr: null, schnitt: 0, zuletzt: 0, abstaende: [], zahl: 0, spielt: false, bass: 0 };
             const senden = wert => l.port.postMessage({ t: 'medien', art: 'takt', wert });
             if (!audio || audio.paused) {
                 if (s.spielt) { s.spielt = false; s.nr = null; s.abstaende = []; senden({ spielt: false, bpm: 0, beat: 0, laenge: 0, seit: 0, erster: false, kiai: false, genau: false }); }
                 return;
             }
             s.spielt = true;
-            const track = mp.tracks?.[mp.currentIndex];
+            const track = fenster ? null : mp.tracks?.[mp.currentIndex];
             const linie = track?.beatmap && window.Osu?.timelineFor ? Osu.timelineFor(track.beatmap) : null;
             if (linie?.length) {
                 const latenz = (mp.audioContext?.outputLatency || 0) + (mp.audioContext?.baseLatency || 0);
@@ -887,6 +902,21 @@
             if (datei && this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'datei', pfad, blob: dateien[e.name].blob });
             return pfad;
         },
+
+        /** Regler „directory“: Dateien aus einem gewählten Ordner ([] = wieder weg). Gibt den scheinbaren Ordner zurück. */
+        async _nutzerordner(id, e, gewaehlt) {
+            const N = ns();
+            const dateien = { ...(await N.ladeWebPaket(id, '_nutzer'))?.dateien };
+            delete dateien[e.name];
+            const ordner = gewaehlt.length ? `_nutzer/${e.name.replace(/[^\w-]/g, '_')}-${Date.now().toString(36)}` : '', liste = [];
+            for (const [i, f] of gewaehlt.entries()) liste.push({ pfad: `${ordner}/${String(i + 1).padStart(4, '0')}-${f.name.replace(/[^\p{L}\p{N}._ -]/gu, '_').slice(-80)}`, blob: new Blob([await f.arrayBuffer()]) });
+            if (liste.length) dateien[e.name] = { name: T('{1} Dateien', liste.length), modus: e.modus, liste };
+            if (Object.keys(dateien).length) await N._storeWallpaperRecord({ id: `${id}_web_nutzer`, type: 'web', web: { dateien } });
+            else await N._deleteWallpaperBlob(`${id}_web_nutzer`);
+            this._ordnerSenden(id, e, liste);
+            return ordner;
+        },
+        _ordnerSenden(id, e, liste) { if (this.lauf?.id === id) this.lauf.port?.postMessage({ t: 'ordner', name: e.name, modus: e.modus, dateien: liste }); },
 
         /** Zahnrad-Fenster (Wallpaper_regler.js) */
         regler(id) { return window.WallpaperRegler?.oeffnen(id); },

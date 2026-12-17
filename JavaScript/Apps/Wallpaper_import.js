@@ -73,7 +73,7 @@
             if (!video) { w.grund = T('Die Datei „{1}“ fehlt im Ordner.', text(daten.file, 80)); return w; }
             return videoSetzen(w, video);
         }
-        if (w.art === 'web') return webSetzen(w, daten, ordner, nachPfad, holen);
+        if (w.art === 'web') return await webSetzen(w, daten, ordner, nachPfad, holen);
         if (w.art === 'scene') {
             const fehlt = await szeneSetzen(w, daten, ordner, nachPfad);
             if (w.status === 'bereit') return w;
@@ -113,7 +113,7 @@
         return '';
     }
 
-    function webSetzen(w, daten, ordner, nachPfad, holen) {
+    async function webSetzen(w, daten, ordner, nachPfad, holen) {
         const einstieg = holen(daten.file || 'index.html');
         if (!einstieg || !/\.html?$/i.test(einstieg.pfad)) {
             w.grund = T('Die Datei „{1}“ fehlt im Ordner.', text(daten.file, 80) || 'index.html');
@@ -126,6 +126,12 @@
         w.web = { einstieg: einstieg.pfad.slice(ab), dateien, eigenschaften: window.WebWallpaper?.eigenschaften(daten.general) || [] };
         w.status = 'bereit';
         w.grund = T('Läuft abgeschottet und ohne Internet. Musik und Regler kommen mit.');
+        // Bibliotheken von bekannten Verteilern holt erst der Klick auf „Importieren“
+        const netz = await window.WallpaperNetz?.suchen(dateien).catch(() => null);
+        if (netz?.adressen.length) {
+            w.netz = netz.adressen;
+            w.grund += ` ${T('Beim Import holt AstrieOS dafür einmal Dateien von {1}.', netz.hosts.slice(0, 4).join(', '))}`;
+        }
         return w;
     }
 
@@ -388,6 +394,12 @@
                     f.setzen(i / auswahl.length, w.name);
                     try {
                         const standbild = w.status === 'standbild' || Boolean(w.web);
+                        if (w.netz && !w.web.netz) {
+                            const n = await window.WallpaperNetz.holen(w.web.dateien, w.netz, { abgebrochen: () => signal.abgebrochen });
+                            if (signal.abgebrochen) break;
+                            w.web = { ...w.web, netz: n.netz, dateien: [...w.web.dateien, ...n.dateien] };
+                            if (n.fehlt.length) fehler.push(T('„{1}“: Von {2} kamen nicht alle Dateien. Vielleicht fehlt etwas im Bild.', w.name, n.fehlt.join(', ')));
+                        }
                         const bild = w.vorschau || (w.web ? await ersatzbild() : null);
                         const eintrag = await N.importiereWallpaper({
                             name: w.name,

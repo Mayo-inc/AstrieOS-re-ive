@@ -115,7 +115,8 @@ Dateien von AstrieOS lesen. Dazu eine CSP ohne Netzwerk. Vor dem Code des Wallpa
 | `….setPaused` | Fenster im Vollbild, Tab versteckt, Akku schonen |
 | `wallpaperRegisterAudioListener` | etwa 30-mal pro Sekunde 128 Werte: 0–63 links, 64–127 rechts, je von Bass nach Höhen |
 | `wallpaperRegisterMediaPropertiesListener` u. a. | Titel, Künstler und Cover aus dem Mediaplayer |
-| RGB-Effekte, Ordner-Eigenschaft (`directory`) | nicht, Aufruf läuft ins Leere statt abzustürzen |
+| `userDirectoryFilesAddedOrChanged`, `…Removed`, `wallpaperRequestRandomFileForProperty` | Bilder und Videos aus einem Ordner, den du im Regler wählst (höchstens 300 Dateien, 500 MB) |
+| RGB-Effekte | nicht, Aufruf läuft ins Leere statt abzustürzen |
 
 Musik-Reaktion heißt hier: Musik aus **AstrieOS**. Was andere Programme auf dem PC spielen, hört eine Webseite nicht.
 
@@ -149,8 +150,17 @@ So ist es gelöst:
   eine Ebene unter die Startseite, deren Hintergrund dann durchsichtig ist (`ww-touch`, `ww-tv` am `<html>`). Am Handy kommen Tipper auf
   freie Stellen im Wallpaper an. Bei offener App oder TV-Ansicht ist Pause. Mit Unschärfe am Big Screen läuft mindestens Stufe 3.
 
-Geht noch nicht: Dateien aus dem Internet (CDN), `importScripts` mit relativem Pfad, eingebettete HTML-Seiten, die Regler-Art
-`directory` und Musik aus dem Fenster-Player (nur der Mediaplayer zählt).
+- **Dateien vom CDN** (`Wallpaper_netz.js`): Beim Klick auf „Importieren“ holt AstrieOS jQuery, Three.js, Google-Schriften usw. einmal und legt sie
+  zum Wallpaper. `netz` im Paket sagt der Brücke, welche Adresse welche Datei ist. Das Wallpaper selbst hat weiter kein Netz. Erlaubt sind nur
+  die Verteiler in `HOSTS`. Schon importierte Wallpaper dafür neu importieren.
+- **Eingebettete Seiten:** `<iframe src="uhr.html">` wird zu `srcdoc` mit derselben Brücke (`kind`). Die äußere Brücke reicht Dateien, Regler, Pause,
+  Musik und Maus weiter. Beide Seiten können sich nur per `postMessage` erreichen, nicht direkt über `parent.…`.
+- **Worker:** bekommen eine Karte aller Dateien, darum gehen `importScripts`, `fetch` und Importe mit relativem Pfad. Modul-Worker laufen als normaler
+  Worker, der das Modul nachlädt, weil Chromium sie in der Abschottung sonst nicht startet.
+- **Musik** kommt aus dem Mediaplayer oder, wenn der schweigt, aus dem Fenster-Player, mit Titel und Cover.
+
+Geht noch nicht: Live-Daten aus dem Internet (Wetter, Nachrichten), fremde Webseiten in einem iframe und Module, die sich in einem Worker
+gegenseitig importieren.
 
 ### Stufe 3: Szenen (Anfang gebaut)
 
