@@ -178,7 +178,14 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   Szene, denn das ist meist auf das Wichtige zugeschnitten. Richtige Treffer lagen bei 80–94 % Übereinstimmung, falsche bei 64 und 67 %, die
   Grenze ist 77 %. Der Wert landet im Regler „Ausschnitt“. Selbst gestellte Werte bleiben.
 - **Ohne Dateien aus Wallpaper Engine:** Rauschen, Blüten, Punkte und Lichtstrahlen entstehen im Code und sehen darum etwas anders aus.
-- **Noch nicht:** Texte, Töne, 3D, Video-Texturen. Skripte laufen nie, es gilt ihr
+- **Texte** (`textBauen`): auf ein 2D-Canvas gemalt und danach wie jedes Bild behandelt, also auch mit Effekten. Schriften aus dem Paket gehen,
+  „systemfont_…“ nimmt die Schrift vom Gerät. Die Größe wird am gespeicherten Kasten (`size`) geeicht, ohne ihn geschätzt (300 dpi).
+- **Uhr, Datum, Liedtitel:** `skriptArt()` sieht nur nach, welche Funktionen ein Text-Skript benutzt, und wir schreiben das Ergebnis selbst.
+  Ausgeführt wird nichts. Bei unbekannten Skripten bleibt der gespeicherte Text stehen.
+- **Video-Texturen:** Die MP4 in der `.tex` läuft als stummes Video, hochgeladen wird nur, wenn es ein neues Bild gibt. Unsichtbare Videos stehen still.
+- **Töne:** `loop`, `random` und `single`, nur mit „Live-Hintergrund-Audio“. Browser erlauben Ton erst nach dem ersten Klick.
+  Töne mit `startsilent` startet nur ein Skript, darum bleiben sie still.
+- **Noch nicht:** 3D. Skripte laufen nie, es gilt ihr
   Startwert. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
@@ -203,8 +210,7 @@ Nachgesehen am 15.12.2026 in sechs Szenen mit `scene.pkg` (alle mit Texturformat
 | 2406282996 | 4 Bilder, 2 Partikel | pulse, blend, waterflow, blurprecise | 1 Objekt |
 | 3765081478 | 76 Bilder, 7 Partikel, 11 Texte, 3 Töne, 16 sonstige | über 20 verschiedene | 70 Objekte |
 
-Davon laufen alle außer 3765081478, auch 1693556377 (Ocean Audio Visualizer) mit 30 FPS auf dem Celeron N4500. Skripte und Texte zuletzt, falls
-überhaupt.
+Davon laufen alle außer 3765081478, auch 1693556377 (Ocean Audio Visualizer) mit 30 FPS auf dem Celeron N4500. Skripte zuletzt, falls überhaupt.
 
 ### Live2D-Ordner (gebaut)
 

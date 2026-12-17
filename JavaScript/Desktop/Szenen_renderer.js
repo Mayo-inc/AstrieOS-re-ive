@@ -15,7 +15,8 @@
  * gelesen, wenn sich ein Regler geändert hat (`stand`).
  *
  * Nichts davon ist aus Wallpaper Engine kopiert: eigene Shader, und fehlende Standard-Texturen (Rauschen, Blüten, Punkte) entstehen hier.
- * Skripte in Szenen werden nie ausgeführt, es gilt ihr gespeicherter Startwert. */
+ * Skripte in Szenen werden nie ausgeführt, es gilt ihr gespeicherter Startwert. Ausnahme: Bei Texten schaut skriptArt() nach, ob das
+ * Skript eine Uhr, ein Datum oder den laufenden Titel zeigt. Das schreiben wir dann selbst hin. */
 (() => {
     // ================================================================== Format lesen (läuft in AstrieOS und im iframe)
 
@@ -77,6 +78,17 @@
             return aus;
         }
 
+        /** Video-Texturen enthalten eine ganze MP4. Davor steht je nach Version Verschiedenes, darum nach ihrem Anfang („ftyp“) suchen. */
+        function mp4Finden(bytes, ab) {
+            for (let i = ab + 4; i < Math.min(bytes.length - 4, ab + 65536); i++) {
+                if (bytes[i] !== 0x66 || bytes[i + 1] !== 0x74 || bytes[i + 2] !== 0x79 || bytes[i + 3] !== 0x70) continue;
+                const start = i - 4, v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+                const laenge = start >= 4 ? v.getInt32(start - 4, true) : 0;
+                return bytes.subarray(start, laenge > 8 && start + laenge <= bytes.length ? start + laenge : bytes.length);
+            }
+            throw new Error('In der Video-Textur fehlt das Video.');
+        }
+
         /** .tex → { format, flags, breite, hoehe (Bild), bilder: [[{ b, h, daten() }…]], datei: steckt PNG/JPG darin?, gif } */
         function texturLesen(bytes) {
             const l = new Leser(bytes);
@@ -90,7 +102,7 @@
             let datei = -1, film = 0;
             if (version >= 3) datei = l.i32();
             if (version >= 4) film = l.i32();
-            if (film) throw new Error('Video-Texturen gehen noch nicht.');
+            if (film) return { format, flags, breite, hoehe, bilder: [], gif: null, video: mp4Finden(bytes, l.o) };
             if (zahl < 1 || zahl > 1024) throw new Error('Textur ist beschädigt.');
             const bilder = [];
             for (let i = 0; i < zahl; i++) {
@@ -131,14 +143,33 @@
         const effektName = datei => String(datei || '').split('/').slice(-2)[0].replace(/_+$/, '');
         const EFFEKTE = ['shake', 'opacity', 'pulse', 'scroll', 'waterwaves', 'waterflow', 'waterripple', 'foliagesway', 'twirl', 'tint', 'blend', 'clouds', 'reflection', 'godrays', 'blur', 'blurprecise'];
 
-        return { Leser, paketLesen, texturLesen, szeneLesen, json, effektName, EFFEKTE };
+        /** Was schreibt das Skript eines Textes? → { art: 'zeit', … } | { art: 'titel', felder } | null (unbekannt). Nur nachsehen, nie ausführen. */
+        function skriptArt(text) {
+            const js = typeof text?.script === 'string' ? text.script : '';
+            if (!js) return null;
+            if (/mediaPropertiesChanged/.test(js)) {
+                const felder = ['title', 'artist', 'albumTitle'].map(f => [f, js.search(new RegExp(`\\.${f}\\b`))]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+                return felder.length ? { art: 'titel', felder } : null;
+            }
+            const hat = re => re.test(js), zeit = hat(/toLocaleTimeString/), tag = hat(/toLocaleDateString/);
+            const t = {
+                stunde: zeit || hat(/get(UTC)?Hours|getTimeOfDay/), minute: zeit || hat(/get(UTC)?Minutes|getTimeOfDay/), sekunde: zeit || hat(/get(UTC)?Seconds/),
+                wochentag: hat(/get(UTC)?Day\b/), tag: tag || hat(/get(UTC)?Date\b/), monat: tag || hat(/get(UTC)?Month/), jahr: tag || hat(/get(UTC)?FullYear/)
+            };
+            if (!Object.values(t).some(Boolean)) return null;
+            // Einstellungen des Skripts heißen in der Uhr-Vorlage von Wallpaper Engine so
+            const p = text.scriptproperties || {}, gibt = n => Object.hasOwn(p, n);
+            return { art: 'zeit', ...t, p, mitSekunden: gibt('showSeconds') ? 'showSeconds' : hat(/showSeconds/) ? false : t.sekunde };
+        }
+
+        return { Leser, paketLesen, texturLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt };
     }
 
     // ================================================================== Zeichnen (läuft nur im iframe)
 
     function zeichner(K) {
         'use strict';
-        const { paketLesen, texturLesen, szeneLesen, json, effektName, EFFEKTE } = K;
+        const { paketLesen, texturLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt } = K;
         const TAU = Math.PI * 2;
         const leinwand = document.getElementById('szene');
         const gl = leinwand.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
@@ -335,12 +366,225 @@
                 const bytes = paket.get(`materials/${schluessel}.tex`);
                 if (!bytes) return eigene(schluessel);
                 const t = texturLesen(bytes);
+                if (t.video) return filmLaden(t);
                 const bilder = [];
                 for (const stufen of t.bilder) bilder.push(await hochladen(stufen, t, t.gif ? MAX : Math.max(ziel, breiten.get(schluessel) || 0)));
                 return { bilder, gif: t.gif, tb: t.bilder[0][0].b, th: t.bilder[0][0].h, b: t.gif?.b || t.breite, h: t.gif?.h || t.hoehe };
             })());
             return texturen.get(schluessel);
         }
+
+        // -------------------------------------------------- Videos als Textur
+
+        const filme = [];
+        /** Pause, Wiederaufnahme und Stummschalten übernimmt die Brücke, wie bei jedem Video in einem Wallpaper. */
+        async function filmLaden(t) {
+            const v = document.createElement('video');
+            v.muted = v.loop = v.playsInline = true;
+            v.preload = 'auto';
+            const url = URL.createObjectURL(new Blob([t.video], { type: 'video/mp4' }));
+            await new Promise((ok, fehler) => {
+                const uhr = setTimeout(() => fehler(new Error('Das Video lädt nicht.')), 15000);
+                v.onloadeddata = () => { clearTimeout(uhr); ok(); };
+                v.onerror = () => { clearTimeout(uhr); fehler(new Error('Dieses Video kann der Browser nicht abspielen.')); };
+                v.src = url;
+            });
+            v.onloadeddata = v.onerror = null;
+            const film = { v, tex: gl.createTexture(), neu: true, zeit: -1 };
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, film.tex);
+            einfach();
+            filmHochladen(film);
+            // Nur hochladen, wenn es wirklich ein neues Bild gibt: Videos haben oft 24 oder 30 Bilder, nicht 60.
+            if (v.requestVideoFrameCallback) { const merken = () => { film.neu = true; v.requestVideoFrameCallback(merken); }; film.meldet = true; v.requestVideoFrameCallback(merken); }
+            filme.push(film);
+            return { bilder: [{ tex: film.tex, u: 1, v: 1 }], gif: null, film, b: t.breite || v.videoWidth, h: t.hoehe || v.videoHeight, tb: v.videoWidth, th: v.videoHeight };
+        }
+        function filmHochladen(f) {
+            if (f.meldet ? !f.neu : f.v.currentTime === f.zeit) return;
+            if (f.v.readyState < 2) return;
+            f.neu = false;
+            f.zeit = f.v.currentTime;
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, f.tex);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, f.v);
+        }
+        /** Was niemand sieht, muss auch niemand entpacken. */
+        function filmeSteuern() {
+            for (const f of filme) {
+                const an = dinge.some(d => d.da && (d.t0?.film === f || d.partikel?.tex.film === f || d.stufen?.some(s => s.masken.some(m => m.t.film === f))));
+                if (an === f.an) continue;
+                f.an = an;
+                if (an) f.v.play().catch(() => {}); else f.v.pause();
+            }
+        }
+
+        // -------------------------------------------------- Texte
+
+        const schriften = new Map();
+        let sprache = window.astrieSprache || 'de-de', lied = {};
+        const farbeCss = v => `rgb(${v.map(x => Math.round(Math.max(0, Math.min(1, x)) * 255)).join(' ')})`;
+        /** Schrift aus dem Paket, oder eine vom Gerät („systemfont_arial“) */
+        function schrift(name) {
+            name = String(name || '');
+            if (!schriften.has(name)) schriften.set(name, (async () => {
+                const bytes = paket.get(name);
+                if (bytes) try {
+                    const f = new FontFace(`szene${schriften.size}`, bytes.slice().buffer);
+                    document.fonts.add(await f.load());
+                    return `"${f.family}", sans-serif`;
+                } catch (fehler) { console.warn('[Szene] Schrift', name, fehler); }
+                const system = name.replace(/^systemfont_/i, '').replace(/^.*\//, '').replace(/\.\w+$/, '').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/_/g, ' ');
+                return `${system ? `"${system}", ` : ''}${/consol|courier|mono/i.test(system) ? 'monospace' : /times|georgia|serif/i.test(system) ? 'serif' : 'sans-serif'}`;
+            })());
+            return schriften.get(name);
+        }
+
+        /** Was gerade dort stehen soll */
+        function textJetzt(x) {
+            const alt = String(wert(x.o.text) ?? ''), s = x.skript;
+            if (!s) return alt;
+            if (s.art === 'titel') return s.felder.map(f => lied[f]).filter(Boolean).join(' – ');
+            const j = new Date(), zwei = n => String(n).padStart(2, '0');
+            const an = (name, sonst) => { const w = wert(s.p[name]); return w == null ? sonst : w === true || w === 'true'; };
+            let zeit = '', datum = '';
+            if (s.stunde || s.minute || s.sekunde) {
+                const h = j.getHours(), sekunden = typeof s.mitSekunden === 'string' ? an(s.mitSekunden, false) : s.mitSekunden, trenner = wert(s.p.delimiter);
+                zeit = [s.stunde && zwei(an('use24hFormat', true) ? h : h % 12 || 12), s.minute && zwei(j.getMinutes()), sekunden && zwei(j.getSeconds())].filter(Boolean).join(typeof trenner === 'string' ? trenner : ':');
+            }
+            if (s.wochentag || s.tag || s.monat || s.jahr) datum = j.toLocaleDateString(sprache, {
+                ...(s.wochentag && { weekday: 'long' }), ...(s.tag && { day: 'numeric' }), ...(s.monat && { month: 'long' }), ...(s.jahr && { year: 'numeric' }) });
+            const neu = [datum, zeit].filter(Boolean).join(' ');
+            return /\p{Lu}{2}/u.test(alt) && alt === alt.toUpperCase() ? neu.toUpperCase() : neu;
+        }
+
+        const stift = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        function umbrechen(text, breite) {
+            const zeilen = text.replace(/\r/g, '').split('\n').slice(0, 200);
+            return !breite ? zeilen : zeilen.flatMap(z => {
+                const aus = [''];
+                for (const w of z.split(/(?<=\s)/)) { if (aus.at(-1) && stift.measureText((aus.at(-1) + w).trimEnd()).width > breite) aus.push(w); else aus[aus.length - 1] += w; }
+                return aus;
+            });
+        }
+        const ZEILE = 1.2;
+        /** Schriftgröße in Pixeln der Szene. „size“ ist der Kasten, den der Text beim Speichern hatte: daran eichen. Sonst schätzen (300 dpi). */
+        function schriftGroesse(o, familie, rand) {
+            const geschaetzt = zahl(o.pointsize, 32) * 300 / 72, [b, h] = vektor(o.size, [0, 0]).map(x => x - 2 * rand);
+            const alt = String(wert(o.text) ?? '').trim();
+            if (!(b > 0 && h > 0) || !alt || o.limitwidth) return geschaetzt;
+            stift.font = `100px ${familie}`;
+            const zeilen = umbrechen(alt, 0), breit = Math.max(...zeilen.map(z => stift.measureText(z).width));
+            const g = Math.min(h / zeilen.length / ZEILE, breit ? b / breit * 100 : Infinity);
+            return g > geschaetzt / 8 && g < geschaetzt * 4 ? g : geschaetzt;
+        }
+
+        /** Text neu malen, falls er sich geändert hat → true */
+        function textMalen(x) {
+            const { o, t0 } = x, text = textJetzt(x).slice(0, 5000);
+            if (x.zuletzt === text) return false;
+            x.zuletzt = text;
+            x.leer = !text.trim();
+            if (x.leer) return true;
+            stift.font = `${x.px}px ${x.familie}`;
+            const zeilen = umbrechen(text, o.limitwidth ? zahl(o.maxwidth, 0) : 0).slice(0, o.limitrows ? Math.max(1, zahl(o.maxrows, 1)) : 200);
+            const hoch = x.px * ZEILE, b = Math.max(1, ...zeilen.map(z => stift.measureText(z).width)) + 2 * x.rand + x.px * 0.1, h = zeilen.length * hoch + 2 * x.rand;
+            // So fein, wie man es sieht, aber nie größer als nötig
+            const f = Math.max(0.05, Math.min(pixelMass * Math.abs(vektor(o.scale, [1, 1])[0]), Math.min(4096, MAX) / b, Math.min(4096, MAX) / h));
+            const c = stift.canvas;
+            c.width = Math.max(1, Math.ceil(b * f));
+            c.height = Math.max(1, Math.ceil(h * f));
+            stift.scale(c.width / b, c.height / h);
+            x.eigeneFarbe = Boolean(wert(o.opaquebackground));
+            if (x.eigeneFarbe) { stift.fillStyle = farbeCss(vektor(o.backgroundcolor, [0, 0, 0])); stift.fillRect(0, 0, b, h); }
+            stift.fillStyle = x.eigeneFarbe ? farbeCss(vektor(o.color, [1, 1, 1])) : '#fff';
+            stift.font = `${x.px}px ${x.familie}`;
+            stift.textBaseline = 'middle';
+            const seite = x.waagerecht;
+            stift.textAlign = seite < 0 ? 'left' : seite > 0 ? 'right' : 'center';
+            const ort = seite < 0 ? x.rand + x.px * 0.05 : seite > 0 ? b - x.rand - x.px * 0.05 : b / 2;
+            zeilen.forEach((z, i) => stift.fillText(z.trimEnd(), ort, x.rand + (i + 0.5) * hoch));
+            const bild = stift.getImageData(0, 0, c.width, c.height);
+            // Ringsum weiß statt schwarz, sonst bekommen die Buchstaben dunkle Säume. Bunte Emojis bleiben, wie sie sind.
+            if (!x.eigeneFarbe && !/\p{Extended_Pictographic}/u.test(text)) for (let i = 0; i < bild.data.length; i += 4) bild.data[i] = bild.data[i + 1] = bild.data[i + 2] = 255;
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, t0.bilder[0].tex);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bild);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            filtern(false, false);
+            t0.b = b;
+            t0.h = h;
+            // Links ausgerichtet heißt: Der Text wächst von seiner Stelle aus nach rechts.
+            x.versatz = [-seite * b / 2, -x.senkrecht * h / 2];
+            return true;
+        }
+        async function textBauen(o) {
+            const familie = await schrift(wert(o.font)), rand = Math.max(0, zahl(o.padding, 0)), schalter = effektSchalter(o);
+            const misch = { 2: 'mal', 7: 'schirm' }[zahl(o.colorBlendMode, 0)];
+            const s = bauen((o.effects || []).filter(e => e && sichtbar(e.visible)), false, Boolean(misch));
+            const stufen = s.stufen.map(x => ({ ...x, prog: programm(ECKEN, x.quelle) }));
+            await maskenLaden(stufen, zielBreite(o));
+            const t0 = { bilder: [{ tex: gl.createTexture(), u: 1, v: 1 }], gif: null, b: 1, h: 1 };
+            const text = {
+                o, t0, familie, rand, px: schriftGroesse(o, familie, rand), skript: skriptArt(o.text), versatz: [0, 0],
+                waagerecht: { left: -1, right: 1 }[wert(o.horizontalalign)] || 0, senkrecht: { bottom: -1, top: 1 }[wert(o.verticalalign)] || 0
+            };
+            textMalen(text);
+            return { t0, text, stufen, schalter, misch, ruhig: stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), additiv: false };
+        }
+        /** Uhren weiterstellen: zweimal pro Sekunde nachsehen, gezeichnet wird nur bei einer Änderung. */
+        let textBlick = 0;
+        function texteAuffrischen(jetzt) {
+            if (jetzt - textBlick < 500 && jetzt >= textBlick) return;
+            textBlick = jetzt;
+            let neu = false;
+            for (const d of dinge) if (d.text?.skript && textMalen(d.text)) neu = true;
+            if (neu) stand++;
+        }
+
+        // -------------------------------------------------- Töne
+
+        const TONARTEN = { mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac', m4a: 'audio/mp4' };
+        const toene = [];
+        let tonAn = false;
+        function tonBauen(o) {
+            const dateien = [o.sound].flat().filter(n => typeof n === 'string' && paket.has(n));
+            // „startsilent“: Den Ton startet erst ein Skript, und Skripte laufen hier nicht.
+            if (!dateien.length || wert(o.startsilent) === true) return;
+            const adressen = dateien.map(n => URL.createObjectURL(new Blob([paket.get(n)], { type: TONARTEN[n.split('.').pop().toLowerCase()] || '' })));
+            const a = new Audio(), art = wert(o.playbackmode) || 'loop', t = { o, a, art, adressen, nr: -1, uhr: 0, laeuft: false, gespielt: false, kaputt: 0 };
+            a.preload = 'auto';
+            a.loop = art === 'loop' && adressen.length === 1;
+            t.naechster = () => {
+                t.nr = art === 'random' ? Math.floor(Math.random() * adressen.length) : (t.nr + 1) % adressen.length;
+                a.src = adressen[t.nr];
+                a.play().catch(() => {});
+            };
+            a.onended = () => {
+                t.kaputt = 0;
+                if (!t.laeuft) return;
+                if (art === 'single' && t.nr === adressen.length - 1) { t.gespielt = true; return; }
+                const von = art === 'random' ? Math.max(0, zahl(o.mintime, 0)) : 0, bis = art === 'random' ? Math.max(von, zahl(o.maxtime, von)) : 0;
+                t.uhr = setTimeout(() => { if (t.laeuft) t.naechster(); }, (von + Math.random() * (bis - von)) * 1000);
+            };
+            a.onerror = () => { if (++t.kaputt < adressen.length) a.onended(); else console.warn('[Szene] Ton', o.name || o.id); };
+            toene.push(t);
+        }
+        /** Läuft nur, wenn „Live-Hintergrund-Audio“ an ist. Lautstärke und Pause regelt zusätzlich die Brücke. */
+        function toeneSteuern() {
+            for (const t of toene) {
+                t.a.volume = Math.max(0, Math.min(1, zahl(t.o.volume, 1)));
+                const an = tonAn && sichtbar(t.o.visible) && !t.gespielt;
+                // Vor dem ersten Klick verbietet der Browser Ton. Darum beim nächsten Anlass nochmal versuchen.
+                if (an && t.laeuft && t.a.paused && !t.a.ended && t.a.src) t.a.play().catch(() => {});
+                if (an === t.laeuft) continue;
+                t.laeuft = an;
+                if (!an) { clearTimeout(t.uhr); t.a.pause(); } else if (t.nr < 0 || t.a.ended) t.naechster(); else t.a.play().catch(() => {});
+            }
+        }
+        window.astrieTonWechsel = an => { tonAn = an; toeneSteuern(); };
 
         // -------------------------------------------------- Shader aus Effekten bauen
 
@@ -908,7 +1152,9 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                         const vorlage = json(paket.get(o.particle));
                         const mat = paket.has(vorlage.material) ? json(paket.get(vorlage.material)).passes?.[0] : null;
                         neu[i] = { o, kette, partikel: new Partikel(o, vorlage, await textur(mat?.textures?.[0] || 'particle/punkt', 512), mat?.blending === 'additive') };
-                    } else if (typeof o.image === 'string') neu[i] = { o, kette, ...await bildBauen(o) };
+                    } else if (typeof o.image !== 'string' && o.text != null) neu[i] = { o, kette, ...await textBauen(o) };
+                    else if (o.sound) tonBauen(o);
+                    else if (typeof o.image === 'string') neu[i] = { o, kette, ...await bildBauen(o) };
                 } catch (fehler) { console.warn('[Szene]', o.name || o.id, fehler); }
             };
             // Drei nebeneinander: Bilder entpackt der Browser in eigenen Threads. Mehr würde nur Speicher kosten.
@@ -938,18 +1184,22 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             if (gruppe && !s.zahl) return { schalter, stufen: null };          // würde nur sich selbst zeichnen
             const stufen = s.stufen.map(x => ({ ...x, prog: programm(ECKEN, x.quelle) }));        // übersetzt, während die Texturen laden
             const t0 = gruppe ? { bilder: [schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
+            await maskenLaden(stufen, ziel);
+            return { t0, stufen, schalter, gruppe, misch, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
+        }
+
+        async function maskenLaden(stufen, ziel) {
             for (const x of stufen) {
                 x.masken = [];
                 for (const m of x.samplers) x.masken.push({ name: m.name, mass: `${m.name}s`, t: m.teile ? await maskenPacken(m.teile, ziel) : await textur(m.textur, ziel) });
             }
-            return { t0, stufen, schalter, gruppe, misch, ruhig: !t0.gif && stufen.every(x => x.ruhig), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
         }
 
         /** Ein Regler hat Effekte an- oder ausgeschaltet: Dieses Bild braucht andere Shader. Bis sie fertig sind, bleibt das alte. */
         async function umbauen(d) {
             const nr = d.umbau = (d.umbau || 0) + 1;
             try {
-                const neu = await bildBauen(d.o);
+                const neu = await (d.text ? textBauen(d.o) : bildBauen(d.o));
                 for (const s of neu.stufen || []) await programmFertig(s.prog);
                 if (d.umbau !== nr) return;
                 Object.assign(d, neu);
@@ -1098,14 +1348,16 @@ void main() { ${text} }`;
             zuletzt = jetzt;
             uhr += dt;
             groesseAnpassen();
+            texteAuffrischen(jetzt);
             malen(leinwand.width, leinwand.height, einstellungen._astrie_anpassen === 'ganz', dt);
         }
 
         const mausBild = { x: 0, y: 0 };        // Mausstelle des letzten Bilds
         const verschoben = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+        const rechnung = {};                    // für den jetzigen Stand ausgerechnet. Nicht in `szene` ablegen: Die wird als JSON durchsucht.
         let gemalt = 0;                         // Stand, für den die ganze (stille) Szene schon auf der Leinwand ist
         function malen(breite, hoehe, ganz, dt) {
-            const neu = szene._stand !== stand;
+            const neu = rechnung._stand !== stand;
             if (neu) {
                 // Szene füllt den Bildschirm. Was übersteht, verschiebt der Regler „Ausschnitt“.
                 const verh = [breite / gross[0], hoehe / gross[1]];
@@ -1113,26 +1365,28 @@ void main() { ${text} }`;
                 const sx = 2 * mass / breite, sy = 2 * mass / hoehe;
                 const lage = Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1;
                 const ueber = [Math.max(0, gross[0] * sx / 2 - 1), Math.max(0, gross[1] * sy / 2 - 1)];
-                Object.assign(szene, {
+                Object.assign(rechnung, {
                     _stand: stand, _farbe: vektor(szene.general?.clearcolor, [0, 0, 0]), _leuchtet: leuchtet(),
                     _kamera: [sx, 0, 0, 0, sy, 0, -mitte[0] * sx - ueber[0] * lage, -mitte[1] * sy + ueber[1] * lage, 1],
                     _par: wert(szene.general?.cameraparallax) === true ? zahl(szene.general.cameraparallaxamount, 0.5) * zahl(szene.general.cameraparallaxmouseinfluence, 0.5) * 0.1 : 0
                 });
                 for (const d of dinge) werteLesen(d);
-                szene._dinge = dinge.filter(d => d.da);
-                const erstes = szene._dinge.findIndex(d => !d.ruhig);
-                szene._still = erstes < 0 ? szene._dinge.length : erstes;
+                filmeSteuern();
+                rechnung._dinge = dinge.filter(d => d.da);
+                const erstes = rechnung._dinge.findIndex(d => !d.ruhig);
+                rechnung._still = erstes < 0 ? rechnung._dinge.length : erstes;
             }
-            const par = szene._par;
+            const par = rechnung._par;
             for (const a of ['x', 'y']) { const weg = maus[`z${a}`] - maus[a]; maus[a] = Math.abs(weg) < 2e-4 ? maus[`z${a}`] : maus[a] + weg * Math.min(1, dt * 4); }
             const bewegt = neu || par !== 0 && (maus.x !== mausBild.x || maus.y !== mausBild.y);
             mausBild.x = maus.x; mausBild.y = maus.y;
-            if (bewegt) { fertigBild.stand = gemalt = 0; for (const d of szene._dinge) lageRechnen(d, par); }
+            if (bewegt) { fertigBild.stand = gemalt = 0; for (const d of rechnung._dinge) lageRechnen(d, par); }
             else if (gemalt === stand && !ausgabe) return;       // nichts bewegt sich: Das Bild auf der Leinwand stimmt noch
 
+            for (const f of filme) if (f.an) filmHochladen(f);
             gl.viewport(0, 0, breite, hoehe);
             gl.enable(gl.BLEND);
-            const liste = szene._dinge;
+            const liste = rechnung._dinge;
             let ab = 0;
             if (fertigBild.stand === stand && !ausgabe) {
                 gl.disable(gl.BLEND);
@@ -1140,12 +1394,12 @@ void main() { ${text} }`;
                 gl.enable(gl.BLEND);
                 ab = fertigBild.zahl;
             } else {
-                gl.clearColor(...szene._farbe, 1);
+                gl.clearColor(...rechnung._farbe, 1);
                 gl.clear(gl.COLOR_BUFFER_BIT);
             }
             for (let i = ab; i <= liste.length; i++) {
                 // Lohnt sich ab zwei Durchgängen. Bewegt sich gerade die Maus, gälte das Bild nur für diesen Moment.
-                if (i === szene._still && i > ab && i < liste.length && !bewegt && !ausgabe && liste.slice(0, i).reduce((n, d) => n + (d.draussen ? 0 : d.stufen.length), 0) > 1) {
+                if (i === rechnung._still && i > ab && i < liste.length && !bewegt && !ausgabe && liste.slice(0, i).reduce((n, d) => n + (d.draussen ? 0 : d.stufen.length), 0) > 1) {
                     schirmKopieren(breite, hoehe, fertigBild);
                     fertigBild.stand = stand;
                     fertigBild.zahl = i;
@@ -1164,8 +1418,8 @@ void main() { ${text} }`;
                     gl.enable(gl.BLEND);
                 }
             }
-            if (szene._leuchtet && !ausgabe) leuchten(breite, hoehe);
-            if (szene._still === liste.length && szene._stand === stand) gemalt = stand;
+            if (rechnung._leuchtet && !ausgabe) leuchten(breite, hoehe);
+            if (rechnung._still === liste.length && rechnung._stand === stand) gemalt = stand;
         }
 
         /** Was sich nur mit den Reglern ändert */
@@ -1177,13 +1431,13 @@ void main() { ${text} }`;
             d.tiefe = vektor(o.parallaxDepth, [1, 1]);
             if (d.partikel) return;
             const [r, g, b] = vektor(o.color, [1, 1, 1]), hell = zahl(o.brightness, 1), a = zahl(o.alpha, 1) * (d.halb ? 0.5 : 1);       // „Average“ = halb durchsichtig
-            d.da = a > 0;
-            d.toenung = [r * hell, g * hell, b * hell, a];
-            d.groesse = vektor(o.size, [d.t0.b, d.t0.h]);
+            d.da = a > 0 && !d.text?.leer;
+            d.toenung = d.text?.eigeneFarbe ? [hell, hell, hell, a] : [r * hell, g * hell, b * hell, a];
+            d.groesse = d.text ? [d.t0.b, d.t0.h] : vektor(o.size, [d.t0.b, d.t0.h]);
             for (const s of d.stufen) for (const u of s.uniformen) if (!u.live) u.jetzt = u.wert();
         }
         function lageRechnen(d, par) {
-            let m = szene._kamera;
+            let m = rechnung._kamera;
             if (par) {
                 verschoben[6] = -maus.x * d.tiefe[0] * par * gross[0];
                 verschoben[7] = maus.y * d.tiefe[1] * par * gross[1];
@@ -1192,7 +1446,7 @@ void main() { ${text} }`;
             m = d.m = mal(m, d.lokal);
             if (d.partikel) return;
             const [b, h] = d.groesse;
-            m = d.m = mal(m, [b, 0, 0, 0, h, 0, 0, 0, 1]);
+            m = d.m = mal(m, [b, 0, 0, 0, h, 0, ...(d.text?.versatz || [0, 0]), 1]);
             // Liegt es ganz neben dem Bildschirm? Dann gar nicht erst zeichnen.
             const x = (Math.abs(m[0]) + Math.abs(m[3])) / 2, y = (Math.abs(m[1]) + Math.abs(m[4])) / 2;
             d.draussen = m[6] - x >= 1 || m[6] + x <= -1 || m[7] - y >= 1 || m[7] + y <= -1;
@@ -1319,8 +1573,11 @@ void main() { ${text} }`;
             applyUserProperties(p) {
                 for (const [k, v] of Object.entries(p)) einstellungen[k] = v?.value;
                 stand++;
+                for (const d of dinge) if (d.text) { if (d.text.eigeneFarbe || Boolean(wert(d.o.opaquebackground))) d.text.zuletzt = null; textMalen(d.text); }
+                toeneSteuern();
                 for (const d of dinge) if (paket && 'schalter' in d && d.schalter !== effektSchalter(d.o)) { d.schalter = effektSchalter(d.o); umbauen(d); }
-            }
+            },
+            applyGeneralProperties(p) { if (p.language && p.language !== sprache) { sprache = p.language; textBlick = -Infinity; } }
         };
         window.addEventListener('mousemove', e => { maus.zx = e.clientX / innerWidth - 0.5; maus.zy = e.clientY / innerHeight - 0.5; });
         leinwand.addEventListener('webglcontextlost', e => e.preventDefault());
@@ -1340,6 +1597,7 @@ void main() { ${text} }`;
                 const n = await fetch(window.astrieSzene.suchen).then(a => a.blob()).then(ausschnittFinden).catch(() => null);
                 if (n !== null) window.astrieAusschnitt = n;
             }
+            if (dinge.some(d => d.text?.skript?.art === 'titel')) window.wallpaperRegisterMediaPropertiesListener(t => { lied = t || {}; textBlick = -Infinity; });
             let spitze = 0;
             const neu = new Float32Array(32);
             if (/"AUDIOPROCESSING"\s*:\s*[1-3]/.test(JSON.stringify(szene))) window.wallpaperRegisterAudioListener(w => {
@@ -1372,7 +1630,7 @@ void main() { ${text} }`;
             const pkg = dateien.find(d => PAKETE.includes(d.pfad.toLowerCase()));
             if (pkg) return { paket: K.paketLesen(new Uint8Array(await pkg.blob.arrayBuffer())), datei: pkg.pfad, lose: null };
             if (!dateien.some(d => /^(gif)?scene\.json$/.test(d.pfad))) return null;
-            const noetig = dateien.filter(d => /\.(json|tex)$/i.test(d.pfad));
+            const noetig = dateien.filter(d => /\.(json|tex|ttf|otf|woff2?|mp3|ogg|wav|flac|m4a)$/i.test(d.pfad));
             const paket = new Map();
             for (const d of noetig) paket.set(d.pfad, new Uint8Array(await d.blob.arrayBuffer()));
             return { paket, datei: '', lose: noetig.map(d => d.pfad) };
@@ -1392,11 +1650,11 @@ void main() { ${text} }`;
                     if ((o.effects || []).some(e => !K.EFFEKTE.includes(K.effektName(e?.file)))) wichtig++;
                 }
                 else if (o.image) bilder++;
-                else if (o.text) { fehlt.add('Texte'); wichtig++; }
+                else if (o.text != null) { /* geht, siehe textBauen */ }
                 else if (o.model) { fehlt.add('3D-Modelle'); wichtig++; }
-                else if (o.sound) fehlt.add('Töne');
                 for (const e of o.effects || []) { const n = K.effektName(e?.file); if (!K.EFFEKTE.includes(n)) fehlt.add(n); }
-                if (JSON.stringify(o).includes('"script"')) fehlt.add('Skripte');
+                // Uhr, Datum und Musiktitel schreiben wir selbst
+                if (JSON.stringify(K.skriptArt(o.text) ? { ...o, text: '' } : o).includes('"script"')) fehlt.add('Skripte');
             }
             return { bilder, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder > 0 && wichtig <= bilder / 4 };
         },

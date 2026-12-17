@@ -588,6 +588,8 @@
             if (document.hidden || jetzt - (l.letzterTakt || jetzt) > 3000) l.antwort = jetzt;
             l.letzterTakt = jetzt;
             l.port?.postMessage({ t: 'ping' });
+            // Ton ist im Browser erst nach dem ersten Klick oder Tastendruck erlaubt: dann nochmal Bescheid sagen.
+            if (l.fertig && !l.angefasst && navigator.userActivation?.hasBeenActive) { l.angefasst = true; this.tonAuffrischen(); }
             if (jetzt - l.antwort < STUMM_MS) return;
             this.sperre = l.id;
             this.beenden();

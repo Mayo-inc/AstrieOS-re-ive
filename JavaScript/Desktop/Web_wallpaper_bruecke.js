@@ -335,6 +335,7 @@ window.WebWallpaperBruecke = function () {
             document.querySelectorAll('video, audio').forEach(m => medien.add(m));
             medien.forEach(anwenden);
             kontexte.forEach(k => { k.astrieGain.gain.value = ton.an ? ton.laut : 0; });
+            window.astrieTonWechsel?.(ton.an);      // Szenen: Töne gar nicht erst abspielen, solange sie aus sind
         };
         for (const name of ['AudioContext', 'webkitAudioContext']) {
             const N = window[name];
@@ -461,7 +462,7 @@ window.WebWallpaperBruecke = function () {
         taktPatchen();
         zeigerPatchen();
         apiAnlegen();
-        if (d.szene) window.astrieWerte = d.werte;      // unser Renderer braucht die Regler schon beim Bauen
+        if (d.szene) { window.astrieWerte = d.werte; window.astrieSprache = d.allgemein.language; }      // unser Renderer braucht sie schon beim Bauen
         if (d.live2d) {
             window.astrieMerken = werte => sagen('merken', { werte });
             if (d.ohneBild) window.astrieVorschau = bild => sagen('vorschaubild', { bild });
