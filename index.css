@@ -369,21 +369,21 @@ body {
  * „ui-ruht“ blendet langsam aus (--ui-ruhe-dauer), „ui-weg“ gilt ab der Hälfte (nichts mehr antippbar), „ui-weckt“ holt schnell zurück. Die Liste steht auch in UiRuhe.BILD.
  * .Tm/.To/.Ts sind die Touch-Startseiten: Ihr Hintergrund (.Tm-hg) bleibt stehen. */
 html:is(.ui-ruht, .ui-weckt) :is(
-    body > :not(.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Early-access, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay, .Tm, .To, .Ts),
+    body > :not(.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Early-access, .Fps-anzeige, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay, .Tm, .To, .Ts),
     .Orbit-desktop > .Orbit-dt-spalte,
     body > :is(.Tm, .To, .Ts) > :not(.Tm-hg, .Desktop-visualizer)
 ) {
     transition: opacity .3s ease !important;
 }
 html.ui-ruht :is(
-    body > :not(.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Early-access, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay, .Ui-vorschau-hinweis, .Tm, .To, .Ts),
+    body > :not(.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Early-access, .Fps-anzeige, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay, .Ui-vorschau-hinweis, .Tm, .To, .Ts),
     .Orbit-desktop > .Orbit-dt-spalte,
     body > :is(.Tm, .To, .Ts) > :not(.Tm-hg, .Desktop-visualizer)
 ) {
     opacity: 0 !important;
     transition: opacity var(--ui-ruhe-dauer, 20s) linear !important;
 }
-html.ui-weg body > :not(.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Early-access, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay),
+html.ui-weg body > :not(.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Early-access, .Fps-anzeige, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay),
 html.ui-weg .Orbit-desktop > .Orbit-dt-spalte { pointer-events: none !important; }
 html.ui-ruht, html.ui-ruht * { cursor: none !important; }
 /* Schleier und Unschärfe des Touch-Hintergrunds gehen mit */
@@ -396,10 +396,12 @@ html.ui-ruht .Tm-hg > :is(img, video) { filter: blur(0); transition: filter 2.5s
 html.tv-modus.ui-ruht .Early-access { visibility: visible; animation: Ui-ruhe-wasserzeichen var(--ui-ruhe-dauer, 20s) ease backwards; }
 @keyframes Ui-ruhe-wasserzeichen { from { opacity: 0; } }
 
-/* Vorschau (UiRuhe.vorschau): wirklich nur Hintergrund und Wasserzeichen. Die Maus bleibt, viele Wallpaper reagieren auf sie. */
-html.ui-vorschau body > :not(.Desktop-hintergrund, .Ww-buehne, .Early-access, .Ui-vorschau-hinweis, #kernel-crash-overlay, .Tm, .To, .Ts),
+/* Vorschau (UiRuhe.vorschau): nur Hintergrund, Kiai-Effekte, Wasserzeichen und FPS-Zähler. Die Maus bleibt, viele Wallpaper reagieren auf sie. */
+html.ui-vorschau body > :not(.Desktop-hintergrund, .Ww-buehne, .Early-access, .Fps-anzeige, .Osu-kiai-layer, .Osu-kiai-licht, .Ui-vorschau-hinweis, #kernel-crash-overlay, .Tm, .To, .Ts),
 html.ui-vorschau body > :is(.Tm, .To, .Ts) > .Desktop-visualizer { opacity: 0 !important; pointer-events: none !important; transition: opacity .35s linear !important; }
-html.ui-vorschau, html.ui-vorschau * { cursor: default !important; }
+/* Am Handy liegt das Wallpaper (39999) sonst über den Kiai-Effekten */
+html.ui-vorschau :is(.Osu-kiai-layer, .Osu-kiai-licht) { z-index: 7999999; }
+html.ui-vorschau, html.ui-vorschau * { cursor: default !important; touch-action: none !important; }
 html.ui-vorschau body > .Ui-vorschau-hinweis { position: fixed; left: 50%; bottom: max(7vh, 40px); z-index: 8000001; translate: -50%; width: max-content; max-width: 90vw; box-sizing: border-box; margin: 0; padding: 12px 22px; border-radius: 99px; background: rgb(18 13 26 / .82); color: #fff; font: 500 15px Google-sans, system-ui, sans-serif; text-align: center; pointer-events: none; transition: none !important; animation: Ui-vorschau-hinweis 2.8s ease both; }
 html.tv-modus .Ui-vorschau-hinweis { font-size: calc(20px * var(--tv-faktor, 1)) !important; }
 @keyframes Ui-vorschau-hinweis { 0%, 100% { opacity: 0; } 12%, 75% { opacity: 1; } }

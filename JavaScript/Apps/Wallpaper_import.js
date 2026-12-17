@@ -3,7 +3,7 @@
  *   WallpaperImport.oeffnen()          Dialog: Ordner, ZIP oder Video hineinziehen → prüfen → importieren
  *   WallpaperImport.finden(dateien)    [{ pfad, blob }] → erkannte Wallpaper (ohne Oberfläche, speichert nichts)
  *
- *   Video → Live-Hintergrund · Web → abgeschottet (Web_wallpaper.js) · Szene → eigener Renderer (Szenen_renderer.js) · Anwendung → geht nie
+ *   Video → Live-Hintergrund · Web → abgeschottet (Web_wallpaper.js) · Szene → eigener Renderer (Szenen_renderer.js) · Live2D-Ordner (ohne project.json) → Live2D_wallpaper.js · Anwendung → geht nie
  *
  * Alles aus project.json ist fremde Eingabe: gekürzt, geprüft, nur als Text angezeigt, Pfade bleiben im Ordner.
  * Importiertes bekommt `nurLokal`: „Setup teilen“, „Zusammen gestalten“ und geteilte Sicherungen lassen es weg. */
@@ -18,7 +18,7 @@
     const PRUEFZEIT_MS = 10000;
     const VIDEO = { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska', avi: 'video/x-msvideo', wmv: 'video/x-ms-wmv' };
     const BILD = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
-    const ART_NAME = { video: 'Video', web: 'Web', scene: 'Szene', application: 'Anwendung' };
+    const ART_NAME = { video: 'Video', web: 'Web', scene: 'Szene', application: 'Anwendung', live2d: 'Live2D' };
 
     const el = (tag, klasse, text) => {
         const node = document.createElement(tag);
@@ -61,7 +61,8 @@
         w.art = text(daten.type, 30).toLowerCase();
         if (!w.art && VIDEO[endung(text(daten.file, 1000))]) w.art = 'video';
 
-        const bild = holen(daten.preview);
+        // Steht keins in der project.json, liegt trotzdem oft eins im Ordner.
+        const bild = holen(daten.preview) || Object.keys(BILD).map(e => holen(`preview.${e}`) || holen(`vorschau.${e}`)).find(Boolean);
         const bildTyp = bild && BILD[endung(bild.pfad)];
         if (bildTyp && bild.blob.size <= MAX_VORSCHAU) w.vorschau = new Blob([bild.blob], { type: bildTyp });
 
@@ -128,6 +129,23 @@
         return w;
     }
 
+    /** Ordner mit einem Live2D-Modell, ohne project.json */
+    async function live2dSetzen(m, dateien) {
+        const w = { name: text(m.name, 80) || 'Live2D', art: 'live2d', status: 'fehler', grund: '', datei: null, vorschau: null };
+        if (!m.geht) { w.grund = T('Das ist ein altes Cubism-2-Modell (.moc). Als Wallpaper gehen nur Modelle ab Cubism 3.'); return w; }
+        try {
+            w.web = await window.Live2DWallpaper.vorbereiten(dateien, m.pfad);
+        } catch (fehler) {
+            w.grund = text(fehler?.message, 300) || T('beschädigt');
+            return w;
+        }
+        w.groesse = w.web.dateien.reduce((s, d) => s + d.blob.size, 0);
+        if (w.groesse > MAX_WEB) { w.web = null; w.grund = T('Dieses Wallpaper ist zu groß.'); return w; }
+        w.status = 'bereit';
+        w.grund = T('Live2D-Modell: folgt der Maus, lässt sich antippen und verschieben.');
+        return w;
+    }
+
     /** Ohne Vorschaubild: ein schlichtes Ersatzbild, damit Farben, Login und Galerie etwas haben. */
     async function ersatzbild() {
         const c = el('canvas');
@@ -166,6 +184,8 @@
         for (const o of ordnerListe.sort((a, b) => a.length - b.length)) if (!wurzeln.some(w => darin(o, w))) wurzeln.push(o);
         const gefunden = [];
         for (const o of wurzeln.sort()) gefunden.push(await projektLesen(o, nachPfad.get(`${o ? `${o}/` : ''}project.json`.toLowerCase()), nachPfad));
+        const frei = [...nachPfad.values()].filter(d => !wurzeln.some(w => darin(d.pfad, w)));
+        for (const m of window.Live2DWallpaper?.finden(frei) || []) gefunden.push(await live2dSetzen(m, frei));
         for (const d of nachPfad.values()) {
             if (!VIDEO[endung(d.pfad)] || wurzeln.some(w => darin(d.pfad, w))) continue;
             const name = text(d.pfad.split('/').pop().replace(/\.[^.]+$/, ''), 80) || T('Mein Wallpaper');
@@ -252,7 +272,7 @@
 
         const ablage = el('button', 'Wi-ablage');
         ablage.type = 'button';
-        ablage.append(el('b', '', T('Ordner hierher ziehen')), el('span', '', T('Wallpaper-Ordner mit project.json, ZIP oder ein einzelnes Video')));
+        ablage.append(el('b', '', T('Ordner hierher ziehen')), el('span', '', T('Wallpaper-Ordner mit project.json, Live2D-Modell, ZIP oder ein einzelnes Video')));
         const waehlen = el('div', 'Wi-waehlen');
         const liste = el('ul', 'Wi-liste');
         liste.setAttribute('aria-live', 'polite');
@@ -316,7 +336,7 @@
                 }
                 if (!aktuell()) return;
                 gefunden = neu;
-                zeichnen(neu.length ? '' : T('Kein Wallpaper gefunden. Im Ordner muss eine project.json oder ein Video liegen.'));
+                zeichnen(neu.length ? '' : T('Kein Wallpaper gefunden. Im Ordner muss eine project.json, ein Live2D-Modell oder ein Video liegen.'));
             } catch (fehler) {
                 if (aktuell()) zeichnen(fehler?.message || T('Die Dateien konnten nicht gelesen werden.'));
             }

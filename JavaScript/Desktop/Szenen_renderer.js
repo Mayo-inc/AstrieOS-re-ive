@@ -9,6 +9,10 @@
  *
  * Schnell auf schwachen Rechnern: Wallpaper Engine zeichnet jeden Effekt in ein Zwischenbild. Hier wird aus allen Effekten eines
  * Bildes EIN Shader gebaut (e1 ruft e0 an einer verschobenen Stelle auf usw.) – ein Durchgang je Bild, nur in Bildschirmgröße.
+ * Nur wo das teurer wäre (Effekte, die den vorigen mehrfach lesen) oder die Texturen nicht reichen, gibt es eine zweite Stufe mit
+ * Zwischenbild. Ebenen ganz unten, die sich nicht bewegen, werden einmal gemalt und danach als fertiges Bild benutzt. Was außerhalb
+ * liegt, wird ausgelassen, und steht die ganze Szene still, wird gar nicht neu gezeichnet. Werte aus der Szene werden nur dann neu
+ * gelesen, wenn sich ein Regler geändert hat (`stand`).
  *
  * Nichts davon ist aus Wallpaper Engine kopiert: eigene Shader, und fehlende Standard-Texturen (Rauschen, Blüten, Punkte) entstehen hier.
  * Skripte in Szenen werden nie ausgeführt, es gilt ihr gespeicherter Startwert. */
@@ -125,7 +129,7 @@
         /** Die Szene im Paket: scene.json oder gifscene.json */
         const szeneLesen = paket => json(paket.get('scene.json') || paket.get('gifscene.json') || (() => { throw new Error('Im Paket fehlt die scene.json.'); })());
         const effektName = datei => String(datei || '').split('/').slice(-2)[0].replace(/_+$/, '');
-        const EFFEKTE = ['shake', 'opacity', 'pulse', 'scroll', 'waterwaves', 'waterflow', 'waterripple', 'foliagesway', 'twirl', 'tint', 'blend', 'clouds', 'reflection', 'godrays'];
+        const EFFEKTE = ['shake', 'opacity', 'pulse', 'scroll', 'waterwaves', 'waterflow', 'waterripple', 'foliagesway', 'twirl', 'tint', 'blend', 'clouds', 'reflection', 'godrays', 'blur', 'blurprecise'];
 
         return { Leser, paketLesen, texturLesen, szeneLesen, json, effektName, EFFEKTE };
     }
@@ -140,6 +144,7 @@
         const gl = leinwand.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
         if (!gl) throw new Error('WebGL2 fehlt.');
         const s3tc = gl.getExtension('WEBGL_compressed_texture_s3tc');
+        const parallel = gl.getExtension('KHR_parallel_shader_compile');
         const MAX = gl.getParameter(gl.MAX_TEXTURE_SIZE);
         const EINHEITEN = Math.min(16, gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS));
 
@@ -322,7 +327,7 @@
         }
 
         let paket = null;
-        const texturen = new Map();
+        const texturen = new Map(), breiten = new Map();       // Name → größte Breite, in der sie irgendwo gezeigt wird
         /** Textur nach Namen, einmal geladen. ziel = so breit wird sie ungefähr gezeigt. */
         function textur(name, ziel) {
             const schluessel = String(name);
@@ -331,7 +336,7 @@
                 if (!bytes) return eigene(schluessel);
                 const t = texturLesen(bytes);
                 const bilder = [];
-                for (const stufen of t.bilder) bilder.push(await hochladen(stufen, t, t.gif ? MAX : ziel));
+                for (const stufen of t.bilder) bilder.push(await hochladen(stufen, t, t.gif ? MAX : Math.max(ziel, breiten.get(schluessel) || 0)));
                 return { bilder, gif: t.gif, tb: t.bilder[0][0].b, th: t.bilder[0][0].h, b: t.gif?.b || t.breite, h: t.gif?.h || t.hoehe };
             })());
             return texturen.get(schluessel);
@@ -348,6 +353,7 @@ uniform vec4 toenung;
 uniform vec4 bildAus;      // Ausschnitt der Textur: Ursprung, Größe
 uniform vec2 bildDreh;
 uniform float seiten;      // Breite / Höhe
+uniform vec2 masse;        // Breite, Höhe in Pixeln der Szene
 const float TAU = 6.28318530718;
 vec2 dreh(vec2 v, float w) { float s = sin(w), c = cos(w); return vec2(v.x * c - v.y * s, v.x * s + v.y * c); }
 vec4 wellen(float w) { return w * vec4(1.0, -0.16161616, 0.0083333, -0.00019841); }
@@ -374,13 +380,27 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
 
         /** gruppe: zeigt kein eigenes Bild, sondern verändert das bisher Gezeichnete darunter (composelayer). */
         function bauen(effekte, gruppe, premult) {
-            const uniformen = [];        // { name, wert() }
-            const samplers = [];         // { name, textur, kacheln }
-            let code = gruppe ? 'vec4 e0(vec2 u) { vec2 p = (lage * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; return vec4(texture(t0, clamp(p, 0.001, 0.999)).rgb, 1.0); }\n' : 'vec4 e0(vec2 u) { u = clamp(u, 0.0, 1.0); return texture(t0, bildAus.xy + vec2(u.x * bildAus.z + u.y * bildDreh.y, u.x * bildDreh.x + u.y * bildAus.w)); }\n';
-            let nr = 0;
+            let uniformen = [];          // { name, wert() }
+            let samplers = [];           // { name, textur, kacheln }
+            const stufen = [];           // jede außer der letzten zeichnet in ein Zwischenbild
+            let code = gruppe ? 'vec4 e0(vec2 u) { vec2 p = (lageBild * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; return vec4(texture(t0, clamp(p, 0.001, 0.999)).rgb, 1.0); }\n' : 'vec4 e0(vec2 u) { u = clamp(u, 0.0, 1.0); return texture(t0, bildAus.xy + vec2(u.x * bildAus.z + u.y * bildDreh.y, u.x * bildDreh.x + u.y * bildAus.w)); }\n';
+            let nr = 0, gesamt = 0, kosten = 1;       // kosten: so viele Texturzugriffe braucht ein Aufruf von e<nr> ungefähr
             const ausgelassen = [];
-            for (const e of effekte) {
+            /** Bisheriges als eigene Stufe abschließen. Zwischenbilder sind vormultipliziert, sonst bekämen Kanten dunkle Säume. */
+            const abschliessen = () => {
+                stufen.push(fertigstellen(false));
+                uniformen = []; samplers = [];
+                code = 'vec4 e0(vec2 u) { vec4 c = texture(t0, clamp(u, 0.0, 1.0)); c.rgb /= max(c.a, 1e-4); return c; }\n';
+                nr = 0; kosten = 1;
+            };
+            // Weichzeichnen geht in zwei Durchgängen: erst quer, dann hoch.
+            const liste = effekte.flatMap(e => /^blur/.test(effektName(e.file)) ? [{ e, achse: 0 }, { e, achse: 1 }] : [{ e }]);
+            for (let stelle = 0; stelle < liste.length; stelle++) {
+                const { e, achse } = liste[stelle];
                 const art = effektName(e.file);
+                // So oft liest der Effekt den vorigen. Lohnt sich ein Zwischenbild?
+                const rufe = { waterflow: 3, reflection: 2, blur: 17, blurprecise: 17 }[art] || 1;
+                if (nr && (rufe - 1) * (kosten - 1) > 8) abschliessen();
                 const p = e.passes?.[0] || {};
                 if (!EFFEKTE.includes(art)) { ausgelassen.push(art); continue; }
                 const konst = {};
@@ -404,9 +424,11 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                     neueTexturen.push(s);
                     return s.name;
                 };
+                // Wo die Maske steht, ist je nach Effekt verschieden: nach dem Namen suchen
+                const maskeFinden = () => (e.passes || []).flatMap(x => x?.textures || []).find(n => /^masks\//.test(n || ''));
                 const maske = (t, ort = 'u') => t ? `maske_${t}(${ort})` : '1.0';
                 const vorher = `e${nr}`;
-// Die Musik ist für alle Pixel gleich: einmal je Bild hier ausrechnen statt im Shader.
+                // Die Musik ist für alle Pixel gleich: einmal je Bild hier ausrechnen statt im Shader.
                 const puls = () => {
                     const name = `w${uniformen.length}`, kanal = combo.AUDIOPROCESSING;
                     uniformen.push({ name, n: 1, live: true, wert: () => {
@@ -559,29 +581,57 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
     c.rgb = mix(a, ${MISCHEN[9]}, clamp(s.a, 0.0, 1.0));
     return c;`;
                 }
+                else if (art === 'blur' || art === 'blurprecise') {
+                    // Die Maske macht den Radius kleiner, so bleibt Unmaskiertes scharf. „blur“ rechnet im Original in Viertelgröße.
+                    const m = T(-1, maskeFinden());
+                    for (const x of e.passes || []) for (const [n, v] of Object.entries(x?.constantshadervalues || {})) konst[schluesselKurz(n)] ??= v;
+                    k = `vec2 d = ${achse ? 'vec2(0.0, 1.0)' : 'vec2(1.0, 0.0)'} * ${U('scale', [1, 1])} * ${art === 'blur' ? '3.0' : '0.75'} / masse * ${maske(m)};
+    vec4 s = vec4(0.0);
+    float g = 0.0;
+    for (int i = -8; i <= 8; i++) {
+        float w = exp(-float(i * i) / 24.0);
+        vec4 x = ${vorher}(clamp(u + d * float(i), 0.0, 1.0));
+        s += vec4(x.rgb * x.a, x.a) * w;
+        g += w;
+    }
+    return vec4(s.rgb / max(s.a, 1e-4), s.a / g);`;
+                }
                 // Passt es noch? Reine Masken lassen sich später zu viert in eine Textur packen.
                 const alle = [...samplers, ...neueTexturen], roh = t => (code + k).includes(`(${t.name},`);
-                if (alle.filter(roh).length + Math.ceil(alle.filter(t => !roh(t)).length / 4) + 1 > EINHEITEN) { ausgelassen.push(art); continue; }
+                if (alle.filter(roh).length + Math.ceil(alle.filter(t => !roh(t)).length / 4) + 1 > EINHEITEN) {
+                    if (nr) { abschliessen(); stelle--; } else ausgelassen.push(art);       // in einer eigenen Stufe ist wieder Platz
+                    continue;
+                }
                 samplers.push(...neueTexturen);
                 nr++;
+                gesamt++;
+                kosten = kosten * rufe + neueTexturen.length + (art === 'godrays' ? 10 : 1);
                 code += `vec4 e${nr}(vec2 u) {\n    ${k}\n}\n`;
             }
-            // Zu viele Texturen für die Grafikkarte: je vier Masken werden die Farbkanäle einer gemeinsamen Textur.
-            const packen = samplers.length + 1 > EINHEITEN, pakete = [];
-            let masken = '';
-            for (const s of samplers) {
-                const roh = code.includes(`(${s.name},`);
-                if (!packen || roh) { masken += `float maske_${s.name}(vec2 u) { return texture(${s.name}, clamp(u, 0.0, 1.0) * ${s.name}s).r; }\n`; continue; }
-                if (!pakete.length || pakete.at(-1).teile.length === 4) pakete.push({ name: `p${pakete.length}`, teile: [] });
-                const p = pakete.at(-1);
-                masken += `float maske_${s.name}(vec2 u) { return texture(${p.name}, clamp(u, 0.0, 1.0)).${'rgba'[p.teile.length]}; }\n`;
-                p.teile.push(s);
+            stufen.push(fertigstellen(true));
+            return { stufen, ausgelassen, zahl: gesamt };
+
+            function fertigstellen(letzte) {
+                // Zu viele Texturen für die Grafikkarte: je vier Masken werden die Farbkanäle einer gemeinsamen Textur.
+                const packen = samplers.length + 1 > EINHEITEN, pakete = [];
+                let masken = '';
+                for (const s of samplers) {
+                    const roh = code.includes(`(${s.name},`);
+                    if (!packen || roh) { masken += `float maske_${s.name}(vec2 u) { return texture(${s.name}, clamp(u, 0.0, 1.0) * ${s.name}s).r; }\n`; continue; }
+                    if (!pakete.length || pakete.at(-1).teile.length === 4) pakete.push({ name: `p${pakete.length}`, teile: [] });
+                    const p = pakete.at(-1);
+                    masken += `float maske_${s.name}(vec2 u) { return texture(${p.name}, clamp(u, 0.0, 1.0)).${'rgba'[p.teile.length]}; }\n`;
+                    p.teile.push(s);
+                }
+                const gepackt = new Set(pakete.flatMap(p => p.teile));
+                samplers.splice(0, samplers.length, ...samplers.filter(s => !gepackt.has(s)), ...pakete);
+                // Ohne Zeit und ohne Musik kommt immer dasselbe heraus
+                const ruhig = !/\bzeit\b/.test(code) && !uniformen.some(u => u.live);
+                code = masken + code;
+                const kopf = `${gruppe && !stufen.length ? 'uniform mat3 lageBild;\n' : ''}` + uniformen.map(x => `uniform ${x.n === 1 ? 'float' : `vec${x.n}`} ${x.name};`).join('\n') + '\nuniform sampler2D t0;\n' + samplers.map(s => `uniform sampler2D ${s.name};\nuniform vec2 ${s.name}s;`).join('\n');
+                const ende = letzte ? `farbe = e${nr}(uv0) * toenung;${premult ? ' farbe.rgb *= farbe.a;' : ''}` : `farbe = clamp(e${nr}(uv0), 0.0, 1.0); farbe.rgb *= farbe.a;`;
+                return { quelle: `${KOPF}${kopf}\n${code}void main() { ${ende} }`, uniformen, samplers, ruhig };
             }
-            const gepackt = new Set(pakete.flatMap(p => p.teile));
-            samplers.splice(0, samplers.length, ...samplers.filter(s => !gepackt.has(s)), ...pakete);
-            code = masken + code;
-            const kopf = `${gruppe ? 'uniform mat3 lage;\n' : ''}` + uniformen.map(x => `uniform ${x.n === 1 ? 'float' : `vec${x.n}`} ${x.name};`).join('\n') + '\nuniform sampler2D t0;\n' + samplers.map(s => `uniform sampler2D ${s.name};\nuniform vec2 ${s.name}s;`).join('\n');
-            return { quelle: `${KOPF}${kopf}\n${code}void main() { farbe = e${nr}(uv0) * toenung;${premult ? ' farbe.rgb *= farbe.a;' : ''} }`, uniformen, samplers, ausgelassen, zahl: nr };
         }
 
         const ECKEN = `#version 300 es
@@ -597,30 +647,39 @@ uniform sampler2D q0; uniform sampler2D q1; uniform sampler2D q2; uniform sample
 uniform vec2 s0; uniform vec2 s1; uniform vec2 s2; uniform vec2 s3;
 void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, texture(q2, uv0 * s2).r, texture(q3, uv0 * s3).r); }`;
         const programme = new Map();
+        /** Nur anstoßen: Der Treiber übersetzt so alle Shader nebeneinander, statt dass die Seite auf jeden einzeln wartet. */
         function programm(vert, frag) {
             const s = vert + frag;
             if (programme.has(s)) return programme.get(s);
-            const p = gl.createProgram();
+            const p = gl.createProgram(), teile = [];
             for (const [art, quelle] of [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, frag]]) {
                 const sh = gl.createShader(art);
                 gl.shaderSource(sh, quelle);
                 gl.compileShader(sh);
-                if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`Shader: ${gl.getShaderInfoLog(sh)}`);
                 gl.attachShader(p, sh);
+                teile.push(sh);
             }
             gl.bindAttribLocation(p, 0, 'ecke');
             gl.linkProgram(p);
-            if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`Shader: ${gl.getProgramInfoLog(p)}`);
             const orte = {};
-            const aus = { p, ort: n => n in orte ? orte[n] : (orte[n] = gl.getUniformLocation(p, n)) };
+            const aus = { p, teile, besitzer: null, ort: n => n in orte ? orte[n] : (orte[n] = gl.getUniformLocation(p, n)) };
             programme.set(s, aus);
             return aus;
+        }
+        /** Warten, bis es übersetzt ist, ohne den Browser anzuhalten. Wirft, wenn der Shader nicht geht. */
+        async function programmFertig(x) {
+            const ende = performance.now() + 30000;
+            while (parallel && !gl.isContextLost() && !gl.getProgramParameter(x.p, parallel.COMPLETION_STATUS_KHR) && performance.now() < ende) await new Promise(ok => setTimeout(ok, 10));
+            if (!gl.getProgramParameter(x.p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`Shader: ${x.teile.map(t => gl.getShaderInfoLog(t)).join(' ') || gl.getProgramInfoLog(x.p)}`);
+            x.teile.splice(0).forEach(t => gl.deleteShader(t));
         }
 
         // -------------------------------------------------- Matrizen (3×3, spaltenweise, 2D)
 
-        const mal = (a, b) => [0, 3, 6].flatMap(s => [0, 1, 2].map(z => a[z] * b[s] + a[z + 3] * b[s + 1] + a[z + 6] * b[s + 2]));
-        const einheit = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+        function mal(a, b, aus = new Float32Array(9)) {
+            for (let s = 0; s < 9; s += 3) for (let z = 0; z < 3; z++) aus[s + z] = a[z] * b[s] + a[z + 3] * b[s + 1] + a[z + 6] * b[s + 2];
+            return aus;
+        }
         function lokal(o) {
             const [x, y] = vektor(o.origin, [0, 0, 0]), [sx, sy] = vektor(o.scale, [1, 1, 1]), w = vektor(o.angles, [0, 0, 0])[2];
             const c = Math.cos(w), s = Math.sin(w);
@@ -655,6 +714,27 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
                 // Vorlauf: Die Szene soll nicht leer anfangen.
                 const vor = Math.min(20, zahl(vorlage.starttime, 0));
                 for (let t = 0; t < vor; t += 0.25) this.schritt(0.25);
+            }
+            /** Alle Zahlen aus der Vorlage, einmal gelesen statt für jedes Teilchen in jedem Bild */
+            werte() {
+                if (this.gelesen === stand) return this.k;
+                this.gelesen = stand;
+                const o = this.op, v = this.v, spanne = (x, a, b) => x && [zahl(x[a[0]], b[0]), zahl(x[a[1]], b[1])];
+                const schwing = (x, tief, hoch) => x && { f0: zahl(x.frequencymin, 0), f1: zahl(x.frequencymax, 10), tief: zahl(x.scalemin, tief), hoch: zahl(x.scalemax, hoch) };
+                const verlauf = (x, lesen) => x && { ab: zahl(x.starttime, 0), bis: zahl(x.endtime, 1), ...lesen(x) };
+                const von = x => ({ a: zahl(x.startvalue, 1), b: zahl(x.endvalue, 0) });
+                const menge = Math.max(0, this.faktor('count'));
+                const hoechstens = Math.min(PARTIKEL_MAX, Math.max(1, Math.round(zahl(v.maxcount, 100) * menge)));
+                // Mehr als PARTIKEL_MAX sieht niemand, kostet aber: dann lieber gleichmäßig weniger erzeugen.
+                const leben = (v.initializer || []).find(i => i?.name === 'lifetimerandom');
+                const dauer = (zahl(leben?.min, 1) + zahl(leben?.max, 1)) / 2 * this.faktor('lifetime');
+                return this.k = {
+                    hoechstens, schwer: vektor(o.beweg?.gravity, [0, 0, 0]), bremse: zahl(o.beweg?.drag, 0),
+                    wirbel: spanne(o.wirbel, ['speedmin', 'speedmax'], [0, 0]), blende: spanne(o.blende, ['fadeintime', 'fadeouttime'], [0.5, 0.5]),
+                    emitter: menge > 0 ? (v.emitter || []).filter(Boolean).map(e => ({ e, rate: Math.min(zahl(e.rate, 5) * menge, hoechstens / Math.max(0.1, dauer)) })) : [],
+                    alpha: schwing(o.alpha, 0, 1), groesse: schwing(o.groesse, 0.8, 1.2), ort: o.ort && { ...schwing(o.ort, 0, 1), maske: vektor(o.ort.mask, [1, 1, 0]) },
+                    gr: verlauf(o.gr, von), al: verlauf(o.al, von), fa: verlauf(o.fa, x => ({ a: vektor(x.startvalue, [1, 1, 1]), b: vektor(x.endvalue, [0, 0, 0]) }))
+                };
             }
             faktor(n) { return zahl(this.o.instanceoverride?.[n], 1); }
             neu(e) {
@@ -691,56 +771,51 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
                 return p;
             }
             schritt(dt) {
-                const menge = Math.max(0, this.faktor('count'));
-                const hoechstens = Math.min(PARTIKEL_MAX, Math.max(1, Math.round(zahl(this.v.maxcount, 100) * menge)));
-                const schwer = vektor(this.op.beweg?.gravity, [0, 0, 0]), bremse = zahl(this.op.beweg?.drag, 0);
-                const w = this.op.wirbel;
-                this.liste = this.liste.filter(p => {
+                const k = this.werte(), liste = this.liste, [gx, gy] = k.schwer, f = k.bremse ? Math.exp(-k.bremse * dt) : 1;
+                let n = 0;
+                for (const p of liste) {
                     p.alter += dt;
-                    if (p.alter >= p.leben) return false;
-                    p.vx += schwer[0] * dt; p.vy += schwer[1] * dt;
-                    if (bremse) { const f = Math.exp(-bremse * dt); p.vx *= f; p.vy *= f; }
-                    if (w) {
-                        const v = zufall(zahl(w.speedmin, 0), zahl(w.speedmax, 0));
-                        const r = Math.sin(p.x * 0.011 + p.alter * 0.7 + p.z) * Math.PI + Math.cos(p.y * 0.013 + p.z) * Math.PI;
-                        p.x += Math.cos(r) * v * dt; p.y += Math.sin(r) * v * dt;
+                    if (p.alter >= p.leben) continue;
+                    p.vx = (p.vx + gx * dt) * f; p.vy = (p.vy + gy * dt) * f;
+                    if (k.wirbel) {
+                        const v = zufall(k.wirbel[0], k.wirbel[1]) * dt;
+                        const r = (Math.sin(p.x * 0.011 + p.alter * 0.7 + p.z) + Math.cos(p.y * 0.013 + p.z)) * Math.PI;
+                        p.x += Math.cos(r) * v; p.y += Math.sin(r) * v;
                     }
                     p.x += p.vx * dt; p.y += p.vy * dt;
                     p.w += p.vw * dt;
-                    return true;
-                });
-                if (menge > 0) for (const e of this.v.emitter || []) {
-                    if (!e) continue;
-                    // Mehr als PARTIKEL_MAX sieht niemand, kostet aber: dann lieber gleichmäßig weniger erzeugen.
-                    const leben = (this.v.initializer || []).find(i => i?.name === 'lifetimerandom');
-                    const dauer = (zahl(leben?.min, 1) + zahl(leben?.max, 1)) / 2 * this.faktor('lifetime');
-                    this.offen += Math.min(zahl(e.rate, 5) * menge, hoechstens / Math.max(0.1, dauer)) * dt;
+                    liste[n++] = p;
+                }
+                liste.length = n;
+                for (const { e, rate } of k.emitter) {
+                    this.offen += rate * dt;
                     while (this.offen >= 1) {
                         this.offen--;
-                        if (this.liste.length < hoechstens) { const p = this.neu(e); p.alter = Math.random() * dt; this.liste.push(p); }
+                        if (liste.length < k.hoechstens) { const p = this.neu(e); p.alter = Math.random() * dt; liste.push(p); }
                     }
                 }
             }
             zeichnen(m) {
-                const d = this.daten, o = this.op;
-                const zwischen = (x, a) => { const s = zahl(x.starttime, 0), e = zahl(x.endtime, 1); return Math.max(0, Math.min(1, (a - s) / Math.max(1e-4, e - s))); };
-                const schwing = (x, p) => { const f = zahl(x.frequencymin, 0) + p.z2 * (zahl(x.frequencymax, 10) - zahl(x.frequencymin, 0)); return Math.sin(p.alter * f + p.z); };
-                this.liste.forEach((p, i) => {
+                const d = this.daten, k = this.werte();
+                const zwischen = (x, a) => Math.max(0, Math.min(1, (a - x.ab) / Math.max(1e-4, x.bis - x.ab)));
+                const schwing = (x, p) => Math.sin(p.alter * (x.f0 + p.z2 * (x.f1 - x.f0)) + p.z);
+                let i = 0;
+                for (const p of this.liste) {
                     const a = p.alter / p.leben;
                     let alpha = p.a, g = p.g, x = p.x, y = p.y, r = p.r, gr = p.gr, b = p.b;
-                    if (o.blende) {
-                        const ein = zahl(o.blende.fadeintime, 0.5), aus = zahl(o.blende.fadeouttime, 0.5);
+                    if (k.blende) {
+                        const [ein, aus] = k.blende;
                         if (a < ein) alpha *= a / ein;
                         if (a > aus) alpha *= (1 - a) / Math.max(1e-4, 1 - aus);
                     }
-                    if (o.alpha) { const s = schwing(o.alpha, p) * 0.5 + 0.5, u = zahl(o.alpha.scalemin, 0), h = zahl(o.alpha.scalemax, 1); alpha *= u + s * (h - u); }
-                    if (o.groesse) { const s = schwing(o.groesse, p) * 0.5 + 0.5, u = zahl(o.groesse.scalemin, 0.8), h = zahl(o.groesse.scalemax, 1.2); g *= u + s * (h - u); }
-                    if (o.gr) { const t = zwischen(o.gr, a); g *= zahl(o.gr.startvalue, 1) * (1 - t) + zahl(o.gr.endvalue, 0) * t; }
-                    if (o.al) { const t = zwischen(o.al, a); alpha *= zahl(o.al.startvalue, 1) * (1 - t) + zahl(o.al.endvalue, 0) * t; }
-                    if (o.fa) { const t = zwischen(o.fa, a), s = vektor(o.fa.startvalue, [1, 1, 1]), e = vektor(o.fa.endvalue, [0, 0, 0]); r *= s[0] + (e[0] - s[0]) * t; gr *= s[1] + (e[1] - s[1]) * t; b *= s[2] + (e[2] - s[2]) * t; }
-                    if (o.ort) { const s = schwing(o.ort, p) * zahl(o.ort.scalemax, 1), ma = vektor(o.ort.mask, [1, 1, 0]); x += s * ma[0]; y += s * ma[1]; }
-                    d.set([x, y, g, p.w, r, gr, b, alpha, p.bild], i * FELDER);
-                });
+                    if (k.alpha) alpha *= k.alpha.tief + (schwing(k.alpha, p) * 0.5 + 0.5) * (k.alpha.hoch - k.alpha.tief);
+                    if (k.groesse) g *= k.groesse.tief + (schwing(k.groesse, p) * 0.5 + 0.5) * (k.groesse.hoch - k.groesse.tief);
+                    if (k.gr) g *= k.gr.a + (k.gr.b - k.gr.a) * zwischen(k.gr, a);
+                    if (k.al) alpha *= k.al.a + (k.al.b - k.al.a) * zwischen(k.al, a);
+                    if (k.fa) { const t = zwischen(k.fa, a), s = k.fa.a, e = k.fa.b; r *= s[0] + (e[0] - s[0]) * t; gr *= s[1] + (e[1] - s[1]) * t; b *= s[2] + (e[2] - s[2]) * t; }
+                    if (k.ort) { const s = schwing(k.ort, p) * k.ort.hoch; x += s * k.ort.maske[0]; y += s * k.ort.maske[1]; }
+                    d[i++] = x; d[i++] = y; d[i++] = g; d[i++] = p.w; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = p.bild;
+                }
                 if (!this.liste.length) return;
                 const pr = programm(PARTIKEL_V, PARTIKEL_F);
                 gl.useProgram(pr.p);
@@ -755,7 +830,7 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
                 gl.blendFunc(gl.SRC_ALPHA, this.additiv ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
                 gl.bindVertexArray(this.vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.puffer);
-                gl.bufferSubData(gl.ARRAY_BUFFER, 0, d.subarray(0, this.liste.length * FELDER));
+                gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW, 0, this.liste.length * FELDER);      // frischer Puffer: nicht auf die Grafikkarte warten
                 gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.liste.length);
             }
         }
@@ -795,6 +870,7 @@ void main() { farbe = texture(t0, uv0) * f; }`;
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
         gl.bindVertexArray(null);
 
+        let stand = 1;              // zählt hoch, wenn sich Werte ändern. Alles Zwischengespeicherte merkt sich, für welchen Stand es gilt.
         let szene = null, dinge = [], gross = [1920, 1080], mitte = [960, 540], laeuft = 0;
         const ton = new Float32Array(32);
         const maus = { x: 0, y: 0, zx: 0, zy: 0 };
@@ -817,40 +893,68 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             }
             const nachId = new Map(objekte.map(o => [o?.id, o]));
             const pixel = Math.max(innerWidth / gross[0], innerHeight / gross[1]) * Math.min(2, devicePixelRatio || 1);
-            const neu = [];
-            for (const o of objekte) {
-                if (!o || typeof o !== 'object') continue;
+            pixelMass = pixel;
+            for (const o of objekte) if (typeof o?.image === 'string') {
+                const b = zielBreite(o);
+                for (const n of [grundTextur(o).name, ...(o.effects || []).flatMap(e => e?.passes?.[0]?.textures || [])]) if (n) breiten.set(String(n), Math.max(b, breiten.get(String(n)) || 0));
+            }
+            const neu = new Array(objekte.length);
+            const einzeln = async (o, i) => {
+                if (!o || typeof o !== 'object') return;
                 const kette = [];
                 for (let x = o, n = 0; x && n < 32; x = nachId.get(x.parent), n++) kette.unshift(x);
                 try {
                     if (typeof o.particle === 'string' && paket.has(o.particle)) {
                         const vorlage = json(paket.get(o.particle));
                         const mat = paket.has(vorlage.material) ? json(paket.get(vorlage.material)).passes?.[0] : null;
-                        neu.push({ o, kette, partikel: new Partikel(o, vorlage, await textur(mat?.textures?.[0] || 'particle/punkt', 512), mat?.blending === 'additive') });
-                    } else if (typeof o.image === 'string') {
-                        const d = await bildBauen(o, pixel);
-                        if (d) neu.push({ o, kette, ...d });
-                    }
+                        neu[i] = { o, kette, partikel: new Partikel(o, vorlage, await textur(mat?.textures?.[0] || 'particle/punkt', 512), mat?.blending === 'additive') };
+                    } else if (typeof o.image === 'string') neu[i] = { o, kette, ...await bildBauen(o) };
                 } catch (fehler) { console.warn('[Szene]', o.name || o.id, fehler); }
-            }
-            if (!neu.length) throw new Error('In dieser Szene kann nichts gezeichnet werden.');
-            dinge = neu;
+            };
+            // Drei nebeneinander: Bilder entpackt der Browser in eigenen Threads. Mehr würde nur Speicher kosten.
+            let naechstes = 0;
+            await Promise.all([1, 2, 3].map(async () => { while (naechstes < objekte.length) { const i = naechstes++; await einzeln(objekte[i], i); } }));
+            for (const [i, d] of neu.entries()) if (d?.stufen) try { for (const s of d.stufen) await programmFertig(s.prog); } catch (fehler) { console.warn('[Szene]', d.o.name || d.o.id, fehler); neu[i] = null; }
+            dinge = neu.filter(Boolean);
+            if (!dinge.some(d => d.partikel || d.stufen)) throw new Error('In dieser Szene kann nichts gezeichnet werden.');
+            // Das entpackte Paket ist oft über 100 MB groß. Gebraucht wird es nur noch, wenn ein Regler Effekte an- und ausschaltet.
+            if (!objekte.some(o => (o?.effects || []).some(e => e?.visible?.user != null))) paket = null;
         }
 
-        async function bildBauen(o, pixel) {
-            const gruppe = /composelayer|projectlayer|fullscreenlayer/.test(o.image);
+        let pixelMass = 1;
+        const zielBreite = o => vektor(o.size, [gross[0], gross[1]])[0] * Math.abs(vektor(o.scale, [1, 1, 1])[0]) * pixelMass;
+        function grundTextur(o) {
             const modell = paket.has(o.image) ? json(paket.get(o.image)) : {};
             const pass = paket.has(modell.material) ? json(paket.get(modell.material)).passes?.[0] || {} : {};
-            const name = o.instance?.textures?.[0] || pass.textures?.[0] || 'util/white';
-            const [sx] = vektor(o.scale, [1, 1, 1]);
-            const ziel = vektor(o.size, [gross[0], gross[1]])[0] * Math.abs(sx) * pixel;
-            const t0 = gruppe ? { bilder: [schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
+            return { pass, name: o.instance?.textures?.[0] || pass.textures?.[0] || 'util/white' };
+        }
+        const effektSchalter = o => (o.effects || []).map(e => e && sichtbar(e.visible) ? 1 : 0).join('');
+
+        async function bildBauen(o) {
+            const gruppe = /composelayer|projectlayer|fullscreenlayer/.test(o.image);
+            const { pass, name } = grundTextur(o), ziel = zielBreite(o), schalter = effektSchalter(o);
             const modus = zahl(o.colorBlendMode, 0), misch = { 2: 'mal', 7: 'schirm' }[modus];
             const s = bauen((o.effects || []).filter(e => e && sichtbar(e.visible)), gruppe, Boolean(misch));
-            if (gruppe && !s.zahl) return null;          // würde nur sich selbst zeichnen
-            const masken = [];
-            for (const x of s.samplers) masken.push({ ...x, t: x.teile ? await maskenPacken(x.teile, ziel) : await textur(x.textur, ziel) });
-            return { t0, masken, uniformen: s.uniformen, prog: programm(ECKEN, s.quelle), gruppe, misch, halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
+            if (gruppe && !s.zahl) return { schalter, stufen: null };          // würde nur sich selbst zeichnen
+            const stufen = s.stufen.map(x => ({ ...x, prog: programm(ECKEN, x.quelle) }));        // übersetzt, während die Texturen laden
+            const t0 = gruppe ? { bilder: [schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
+            for (const x of stufen) {
+                x.masken = [];
+                for (const m of x.samplers) x.masken.push({ name: m.name, mass: `${m.name}s`, t: m.teile ? await maskenPacken(m.teile, ziel) : await textur(m.textur, ziel) });
+            }
+            return { t0, stufen, schalter, gruppe, misch, ruhig: !t0.gif && stufen.every(x => x.ruhig), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
+        }
+
+        /** Ein Regler hat Effekte an- oder ausgeschaltet: Dieses Bild braucht andere Shader. Bis sie fertig sind, bleibt das alte. */
+        async function umbauen(d) {
+            const nr = d.umbau = (d.umbau || 0) + 1;
+            try {
+                const neu = await bildBauen(d.o);
+                for (const s of neu.stufen || []) await programmFertig(s.prog);
+                if (d.umbau !== nr) return;
+                Object.assign(d, neu);
+                stand++;
+            } catch (fehler) { console.warn('[Szene]', d.o.name || d.o.id, fehler); }
         }
 
         /** Bis zu vier Graustufen-Masken in eine Textur zeichnen (je ein Farbkanal) */
@@ -879,6 +983,7 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             });
             gl.bindVertexArray(eckVao);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            p.besitzer = null;
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             gl.deleteFramebuffer(puffer);
             gl.activeTexture(gl.TEXTURE0);
@@ -889,28 +994,106 @@ void main() { farbe = texture(t0, uv0) * f; }`;
 
         /** Was bisher gezeichnet ist, als Textur für eine Ebenen-Gruppe */
         const schirm = { tex: null, u: 1, v: 1, b: 0, h: 0 };
-        function schirmKopieren(b, h) {
+        const fertigBild = { tex: null, b: 0, h: 0, stand: 0, zahl: 0 };       // die unteren Ebenen, die sich nicht bewegen
+        function schirmKopieren(b, h, z = schirm) {
             gl.activeTexture(gl.TEXTURE0);
-            if (!schirm.tex) schirm.tex = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, schirm.tex);
-            if (schirm.b !== b || schirm.h !== h) {
-                Object.assign(schirm, { b, h });
+            if (!z.tex) z.tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, z.tex);
+            if (z.b !== b || z.h !== h) {
+                Object.assign(z, { b, h });
                 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, b, h, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
-                for (const [x, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, x, w);
+                einfach();
             }
             gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, b, h);
+        }
+        function einfach() {
+            for (const [x, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, x, w);
+        }
+
+        /** Zwischenbilder teilen sich alle Ebenen. Auf 64 Pixel gerundet, damit es wenige verschiedene Größen gibt. */
+        const zwischenbilder = new Map();
+        let ausgabe = null;         // wohin malen() gerade zeichnet: null = Leinwand
+        function zwischenbild(platz, b, h) {
+            b = Math.max(64, Math.min(2048, MAX, Math.ceil(b / 64) * 64));
+            h = Math.max(64, Math.min(2048, MAX, Math.ceil(h / 64) * 64));
+            const name = `${platz}:${b}x${h}`;
+            let z = zwischenbilder.get(name);
+            if (!z) {
+                z = { tex: gl.createTexture(), puffer: gl.createFramebuffer(), b, h };
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, z.tex);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, b, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+                einfach();
+                gl.bindFramebuffer(gl.FRAMEBUFFER, z.puffer);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, z.tex, 0);
+                zwischenbilder.set(name, z);
+            }
+            gl.bindFramebuffer(gl.FRAMEBUFFER, z.puffer);
+            gl.viewport(0, 0, z.b, z.h);
+            return z;
+        }
+        function zwischenbilderWeg() {
+            for (const z of zwischenbilder.values()) { gl.deleteTexture(z.tex); gl.deleteFramebuffer(z.puffer); }
+            zwischenbilder.clear();
+        }
+
+        // -------------------------------------------------- Leuchten (bloom)
+
+        const GESPIEGELT = [2, 0, 0, 0, -2, 0, 0, 0, 1];       // ECKEN dreht um, das dreht zurück: Zeile 0 bleibt Zeile 0
+        const bildShader = text => `#version 300 es
+precision mediump float;
+in vec2 uv0;
+out vec4 farbe;
+uniform sampler2D t0;
+uniform highp vec2 schritt;
+uniform vec2 licht;
+void main() { ${text} }`;
+        const KOPIE = bildShader('farbe = vec4(texture(t0, uv0).rgb, 1.0);');
+        const HELLES = bildShader(`vec3 c = (texture(t0, uv0 + schritt).rgb + texture(t0, uv0 - schritt).rgb + texture(t0, uv0 + vec2(schritt.x, -schritt.y)).rgb + texture(t0, uv0 + vec2(-schritt.x, schritt.y)).rgb) * 0.25;
+    farbe = vec4(c * clamp(max(c.r, max(c.g, c.b)) - licht.x, 0.0, 1.0) * licht.y, 1.0);`);
+        const WEICH = bildShader('vec3 s = vec3(0.0); for (int i = -6; i <= 6; i++) s += texture(t0, uv0 + schritt * float(i)).rgb * exp(-float(i * i) / 12.0); farbe = vec4(s / 6.11, 1.0);');
+        function ganzesBild(quelle, tex, lage, schritt = [0, 0], licht = [0, 0]) {
+            const p = programm(ECKEN, quelle);
+            gl.useProgram(p.p);
+            gl.uniformMatrix3fv(p.ort('lage'), false, lage);
+            gl.uniform2fv(p.ort('schritt'), schritt);
+            gl.uniform2fv(p.ort('licht'), licht);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.uniform1i(p.ort('t0'), 0);
+            gl.bindVertexArray(eckVao);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+        const leuchtet = () => sichtbar(szene.general?.bloom ?? false) && zahl(szene.general.bloomstrength, 2) > 0;
+        /** Alles Helle noch einmal weich darüber, gerechnet in einem Viertel der Größe */
+        function leuchten(b, h) {
+            schirmKopieren(b, h);
+            gl.disable(gl.BLEND);
+            const z = zwischenbild('l0', b / 4, h / 4);
+            ganzesBild(HELLES, schirm.tex, GESPIEGELT, [1 / b, 1 / h], [zahl(szene.general.bloomthreshold, 0.65), zahl(szene.general.bloomstrength, 2)]);
+            const y = zwischenbild('l1', b / 4, h / 4);
+            ganzesBild(WEICH, z.tex, GESPIEGELT, [1.5 / z.b, 0]);
+            zwischenbild('l0', b / 4, h / 4);
+            ganzesBild(WEICH, y.tex, GESPIEGELT, [0, 1.5 / z.h]);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, ausgabe);
+            gl.viewport(0, 0, b, h);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);       // hellt auf, brennt aber nicht aus
+            ganzesBild(KOPIE, z.tex, GESPIEGELT);
         }
 
         function groesseAnpassen() {
             const f = Math.min(2, devicePixelRatio || 1);
             const b = Math.max(1, Math.round(innerWidth * f)), h = Math.max(1, Math.round(innerHeight * f));
-            if (leinwand.width !== b || leinwand.height !== h) { leinwand.width = b; leinwand.height = h; }
+            if (leinwand.width !== b || leinwand.height !== h) { leinwand.width = b; leinwand.height = h; stand++; zwischenbilderWeg(); }
         }
 
         let uhr = 0, zuletzt = 0;
         function bild(jetzt) {
             laeuft = requestAnimationFrame(bild);
             if (gl.isContextLost()) return;
+            // Nach Stunden reicht die Genauigkeit im Shader nicht mehr und alles ruckelt: in einer Pause neu anfangen, sonst nach 4 Stunden.
+            if (uhr > 14400 || uhr > 1800 && jetzt - zuletzt > 1000) uhr = 0;
             const dt = Math.min(0.1, Math.max(0, (jetzt - (zuletzt || jetzt)) / 1000));      // nach einer Pause nicht springen
             zuletzt = jetzt;
             uhr += dt;
@@ -918,29 +1101,102 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             malen(leinwand.width, leinwand.height, einstellungen._astrie_anpassen === 'ganz', dt);
         }
 
+        const mausBild = { x: 0, y: 0 };        // Mausstelle des letzten Bilds
+        const verschoben = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+        let gemalt = 0;                         // Stand, für den die ganze (stille) Szene schon auf der Leinwand ist
         function malen(breite, hoehe, ganz, dt) {
-            gl.viewport(0, 0, breite, hoehe);
-            const [cr, cg, cb] = vektor(szene.general?.clearcolor, [0, 0, 0]);
-            gl.clearColor(cr, cg, cb, 1);
-            gl.clear(gl.COLOR_BUFFER_BIT);
-            gl.enable(gl.BLEND);
-            // Szene füllt den Bildschirm. Was übersteht, verschiebt der Regler „Ausschnitt“.
-            const verh = [breite / gross[0], hoehe / gross[1]];
-            const mass = ganz ? Math.min(...verh) : Math.max(...verh);
-            const sx = 2 * mass / breite, sy = 2 * mass / hoehe;
-            const lage = Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1;
-            const ueber = [Math.max(0, gross[0] * sx / 2 - 1), Math.max(0, gross[1] * sy / 2 - 1)];
-            const kamera = [sx, 0, 0, 0, sy, 0, -mitte[0] * sx - ueber[0] * lage, -mitte[1] * sy + ueber[1] * lage, 1];
-            const par = wert(szene.general?.cameraparallax) === true ? zahl(szene.general.cameraparallaxamount, 0.5) * zahl(szene.general.cameraparallaxmouseinfluence, 0.5) * 0.1 : 0;
-            maus.x += (maus.zx - maus.x) * Math.min(1, dt * 4);
-            maus.y += (maus.zy - maus.y) * Math.min(1, dt * 4);
-            for (const d of dinge) {
-                if (!d.kette.every(x => sichtbar(x.visible))) continue;
-                let m = kamera;
-                if (par) { const [tx, ty] = vektor(d.o.parallaxDepth, [1, 1]); m = mal(m, [1, 0, 0, 0, 1, 0, -maus.x * tx * par * gross[0], maus.y * ty * par * gross[1], 1]); }
-                for (const x of d.kette) m = mal(m, x._lokal ||= lokal(x));
-                if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(m); } else { if (d.gruppe) schirmKopieren(breite, hoehe); bildZeichnen(d, m); }
+            const neu = szene._stand !== stand;
+            if (neu) {
+                // Szene füllt den Bildschirm. Was übersteht, verschiebt der Regler „Ausschnitt“.
+                const verh = [breite / gross[0], hoehe / gross[1]];
+                const mass = ganz ? Math.min(...verh) : Math.max(...verh);
+                const sx = 2 * mass / breite, sy = 2 * mass / hoehe;
+                const lage = Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1;
+                const ueber = [Math.max(0, gross[0] * sx / 2 - 1), Math.max(0, gross[1] * sy / 2 - 1)];
+                Object.assign(szene, {
+                    _stand: stand, _farbe: vektor(szene.general?.clearcolor, [0, 0, 0]), _leuchtet: leuchtet(),
+                    _kamera: [sx, 0, 0, 0, sy, 0, -mitte[0] * sx - ueber[0] * lage, -mitte[1] * sy + ueber[1] * lage, 1],
+                    _par: wert(szene.general?.cameraparallax) === true ? zahl(szene.general.cameraparallaxamount, 0.5) * zahl(szene.general.cameraparallaxmouseinfluence, 0.5) * 0.1 : 0
+                });
+                for (const d of dinge) werteLesen(d);
+                szene._dinge = dinge.filter(d => d.da);
+                const erstes = szene._dinge.findIndex(d => !d.ruhig);
+                szene._still = erstes < 0 ? szene._dinge.length : erstes;
             }
+            const par = szene._par;
+            for (const a of ['x', 'y']) { const weg = maus[`z${a}`] - maus[a]; maus[a] = Math.abs(weg) < 2e-4 ? maus[`z${a}`] : maus[a] + weg * Math.min(1, dt * 4); }
+            const bewegt = neu || par !== 0 && (maus.x !== mausBild.x || maus.y !== mausBild.y);
+            mausBild.x = maus.x; mausBild.y = maus.y;
+            if (bewegt) { fertigBild.stand = gemalt = 0; for (const d of szene._dinge) lageRechnen(d, par); }
+            else if (gemalt === stand && !ausgabe) return;       // nichts bewegt sich: Das Bild auf der Leinwand stimmt noch
+
+            gl.viewport(0, 0, breite, hoehe);
+            gl.enable(gl.BLEND);
+            const liste = szene._dinge;
+            let ab = 0;
+            if (fertigBild.stand === stand && !ausgabe) {
+                gl.disable(gl.BLEND);
+                ganzesBild(KOPIE, fertigBild.tex, GESPIEGELT);
+                gl.enable(gl.BLEND);
+                ab = fertigBild.zahl;
+            } else {
+                gl.clearColor(...szene._farbe, 1);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+            }
+            for (let i = ab; i <= liste.length; i++) {
+                // Lohnt sich ab zwei Durchgängen. Bewegt sich gerade die Maus, gälte das Bild nur für diesen Moment.
+                if (i === szene._still && i > ab && i < liste.length && !bewegt && !ausgabe && liste.slice(0, i).reduce((n, d) => n + (d.draussen ? 0 : d.stufen.length), 0) > 1) {
+                    schirmKopieren(breite, hoehe, fertigBild);
+                    fertigBild.stand = stand;
+                    fertigBild.zahl = i;
+                }
+                const d = liste[i];
+                if (!d) break;
+                try {
+                    if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(d.m); }
+                    else if (!d.draussen) { if (d.gruppe) schirmKopieren(breite, hoehe); bildZeichnen(d, breite, hoehe); }
+                } catch (fehler) {          // ein kaputtes Ding soll nicht den Rest der Szene mitnehmen
+                    console.warn('[Szene]', d.o.name || d.o.id, fehler);
+                    d.kaputt = true;
+                    stand++;
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, ausgabe);
+                    gl.viewport(0, 0, breite, hoehe);
+                    gl.enable(gl.BLEND);
+                }
+            }
+            if (szene._leuchtet && !ausgabe) leuchten(breite, hoehe);
+            if (szene._still === liste.length && szene._stand === stand) gemalt = stand;
+        }
+
+        /** Was sich nur mit den Reglern ändert */
+        function werteLesen(d) {
+            const o = d.o;
+            d.da = !d.kaputt && Boolean(d.partikel || d.stufen) && d.kette.every(x => sichtbar(x.visible));
+            if (!d.da) return;
+            d.lokal = d.kette.map(lokal).reduce((a, b) => mal(a, b));
+            d.tiefe = vektor(o.parallaxDepth, [1, 1]);
+            if (d.partikel) return;
+            const [r, g, b] = vektor(o.color, [1, 1, 1]), hell = zahl(o.brightness, 1), a = zahl(o.alpha, 1) * (d.halb ? 0.5 : 1);       // „Average“ = halb durchsichtig
+            d.da = a > 0;
+            d.toenung = [r * hell, g * hell, b * hell, a];
+            d.groesse = vektor(o.size, [d.t0.b, d.t0.h]);
+            for (const s of d.stufen) for (const u of s.uniformen) if (!u.live) u.jetzt = u.wert();
+        }
+        function lageRechnen(d, par) {
+            let m = szene._kamera;
+            if (par) {
+                verschoben[6] = -maus.x * d.tiefe[0] * par * gross[0];
+                verschoben[7] = maus.y * d.tiefe[1] * par * gross[1];
+                m = mal(m, verschoben);
+            }
+            m = d.m = mal(m, d.lokal);
+            if (d.partikel) return;
+            const [b, h] = d.groesse;
+            m = d.m = mal(m, [b, 0, 0, 0, h, 0, 0, 0, 1]);
+            // Liegt es ganz neben dem Bildschirm? Dann gar nicht erst zeichnen.
+            const x = (Math.abs(m[0]) + Math.abs(m[3])) / 2, y = (Math.abs(m[1]) + Math.abs(m[4])) / 2;
+            d.draussen = m[6] - x >= 1 || m[6] + x <= -1 || m[7] - y >= 1 || m[7] + y <= -1;
+            d.anteil = [Math.hypot(m[0], m[1]) / 2, Math.hypot(m[3], m[4]) / 2];
         }
 
         /** Wo ist das Wichtige? Das Vorschaubild hat der Ersteller darauf zugeschnitten: diesen Ausschnitt in der Szene suchen.
@@ -957,7 +1213,9 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, B, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
             gl.bindFramebuffer(gl.FRAMEBUFFER, puffer);
             gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-            malen(B, H, true, 0);
+            ausgabe = puffer;
+            stand++;
+            try { malen(B, H, true, 0); } finally { ausgabe = null; stand++; }
             gl.readPixels(0, 0, B, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
             gl.deleteFramebuffer(puffer);
@@ -993,12 +1251,9 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             return Math.round(ab / (1 - sichtbarTeil) * 100);
         }
 
-        function bildZeichnen(d, m) {
-            const { t0, prog: p, o } = d;
-            const [b, h] = vektor(o.size, [t0.b, t0.h]);
-            gl.useProgram(p.p);
-            gl.uniformMatrix3fv(p.ort('lage'), false, mal(m, [b, 0, 0, 0, h, 0, 0, 0, 1]));
-            let t = t0.bilder[0], aus = [0, 0, t.u, t.v], dreh = [0, 0];
+        function bildZeichnen(d, breite, hoehe) {
+            const { t0, m } = d, letzte = d.stufen.length - 1;
+            let t = t0.bilder[0], aus = null, dreh = null;
             if (t0.gif) {
                 const g = t0.gif, jetzt = uhr % g.dauer;
                 const f = g.bilder.find(x => jetzt < x.bis) || g.bilder[0];
@@ -1006,27 +1261,56 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 aus = [f.x / t0.tb, f.y / t0.th, f.bx / t0.tb, f.hy / t0.th];
                 dreh = [f.by / t0.th, f.hx / t0.tb];
             }
-            gl.activeTexture(gl.TEXTURE0);
-            gl.bindTexture(gl.TEXTURE_2D, t.tex);
-            gl.uniform1i(p.ort('t0'), 0);
-            gl.uniform4fv(p.ort('bildAus'), aus);
-            gl.uniform2fv(p.ort('bildDreh'), dreh);
-            d.masken.forEach((x, i) => {
-                gl.activeTexture(gl.TEXTURE1 + i);
-                gl.bindTexture(gl.TEXTURE_2D, x.t.bilder[0].tex);
-                gl.uniform1i(p.ort(x.name), i + 1);
-                gl.uniform2f(p.ort(`${x.name}s`), x.t.bilder[0].u, x.t.bilder[0].v);
-            });
-            for (const u of d.uniformen) gl[`uniform${u.n}fv`](p.ort(u.name), u.live ? u.wert() : u.jetzt ||= u.wert());
-            const [r, g, bl] = vektor(o.color, [1, 1, 1]), hell = zahl(o.brightness, 1);
-            gl.uniform4f(p.ort('toenung'), r * hell, g * hell, bl * hell, zahl(o.alpha, 1) * (d.halb ? 0.5 : 1));        // „Average“ = halb durchsichtig
-            gl.uniform1f(p.ort('zeit'), uhr);
-            gl.uniform1f(p.ort('seiten'), b / h);
-            if (d.misch === 'mal') gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
-            else if (d.misch === 'schirm') gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
-            else gl.blendFunc(gl.SRC_ALPHA, d.additiv ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+            let quelle = t.tex;
             gl.bindVertexArray(eckVao);
-            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            d.stufen.forEach((s, nr) => {
+                const p = s.prog;
+                let z = null;
+                if (nr < letzte) {
+                    z = zwischenbild(nr % 2, d.anteil[0] * breite, d.anteil[1] * hoehe);       // so groß, wie man es sieht
+                    gl.disable(gl.BLEND);
+                } else if (nr) {
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, ausgabe);
+                    gl.viewport(0, 0, breite, hoehe);
+                    gl.enable(gl.BLEND);
+                }
+                gl.useProgram(p.p);
+                // Werte bleiben im Programm gespeichert. Neu setzen nur nach einer Änderung oder wenn ein anderes Bild es benutzt hat.
+                if (p.besitzer !== s || s.stand !== stand) {
+                    p.besitzer = s;
+                    s.stand = stand;
+                    gl.uniform1i(p.ort('t0'), 0);
+                    gl.uniform4fv(p.ort('bildAus'), [0, 0, t.u, t.v]);
+                    gl.uniform2fv(p.ort('bildDreh'), [0, 0]);
+                    gl.uniform4fv(p.ort('toenung'), d.toenung);
+                    gl.uniform2fv(p.ort('masse'), d.groesse);
+                    gl.uniform1f(p.ort('seiten'), d.groesse[0] / d.groesse[1]);
+                    s.masken.forEach((x, i) => {
+                        gl.uniform1i(p.ort(x.name), i + 1);
+                        gl.uniform2f(p.ort(x.mass), x.t.bilder[0].u, x.t.bilder[0].v);
+                    });
+                    for (const u of s.uniformen) if (!u.live) gl[`uniform${u.n}fv`](p.ort(u.name), u.jetzt);
+                }
+                // Eine Gruppe liest in der ersten Stufe den Bildschirm dort, wo sie liegt – das Zwischenbild selbst füllt sie ganz aus.
+                gl.uniformMatrix3fv(p.ort('lage'), false, z ? GESPIEGELT : m);
+                if (d.gruppe && !nr) gl.uniformMatrix3fv(p.ort('lageBild'), false, m);
+                if (aus && !nr) { gl.uniform4fv(p.ort('bildAus'), aus); gl.uniform2fv(p.ort('bildDreh'), dreh); }
+                for (const u of s.uniformen) if (u.live) gl.uniform1fv(p.ort(u.name), u.wert());
+                gl.uniform1f(p.ort('zeit'), uhr);
+                s.masken.forEach((x, i) => {
+                    gl.activeTexture(gl.TEXTURE1 + i);
+                    gl.bindTexture(gl.TEXTURE_2D, x.t.bilder[0].tex);
+                });
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, quelle);
+                if (!z) {
+                    if (d.misch === 'mal') gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
+                    else if (d.misch === 'schirm') gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
+                    else gl.blendFunc(gl.SRC_ALPHA, d.additiv ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+                }
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                if (z) quelle = z.tex;
+            });
         }
 
         // -------------------------------------------------- Anschluss an die Brücke
@@ -1034,7 +1318,8 @@ void main() { farbe = texture(t0, uv0) * f; }`;
         window.wallpaperPropertyListener = {
             applyUserProperties(p) {
                 for (const [k, v] of Object.entries(p)) einstellungen[k] = v?.value;
-                for (const d of dinge) { for (const u of d.uniformen || []) u.jetzt = null; for (const x of d.kette) x._lokal = null; }
+                stand++;
+                for (const d of dinge) if (paket && 'schalter' in d && d.schalter !== effektSchalter(d.o)) { d.schalter = effektSchalter(d.o); umbauen(d); }
             }
         };
         window.addEventListener('mousemove', e => { maus.zx = e.clientX / innerWidth - 0.5; maus.zy = e.clientY / innerHeight - 0.5; });
@@ -1047,6 +1332,8 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 paket = new Map();
                 for (const pfad of window.astrieSzene.lose) paket.set(pfad, await antwort(pfad.split('/').map(encodeURIComponent).join('/')));
             } else paket = paketLesen(await antwort(name));
+            // Regler schon vor dem Bauen: Sie entscheiden, welche Effekte überhaupt in die Shader kommen.
+            for (const [k, v] of Object.entries(window.astrieWerte || {})) einstellungen[k] = v?.value;
             await aufbauen();
             if (window.astrieSzene.suchen) {
                 // Die Regler kommen erst gleich nach dem Start. Hat jemand den Ausschnitt schon selbst gestellt, sucht hier niemand.
@@ -1054,8 +1341,8 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 if (n !== null) window.astrieAusschnitt = n;
             }
             let spitze = 0;
+            const neu = new Float32Array(32);
             if (/"AUDIOPROCESSING"\s*:\s*[1-3]/.test(JSON.stringify(szene))) window.wallpaperRegisterAudioListener(w => {
-                const neu = new Float32Array(32);
                 let laut = 0;
                 for (let k = 0; k < 2; k++) for (let i = 0; i < 16; i++) {
                     let s = 0;

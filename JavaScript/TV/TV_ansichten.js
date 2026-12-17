@@ -1545,7 +1545,7 @@ TVAnsichten.ANSICHTEN.wallpaper = {
     _liste() {
         const N = window.Nutzerspeicher, live = window.WebWallpaper?.lauf, vonMod = [...(window.WebWallpaper?.mods.values() || [])].find(w => w.id === live?.id);
         const aktiv = vonMod?.id || N?.hintergrundLaden?.().wallpaperId;
-        const liste = (N?.ladeWallpaperListe?.() || []).map(w => ({ id: w.id, name: String(w.name || 'Wallpaper'), art: w.web ? (w.web.szene ? 'Szene' : 'Web') : w.type === 'video' ? 'Video' : w.type === 'live' ? 'Animiert' : 'Bild', bild: w.thumbnail || (w.type === 'video' ? '' : w.url), live: Boolean(w.web), fremd: Boolean(w.nurLokal), gewaehlt: !aktiv && w.isCurrent }));
+        const liste = (N?.ladeWallpaperListe?.() || []).map(w => ({ id: w.id, name: String(w.name || 'Wallpaper'), art: w.web ? (w.web.szene ? 'Szene' : w.web.live2d ? 'Live2D' : 'Web') : w.type === 'video' ? 'Video' : w.type === 'live' ? 'Animiert' : 'Bild', bild: w.thumbnail || (w.type === 'video' ? '' : w.url), live: Boolean(w.web), fremd: Boolean(w.nurLokal), gewaehlt: !aktiv && w.isCurrent }));
         if (vonMod) liste.unshift({ id: vonMod.id, name: vonMod.name, art: 'Aus einer Mod', bild: vonMod.vorschau, live: true, fremd: true });
         return liste.map(w => ({ ...w, aktiv: w.id === aktiv || Boolean(w.gewaehlt) }));
     },

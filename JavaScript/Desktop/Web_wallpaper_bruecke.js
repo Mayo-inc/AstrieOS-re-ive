@@ -225,12 +225,25 @@ window.WebWallpaperBruecke = function () {
         try { Object.defineProperty(document, 'cookie', { configurable: true, get: () => '', set: () => {} }); } catch { /* ebenso */ }
     }
 
+    /** Auf schwachen Rechnern: Kantenglättung kostet bis zu viermal so viel Füllrate, und das Bild wird ohnehin vergrößert. */
+    function ohneKantenglaettung() {
+        const n = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (art, o) {
+            return /webgl/.test(art) ? n.call(this, art, { ...o, antialias: false }) : n.apply(this, arguments);
+        };
+    }
+
     /** Was erst beim Laufen dazukommt (innerHTML, jQuery, style.backgroundImage …). */
     function beobachten() {
         new MutationObserver(liste => {
+            // Animierte Wallpaper ändern denselben Stil oft viele Male je Bild: jedes Element nur einmal ansehen.
+            const stile = new Set(), verweise = new Set();
             for (const m of liste) {
                 if (m.type === 'attributes') {
-                    if (m.attributeName === 'style') stilUmschreiben(m.target);
+                    const stil = m.attributeName === 'style', fertig = stil ? stile : verweise;
+                    if (fertig.has(m.target)) continue;
+                    fertig.add(m.target);
+                    if (stil) stilUmschreiben(m.target);
                     else elementUmschreiben(m.target);
                     continue;
                 }
@@ -402,13 +415,25 @@ window.WebWallpaperBruecke = function () {
         window.wallpaperRequestRandomFileForProperty = () => {};     // Ordner-Eigenschaften gibt es hier nicht
     }
 
-    let unterMaus = null;
+    let unterMaus = null, gefangen = null, gedrueckt = false, letzte = null;
+    /** Live2D & Co. halten den Zeiger beim Ziehen fest. Unserer (Nummer 1) ist nachgebaut, das Original würde einen Fehler werfen. */
+    function zeigerPatchen() {
+        const E = Element.prototype, n = { set: E.setPointerCapture, los: E.releasePointerCapture, hat: E.hasPointerCapture };
+        E.setPointerCapture = function (id) { if (id !== 1) return n.set.call(this, id); if (gedrueckt) gefangen = this; };
+        E.releasePointerCapture = function (id) { if (id !== 1) return n.los.call(this, id); if (gefangen === this) gefangen = null; };
+        E.hasPointerCapture = function (id) { return id === 1 ? gefangen === this : n.hat.call(this, id); };
+    }
     function maus({ x, y, art }) {
-        const ziel = document.elementFromPoint(x, y) || document.documentElement;
+        if (art === 'down') gedrueckt = true;
+        else if (art !== 'move') gedrueckt = false;
+        const weg = letzte ? [x - letzte[0], y - letzte[1]] : [0, 0];
+        letzte = [x, y];
+        const tasten = { buttons: gedrueckt ? 1 : 0, movementX: weg[0], movementY: weg[1] };
+        const ziel = gefangen?.isConnected ? gefangen : document.elementFromPoint(x, y) || document.documentElement;
         if (!ziel) return;
         const senden = (el, typ, bubbles = true, mehr = {}) => {
-            const o = { bubbles, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, ...mehr };
-            el.dispatchEvent(typ.startsWith('pointer') && window.PointerEvent ? new PointerEvent(typ, { ...o, pointerId: 1, pointerType: 'mouse', isPrimary: true }) : new MouseEvent(typ, o));
+            const o = { bubbles, cancelable: true, composed: true, view: window, clientX: x, clientY: y, screenX: x, screenY: y, ...tasten, ...mehr };
+            el.dispatchEvent(typ.includes('pointer') && window.PointerEvent ? new PointerEvent(typ, { ...o, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: typ === 'pointermove' ? -1 : 0, pressure: gedrueckt ? 0.5 : 0 }) : new MouseEvent(typ, o));
         };
         if (ziel !== unterMaus) {
             if (unterMaus?.isConnected) { senden(unterMaus, 'mouseout'); senden(unterMaus, 'mouseleave', false); }
@@ -417,9 +442,10 @@ window.WebWallpaperBruecke = function () {
             senden(ziel, 'mouseenter', false);
         }
         if (art === 'move') { senden(ziel, 'pointermove'); senden(ziel, 'mousemove'); }
-        else if (art === 'down') { senden(ziel, 'pointerdown', true, { buttons: 1 }); senden(ziel, 'mousedown', true, { buttons: 1 }); }
+        else if (art === 'down') { senden(ziel, 'pointerdown'); senden(ziel, 'mousedown'); }
         else if (art === 'up') { senden(ziel, 'pointerup'); senden(ziel, 'mouseup'); senden(ziel, 'click'); }
         else if (art === 'weg') { senden(ziel, 'pointerup'); senden(ziel, 'mouseup'); }     // losgelassen, aber kein Klick
+        if (!gedrueckt && gefangen) { const el = gefangen; gefangen = null; senden(el, 'lostpointercapture'); }
     }
 
     // ------------------------------------------------------------------ Start
@@ -433,7 +459,14 @@ window.WebWallpaperBruecke = function () {
         const html = htmlBauen(await dateien.get(d.einstieg.toLowerCase()).blob.text());
         patchen();
         taktPatchen();
+        zeigerPatchen();
         apiAnlegen();
+        if (d.szene) window.astrieWerte = d.werte;      // unser Renderer braucht die Regler schon beim Bauen
+        if (d.live2d) {
+            window.astrieMerken = werte => sagen('merken', { werte });
+            if (d.ohneBild) window.astrieVorschau = bild => sagen('vorschaubild', { bild });
+        }
+        if (!d.szene && d.sparsam) ohneKantenglaettung();
 
         document.open();                       // räumt alle Ereignis-Empfänger weg, darum erst danach anmelden
         beobachten();
@@ -446,8 +479,16 @@ window.WebWallpaperBruecke = function () {
             sagen('gesperrt', { host });
         });
         document.addEventListener('play', e => { if (e.target instanceof HTMLMediaElement && !medien.has(e.target)) { medien.add(e.target); tonAnwenden(); } }, true);
-        // Grafiktreiber neu gestartet (z. B. nach dem Ruhezustand): Unser Renderer fängt am einfachsten von vorn an.
-        if (d.szene) document.addEventListener('webglcontextlost', () => sagen('neustart'), true);
+        // Grafiktreiber neu gestartet (z. B. nach dem Ruhezustand): Unser Renderer fängt am einfachsten von vorn an. Andere Wallpaper
+        // bekommen erst Zeit, es selbst zu lösen. Manche geben ihren Kontext auch absichtlich frei und entfernen das Canvas.
+        document.addEventListener('webglcontextlost', e => {
+            if (d.szene) { sagen('neustart'); return; }
+            const c = e.target;
+            nativ.timeout(() => {
+                const gl = c.isConnected && (c.getContext('webgl2') || c.getContext('webgl'));
+                if (gl && gl.isContextLost()) sagen('neustart');
+            }, 5000);
+        }, true);
         let fertig = false;
         const geladen = async () => {
             if (fertig) return;
@@ -463,6 +504,8 @@ window.WebWallpaperBruecke = function () {
             hoerer('applyGeneralProperties', d.allgemein);
             if (d.pausiert) pauseSetzen(true);
             sagen('fertig');
+            // Szene ist auf der Grafikkarte: Paket und Adressen freigeben, das sind oft über 100 MB.
+            if (d.szene && !d.live2d) { for (const x of dateien.values()) if (x.url) URL.revokeObjectURL(x.url); dateien.clear(); zurueck.clear(); }
         };
         window.addEventListener('load', () => nativ.timeout(geladen));
         nativ.timeout(geladen, 10000);         // eine hängende Datei soll nicht alles aufhalten

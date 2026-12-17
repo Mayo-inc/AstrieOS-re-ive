@@ -379,6 +379,12 @@
             const nutzer = await ns().ladeWebPaket(w.id, '_nutzer').catch(() => null);
             if (this.lauf !== l) return;
             if (nutzer) paket = { ...paket, dateien: [...paket.dateien, ...Object.values(nutzer.dateien).map(({ pfad, blob }) => ({ pfad, blob }))] };
+            if (paket.live2d) {
+                const dazu = await window.Live2DWallpaper?.laufzeit(l.stufe < 2).catch(fehler => { console.warn('[WebWallpaper] Live2D:', fehler); return null; });
+                if (this.lauf !== l) return;
+                if (!dazu) { this.sperre = w.id; this.beenden(); this._melden(T('„{1}“ konnte nicht gestartet werden. Du siehst das Vorschaubild.', l.name)); return; }
+                paket = { ...paket, dateien: [...paket.dateien, ...dazu] };
+            }
             l.paket = paket;
             const attribut = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
             const kopf = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}">`;
@@ -495,7 +501,7 @@
             const suchen = szene && l.vorschau && !Object.hasOwn(this._werte(l.id), '_astrie_lage') ? 'astrie-vorschau' : '';
             const dateien = szene ? [...l.paket.dateien, { pfad: 'astrie-szene.html', blob: new Blob([SzenenRenderer.quelltext(szene, suchen)]) }, ...(suchen ? [{ pfad: suchen, blob: l.vorschau }] : [])] : l.paket.dateien;
             fenster.postMessage({
-                dateien, einstieg: szene ? 'astrie-szene.html' : l.paket.einstieg, szene: Boolean(szene),
+                dateien, einstieg: szene ? 'astrie-szene.html' : l.paket.einstieg, szene: Boolean(szene || l.paket.live2d), live2d: Boolean(l.paket.live2d), ohneBild: Boolean(l.paket.live2d && !this._finden(l.id)?.web?.vorschau), sparsam: l.stufe >= 2,
                 werte: alleWerte(l.paket.eigenschaften, this._werte(l.id)),
                 allgemein: this._allgemeinWerte(), ton: this._tonWerte(), pausiert: l.pausiert
             }, '*', [kanal.port2]);
@@ -528,9 +534,21 @@
                 // Gefundenen Ausschnitt merken: Der Regler zeigt ihn an, und beim nächsten Start muss niemand suchen.
                 const wert = Number(n.wert);
                 if (wert >= 0 && wert <= 100 && !Object.hasOwn(this._werte(l.id), '_astrie_lage')) this._werteSpeichern(l.id, { ...this._werte(l.id), _astrie_lage: Math.round(wert) });
+            } else if (n.t === 'merken' && l.paket.live2d) {
+                // Figur verschoben: Die neue Stelle steht danach auch in den Reglern. _gueltig lässt nur passende Werte durch.
+                const ok = this._gueltig(l.paket, n.werte);
+                if (Object.keys(ok).length) this._werteSpeichern(l.id, { ...this._werte(l.id), ...ok });
+            } else if (n.t === 'vorschaubild' && l.paket.live2d) {
+                this._vorschaubild(l, n.bild);
             } else if (n.t === 'neustart') {
+                // Verliert es immer wieder die Grafikkarte, ist es selbst schuld. Endlos neu starten würde den ganzen Browser bremsen.
+                const jetzt = performance.now();
+                this._neustarts = [...(this._neustarts || []).filter(n => n.id === l.id && jetzt - n.zeit < 300000), { id: l.id, zeit: jetzt }];
                 this.beenden();
-                window.setTimeout(() => this.pruefen(), 1500);
+                if (this._neustarts.length < 3) { window.setTimeout(() => this.pruefen(), 1500); return; }
+                this._neustarts = [];
+                this.sperre = l.id;
+                this._melden(T('„{1}“ ist zu schwer für dieses Gerät. Du siehst das Vorschaubild.', l.name));
             } else if (n.t === 'gesperrt') {
                 if (l.gesperrt.size < 10) l.gesperrt.add(kurz(n.host, 80));
             } else if (n.t === 'fehler') {
@@ -539,6 +557,17 @@
                 this.beenden();
                 this._melden(T('„{1}“ konnte nicht gestartet werden. Du siehst das Vorschaubild.', l.name));
             }
+        },
+
+        /** Modellordner haben kein Vorschaubild: Das Wallpaper macht einmal selbst eins. Zu sehen ist es ab dem nächsten Start. */
+        async _vorschaubild(l, bild) {
+            const w = ns()?.ladeWallpaperListe?.().find(x => x.id === l.id);
+            if (!(bild instanceof Blob) || bild.type !== 'image/jpeg' || bild.size > 5e6 || !w?.web || w.web.vorschau) return;
+            try {
+                (await createImageBitmap(bild)).close();
+                await ns()._storeWallpaperBlob(String(w.url).replace('indexeddb:', ''), bild, w.type);
+                this._webMerken(l.id, { vorschau: true });
+            } catch (fehler) { console.warn('[WebWallpaper] Vorschaubild:', fehler); }
         },
 
         /** Der Mediaplayer wird erst bei Bedarf geladen – darum im Takt nachsehen, bis es ihn gibt. */
@@ -654,15 +683,28 @@
                 const s = STUFEN[this._stufe(l)].skala;
                 l.port.postMessage({ t: 'maus', art, x: (e.clientX - r.left) * s, y: (e.clientY - r.top) * s });
             };
+            // Bewegungen nur einmal je Bild. Vor Drücken und Loslassen muss die letzte noch raus, sonst kommt sie danach an.
+            const nachholen = () => { const m = naechste; naechste = null; if (m) senden(m, 'move'); };
             window.addEventListener('pointermove', e => {
                 if (!this.lauf) return;
-                if (!naechste) requestAnimationFrame(() => { const m = naechste; naechste = null; senden(m, 'move'); });
+                if (!naechste) requestAnimationFrame(nachholen);
                 naechste = { clientX: e.clientX, clientY: e.clientY };
             }, { passive: true });
+            /** 'down' | 'up' | 'weg' (losgelassen, aber kein Klick). Ui_ruhe.js ruft das in der Vorschau selbst auf. */
+            this.zeiger = (art, e) => {
+                if (art !== 'down' && !gedrueckt) return;
+                nachholen();
+                if (art === 'down') senden(e, 'move');
+                senden(e, art);
+                gedrueckt = art === 'down';
+            };
             const aufDesktop = e => e.button === 0 && (this.lauf?.modus === 'touch' ? aufStartseite(e.target) : e.target === document.body || e.target === document.documentElement || e.target.closest?.('.Desktop-hintergrund'));
-            window.addEventListener('pointerdown', e => { if (!this.lauf || !aufDesktop(e)) return; senden(e, 'move'); senden(e, 'down'); gedrueckt = true; }, { passive: true });
-            window.addEventListener('pointerup', e => { if (gedrueckt) senden(e, aufDesktop(e) ? 'up' : 'weg'); gedrueckt = false; }, { passive: true });
-            window.addEventListener('pointercancel', e => { if (gedrueckt) senden(e, 'weg'); gedrueckt = false; }, { passive: true });
+            window.addEventListener('pointerdown', e => { if (this.lauf && aufDesktop(e)) this.zeiger('down', e); }, { passive: true });
+            window.addEventListener('pointerup', e => this.zeiger(aufDesktop(e) ? 'up' : 'weg', e), { passive: true });
+            window.addEventListener('pointercancel', e => this.zeiger('weg', e), { passive: true });
+            // Darunter liegt das Vorschaubild. Würde der Browser anfangen, es zu verschieben, bräche das Ziehen im Wallpaper ab.
+            window.addEventListener('dragstart', e => { if (e.target.closest?.('.Desktop-hintergrund, .Tm-hg')) e.preventDefault(); }, true);
+            window.addEventListener('selectstart', e => { if (gedrueckt) e.preventDefault(); }, true);
         },
 
         // -------------------------------------------------- Wallpaper aus Mods

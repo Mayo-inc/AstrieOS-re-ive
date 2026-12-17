@@ -836,7 +836,7 @@ const Nutzerspeicher = {
                 dateAdded: new Date().toISOString(),
                 isCurrent: false,
                 nurLokal: true,
-                ...(web ? { web: { werte: {}, ...(web.szene ? { szene: true } : {}) } } : {})
+                ...(web ? { web: { werte: {}, ...(web.szene ? { szene: true } : {}), ...(web.live2d ? { live2d: true } : {}) } } : {})
             };
             if (!this.speichereWallpaperListe([wallpaper, ...this.ladeWallpaperListe()])) throw new Error('Wallpaper-Metadaten konnten nicht gespeichert werden.');
             return wallpaper;

@@ -12,6 +12,7 @@ sind viel Arbeit, Windows-Programme gehen nie.
 | Video | `"type": "video"` | ja, Ordner, ZIP oder Videodatei importieren | – |
 | Web (HTML/JS) | `"type": "web"` | ja, abgeschottet und ohne Internet, mit Musik und Reglern | – |
 | Szene | `"type": "scene"` | ja, wenn sie einfach ist (eigener Renderer), sonst das Vorschaubild | mehr Effekte (siehe unten) |
+| Live2D-Modell | kein `project.json` nötig | ja, Ordner oder ZIP mit `.model3.json` oder `.moc3` (ab Cubism 3) | – |
 | Anwendung (`.exe`) | `"type": "application"` | nein | nie, Browser starten keine Programme |
 
 ---
@@ -131,6 +132,11 @@ So ist es gelöst:
 - **Hänger:** Antwortet das Wallpaper 12 Sekunden nicht, wird es beendet. In Chromium läuft es in einem eigenen Prozess, in Firefox
   hängt die Seite mit. Hing es beim Start, bleibt es nach dem Neuladen beim Vorschaubild, bis man es neu auswählt.
 
+- **Ziehen (Live2D, interaktive Wallpaper):** Die Maus kommt als Kopie an, mit gedrückter Taste (`buttons`), `movementX/Y` und nachgebautem
+  `setPointerCapture`. Das Vorschaubild darunter darf der Browser nicht verschieben, sonst bricht er das Ziehen ab (`pointercancel`).
+  In der Vorschau (`UiRuhe.vorschau`) geht Ziehen auch; ein Klick mit weniger als 8 Pixeln Bewegung beendet sie.
+- **Grafikkarte verloren:** Das Wallpaper startet neu. Nach dem dritten Mal in 5 Minuten bleibt das Vorschaubild.
+- **Kantenglättung** (WebGL) ist beim Start auf Stufe 2 oder kleiner aus.
 - **Leistung:** Fünf Stufen (`STUFEN` in `Web_wallpaper.js`) von voller Auflösung bis 40 % und 20 FPS. Das iframe wird dafür kleiner und per
   CSS vergrößert, das wirkt bei jedem Wallpaper. „Automatisch“ misst die Bildrate und geht nur runter, nie von selbst hoch. Rechner
   mit 2 Kernen starten auf Stufe 2. Fest wählen: Zahnrad in der Galerie → „Leistung“.
@@ -154,17 +160,25 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
 - **Liest** `scene.pkg` und `gifscene.pkg`, Texturen als RGBA, DXT1/3/5, R8, RG8, PNG/JPG und animierte Bilder, auch LZ4-gepackt. Kann das
   Gerät kein DXT (viele Handys), wird es in JavaScript entpackt.
 - **Zeichnet** Bilder mit Eltern, Farbe und Deckkraft, einfache Partikel und die Effekte `shake`, `opacity`, `pulse`, `scroll`, `waterwaves`,
-  `waterflow`, `waterripple`, `foliagesway`, `twirl`, `tint`, `blend`, `clouds`, `reflection`, `godrays` (vereinfacht). `shake` und `pulse`
+  `waterflow`, `waterripple`, `foliagesway`, `twirl`, `tint`, `blend`, `clouds`, `reflection`, `godrays` (vereinfacht), `blur`, `blurprecise` (Stärke geschätzt), dazu das Leuchten der Szene (`bloom`). `shake` und `pulse`
   reagieren auf Musik und passen sich an die Lautstärke des Lieds an.
 - **Ebenen-Gruppen** (`composelayer`) verändern das bisher gezeichnete Bild: Es wird dafür einmal in eine Textur kopiert.
 - **Ein Shader je Bild:** Alle Effekte eines Bildes werden zu einem Shader zusammengebaut, statt jeden in ein Zwischenbild zu zeichnen. Wichtig: Jeder Effekt darf den vorigen möglichst nur
   **einmal** aufrufen. Zwei Aufrufe verdoppeln den Shader, bei 15 Effekten hängt sonst der Compiler. Braucht ein Bild mehr als 16 Texturen,
   werden je vier Masken in die Farbkanäle einer Textur gepackt.
+- **Zweite Stufe nur wo nötig:** Liest ein Effekt den vorigen mehrfach (`waterflow`, `reflection`, `blur`) oder reichen die Texturen nicht,
+  schließt `abschliessen()` den Shader ab und zeichnet in ein Zwischenbild. Früher fielen überzählige Effekte einfach weg.
+- **Nichts doppelt rechnen:** Werte, Matrizen und Uniforms gelten für einen `stand`, der nur bei Reglern oder neuer Größe hochzählt. Wer Werte
+  ändert, muss `stand++` machen. Unbewegte Ebenen ganz unten werden ein fertiges Bild, Ebenen neben dem Bildschirm fallen weg, und eine
+  ganz stille Szene wird nicht neu gezeichnet.
+- **Effekt-Schalter:** Regler kommen schon vor dem Bauen an (`window.astrieWerte`). Schaltet einer später Effekte um, baut `umbauen()` neu.
+- **Gemessen** am 17.12.2026 (Celeron mit Intel UHD, Firefox, 1280×720, selbst gebaute Testszenen, ms je Bild vorher → nachher): 31 stille Ebenen
+  13,8 → 2,7, viele Ebenen mit 1500 Partikeln 19,9 → 11,6, sechs verkettete Wasser-Effekte 43,9 → 11,3.
 - **Ausschnitt von selbst:** Passt die Szene nicht auf den Bildschirm (z. B. am Handy), sucht `ausschnittFinden()` das Vorschaubild in der
   Szene, denn das ist meist auf das Wichtige zugeschnitten. Richtige Treffer lagen bei 80–94 % Übereinstimmung, falsche bei 64 und 67 %, die
   Grenze ist 77 %. Der Wert landet im Regler „Ausschnitt“. Selbst gestellte Werte bleiben.
 - **Ohne Dateien aus Wallpaper Engine:** Rauschen, Blüten, Punkte und Lichtstrahlen entstehen im Code und sehen darum etwas anders aus.
-- **Noch nicht:** Texte, Töne, 3D, Bloom und Unschärfe, Video-Texturen. Skripte laufen nie, es gilt ihr
+- **Noch nicht:** Texte, Töne, 3D, Video-Texturen. Skripte laufen nie, es gilt ihr
   Startwert. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
@@ -191,6 +205,19 @@ Nachgesehen am 15.12.2026 in sechs Szenen mit `scene.pkg` (alle mit Texturformat
 
 Davon laufen alle außer 3765081478, auch 1693556377 (Ocean Audio Visualizer) mit 30 FPS auf dem Celeron N4500. Skripte und Texte zuletzt, falls
 überhaupt.
+
+### Live2D-Ordner (gebaut)
+
+`Live2D_wallpaper.js` macht aus einem Modellordner ein Wallpaper. Der Import erkennt ihn von selbst, auch mehrere auf einmal.
+
+- **Gespeichert** wird nur das aufbereitete Modell (`AstrieAvatar._vorbereiten`). Seite und Bibliotheken aus `Res/Lib/live2d` kommen bei jedem
+  Start dazu (`laufzeit()`), es gilt also immer die neueste Fassung.
+- **Bedienung:** Blick folgt der Maus, Antippen spielt eine Bewegung und einen Ausdruck, Ziehen verschiebt die Figur. Die Stelle merkt sich
+  AstrieOS über `astrieMerken()`, das nur für eigene Seiten da ist und nur gültige Reglerwerte annimmt.
+- **Regler:** Größe, Position, Verschieben, Blick, Mund zur Musik, Hintergrundfarbe und Hintergrundbild.
+- **Vorschaubild** macht das Wallpaper beim ersten Start selbst. Zu sehen ist es ab dem nächsten Laden von AstrieOS.
+- **Geht nicht:** Cubism 2 (`.moc`), weil wir die alte Laufzeit nicht mitliefern dürfen. Töne der Bewegungen werden weggelassen.
+- **Geprüft** am 17.12.2026 in Firefox und Chromium mit Hiyori, Mao und Wanko aus dem offiziellen SDK. Diese Modelle gehören nicht ins Repo.
 
 ### Eigene Wallpaper ohne Wallpaper Engine
 

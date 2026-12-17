@@ -1,15 +1,15 @@
 /* Oberfläche ausblenden – wer eine Weile nichts macht, sieht nur noch das Wallpaper.
  *
  * Leisten, Widgets, Symbole und Mauszeiger verschwinden langsam. Es bleiben: Hintergrund, Visualizer, Kiai-Effekte,
- * Untertitel, Avatar und das Wasserzeichen. Jede Eingabe (Maus, Taste, Tippen, Controller) holt alles sofort zurück.
+ * Untertitel, Avatar, FPS-Zähler und das Wasserzeichen. Jede Eingabe (Maus, Taste, Tippen, Controller) holt alles sofort zurück.
  * Einstellungen → Display: wie lange gewartet wird, wie lange das Ausblenden dauert (Standard: ganz langsam, wie im
  * Hauptmenü von osu!stable) und ob es auch mit offenen Fenstern passiert.
  * In der ersten Hälfte sieht man noch alles: Da wirkt ein Tipp oder Tastendruck ganz normal. Danach (`ui-weg`) holt er nur zurück.
  * Touch: Auf der Startseite bleibt deren Hintergrund stehen, scharf und ohne Schleier. Ist er ausgeschaltet, passiert nichts.
  * Big Screen: Die ganze Startseite verschwindet, darunter liegt das scharfe Wallpaper des Desktops.
  * Nie: bei großen Ansichten (Anmeldung, Bühne, Einstellungen, Apps …) und solange ein Video läuft.
- * Vorschau: `UiRuhe.vorschau()` blendet sofort alles aus, nur Hintergrund und Wasserzeichen bleiben (`ui-vorschau`). Die Maus
- * bewegt dann nur noch das Wallpaper. Klick, Tipp, Taste oder Controller-Knopf holt alles zurück.
+ * Vorschau: `UiRuhe.vorschau()` blendet sofort alles aus, nur Hintergrund, Kiai-Effekte, FPS-Zähler und Wasserzeichen bleiben
+ * (`ui-vorschau`). Die Maus bewegt dann nur noch das Wallpaper, auch Ziehen geht. Klick, Tipp, Taste oder Controller-Knopf holt alles zurück.
  * Wer ausblendet oder zurückholt, meldet das als `astrie-ui-ruhe` (Web_wallpaper.js rechnet dann scharf).
  * Aussehen: `ui-ruht` / `ui-weg` / `ui-weckt` und --ui-ruhe-dauer auf <html>, Regeln in index.css. */
 const UiRuhe = {
@@ -21,10 +21,11 @@ const UiRuhe = {
     // So lange dauert das Ausblenden selbst (Sekunden)
     DAUERN: ['3', '10', '20', '30', '60'],
     // Gehört zum Bild, nicht zur Oberfläche (dieselbe Liste wie in index.css)
-    BILD: '.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Early-access, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay',
+    BILD: '.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Early-access, .Fps-anzeige, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay',
     // Startseiten: füllen den Bildschirm, sind aber der Desktop von Touch und Big Screen
     START: '.Tm, .To, .Ts, .Tv-start',
     NOCHMAL_MS: 5000,
+    ZUG_PX: 8,          // Vorschau: ab so viel Bewegung ist es Ziehen und kein Klick
 
     ruht: false,
     _zuletzt: 0,
@@ -138,6 +139,7 @@ const UiRuhe = {
     vorschauAus() {
         if (!this._vorschau) return false;
         this._vorschau = false;
+        if (this._zug) { window.WebWallpaper?.zeiger('weg', this._zug); this._zug = null; }
         this._hinweis?.remove();
         document.documentElement.classList.remove('ui-vorschau');
         this._zuletzt = performance.now();
@@ -267,9 +269,32 @@ const UiRuhe = {
         }, opt);
         // Der Tipp, der alles zurückholt, soll nicht gleich den Knopf drücken, der unter dem Finger auftaucht
         window.addEventListener('pointerdown', event => {
-            if (this._vorschau) { this._tippSchlucken = true; this.vorschauAus(); event.stopImmediatePropagation(); return; }
+            if (this._vorschau) {
+                this._tippSchlucken = true;
+                event.stopImmediatePropagation();
+                // Läuft ein lebendiges Wallpaper, könnte das der Anfang vom Ziehen sein. Erst beim Loslassen entscheiden.
+                if (event.button !== 0 || !window.WebWallpaper?.aktiv()) this.vorschauAus();
+                else if (!this._zug) {
+                    this._zug = { id: event.pointerId, x: event.clientX, y: event.clientY, clientX: event.clientX, clientY: event.clientY, weit: false };
+                    WebWallpaper.zeiger('down', event);
+                }
+                return;
+            }
             this._tippSchlucken = this._weg && event.pointerType !== 'mouse';
         }, opt);
+        window.addEventListener('pointermove', event => {
+            const z = this._zug;
+            if (z?.id !== event.pointerId) return;
+            z.clientX = event.clientX; z.clientY = event.clientY;
+            if (Math.hypot(z.clientX - z.x, z.clientY - z.y) > this.ZUG_PX) z.weit = true;
+        }, opt);
+        ['pointerup', 'pointercancel'].forEach(typ => window.addEventListener(typ, event => {
+            const z = this._zug;
+            if (z?.id !== event.pointerId) return;
+            event.stopImmediatePropagation();
+            if (z.weit || typ === 'pointercancel') { this._zug = null; window.WebWallpaper?.zeiger(typ === 'pointerup' ? 'up' : 'weg', z); }
+            else this.vorschauAus();
+        }, opt));
         window.addEventListener('click', event => {
             if (!this._tippSchlucken || !event.isTrusted) return;
             this._tippSchlucken = false;
