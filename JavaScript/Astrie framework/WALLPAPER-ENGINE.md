@@ -58,8 +58,13 @@ Von den 24 waren 14 Szenen, 8 Videos und 2 Web-Wallpaper. Selbst mit Download-Li
 **Was wir nicht bauen:** Downloader, die sich mit Steam-Konten anmelden oder Wallpaper von fremden Spiegel-Seiten holen.
 Das umgeht den Kauf, und niemand sollte seine Steam-Anmeldung in eine Webseite tippen.
 
-**Was später ginge:** Man fügt einen Workshop-Link ein, unser Server holt Titel und Vorschaubild, und AstrieOS zeigt, welcher
-Ordner auf dem PC dazugehört. Die Dateien kommen weiter vom PC.
+**Workshop-Link (gebaut, `Wallpaper_workshop.js`):** Man fügt im Import-Fenster einen Link ein. AstrieOS zeigt Titel, Art, Größe und Vorschaubild,
+unter „Mehr Details“ auch, was läuft, und welcher Ordner auf dem PC dazugehört. Die Dateien kommen weiter vom PC. Ob der Ordner passt,
+sagt `workshopid` in der `project.json` oder der Ordnername.
+
+- Die Anfrage geht über `/__workshop` (`netlify.toml`, `astrie_server.py`), genau diese eine Abfrage. Andere Server brauchen dieselbe Regel.
+  Fehlt sie, gehen die Schritte und der Ordner trotzdem, nur ohne Titel und Bild.
+- Das Vorschaubild lädt der Browser direkt von Steams Bild-Servern, ohne Referrer. Bilder „Nur für Erwachsene“ sind erst unscharf.
 
 ## Rechte
 

@@ -6,6 +6,7 @@ Macht dasselbe wie netlify.toml:
   - Cache-Header (version.json nie cachen, Service Worker immer nachfragen, Res/ einen Tag)
   - Sicherheitsregel (CSP) für den Mod-Worker
   - Proxy für die Modding Bibliothek (/__mod-quelle/…) – nur Release-Zips von GitHub/GitLab, kein allgemeiner Proxy
+  - Angaben zu einem Workshop-Link (/__workshop) – schickt nur die Nummer an Steam
 Dazu:
   - Header „X-Astrie-Hosting“ (docker | handy | lokal), damit das Early-access-Wasserzeichen zeigt, woher AstrieOS kommt
   - Range-Anfragen (Spulen in Audio/Video)
@@ -49,6 +50,7 @@ CACHE = {
 # Modding Bibliothek: genau diese zwei Formen, sonst nichts (kein offener Proxy)
 GITHUB = re.compile(r'^/__mod-quelle/github/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})/zip/refs/tags/([A-Za-z0-9_.~%+-][A-Za-z0-9_.~%+/-]{0,250})$')
 GITLAB = re.compile(r'^/__mod-quelle/gitlab/([0-9]{1,12})/([A-Za-z0-9_.~%+-]{1,250})$')
+WORKSHOP = 'https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/'
 BLOCK = 256 * 1024
 
 # Räume für „Zusammen gestalten“
@@ -202,7 +204,29 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path.startswith('/__raum/'):
             return self._raum_post()
+        if urllib.parse.urlsplit(self.path).path == '/__workshop':
+            return self._workshop()
         self.send_error(405)
+
+    def _workshop(self):
+        """Titel, Art und Vorschaubild zu einer Workshop-Nummer. Die Anfrage an Steam bauen wir selbst, weitergereicht wird nichts."""
+        try:
+            laenge = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            laenge = 0
+        if not 0 < laenge <= 500:
+            self.close_connection = True
+            return self.send_error(400)
+        felder = urllib.parse.parse_qs(self.rfile.read(laenge).decode('ascii', 'replace'))
+        nummer = (felder.get('publishedfileids[0]') or [''])[0]
+        if not re.fullmatch(r'[0-9]{6,20}', nummer):
+            return self.send_error(400)
+        daten = urllib.parse.urlencode({'itemcount': 1, 'publishedfileids[0]': nummer}).encode()
+        try:
+            with urllib.request.urlopen(urllib.request.Request(WORKSHOP, daten, {'User-Agent': 'AstrieOS-Server'}), timeout=10) as antwort:
+                self._json(200, json.loads(antwort.read(2 * 1024 * 1024)))
+        except (urllib.error.URLError, OSError, ValueError):
+            self.send_error(502, 'Steam nicht erreichbar')
 
     # ------------------------------------------------------------------ Räume (Zusammen gestalten)
 

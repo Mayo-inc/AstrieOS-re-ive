@@ -58,6 +58,8 @@
             return pfad ? nachPfad.get(`${ordner ? `${ordner}/` : ''}${pfad}`.toLowerCase()) || null : null;
         };
         w.name = text(daten.title, 80) || w.name;
+        // Welche Nummer im Workshop? Steht meist in der project.json, sonst heißt der Ordner so.
+        w.workshop = /^\d{6,20}$/.test(String(daten.workshopid ?? '')) ? String(daten.workshopid) : ordner.split('/').reverse().find(t => /^\d{6,20}$/.test(t)) || '';
         w.art = text(daten.type, 30).toLowerCase();
         if (!w.art && VIDEO[endung(text(daten.file, 1000))]) w.art = 'video';
 
@@ -104,6 +106,7 @@
             if (!inhalt) return T('scene.pkg fehlt');
             urteil = R.pruefen(inhalt.paket);
         } catch (fehler) { return fehler?.message || T('beschädigt'); }
+        w.urteil = urteil;
         if (!urteil.geht) return urteil.fehlt.slice(0, 4).map(x => T(x)).join(', ') || T('keine Bilder');
         const dateien = alle.filter(d => inhalt.lose ? inhalt.lose.includes(d.pfad) : d.pfad === inhalt.datei);
         w.groesse = dateien.reduce((s, d) => s + d.blob.size, 0);
@@ -305,7 +308,18 @@
         };
         ablage.addEventListener('click', () => dialogOeffnen(true));
         waehlen.append(S._knopf(T('Ordner wählen'), 'klein', () => dialogOeffnen(true)), S._knopf(T('ZIP oder Video wählen'), 'klein', () => dialogOeffnen(false)));
-        d.inhalt.append(ablage, waehlen, liste, hilfe, recht);
+        const aktivBox = el('label', 'Ws-aktiv'), aktivieren = el('input');
+        aktivieren.type = 'checkbox';
+        aktivieren.checked = true;
+        aktivBox.append(aktivieren, el('span', '', T('Nach dem Import gleich als Hintergrund nehmen')));
+        aktivBox.hidden = true;
+        d.inhalt.append(ablage, waehlen, liste, aktivBox, hilfe, recht);
+        let inKarte = false;                // das gesuchte Wallpaper steht schon oben beim Workshop-Link
+        const ws = window.WallpaperWorkshop?.ansicht({
+            mb, ablage, waehlen, knopf: (...a) => S._knopf(...a), zipWaehlen: () => dialogOeffnen(false),
+            geaendert: () => { if (!ws) return; hilfe.hidden = !ws.hilfeNoetig(); if (!gefunden.length) summe.textContent = ws.summe(); }
+        });
+        if (ws) d.inhalt.prepend(ws.element);
 
         // Im ganzen Dialog annehmen: Neben die Fläche gezogen würde der Browser die Datei sonst öffnen.
         d.huelle.addEventListener('dragover', e => {
@@ -322,6 +336,8 @@
             // Muss sofort passieren: Nach dem Ereignis ist dataTransfer leer.
             const eintraege = [...(e.dataTransfer?.items || [])].map(i => i.webkitGetAsEntry?.()).filter(Boolean);
             const dateien = [...(e.dataTransfer?.files || [])].map(f => ({ pfad: f.name, blob: f }));
+            const link = e.dataTransfer?.getData('text/uri-list') || e.dataTransfer?.getData('text/plain') || '';
+            if (!eintraege.length && !dateien.length && ws?.link(link.split('\n')[0])) return;
             if (eintraege.length) pruefen(() => eintraegeLesen(eintraege));
             else if (dateien.length) pruefen(async () => dateien);
         });
@@ -330,6 +346,7 @@
             const meiner = ++lauf;
             const aktuell = () => meiner === lauf && offen();
             gefunden = [];
+            inKarte = false;
             zeichnen(T('Wird geprüft …'));
             try {
                 const neu = await finden(await zipsAuspacken(await holen()));
@@ -342,6 +359,7 @@
                 }
                 if (!aktuell()) return;
                 gefunden = neu;
+                inKarte = Boolean(ws?.eintraege(neu));
                 zeichnen(neu.length ? '' : T('Kein Wallpaper gefunden. Im Ordner muss eine project.json, ein Live2D-Modell oder ein Video liegen.'));
             } catch (fehler) {
                 if (aktuell()) zeichnen(fehler?.message || T('Die Dateien konnten nicht gelesen werden.'));
@@ -374,6 +392,9 @@
             const zahl = s => gefunden.filter(w => w.status === s).length;
             const gut = zahl('bereit') + zahl('standbild');
             summe.textContent = meldung || (gefunden.length ? T('{1} vollständig, {2} als Standbild, {3} übersprungen', zahl('bereit'), zahl('standbild'), zahl('fehler')) : '');
+            liste.hidden = inKarte;
+            aktivBox.hidden = gefunden.length !== 1 || !gut;
+            if (!summe.textContent && ws) summe.textContent = ws.summe();
             los.disabled = !gut;
             los.textContent = gut ? T('{1} importieren', gut) : T('Importieren');
         }
@@ -415,7 +436,7 @@
                     }
                 }
                 // Ein einzelnes Wallpaper will man gleich sehen. Bei mehreren wählt man selbst in der Galerie.
-                if (auswahl.length === 1 && ids.length === 1 && !await N.setzeWallpaperAlsAktiv(ids[0])) fehler.push(T('Hintergrund konnte nicht geladen oder gespeichert werden.'));
+                if (auswahl.length === 1 && ids.length === 1 && aktivieren.checked && !await N.setzeWallpaperAlsAktiv(ids[0])) fehler.push(T('Hintergrund konnte nicht geladen oder gespeichert werden.'));
             } finally {
                 S._laeuft = false;
                 if (offen()) S._schliessen();

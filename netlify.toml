@@ -55,6 +55,14 @@
   status = 200
   force = true
 
+# Workshop-Link im Wallpaper-Import: Steam schickt keine CORS-Freigabe und beantwortet die Frage nur per POST.
+# Genau diese eine Abfrage (Titel, Art, Vorschaubild zu einer Nummer), kein allgemeiner Proxy.
+[[redirects]]
+  from = "/__workshop"
+  to = "https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/"
+  status = 200
+  force = true
+
 [[headers]]
   for = "/version.js"
   [headers.values]
