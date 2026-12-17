@@ -1,4 +1,4 @@
-/* Besonderer Advents-Monat – gemütliche Effekte vom 1. Advent bis zum 6. Januar, freiwillig (Standard: aus).
+/* Besonderer Advents-Monat – gemütliche Effekte vom 1. Advent bis zum 6. Januar. Unterbau: Saison.js
  *
  *  - Schnee:       fällt hinter den Fenstern, weicht der Maus aus und bleibt auf Fenstern und Leisten liegen.
  *                  Wer ein Fenster zieht oder schließt, schüttelt ihn ab.
@@ -6,13 +6,10 @@
  *  - Adventskranz: unten rechts, nur am PC. An jedem Advent brennt eine Kerze mehr. Ein Klick pustet sie aus oder zündet sie an.
  *  - Kerzenschein: warmes, leicht flackerndes Licht vom unteren Rand.
  *
- * Einstellungen → Desktop → „Besonderer Advents-Monat“. Einmal pro Jahr fragt eine Meldung, ob man es einschalten möchte.
- * Alles liegt in `.Advent` (ui/Ui_css/Advent.css) hinter den Fenstern und gehört für Ui_ruhe.js zum Bild.
- * Takt: RenderKern-Aufgabe „advent“. Pause, wenn der Tab versteckt ist oder etwas den ganzen Bildschirm verdeckt.
- * „Ruhig“ (Animationen) oder weniger Bewegung im System: kein Schneefall, Lichter und Kerzen stehen still.
- * Testen an einem anderen Tag: ?advent=2026-12-24 */
+ * Testen: ?tag=2026-12-24 */
 (() => {
-    const AN = 'advent', TEILE = 'adventTeile', SCHNEE = 'adventSchnee', GEFRAGT = 'adventGefragt';
+    const { el, t, lesen, setzen } = Saison;
+    const SCHNEE = 'adventSchnee';
     const MENGEN = { aus: 0, wenig: 70, normal: 150, viel: 300 };   // Flocken auf 1920 × 1080
     const NAMEN = { aus: 'Aus', wenig: 'Wenig', normal: 'Normal', viel: 'Viel' };
     const FARBEN = ['#ffd79a', '#ff6b5e', '#ffd79a', '#6fd39a', '#ffd79a', '#ffb347', '#ffd79a', '#8fb8ff'];
@@ -21,29 +18,17 @@
     const LICHT_H = 92;         // Höhe der Lichterkette
     const TAG = 86_400_000;
 
-    const el = (tag, klasse, text) => {
-        const n = document.createElement(tag);
-        if (klasse) n.className = klasse;
-        if (text) n.textContent = text;
-        return n;
-    };
-    const t = (text, ...werte) => (window.Sprache?.t ? Sprache.t(text, ...werte) : text.replace(/\{(\d)\}/g, (_, i) => werte[i - 1]));
-    const lesen = (name, sonst) => window.Nutzerspeicher?.getSetting?.(name, sonst) ?? sonst;
-    const setzen = (name, wert) => window.Nutzerspeicher?.setSetting?.(name, wert);
-
-    const Advent = {
+    window.Advent = Saison.neu({
+        name: 'Advent',
+        schluessel: 'advent',
+        teile: ['lichter', 'kranz', 'schein'],
+        frage: { titel: 'Soll es gemütlich werden?', text: 'Mit Schnee, Lichterkette, Adventskranz und Kerzenschein. Du findest es auch unter Einstellungen → Desktop.' },
         MENGEN: Object.keys(MENGEN),
 
         // ------------------------------------------------------------------ Kalender
 
-        heute() {
-            const test = /^(\d{4})-(\d\d)-(\d\d)$/.exec(new URLSearchParams(location.search).get('advent') || '');
-            const d = test ? new Date(+test[1], +test[2] - 1, +test[3]) : new Date();
-            return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-        },
-
         /** null = gerade keine Adventszeit. kerzen: wie viele heute brennen, bis: Tage bis Heiligabend (danach negativ) */
-        zeit(heute = this.heute()) {
+        zeit(heute) {
             const jahr = heute.getMonth() === 0 ? heute.getFullYear() - 1 : heute.getFullYear();
             const heilig = new Date(jahr, 11, 24);
             // Der 4. Advent ist der letzte Sonntag bis einschließlich 24. Dezember
@@ -56,152 +41,65 @@
 
         // ------------------------------------------------------------------ Einstellungen
 
-        an() { return lesen(AN, false) === true; },
-        teil(name) { return lesen(TEILE, {})?.[name] !== false; },
         menge() { const m = lesen(SCHNEE, 'normal'); return m in MENGEN ? m : 'normal'; },
-
-        anSetzen(an) {
-            setzen(AN, Boolean(an));
-            if (an) setzen(GEFRAGT, this.zeit()?.jahr ?? 0);
-            this.anwenden();
-        },
-        teilSetzen(name, an) { setzen(TEILE, { ...lesen(TEILE, {}), [name]: Boolean(an) }); this.anwenden(); },
         mengeSetzen(m) { if (m in MENGEN) { setzen(SCHNEE, m); this.anwenden(); } },
 
         _zeigen() {
-            const an = this.an();
-            const text = (id, wert) => {
-                const span = document.getElementById(id);
-                if (!span) return;
-                if (span.textContent !== wert) span.textContent = wert;
-                const zeile = span.closest('.Placeholder-btn');
-                if (id !== 'Advent-an') zeile.hidden = !an;
-                if (id !== 'Advent-schnee') zeile.setAttribute('aria-pressed', String(wert === 'an'));
-            };
-            text('Advent-an', an ? 'an' : 'aus');
-            text('Advent-schnee', NAMEN[this.menge()]);
-            for (const name of ['lichter', 'kranz', 'schein']) text(`Advent-${name}`, this.teil(name) ? 'an' : 'aus');
+            Object.getPrototypeOf(this)._zeigen.call(this);
+            this.zeileZeigen('schnee', NAMEN[this.menge()]);
         },
-
         _binden() {
-            const knopf = (id, los) => {
-                const k = document.getElementById(id)?.closest('.Placeholder-btn');
-                if (!k || k.dataset.adventBinden) return;
-                k.dataset.adventBinden = '1';
-                k.addEventListener('click', () => {
-                    los();
-                    try { window.Sound?.play?.('default-select'); } catch { /* nur Beiwerk */ }
-                });
-            };
-            knopf('Advent-an', () => this.anSetzen(!this.an()));
-            knopf('Advent-schnee', () => this.mengeSetzen(this.MENGEN[(this.MENGEN.indexOf(this.menge()) + 1) % this.MENGEN.length]));
-            for (const name of ['lichter', 'kranz', 'schein']) knopf(`Advent-${name}`, () => this.teilSetzen(name, !this.teil(name)));
-            this._zeigen();
+            Object.getPrototypeOf(this)._binden.call(this);
+            this.zeileBinden('schnee', () => this.mengeSetzen(this.MENGEN[(this.MENGEN.indexOf(this.menge()) + 1) % this.MENGEN.length]));
         },
 
-        // ------------------------------------------------------------------ Auf- und abbauen
+        // ------------------------------------------------------------------ Aufbau und Takt
 
-        anwenden() {
-            this._zeigen();
-            const zeit = this.zeit();
-            if (!this.an() || !zeit) return this._abbauen();
-            const ruhig = Boolean(window.Animationen?.ruhig?.());
-            if (!this.ebene) {
-                this.ebene = el('div', 'Advent');
-                this.schein = el('div', 'Advent-schein');
-                this.schneeBild = el('canvas', 'Advent-schnee');
-                this.lichtBild = el('canvas', 'Advent-lichter');
-                for (const n of [this.schein, this.schneeBild, this.lichtBild]) n.setAttribute('aria-hidden', 'true');
-                this.ebene.append(this.schein, this.schneeBild, this.lichtBild);
-                document.body.append(this.ebene);
-                this.flocken = [];
-                this.kanten = new Map();
-                this._uhr = window.setInterval(() => this._nachsehen(), 1000);
-            }
-            this.ebene.classList.toggle('ist-ruhig', ruhig);
-            this.ruhig = ruhig;
+        bauen() {
+            this.schein = el('div', 'Advent-schein');
+            this.schein.setAttribute('aria-hidden', 'true');
+            this.ebene.append(this.schein);
+            this.schneeBild = this.flaeche('Saison-voll');
+            this.lichtBild = this.flaeche('Advent-lichter');
+            this.flocken = [];
+            this.kanten = new Map();
+        },
+
+        anpassen(zeit) {
             this.schein.hidden = !this.teil('schein');
             this.lichtBild.hidden = !this.teil('lichter');
-            this.schneeBild.hidden = ruhig || this.menge() === 'aus';
+            this.schneeBild.hidden = this.ruhig || this.menge() === 'aus';
             if (this.schneeBild.hidden) { this.flocken.length = 0; this.kanten.clear(); }
             this._kranzSetzen(zeit);
-            this._tag = this.heute().getTime();
-            this._messen();
-            this._los();
         },
 
-        _abbauen() {
-            if (!this.ebene) return;
-            window.RenderKern?.stop('advent');
-            window.clearInterval(this._uhr);
-            this.ebene.remove();
-            this.ebene = this.kranz = this.flammen = null;
+        abbauen() {
+            this.kranz = this.flammen = null;
             this.flocken = [];
             this.kanten.clear();
         },
 
-        _messen() {
-            if (!this.ebene) return;
-            const b = this.b = window.innerWidth, h = this.h = window.innerHeight;
-            const wenig = document.documentElement.classList.contains('quality-leistung');
-            this.sparsam = document.documentElement.classList.contains('quality-ausgewogen');
-            const s = this.s = wenig ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
-            const bild = (c, hoehe) => {
-                const pb = Math.round(b * s), ph = Math.round(hoehe * s);
-                if (c.width !== pb || c.height !== ph) { c.width = pb; c.height = ph; }
-                return c.getContext('2d');
-            };
-            this.g = bild(this.schneeBild, this.schneeBild.hidden ? 1 : h);
-            this.lg = bild(this.lichtBild, LICHT_H);
+        messen() {
+            const { b, h } = this;
+            this.g = this.stift(this.schneeBild, b, this.schneeBild.hidden ? 1 : h);
+            this.lg = this.stift(this.lichtBild, b, LICHT_H);
             this._lichterBauen();
-            const menge = this.schneeBild.hidden ? 0 : Math.round(MENGEN[this.menge()] * Math.min(1.6, (b * h) / 2_073_600 + 0.12) * (wenig ? 0.5 : 1));
-            this.soll = menge;
-            while (this.flocken.length < menge) this.flocken.push(this._flocke({}, true));
-            this.flocken.length = Math.min(this.flocken.length, Math.max(menge, 0));
+            this.soll = this.schneeBild.hidden ? 0 : Math.round(MENGEN[this.menge()] * Math.min(1.6, (b * h) / 2_073_600 + 0.12) * (this.wenig ? 0.5 : 1));
+            while (this.flocken.length < this.soll) this.flocken.push(this._flocke({}, true));
+            this.flocken.length = Math.min(this.flocken.length, this.soll);
             this._lichterMalen(performance.now());
         },
 
-        // ------------------------------------------------------------------ Takt
+        bewegt() { return !(this.schneeBild.hidden && this.lichtBild.hidden && this.schein.hidden && !this.kranz); },
 
-        _los() {
-            if (!this.ebene || this._verdeckt()) return;
-            // Stehen alle Teile still, reicht das eine Bild aus _messen()
-            if (this.ruhig || (this.schneeBild.hidden && this.lichtBild.hidden && this.schein.hidden && !this.kranz)) { window.RenderKern?.stop('advent'); return; }
-            if (window.RenderKern && !RenderKern.isActive('advent')) RenderKern.run('advent', zeit => this._bild(zeit), { priority: 70 });
-        },
-
-        /** Liegt etwas über dem ganzen Bildschirm? Dann lohnt sich das Malen nicht. */
-        _verdeckt() {
-            const html = document.documentElement;
-            if (document.fullscreenElement || html.classList.contains('touch-app-offen')) return true;
-            return [...document.querySelectorAll('.Window-content.maximized.Open:not(.minimized)')].length > 0 && !window.UiRuhe?.ruht;
-        },
-
-        _nachsehen() {
-            if (this.heute().getTime() !== this._tag) return this.anwenden();
-            this._kantenSuchen();
-            if (this._verdeckt()) window.RenderKern?.stop('advent');
-            else this._los();
-        },
-
-        /** Schnee 30-mal, Lichter und Flammen 15-mal pro Sekunde, immer im selben Bild: Jede Änderung hinter einem
-         *  Fenster lässt den Browser dessen Unschärfe neu rechnen. Mit CSS-Animationen wäre das jedes Bild.
-         *  In „Ausgewogen“ mit offenen Fenstern reichen 20. */
-        _bild(zeit) {
-            if (!this.ebene) return false;
-            const weit = zeit - (this._bildZeit || 0);
-            if (weit < (this.sparsam && this.fenster ? 48 : 30)) return true;
-            this._bildZeit = zeit;
-            this._gerade = !this._gerade;
+        bild(zeit, dt, gerade) {
             if (!this.schneeBild.hidden) {
                 RenderKern.measure(() => this._kantenMessen());
-                this._schnee(zeit, Math.min(0.05, weit / 1000));
+                this._schnee(zeit, dt);
             }
-            if (this._gerade) {
-                if (!this.lichtBild.hidden) this._lichterMalen(zeit);
-                this._flackern(zeit / 1000);
-            }
-            return true;
+            if (!gerade) return;
+            if (!this.lichtBild.hidden) this._lichterMalen(zeit);
+            this._flackern(zeit / 1000);
         },
 
         _flackern(sek) {
@@ -349,13 +247,9 @@
             g.fill();
         },
 
-        /** Alles, worauf Schnee liegen bleibt. Was weg ist, lässt ihn fallen. */
-        _kantenSuchen() {
-            if (!this.ebene || this.schneeBild.hidden) return;
-            const html = document.documentElement.classList;
-            const da = window.UiRuhe?.ruht || html.contains('touch') || html.contains('tv-modus') ? [] :
-                [...document.querySelectorAll('.Window-outline.Open:not(.minimized, .maximized), .Taskbar-content, .Topbar-content, .Orbit-leiste:not([hidden])')].filter(n => n.getClientRects().length);
-            this.fenster = da.some(node => node.matches('.Window-outline'));
+        /** Was nicht mehr da ist, lässt seinen Schnee fallen. */
+        kantenNeu(da) {
+            if (this.schneeBild.hidden) return;
             for (const [node, k] of this.kanten) if (!da.includes(node)) { this._abschuetteln(k); this.kanten.delete(node); }
             for (const node of da) if (!this.kanten.has(node)) this.kanten.set(node, { x: 0, y: -99, w: 0, hoch: new Float32Array(0), voll: false, leiste: !node.matches('.Window-outline') });
         },
@@ -396,11 +290,10 @@
 
         _lichterBauen() {
             // Am Handy unter der Statuszeile und flacher, damit Uhr und Begrüßung frei bleiben
-            const touch = document.documentElement.classList.contains('touch');
-            this.lichtOben = touch ? 38 : 0;
+            this.lichtOben = this.touch ? 38 : 0;
             this.lichtBild.style.top = `${this.lichtOben}px`;
             const boegen = Math.max(2, Math.round(this.b / 250)), w = this.b / boegen;
-            this.boegen = Array.from({ length: boegen }, (_, i) => ({ x: i * w, w, tief: (touch ? 10 : 30) + (i * 37 % (touch ? 6 : 17)) }));
+            this.boegen = Array.from({ length: boegen }, (_, i) => ({ x: i * w, w, tief: (this.touch ? 10 : 30) + (i * 37 % (this.touch ? 6 : 17)) }));
             this.birnen = [];
             for (const bogen of this.boegen) {
                 const n = Math.max(3, Math.round(w / 44));
@@ -414,17 +307,7 @@
 
         _leuchten() {
             if (this._glut) return this._glut;
-            this._glut = FARBEN.map(farbe => {
-                const c = el('canvas');
-                c.width = c.height = 64;
-                const g = c.getContext('2d'), v = g.createRadialGradient(32, 32, 1, 32, 32, 32);
-                v.addColorStop(0, farbe);
-                v.addColorStop(0.25, `${farbe}88`);
-                v.addColorStop(1, `${farbe}00`);
-                g.fillStyle = v;
-                g.fillRect(0, 0, 64, 64);
-                return c;
-            });
+            this._glut = FARBEN.map(farbe => this.glut(farbe));
             return this._glut;
         },
 
@@ -487,7 +370,7 @@
 
         _kranzSetzen(zeit) {
             if (!this.teil('kranz')) { this.kranz?.remove(); this.kranz = this.flammen = null; return; }
-            if (!this.kranz) { this.kranz = this._kranzBauen(); this.ebene.append(this.kranz); this.flammen = [...this.kranz.querySelectorAll('.Advent-flamme')]; }
+            if (!this.kranz) { this.kranz = this._kranzBauen(); this.flammen = [...this.kranz.querySelectorAll('.Advent-flamme')]; }
             this.kranz.querySelectorAll('.Advent-kerze').forEach((kerze, i) => {
                 const darf = i < zeit.kerzen;
                 kerze.classList.toggle('brennt', darf && !this.aus?.has(i));
@@ -500,8 +383,7 @@
                 : zeit.bis < 0 ? ['Frohe Weihnachten!', '']
                 : zeit.bis === 0 ? ['Heute ist Heiligabend', 'Frohe Weihnachten!']
                 : [zeit.kerzen ? t('{1}. Advent', zeit.kerzen) : 'Bald ist Advent', zeit.bis === 1 ? 'Morgen ist Heiligabend' : t('Noch {1} Tage bis Heiligabend', zeit.bis)];
-            this.kranz.querySelector('b').textContent = t(titel);
-            this.kranz.querySelector('small').textContent = unter ? t(unter) : '';
+            this.beschriften(this.kranz, t(titel), unter ? t(unter) : '');
         },
 
         _kranzBauen() {
@@ -524,8 +406,8 @@
                 <g transform="translate(0 -48)"><g class="Advent-flamme"><path d="M0 -20C5 -12 6.5 -7 6.5 -4A6.5 6.5 0 0 1 -6.5 -4C-6.5 -7 -4 -12 0 -20Z" fill="#ffb03b"/><path d="M0 -12C2.5 -8 3.6 -5 3.6 -3A3.6 3.6 0 0 1 -3.6 -3C-3.6 -5 -2 -8 0 -12Z" fill="#fff4c8"/></g></g>
                 <path class="Advent-rauch" d="M0 -52c-5 -7 5 -11 0 -18s4 -10 1 -16" fill="none" stroke="#d9d9e2" stroke-width="2" stroke-linecap="round"/>
                 <rect x="-15" y="-76" width="30" height="80" fill="transparent"/></g>`;
-            const huelle = el('div', 'Advent-kranz');
-            huelle.innerHTML = `<svg viewBox="0 0 220 184" role="group"><defs>
+            this.aus = new Set();
+            return this.figur('Advent-kranz', `<svg viewBox="0 0 220 184" role="group" aria-label="${t('Adventskranz')}"><defs>
                 <radialGradient id="Advent-hof"><stop offset="0" stop-color="#ffc46b" stop-opacity=".75"/><stop offset=".4" stop-color="#ff9d3c" stop-opacity=".25"/><stop offset="1" stop-color="#ff9d3c" stop-opacity="0"/></radialGradient>
                 <linearGradient id="Advent-wachs"><stop offset="0" stop-color="#8e1f2b"/><stop offset=".4" stop-color="#c9353f"/><stop offset="1" stop-color="#7c1a26"/></linearGradient></defs>
                 <ellipse cx="110" cy="152" rx="96" ry="24" fill="#000" opacity=".28"/>
@@ -535,62 +417,14 @@
                 <g fill="none" stroke-width="2.4" stroke-linecap="round">${nadeln(0, Math.PI, 240)}</g>
                 ${kerze(2, 78, 156)}${kerze(3, 142, 156)}
                 <g fill="none" stroke-width="2.4" stroke-linecap="round">${nadeln(0.75, 2.4, 70)}</g>${beeren([[0.25, 1], [0.95, 1.1], [1.5, 1.08], [1.66, 1.14], [2.2, 1.1], [2.9, 1]])}
-                </svg><p><b></b><small></small></p>`;
-            huelle.querySelector('svg').setAttribute('aria-label', 'Adventskranz');
-            this.aus = new Set();
-            const los = event => {
-                const kerze = event.target.closest?.('.Advent-kerze');
-                if (!kerze || (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ')) return;
-                event.preventDefault();
-                if (!kerze.classList.contains('darf')) return;
+                </svg>`, '.Advent-kerze.darf', kerze => {
                 const nr = Number(kerze.dataset.nr), an = !kerze.classList.contains('brennt');
                 an ? this.aus.delete(nr) : this.aus.add(nr);
                 kerze.classList.toggle('brennt', an);
                 kerze.setAttribute('aria-pressed', String(an));
                 kerze.classList.toggle('raucht', !an);
-                try { window.Sound?.play?.('default-select'); } catch { /* nur Beiwerk */ }
-            };
-            huelle.addEventListener('click', los);
-            huelle.addEventListener('keydown', los);
-            return huelle;
-        },
-
-        // ------------------------------------------------------------------ Einmal pro Jahr fragen
-
-        _fragen() {
-            const zeit = this.zeit();
-            if (!zeit || this.an() || lesen(GEFRAGT, 0) === zeit.jahr || !window.Benachrichtigungen) return;
-            const gretter = document.querySelector('.Gretter-ui:not(.fertig)');
-            if (document.hidden || (gretter?.getClientRects().length && getComputedStyle(gretter).visibility !== 'hidden')) { window.setTimeout(() => this._fragen(), 5000); return; }
-            setzen(GEFRAGT, zeit.jahr);
-            Benachrichtigungen.zeigen({
-                titel: 'Soll es gemütlich werden?',
-                text: 'Mit Schnee, Lichterkette, Adventskranz und Kerzenschein. Du findest es auch unter Einstellungen → Desktop.',
-                dauer: 14_000,
-                aktionen: [{ text: 'Einschalten', primaer: true, run: () => this.anSetzen(true) }]
+                this.ton();
             });
-        },
-
-        init() {
-            document.addEventListener('settings-template-ready', () => this._binden());
-            window.addEventListener('pointermove', event => {
-                if (!this.ebene) return;
-                const zeit = performance.now(), alt = this.maus, dt = alt ? Math.max(8, zeit - alt.zeit) / 1000 : 1;
-                this.maus = { x: event.clientX, y: event.clientY, vx: alt ? (event.clientX - alt.x) / dt : 0, vy: alt ? (event.clientY - alt.y) / dt : 0, zeit };
-            }, { passive: true });
-            document.documentElement.addEventListener('pointerleave', () => { this.maus = null; });
-            let uhr = 0;
-            const spaeter = () => { window.clearTimeout(uhr); uhr = window.setTimeout(() => this._messen(), 150); };
-            ['resize', 'astrie-quality-change', 'astrie-orbit', 'astrie-touch', 'astrie-tv-modus'].forEach(typ => window.addEventListener(typ, spaeter));
-            ['astrie-animationen', 'astrie-account-changed', 'storage'].forEach(typ => window.addEventListener(typ, () => this.anwenden()));
-            window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => this.anwenden());
-            window.addEventListener('astrie-ui-ruhe', () => this._kantenSuchen());
-            this._binden();
-            const start = () => { this.anwenden(); window.setTimeout(() => this._fragen(), 6000); };
-            window.RenderKern?.nachStart ? RenderKern.nachStart(start) : start();
         }
-    };
-
-    window.Advent = Advent;
-    Advent.init();
+    });
 })();

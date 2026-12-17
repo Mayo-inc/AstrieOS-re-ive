@@ -1,0 +1,61 @@
+/* Besondere Zeiten: Advent.js, Halloween.js und Sommer.js (Unterbau JavaScript/Desktop/Saison.js).
+ * Über Hintergrund und Desktop-Widgets, hinter Fenstern und Leisten. Dauernde Bewegung macht der Takt in Saison.js, nicht CSS. */
+.Saison { position: fixed; inset: 0; z-index: 17; overflow: hidden; pointer-events: none; animation: Saison-rein 1.6s ease both; }
+.Saison [hidden] { display: none !important; }
+.Saison canvas { position: absolute; left: 0; width: 100%; pointer-events: none; }
+.Saison-voll { top: 0; height: 100%; }
+@keyframes Saison-rein { from { opacity: 0; } }
+.Saison.ist-ruhig, .Saison.ist-ruhig * { animation: none !important; transition: none !important; }
+
+/* Touch und Big Screen: über der Startseite, unter geöffneten Apps. Dort liegt Schrift darunter. */
+html.touch .Saison { z-index: 44000; }
+html.tv-modus .Saison { z-index: 440000; }
+html.touch .Saison canvas { opacity: .75; }
+html.touch-app-offen .Saison { visibility: hidden; }
+
+/* Figur unten rechts (Kranz, Kürbis, Sonnenblume), in Orbit über der Leiste */
+.Saison-figur { position: absolute; right: 22px; bottom: 16px; width: clamp(150px, 13vw, 230px); color: #fff; font-family: Google-sans, system-ui, sans-serif; text-align: center; }
+body.is-orbit .Saison-figur { bottom: 88px; }
+html.touch .Saison-figur, html.tv-modus .Saison-figur, html.ui-vorschau .Saison-figur { display: none; }
+.Saison-figur svg { display: block; width: 100%; overflow: visible; outline: none; }
+.Saison-figur > svg[role="button"] { pointer-events: auto; cursor: pointer; border-radius: 24px; }
+.Saison-figur > svg[role="button"]:focus-visible { outline: 2px solid #fff; }
+.Saison-figur p { display: grid; gap: 1px; margin: 2px 0 0; text-shadow: 0 1px 5px rgb(0 0 0 / .8); }
+.Saison-figur b { font-size: 15px; font-weight: 600; }
+.Saison-figur small { font-size: 12.5px; opacity: .88; }
+html.ui-weg .Saison-figur * { pointer-events: none !important; }
+.Saison-figur.lacht > svg { animation: Saison-lacht .7s ease; transform-origin: 50% 95%; }
+@keyframes Saison-lacht { 0%, 100% { transform: none; } 20% { transform: rotate(-5deg) scale(1.04, .97); } 45% { transform: rotate(5deg) scale(.97, 1.04); } 70% { transform: rotate(-2.5deg); } }
+
+/* Einstellungen: Einzelheiten erst, wenn die Zeit an ist */
+.Saison-zeile[hidden] { display: none !important; }
+
+/* ------------------------------------------------------------------ Advent */
+.Advent-lichter { top: 0; height: 92px; }
+/* Expressive: Die große Begrüßung fängt gleich unter der Statuszeile an */
+html.touch-expressive .Saison .Advent-lichter { opacity: .5; }
+.Advent-schein { position: absolute; inset: 35% -10% -12%; opacity: .86; background: radial-gradient(ellipse at 50% 100%, rgb(255 150 60 / .34), rgb(255 120 40 / .13) 45%, transparent 72%); }
+.Advent-kerze { outline: none; }
+.Advent-kerze.darf { pointer-events: auto; cursor: pointer; }
+.Advent-kerze:focus-visible > rect:last-child { stroke: #fff; stroke-width: 2; }
+.Advent-hof, .Advent-flamme, .Advent-schmelze { opacity: 0; transition: opacity .35s ease; }
+.brennt > .Advent-hof, .brennt .Advent-flamme, .brennt > .Advent-schmelze { opacity: 1; }
+.Advent-rauch { opacity: 0; }
+.raucht:not(.brennt) > .Advent-rauch { animation: Advent-rauch 1.8s ease-out; }
+@keyframes Advent-rauch { 0% { opacity: 0; transform: translateY(6px); } 25% { opacity: .7; } 100% { opacity: 0; transform: translateY(-16px); } }
+
+/* ------------------------------------------------------------------ Halloween */
+.Halloween-nebel { bottom: 0; height: 40%; }
+.Halloween-netz { position: absolute; top: 0; right: 0; width: 190px; height: 190px; }
+.Halloween-faeden { position: absolute; inset: 0; }
+.Halloween-spinne { position: absolute; top: -412px; right: 104px; width: 48px; height: 424px; transform-origin: 50% 0; }
+html.touch .Halloween-netz { width: 120px; height: 120px; opacity: .8; }
+html.touch .Halloween-spinne { right: 16px; }
+
+/* ------------------------------------------------------------------ Sommer */
+.Sommer-strahlen { top: 0; height: 100%; }
+/* Schmetterlinge sitzen auf der Blume, nicht dahinter */
+.Sommer .Saison-voll { z-index: 1; }
+.So-zu { display: none; }
+.schlaeft .So-wach { display: none; }
+.schlaeft .So-zu { display: inline; }

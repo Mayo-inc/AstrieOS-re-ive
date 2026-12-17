@@ -96,6 +96,11 @@ const achievementDefinitions = [
         progress: () => ({ current: new Date().getMonth() === 9 ? 1 : 0, target: 1 })
     },
     {
+        id: 'sommer', title: 'Sonnenkind', description: 'Öffne AstrieOS im Sommer (Juni bis August).',
+        category: 'Saison', isUnlocked: () => [5, 6, 7].includes(new Date().getMonth()),
+        progress: () => ({ current: [5, 6, 7].includes(new Date().getMonth()) ? 1 : 0, target: 1 })
+    },
+    {
         id: 'advent', title: 'Vorfreude', description: 'Öffne AstrieOS im Dezember.',
         category: 'Saison', isUnlocked: () => new Date().getMonth() === 11,
         progress: () => ({ current: new Date().getMonth() === 11 ? 1 : 0, target: 1 })

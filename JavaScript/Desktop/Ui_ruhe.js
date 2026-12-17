@@ -1,6 +1,6 @@
 /* Oberfläche ausblenden – wer eine Weile nichts macht, sieht nur noch das Wallpaper.
  *
- * Leisten, Widgets, Symbole und Mauszeiger verschwinden langsam. Es bleiben: Hintergrund, Visualizer, Kiai-Effekte, Advent,
+ * Leisten, Widgets, Symbole und Mauszeiger verschwinden langsam. Es bleiben: Hintergrund, Visualizer, Kiai-Effekte, Advent, Halloween und Sommer (Saison.js),
  * Untertitel, Avatar, FPS-Zähler und das Wasserzeichen. Jede Eingabe (Maus, Taste, Tippen, Controller) holt alles sofort zurück.
  * Einstellungen → Display: wie lange gewartet wird, wie lange das Ausblenden dauert (Standard: ganz langsam, wie im
  * Hauptmenü von osu!stable) und ob es auch mit offenen Fenstern passiert.
@@ -21,7 +21,7 @@ const UiRuhe = {
     // So lange dauert das Ausblenden selbst (Sekunden)
     DAUERN: ['3', '10', '20', '30', '60'],
     // Gehört zum Bild, nicht zur Oberfläche (dieselbe Liste wie in index.css)
-    BILD: '.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Advent, .Early-access, .Fps-anzeige, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay',
+    BILD: '.Desktop-hintergrund, .Ww-buehne, .Desktop-visualizer, .Orbit-desktop, .Saison, .Early-access, .Fps-anzeige, .Untertitel-ui, .Osu-kiai-layer, .Osu-kiai-licht, .Astrie-avatar, .Astrie-mod-blitz, .Astrie-mod-jumpscare, #kernel-crash-overlay',
     // Startseiten: füllen den Bildschirm, sind aber der Desktop von Touch und Big Screen
     START: '.Tm, .To, .Ts, .Tv-start',
     NOCHMAL_MS: 5000,
