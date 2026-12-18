@@ -14,6 +14,7 @@
     const ns = () => window.Nutzerspeicher;
     const DIENST = 'https://lrclib.net/api/';
     const KEIN_NAME = /^(lokale datei|lokales video|unbekannt|unknown( artist)?|various artists|)$/i;
+    const SUCHE = 2;                             // hochzählen, wenn die Suche besser wird: Dann gilt ein altes „nichts gefunden“ nicht mehr
     const NICHTS_GILT = 7 * 86400000;            // „kein Text gefunden“ nach einer Woche nochmal versuchen
     const PASST = 4, UNGEFAEHR = 8;              // Sekunden Unterschied in der Länge
 
@@ -156,6 +157,7 @@
     const schlicht = s => String(s || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[([{（【][^)\]}）】]*[)\]}）】]/g, ' ').replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     /** „(Official Video)“, „[Lyrics]“, „feat. …“ gehören nicht zum Titel. „(Live)“ und „(Remix)“ schon, das ist ein anderes Lied. */
     const titelSauber = t => String(t || '').replace(/\s*[([][^)\]]*(official|video|audio|lyric|visuali[sz]er|explicit|clean|\bhd\b|\bhq\b|4k|\bm\/?v\b|tv[ -]?size|cut ver|short ver|game ver|remaster)[^)\]]*[)\]]/gi, '')
+        .replace(/\s*[([]\s*(?:mit|with|avec|con|com|z|met|ile|при участии|prod\.?(?: by)?)\s[^)\]]*[)\]]/gi, '')          // YouTube Music übersetzt „feat.“: „(mit Hatsune Miku)“
         .replace(/\s*[([]?\s*\b(feat|ft)\.?\s[^)\]]*[)\]]?/gi, '').replace(/\s+-\s+(\d{4}\s+)?remaster(ed)?.*$/i, '').replace(/\s+/g, ' ').trim();
     const ersterKuenstler = k => String(k || '').replace(/ - topic$/i, '').replace(/vevo$/i, '').split(/\s*(?:,|;|\/|&|\bfeat\.?\s|\bft\.?\s|\bx\s(?=[A-Z])|×)\s*/i)[0].trim();
 
@@ -251,6 +253,8 @@
     const leer = art => ({ art, lied: null, zeilen: [], text: '', von: '', versatz: 0, i: -1, auswahl: [], hinweis: '' });
     const ORTE = ['unten', 'mitte', 'oben'], SCHRIFTEN = ['normal', 'rund', 'serifen', 'maschine'], KAESTEN = ['ohne', 'dunkel', 'glas'], BEWEGUNGEN = ['hoch', 'blende', 'ohne'];
     const wahl = (x, liste) => liste.includes(x) ? x : liste[0];
+    /** Am Handy füllt das Lyrics-Fenster den Bildschirm: Dort steht der Text schon, und die Zeile läge über den Knöpfen. */
+    const handyFenster = () => document.documentElement.classList.contains('touch') && Boolean(document.querySelector('.Ly')?.checkVisibility?.());
     let lauf = 0, uhr = 0, quelle = null, zuschauer = 0, inArbeit = null;
 
     const Lyrics = {
@@ -302,16 +306,22 @@
                 this._zeigen();
                 const danach = s.zeilen[i + 1];
                 if (spielt && danach) bis = Math.min(bis, Math.max(15, (danach.zeit - jetzt) / (quelle.media.playbackRate || 1) * 1000));
-            } else window.Untertitel?.lyrics?.(null);
+            } else this._ohneZeilen();
             uhr = window.setTimeout(() => this.takt(), bis);
+        },
+
+        /** Kein Text im Takt: einmal kurz sagen, sonst sieht es nach einem Fehler aus. */
+        _ohneZeilen() {
+            const s = this.stand, text = { text: T('Zu diesem Lied gibt es nur Text ohne Zeiten'), keine: T('Kein Text zu diesem Lied gefunden'), instrumental: T('Ohne Gesang') }[s.art];
+            if (!text || !quelle || quelle.media.paused || !this.stil.untertitel || handyFenster()) { window.Untertitel?.lyrics?.(null); return; }
+            s.gesagtAb ??= performance.now();
+            window.Untertitel?.lyrics?.(performance.now() - s.gesagtAb < 3500 ? { text: '', danach: `♪ ${text}`, stil: this.stil } : null);
         },
 
         /** Was gerade unten stehen soll. In langen Pausen verschwindet die Zeile nach einer Weile. */
         _zeigen() {
             const s = this.stand, stil = this.stil;
-            // Am Handy füllt das Lyrics-Fenster den Bildschirm: Dort steht der Text schon, und die Zeile läge über den Knöpfen.
-            const fenster = document.documentElement.classList.contains('touch') && document.querySelector('.Ly')?.checkVisibility?.();
-            if (!this.an || fenster || !stil.untertitel || s.art !== 'zeilen' || !quelle || quelle.media.paused) { window.Untertitel?.lyrics?.(null); return; }
+            if (!this.an || handyFenster() || !stil.untertitel || s.art !== 'zeilen' || !quelle || quelle.media.paused) { window.Untertitel?.lyrics?.(null); return; }
             const jetzt = this.zeitJetzt(), zeile = s.zeilen[s.i], danach = s.zeilen[s.i + 1];
             let text = zeile?.text || '';
             if (text && danach && danach.zeit - zeile.zeit > 12 && jetzt - zeile.zeit > 5 + text.length * 0.08) text = '';
@@ -338,7 +348,7 @@
                 this._melden();
                 const da = await speicherLesen(schluessel);
                 if (!gilt()) return;
-                if (!neu && da && !(da.keine && Date.now() - da.zeit > NICHTS_GILT)) { this._uebernehmen(da); return; }
+                if (!neu && da && !(da.keine && (da.keine !== SUCHE || Date.now() - da.zeit > NICHTS_GILT))) { this._uebernehmen(da); return; }
                 if (!neu) {
                     const lrc = q.dateien.find(f => /\.lrc$/i.test(f.name || '')), text = lrc ? await lrc.blob.text() : a.datei.text || '';
                     if (!gilt()) return;
@@ -356,7 +366,7 @@
                 if (!gilt()) return;
                 this.stand.auswahl = auswahl;
                 if (bester) this._nehmen(bester, da?.versatz || 0);
-                else { this.stand.art = 'keine'; speichern({ schluessel, keine: true, zeit: Date.now() }); }
+                else { this.stand.art = 'keine'; speichern({ schluessel, keine: SUCHE, zeit: Date.now() }); }
             } catch (fehler) {
                 if (gilt()) { console.warn('[Lyrics]', fehler); this.stand.art = 'fehler'; }
             } finally { if (gilt()) { this._melden(); fertig(); this.takt(); } else fertig(); }
@@ -370,7 +380,7 @@
         },
         _uebernehmen(x, sichern = false) {
             const s = this.stand;
-            Object.assign(s, { art: x.keine ? 'keine' : x.instrumental ? 'instrumental' : x.zeilen?.length ? 'zeilen' : x.text ? 'text' : 'keine', zeilen: x.zeilen || [], text: x.text || '', von: x.von || '', versatz: Number(x.versatz) || 0, hinweis: x.hinweis || '', id: x.id || 0, i: -1 });
+            Object.assign(s, { art: x.keine ? 'keine' : x.instrumental ? 'instrumental' : x.zeilen?.length ? 'zeilen' : x.text ? 'text' : 'keine', zeilen: x.zeilen || [], text: x.text || '', von: x.von || '', versatz: Number(x.versatz) || 0, hinweis: x.hinweis || '', id: x.id || 0, i: -1, gesagtAb: undefined });
             if (sichern) speichern(x);
         },
 
@@ -417,7 +427,12 @@
             try { const u = new URL(String(adresse)); if (u.origin === 'https://lrclib.net') pfad = u.pathname; } catch { /* keine Adresse */ }
             if (!this.an || !/^\/api\/(get|get-cached|search)$/.test(pfad)) return { status: 403, text: '{}' };
             this.takt();
-            await Promise.race([inArbeit, new Promise(ok => setTimeout(ok, 12000))]);
+            // Beim Liedwechsel kann eine Suche die vorige ablösen: auf die letzte warten, sonst hieße es fälschlich „gibt es nicht“.
+            for (const ende = performance.now() + 12000; performance.now() < ende;) {
+                const diese = inArbeit;
+                await Promise.race([diese, new Promise(ok => setTimeout(ok, Math.max(0, ende - performance.now())))]);
+                if (diese === inArbeit) break;
+            }
             const s = this.stand, da = ['zeilen', 'text', 'instrumental'].includes(s.art), zeit = t => `[${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}]`;
             const satz = da ? {
                 id: 1, name: s.lied.titel, trackName: s.lied.titel, artistName: s.lied.kuenstler || '', albumName: '', duration: Math.round(s.lied.dauer || 0), instrumental: s.art === 'instrumental',

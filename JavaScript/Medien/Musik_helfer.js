@@ -46,7 +46,7 @@
         return false;
     }
 
-    let uhr = 0, laeuft = false, gemeldet = '', liste = [], aktuell = null, neuling = '', fehlt = 0;
+    let uhr = 0, laeuft = false, gemeldet = '', liste = [], aktuell = null, neuling = '', wechsel = {}, fehlt = 0;
 
     const MusikHelfer = {
         stand: 'aus', alt: false, ADRESSE,
@@ -92,7 +92,7 @@
                 // Unser eigener Ton taucht als Browser-Tab „AstrieOS“ ebenfalls auf.
                 liste = d.spieler.filter(x => typeof x?.id === 'string' && typeof x.name === 'string' && typeof x.titel === 'string' && !(BROWSER.test(x.name) && /^AstrieOS\b/.test(x.titel)))
                     .map(x => ({ id: x.id, name: x.name.slice(0, 60), titel: x.titel, kuenstler: String(x.kuenstler || ''), spielt: x.spielt === true, zeit: Number(x.zeit) || 0, dauer: Number(x.dauer) || 0 }));
-                this.alt = !(d.v >= 2);
+                this.alt = !(d.v >= 3);
                 this.stand = 'da';
                 fehlt = 0;
             } catch { this.stand = await gesperrt() ? 'gesperrt' : 'fehlt'; liste = []; fehlt++; }
@@ -112,6 +112,11 @@
             if (aktuell?.id === id) { neuling = ''; if (aktuell.media.abgleichen(x, gefragt)) this._weiter(); return false; }
             // Beim Liedwechsel kommt oft erst der Titel und dann die Länge: erst nehmen, wenn es zweimal gleich war.
             if (neuling !== id) { neuling = id; return true; }
+            // Wer mit Crossfade weiterschaltet, sieht schon den neuen Titel, aber noch die Länge vom alten Lied. Damit fände die Suche das Falsche.
+            const titel = `${x.titel}:${x.kuenstler}`;
+            if (wechsel.titel !== titel) wechsel = { titel, ab: performance.now() };
+            const alteLaenge = aktuell?.media.id === x.id && (aktuell.titel !== x.titel || aktuell.kuenstler !== x.kuenstler) && Math.abs(aktuell.media.duration - x.dauer) < 0.01;
+            if ((alteLaenge || !x.dauer) && performance.now() - wechsel.ab < 4000) return true;
             neuling = '';
             aktuell = { id, media: new Fern(x), titel: x.titel, kuenstler: x.kuenstler, programm: schoen(x.name), name: x.name, versatz: this.versatz(x.name), browser: BROWSER.test(x.name) };
             this._weiter();

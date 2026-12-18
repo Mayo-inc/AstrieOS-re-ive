@@ -61,6 +61,7 @@ class Uhr:
         self.stelle = 0.0 if neu else roh        # gilt, solange es pausiert
         self.abstaende = [self.stelle - jetzt]   # Position minus Uhrzeit, je Sprung
         self.vorlaeufig = True                   # noch kein Sprung gesehen
+        self.ziel = False                        # AstrieOS hat gerade selbst gespult: Die Stelle ist bekannt
 
     def zeit(self, jetzt):
         if not self.spielt:
@@ -70,6 +71,7 @@ class Uhr:
 
     def setzen(self, stelle, jetzt, genau=False):
         self.stelle, self.abstaende, self.vorlaeufig, self.seit = stelle, [stelle - jetzt], not genau, jetzt
+        self.ziel = genau
 
     def messen(self, roh, jetzt, spielt):
         if spielt != self.spielt:
@@ -80,11 +82,16 @@ class Uhr:
             return
         if spielt:
             abstand = roh - jetzt
+            if self.ziel and -self.schritt - 0.5 < abstand - max(self.abstaende) < self.SPRUNG:
+                # Die erste Meldung nach dem Spulen ist oft gerundet. Das Ziel kennen wir genauer.
+                self.roh, self.seit, self.ziel = roh, jetzt, False
+                return
+            self.ziel = False
             if self.vorlaeufig or abs(abstand - max(self.abstaende)) > self.SPRUNG:
                 self.abstaende = [abstand]
             else:
                 self.abstaende = (self.abstaende + [abstand])[-16:]
-            self.schritt = min(10.0, max(0.5, jetzt - self.seit))
+            self.schritt = min(10.0, max(3.5, jetzt - self.seit))
             self.vorlaeufig = False
         else:
             self.stelle = roh
@@ -220,7 +227,7 @@ class Anfrage(http.server.BaseHTTPRequestHandler):
             return self.ablehnen(403)
         if self.path != '/musik':
             return self.ablehnen(404)
-        self.antworten(200, {'astrie': 'musik', 'v': 2, 'spieler': SPIELER.lesen()}, herkunft)
+        self.antworten(200, {'astrie': 'musik', 'v': 3, 'spieler': SPIELER.lesen()}, herkunft)
 
     def do_POST(self):
         herkunft = self.herkunft()
