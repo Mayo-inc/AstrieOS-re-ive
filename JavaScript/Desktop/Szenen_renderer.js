@@ -15,8 +15,9 @@
  * gelesen, wenn sich ein Regler geändert hat (`stand`).
  *
  * Nichts davon ist aus Wallpaper Engine kopiert: eigene Shader, und fehlende Standard-Texturen (Rauschen, Blüten, Punkte) entstehen hier.
- * Skripte in Szenen werden nie ausgeführt, es gilt ihr gespeicherter Startwert. Ausnahme: Bei Texten schaut skriptArt() nach, ob das
- * Skript eine Uhr, ein Datum oder den laufenden Titel zeigt. Das schreiben wir dann selbst hin. */
+ * Skripte der Szene führt Szenen_skripte.js aus, nur hier im abgeschotteten iframe. Ändern sie etwas, wird nur diese Ebene neu
+ * gerechnet (`schmutzig`). Läuft ein Text-Skript nicht, schaut skriptArt() nach, ob es eine Uhr, ein Datum oder den laufenden Titel
+ * zeigt. Das schreiben wir dann selbst hin. */
 (() => {
     // ================================================================== Format lesen (läuft in AstrieOS und im iframe)
 
@@ -167,7 +168,7 @@
 
     // ================================================================== Zeichnen (läuft nur im iframe)
 
-    function zeichner(K) {
+    function zeichner(K, skripte) {
         'use strict';
         const { paketLesen, texturLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt } = K;
         const TAU = Math.PI * 2;
@@ -196,7 +197,7 @@
         const zahl = (w, sonst) => { const n = Number(w = wert(w)); return w == null || w === '' || !Number.isFinite(n) ? sonst : n; };
         function vektor(w, sonst) {
             w = wert(w);
-            const t = typeof w === 'number' ? [w] : typeof w === 'string' ? w.trim().split(/\s+/).map(Number) : [];
+            const t = Array.isArray(w) ? w : typeof w === 'number' ? [w] : typeof w === 'string' ? w.trim().split(/\s+/).map(Number) : [];
             return sonst.map((s, i) => Number.isFinite(t[i]) ? t[i] : t.length === 1 && Number.isFinite(t[0]) ? t[0] : s);
         }
         const sichtbar = w => { const s = wert(w); return s == null || s === true || s === 1 || s === 'true'; };
@@ -470,7 +471,15 @@
         }
         const ZEILE = 1.2;
         /** Schriftgröße in Pixeln der Szene. „size“ ist der Kasten, den der Text beim Speichern hatte: daran eichen. Sonst schätzen (300 dpi). */
+        const geeicht = new WeakMap();          // beim Umbauen steht dort womöglich schon ein anderer Text
         function schriftGroesse(o, familie, rand) {
+            const punkt = zahl(o.pointsize, 32), da = geeicht.get(o);
+            if (da) return da.px * punkt / da.punkt;
+            const px = schriftEichen(o, familie, rand);
+            geeicht.set(o, { px, punkt });
+            return px;
+        }
+        function schriftEichen(o, familie, rand) {
             const geschaetzt = zahl(o.pointsize, 32) * 300 / 72, [b, h] = vektor(o.size, [0, 0]).map(x => x - 2 * rand);
             const alt = String(wert(o.text) ?? '').trim();
             if (!(b > 0 && h > 0) || !alt || o.limitwidth) return geschaetzt;
@@ -528,7 +537,7 @@
             await maskenLaden(stufen, zielBreite(o));
             const t0 = { bilder: [{ tex: gl.createTexture(), u: 1, v: 1 }], gif: null, b: 1, h: 1 };
             const text = {
-                o, t0, familie, rand, px: schriftGroesse(o, familie, rand), skript: skriptArt(o.text), versatz: [0, 0],
+                o, t0, familie, rand, px: schriftGroesse(o, familie, rand), skript: laufzeit?.schreibtText(o) ? null : skriptArt(o.text), versatz: [0, 0],
                 waagerecht: { left: -1, right: 1 }[wert(o.horizontalalign)] || 0, senkrecht: { bottom: -1, top: 1 }[wert(o.verticalalign)] || 0
             };
             textMalen(text);
@@ -551,10 +560,10 @@
         let tonAn = false;
         function tonBauen(o) {
             const dateien = [o.sound].flat().filter(n => typeof n === 'string' && paket.has(n));
-            // „startsilent“: Den Ton startet erst ein Skript, und Skripte laufen hier nicht.
-            if (!dateien.length || wert(o.startsilent) === true) return;
+            const still = wert(o.startsilent) === true;         // den Ton startet erst ein Skript
+            if (!dateien.length || still && !laufzeit) return;
             const adressen = dateien.map(n => URL.createObjectURL(new Blob([paket.get(n)], { type: TONARTEN[n.split('.').pop().toLowerCase()] || '' })));
-            const a = new Audio(), art = wert(o.playbackmode) || 'loop', t = { o, a, art, adressen, nr: -1, uhr: 0, laeuft: false, gespielt: false, kaputt: 0 };
+            const a = new Audio(), art = wert(o.playbackmode) || 'loop', t = { o, a, art, adressen, nr: -1, uhr: 0, laeuft: false, gespielt: false, kaputt: 0, gewollt: !still };
             a.preload = 'auto';
             a.loop = art === 'loop' && adressen.length === 1;
             t.naechster = () => {
@@ -570,13 +579,24 @@
                 t.uhr = setTimeout(() => { if (t.laeuft) t.naechster(); }, (von + Math.random() * (bis - von)) * 1000);
             };
             a.onerror = () => { if (++t.kaputt < adressen.length) a.onended(); else console.warn('[Szene] Ton', o.name || o.id); };
+            t.auffrischen = toeneSteuern;
+            t.play = () => { if (t.gespielt || t.a.ended || t.laeuft && art === 'single') { t.gespielt = false; t.nr = -1; t.laeuft = false; } t.gewollt = true; toeneSteuern(); };
+            t.pause = () => { t.gewollt = false; toeneSteuern(); };
+            t.stop = () => { t.pause(); t.nr = -1; t.gespielt = false; };
+            t.isPlaying = () => t.gewollt && !t.gespielt;
             toene.push(t);
+        }
+        function tonWeg(t) {
+            t.stop();
+            t.a.removeAttribute('src');
+            t.adressen.forEach(x => URL.revokeObjectURL(x));
+            toene.splice(toene.indexOf(t), 1);
         }
         /** Läuft nur, wenn „Live-Hintergrund-Audio“ an ist. Lautstärke und Pause regelt zusätzlich die Brücke. */
         function toeneSteuern() {
             for (const t of toene) {
                 t.a.volume = Math.max(0, Math.min(1, zahl(t.o.volume, 1)));
-                const an = tonAn && sichtbar(t.o.visible) && !t.gespielt;
+                const an = tonAn && t.gewollt && sichtbar(t.o.visible) && !t.gespielt;
                 // Vor dem ersten Klick verbietet der Browser Ton. Darum beim nächsten Anlass nochmal versuchen.
                 if (an && t.laeuft && t.a.paused && !t.a.ended && t.a.src) t.a.play().catch(() => {});
                 if (an === t.laeuft) continue;
@@ -607,6 +627,8 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
         const MISCHEN = {
             1: 'min(a, b)', 2: 'a * b', 3: 'max(1.0 - (1.0 - a) / max(b, 1e-4), 0.0)', 4: 'max(a + b - 1.0, 0.0)', 6: 'max(a, b)', 7: '1.0 - (1.0 - a) * (1.0 - b)',
             8: 'min(a / max(1.0 - b, 1e-4), 1.0)', 9: 'min(a + b, 1.0)', 11: 'mix(2.0 * a * b, 1.0 - 2.0 * (1.0 - a) * (1.0 - b), step(0.5, a))', 13: 'mix(2.0 * a * b, 1.0 - 2.0 * (1.0 - a) * (1.0 - b), step(0.5, b))',
+            12: 'mix(a - (1.0 - 2.0 * b) * a * (1.0 - a), a + (2.0 * b - 1.0) * (sqrt(max(a, 0.0)) - a), step(0.5, b))', 14: 'mix(max(1.0 - (1.0 - a) / max(2.0 * b, 1e-4), 0.0), min(a / max(2.0 - 2.0 * b, 1e-4), 1.0), step(0.5, b))',
+            15: 'clamp(a + 2.0 * b - 1.0, 0.0, 1.0)', 16: 'mix(min(a, 2.0 * b), max(a, 2.0 * b - 1.0), step(0.5, b))', 17: 'step(1.0, a + b)',
             18: 'abs(a - b)', 19: 'a + b - 2.0 * a * b', 20: 'max(a + b - 1.0, 0.0)', 24: '(a + b) * 0.5', 30: 'max(a.r, max(a.g, a.b)) * b'
         };
         // Gleiche Werte heißen je nach Version anders: „ui_editor_properties_ripple_scale“ → „ripplescale“
@@ -647,8 +669,12 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                 if (nr && (rufe - 1) * (kosten - 1) > 8) abschliessen();
                 const p = e.passes?.[0] || {};
                 if (!EFFEKTE.includes(art)) { ausgelassen.push(art); continue; }
+                // Nachsehen statt abschreiben: Skripte ändern diese Werte beim Laufen.
                 const konst = {};
-                for (const [k, v] of Object.entries(p.constantshadervalues || {})) konst[schluesselKurz(k)] = v;
+                const uebernehmen = (quelle, vor = '', auch = true) => {
+                    for (const k of Object.keys(quelle || {})) { const n = vor + schluesselKurz(k); if (auch || konst[n] === undefined) Object.defineProperty(konst, n, { configurable: true, enumerable: true, get: () => quelle[k] }); }
+                };
+                uebernehmen(p.constantshadervalues);
                 const combo = {};
                 for (const [k, v] of Object.entries(p.combos || {})) combo[k.toUpperCase()] = Number(v) || 0;
                 const namen = p.textures || [];
@@ -765,7 +791,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
     return max(mix(v, c, ${maske(m)}), 0.0);`;
                 } else if (art === 'tint') {
                     const m = T(1);
-                    k = `vec4 c = ${vorher}(u); vec3 a = c.rgb, b = ${U('color', [1, 0, 0])}; c.rgb = mix(a, ${MISCHEN[combo.BLENDMODE ?? 30] || 'b'}, ${m ? maske(m) : U('alpha', 1)}); return c;`;
+                    k = `vec4 c = ${vorher}(u); vec3 a = c.rgb, b = ${U('color', [1, 0, 0])}; c.rgb = mix(a, ${MISCHEN[combo.BLENDMODE ?? 30] || 'b'}, ${m ? `${maske(m)} * ` : ''}${U('alpha', 1)}); return c;`;
                 } else if (art === 'blend') {
                     const bild = T(1), m = T(2);
                     if (!bild) { ausgelassen.push(art); continue; }
@@ -803,10 +829,9 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
     return clamp(mix(mix(c, r, s), c + r * s, ${U('additive', 1)}), 0.0, 1.0);`;
                 } else if (art === 'godrays') {
                     // Das Original rechnet fünf Durchgänge mit Zwischenbildern. Hier: acht Proben entlang des Strahls aus dem Bild darunter.
-                    const teile = e.passes || [], strahl = teile[1] || {}, sk = {}, sc = {};
-                    for (const [x, v] of Object.entries(strahl.constantshadervalues || {})) sk[`strahl${schluesselKurz(x)}`] = v;
+                    const teile = e.passes || [], strahl = teile[1] || {}, sc = {};
                     for (const [x, v] of Object.entries(strahl.combos || {})) sc[x.toUpperCase()] = Number(v) || 0;
-                    Object.assign(konst, sk);
+                    uebernehmen(strahl.constantshadervalues, 'strahl');
                     const proben = zahl(konst.strahlraylength, 0.5) < 0.03 ? 1 : 8;          // ganz kurze Strahlen sieht man nicht einzeln
                     const m = T(1), rausch = T(2, 'util/clouds_256'), tempo = U('noisespeed', 0.15), weich = U('noisesmoothness', 0.2);
                     k = `vec4 c = ${vorher}(u);
@@ -828,7 +853,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                 else if (art === 'blur' || art === 'blurprecise') {
                     // Die Maske macht den Radius kleiner, so bleibt Unmaskiertes scharf. „blur“ rechnet im Original in Viertelgröße.
                     const m = T(-1, maskeFinden());
-                    for (const x of e.passes || []) for (const [n, v] of Object.entries(x?.constantshadervalues || {})) konst[schluesselKurz(n)] ??= v;
+                    for (const x of e.passes || []) uebernehmen(x?.constantshadervalues, '', false);
                     k = `vec2 d = ${achse ? 'vec2(0.0, 1.0)' : 'vec2(1.0, 0.0)'} * ${U('scale', [1, 1])} * ${art === 'blur' ? '3.0' : '0.75'} / masse * ${maske(m)};
     vec4 s = vec4(0.0);
     float g = 0.0;
@@ -975,7 +1000,7 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
                 return this.k = {
                     hoechstens, schwer: vektor(o.beweg?.gravity, [0, 0, 0]), bremse: zahl(o.beweg?.drag, 0),
                     wirbel: spanne(o.wirbel, ['speedmin', 'speedmax'], [0, 0]), blende: spanne(o.blende, ['fadeintime', 'fadeouttime'], [0.5, 0.5]),
-                    emitter: menge > 0 ? (v.emitter || []).filter(Boolean).map(e => ({ e, rate: Math.min(zahl(e.rate, 5) * menge, hoechstens / Math.max(0.1, dauer)) })) : [],
+                    emitter: menge > 0 ? (v.emitter || []).filter(Boolean).map(e => ({ e, rate: Math.min(zahl(e.rate, 5) * menge * Math.max(0, this.faktor('rate')), hoechstens / Math.max(0.1, dauer)) })) : [],
                     alpha: schwing(o.alpha, 0, 1), groesse: schwing(o.groesse, 0.8, 1.2), ort: o.ort && { ...schwing(o.ort, 0, 1), maske: vektor(o.ort.mask, [1, 1, 0]) },
                     gr: verlauf(o.gr, von), al: verlauf(o.al, von), fa: verlauf(o.fa, x => ({ a: vektor(x.startvalue, [1, 1, 1]), b: vektor(x.endvalue, [0, 0, 0]) }))
                 };
@@ -1031,7 +1056,7 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
                     liste[n++] = p;
                 }
                 liste.length = n;
-                for (const { e, rate } of k.emitter) {
+                if (!this.aus) for (const { e, rate } of k.emitter) {
                     this.offen += rate * dt;
                     while (this.offen >= 1) {
                         this.offen--;
@@ -1039,6 +1064,12 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
                     }
                 }
             }
+            // Für Skripte
+            play() { this.aus = false; }
+            pause() { this.aus = true; }
+            stop() { this.aus = true; this.liste.length = 0; }
+            isPlaying() { return !this.aus; }
+            emitParticles(n) { const { emitter, hoechstens } = this.werte(); for (let i = 0; emitter.length && i < n && this.liste.length < hoechstens; i++) this.liste.push(this.neu(emitter[i % emitter.length].e)); }
             zeichnen(m) {
                 const d = this.daten, k = this.werte();
                 const zwischen = (x, a) => Math.max(0, Math.min(1, (a - x.ab) / Math.max(1e-4, x.bis - x.ab)));
@@ -1115,14 +1146,14 @@ void main() { farbe = texture(t0, uv0) * f; }`;
         gl.bindVertexArray(null);
 
         let stand = 1;              // zählt hoch, wenn sich Werte ändern. Alles Zwischengespeicherte merkt sich, für welchen Stand es gilt.
-        let szene = null, dinge = [], gross = [1920, 1080], mitte = [960, 540], laeuft = 0;
+        let szene = null, objekte = [], nachId = new Map(), laufzeit = null, dinge = [], gross = [1920, 1080], mitte = [960, 540], laeuft = 0;
         const ton = new Float32Array(32);
         const maus = { x: 0, y: 0, zx: 0, zy: 0 };
 
         async function aufbauen() {
             szene = szeneLesen(paket);
             const auto = szene.general?.orthogonalprojection || {};
-            const objekte = Array.isArray(szene.objects) ? szene.objects.slice(0, 2000) : [];
+            objekte = Array.isArray(szene.objects) ? szene.objects.slice(0, 2000) : [];
             const erstes = objekte.find(o => o?.image);
             gross = [zahl(auto.width, 0), zahl(auto.height, 0)];
             mitte = [gross[0] / 2, gross[1] / 2];
@@ -1135,7 +1166,8 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 gross = auto0 ? bild : gross.map((g, i) => Math.min(g, bild[i]));
                 mitte = vektor(erstes?.origin, [gross[0] / 2, gross[1] / 2]);
             }
-            const nachId = new Map(objekte.map(o => [o?.id, o]));
+            nachId = new Map(objekte.map(o => [o?.id, o]));
+            if (skripte && /"(script|animation)":/.test(JSON.stringify(objekte))) laufzeit = skripte(K, umgebung());
             const pixel = Math.max(innerWidth / gross[0], innerHeight / gross[1]) * Math.min(2, devicePixelRatio || 1);
             pixelMass = pixel;
             for (const o of objekte) if (typeof o?.image === 'string') {
@@ -1143,20 +1175,7 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 for (const n of [grundTextur(o).name, ...(o.effects || []).flatMap(e => e?.passes?.[0]?.textures || [])]) if (n) breiten.set(String(n), Math.max(b, breiten.get(String(n)) || 0));
             }
             const neu = new Array(objekte.length);
-            const einzeln = async (o, i) => {
-                if (!o || typeof o !== 'object') return;
-                const kette = [];
-                for (let x = o, n = 0; x && n < 32; x = nachId.get(x.parent), n++) kette.unshift(x);
-                try {
-                    if (typeof o.particle === 'string' && paket.has(o.particle)) {
-                        const vorlage = json(paket.get(o.particle));
-                        const mat = paket.has(vorlage.material) ? json(paket.get(vorlage.material)).passes?.[0] : null;
-                        neu[i] = { o, kette, partikel: new Partikel(o, vorlage, await textur(mat?.textures?.[0] || 'particle/punkt', 512), mat?.blending === 'additive') };
-                    } else if (typeof o.image !== 'string' && o.text != null) neu[i] = { o, kette, ...await textBauen(o) };
-                    else if (o.sound) tonBauen(o);
-                    else if (typeof o.image === 'string') neu[i] = { o, kette, ...await bildBauen(o) };
-                } catch (fehler) { console.warn('[Szene]', o.name || o.id, fehler); }
-            };
+            const einzeln = async (o, i) => { const d = await dingBauen(o); if (d) neu[i] = d; };
             // Drei nebeneinander: Bilder entpackt der Browser in eigenen Threads. Mehr würde nur Speicher kosten.
             let naechstes = 0;
             await Promise.all([1, 2, 3].map(async () => { while (naechstes < objekte.length) { const i = naechstes++; await einzeln(objekte[i], i); } }));
@@ -1164,7 +1183,173 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             dinge = neu.filter(Boolean);
             if (!dinge.some(d => d.partikel || d.stufen)) throw new Error('In dieser Szene kann nichts gezeichnet werden.');
             // Das entpackte Paket ist oft über 100 MB groß. Gebraucht wird es nur noch, wenn ein Regler Effekte an- und ausschaltet.
-            if (!objekte.some(o => (o?.effects || []).some(e => e?.visible?.user != null))) paket = null;
+            const effektSkripte = new Set(objekte.flatMap(o => o?.effects || []).filter(e => e?.visible && typeof e.visible === 'object'));       // vor dem Start nachsehen: Skripte ersetzen diese Werte
+            if (laufzeit) { objekte.forEach(o => { if (typeof o?.image === 'string') texturInfo(o); }); laufzeit.los(); }
+            for (const d of dinge) if (d.text && laufzeit?.schreibtText(d.o)) { d.text.skript = null; textMalen(d.text); }
+            // Auch Skripte schalten Effekte oder holen neue Ebenen aus dem Paket.
+            const schaltet = objekte.some(o => (o?.effects || []).some(e => e?.visible && typeof e.visible === 'object' || effektSkripte.has(e)));
+            if (!schaltet && !/createLayer|duplicateLayer|getEffect|\.font|pointsize|horizontalalign/.test(skriptText)) paket = null;
+        }
+        /** Ein Objekt der Szene → was davon gezeichnet wird, oder null */
+        async function dingBauen(o) {
+            if (!o || typeof o !== 'object') return null;
+            const kette = ketteVon(o);
+            try {
+                if (typeof o.particle === 'string' && paket.has(o.particle)) {
+                    const vorlage = json(paket.get(o.particle));
+                    const mat = paket.has(vorlage.material) ? json(paket.get(vorlage.material)).passes?.[0] : null;
+                    if (Number(mat?.combos?.REFRACT)) return null;         // Tropfen, die nur das Bild dahinter verzerren: Ohne Brechung blieben weiße Kästchen
+                    return { o, kette, partikel: new Partikel(o, vorlage, await textur(mat?.textures?.[0] || 'particle/punkt', 512), mat?.blending === 'additive') };
+                }
+                if (typeof o.image !== 'string' && o.text != null) return { o, kette, ...await textBauen(o) };
+                if (o.sound) { if (!toene.some(t => t.o === o)) tonBauen(o); } else if (typeof o.image === 'string') return { o, kette, ...await bildBauen(o) };
+            } catch (fehler) { console.warn('[Szene]', o.name || o.id, fehler); }
+            return null;
+        }
+        function ketteVon(o) {
+            const kette = [];
+            for (let x = o, n = 0; x && n < 32; x = nachId.get(x.parent), n++) kette.unshift(x);
+            return kette;
+        }
+
+        // -------------------------------------------------- Anschluss an die Skripte (Szenen_skripte.js)
+
+        let skriptText = '';
+        const schmutzig = new Set();             // Dinge, die ein Skript seit dem letzten Bild geändert hat
+        let nachfahren = null;                   // Objekt → Dinge, die an ihm hängen
+        const folgen = new WeakMap();            // Objekt → vom Skript gesteuerte Bildfolge
+        const infos = new Map();
+        /** Größe und Einzelbilder einer Textur, ohne sie zu laden */
+        function texturInfo(o) {
+            const name = folgenName.get(o) || (paket ? String(grundTextur(o).name) : '');
+            folgenName.set(o, name);
+            if (!infos.has(name)) {
+                let i = null;
+                try { const b = paket?.get(`materials/${name}.tex`); if (b) { const t = texturLesen(b); i = { b: t.gif?.b || t.breite, h: t.gif?.h || t.hoehe, gif: t.gif }; } } catch { /* kaputt: keine Angaben */ }
+                infos.set(name, i);
+            }
+            return infos.get(name);
+        }
+        const folgenName = new WeakMap();
+        const dingVon = o => dinge.find(d => d.o === o);
+        function groesseVon(o) {
+            const d = o.text != null && typeof o.image !== 'string' ? dingVon(o) : null;
+            if (d) return [d.t0.b, d.t0.h];
+            const i = typeof o.image === 'string' && o.size == null ? texturInfo(o) : null;
+            return vektor(o.size, i ? [i.b, i.h] : /composelayer|projectlayer|fullscreenlayer/.test(o.image) ? gross : [0, 0]);
+        }
+        /** Wo der Ursprung einer Ebene in ihrem Bild liegt: „bottom“ heißt, sie steht auf ihm */
+        function ausrichtung(o, b, h) {
+            const a = typeof o.image === 'string' ? String(wert(o.alignment) || '') : '';
+            return [/left/.test(a) ? b / 2 : /right/.test(a) ? -b / 2 : 0, /bottom/.test(a) ? h / 2 : /top/.test(a) ? -h / 2 : 0];
+        }
+        const matrix = o => ketteVon(o).map(lokal).reduce((a, b) => mal(a, b));
+        const vormerken = (o, kinder) => {
+            if (!kinder) { const d = dingVon(o); if (d) schmutzig.add(d); return; }
+            if (!nachfahren) { nachfahren = new Map(); for (const d of dinge) for (const x of d.kette) nachfahren.has(x) ? nachfahren.get(x).push(d) : nachfahren.set(x, [d]); }
+            for (const d of nachfahren.get(o) || []) schmutzig.add(d);
+        };
+        function umsortiert() {
+            const platz = new Map(objekte.map((o, i) => [o, i]));
+            dinge = dinge.filter(d => platz.has(d.o)).sort((a, b) => platz.get(a.o) - platz.get(b.o));
+            for (const d of dinge) d.kette = ketteVon(d.o);
+            nachfahren = null;
+            stand++;
+        }
+
+        /** Texturen von Ebenen, die ein Skript wieder entfernt hat. Die letzten paar bleiben, denn oft kommt dieselbe Pose gleich wieder. */
+        const abgelegt = [];
+        function texturAblegen(d) {
+            const name = folgenName.get(d.o);
+            if (!name || !d.t0 || d.gruppe || d.t0.film || !texturen.has(name) || dinge.some(x => x !== d && (x.t0 === d.t0 || x.partikel?.tex === d.t0 || x.stufen?.some(s => s.masken.some(m => m.t === d.t0))))) return;
+            abgelegt.push({ name, t: d.t0 });
+            while (abgelegt.length > 6) {
+                const x = abgelegt.shift();
+                if (abgelegt.some(y => y.name === x.name) || dinge.some(y => y.t0 === x.t)) continue;
+                x.t.bilder.forEach(b => gl.deleteTexture(b.tex));
+                texturen.delete(x.name);
+            }
+        }
+
+        function umgebung() {
+            return {
+                get objekte() { return objekte; }, wert, vektor, einstellungen, gross, allgemein: szene.general ||= {}, matrix, groesseVon, umsortiert,
+                ablage: window.astrieAblage, ablageMerken: window.astrieAblageMerken, sprache: () => sprache,
+                geaendert(o, art) {
+                    if (!o || art === 'kamera') { stand++; return; }
+                    if (art === 'lage' || art === 'sicht') { vormerken(o, true); return; }
+                    const d = dingVon(o);
+                    if (!d) return;
+                    if (art === 'partikel') d.partikel && (d.partikel.gelesen = 0);
+                    else if (art === 'textneu' || art === 'neubau' || art === 'schalter') { if (art !== 'schalter' || d.schalter !== effektSchalter(o)) { d.schalter = effektSchalter(o); umbauen(d); } }
+                    else { if (art === 'text' && d.text && !textMalen(d.text)) return; schmutzig.add(d); }
+                },
+                ebeneNeu(o, stelle) {
+                    objekte.splice(stelle, 0, o);
+                    nachId.set(o.id, o);
+                    if (o.sound) { tonBauen(o); toeneSteuern(); return; }
+                    dingBauen(o).then(async d => {
+                        if (!d) return;
+                        for (const s of d.stufen || []) await programmFertig(s.prog);
+                        if (typeof o.image === 'string') texturInfo(o);
+                        if (!objekte.includes(o)) { texturAblegen(d); return; }        // inzwischen wieder entfernt
+                        dinge.push(d);
+                        umsortiert();
+                    }).catch(fehler => console.warn('[Szene]', o.name || o.id, fehler));
+                },
+                ebeneWeg(o) {
+                    objekte.splice(objekte.indexOf(o), 1);
+                    nachId.delete(o.id);
+                    const d = dingVon(o), t = toene.find(x => x.o === o);
+                    if (t) tonWeg(t);
+                    if (!d) return;
+                    umsortiert();
+                    if (d.text) gl.deleteTexture(d.t0.bilder[0].tex);
+                    else if (d.partikel) { gl.deleteVertexArray(d.partikel.vao); gl.deleteBuffer(d.partikel.puffer); } else texturAblegen(d);
+                },
+                tonVon: o => toene.find(t => t.o === o),
+                partikelVon: o => dingVon(o)?.partikel,
+                bildfolge(o) {
+                    if (folgen.has(o)) return folgen.get(o).sicht;
+                    const g = typeof o.image === 'string' && texturInfo(o)?.gif;
+                    if (!g) return null;
+                    const n = g.bilder.length, nr = t => { const i = g.bilder.findIndex(b => t < b.bis); return i < 0 ? n - 1 : i; };
+                    const f = { zeit: 0, nr: 0, laeuft: true };
+                    const hin = i => { if (i === f.nr) return; f.nr = i; vormerken(o); };
+                    f.schritt = dt => { if (!f.laeuft) return; f.zeit = ((f.zeit + dt * f.sicht.rate) % g.dauer + g.dauer) % g.dauer; hin(nr(f.zeit)); };
+                    f.sicht = {
+                        frameCount: n, duration: g.dauer, rate: 1, play() { f.laeuft = true; }, pause() { f.laeuft = false; }, stop() { f.laeuft = false; f.zeit = 0; hin(0); }, isPlaying: () => f.laeuft,
+                        getFrame: () => f.nr, setFrame(i) { i = Math.max(0, Math.min(n - 1, Math.floor(Number(i)) || 0)); f.zeit = i ? g.bilder[i - 1].bis : 0; hin(i); }, join() {}
+                    };
+                    folgen.set(o, f);
+                    gesteuert.add(f);
+                    vormerken(o);
+                    return f.sicht;
+                },
+                film(o) {
+                    const v = dingVon(o)?.t0?.film?.v;
+                    return v ? { get duration() { return v.duration || 0; }, get rate() { return v.playbackRate; }, set rate(x) { v.playbackRate = Math.max(0.1, Math.min(8, Number(x) || 1)); }, get loop() { return v.loop; }, set loop(x) { v.loop = Boolean(x); },
+                        play() { v.play().catch(() => {}); }, pause() { v.pause(); }, stop() { v.pause(); v.currentTime = 0; }, isPlaying: () => !v.paused, getCurrentTime: () => v.currentTime, setCurrentTime(x) { v.currentTime = Number(x) || 0; },
+                        addEndedCallback(fn) { v.addEventListener('ended', () => fn()); } } : null;
+                },
+                /** Liegt die Stelle der Szene auf dieser Ebene? → Stelle in der Ebene oder null */
+                weltZuLokal(o, x, y) {
+                    const [b, h] = groesseVon(o), m = matrix(o), det = m[0] * m[4] - m[1] * m[3];
+                    if (!(b > 0 && h > 0) || Math.abs(det) < 1e-12) return null;
+                    const dx = x - m[6], dy = y - m[7], [vx, vy] = dingVon(o)?.text?.versatz || ausrichtung(o, b, h);
+                    const lx = (m[4] * dx - m[3] * dy) / det, ly = (m[0] * dy - m[1] * dx) / det;
+                    return Math.abs(lx - vx) <= b / 2 && Math.abs(ly - vy) <= h / 2 ? [lx, ly] : null;
+                }
+            };
+        }
+        const gesteuert = new Set();
+        /** Stelle auf dem Bildschirm (0–1) → Stelle in der Szene */
+        const weltStelle = (x, y) => { const k = rechnung._kamera; return k ? [(x * 2 - 1 - k[6]) / k[0], (1 - y * 2 - k[7]) / k[4]] : [0, 0]; };
+        let mausNeu = null;
+        function mausMelden(art, e) {
+            const [x, y] = weltStelle(e.clientX / innerWidth, e.clientY / innerHeight);
+            mausNeu = null;
+            laufzeit.maus(art, x, y, [e.clientX, e.clientY]);
         }
 
         let pixelMass = 1;
@@ -1185,7 +1370,7 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             const stufen = s.stufen.map(x => ({ ...x, prog: programm(ECKEN, x.quelle) }));        // übersetzt, während die Texturen laden
             const t0 = gruppe ? { bilder: [schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
             await maskenLaden(stufen, ziel);
-            return { t0, stufen, schalter, gruppe, misch, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
+            return { t0, stufen, schalter, gruppe, misch, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
         }
 
         async function maskenLaden(stufen, ziel) {
@@ -1201,7 +1386,8 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             try {
                 const neu = await (d.text ? textBauen(d.o) : bildBauen(d.o));
                 for (const s of neu.stufen || []) await programmFertig(s.prog);
-                if (d.umbau !== nr) return;
+                if (d.umbau !== nr) { if (d.text) gl.deleteTexture(neu.t0.bilder[0].tex); return; }
+                if (d.text) gl.deleteTexture(d.t0.bilder[0].tex);
                 Object.assign(d, neu);
                 stand++;
             } catch (fehler) { console.warn('[Szene]', d.o.name || d.o.id, fehler); }
@@ -1348,6 +1534,11 @@ void main() { ${text} }`;
             zuletzt = jetzt;
             uhr += dt;
             groesseAnpassen();
+            if (laufzeit) {
+                if (mausNeu) mausMelden('move', mausNeu);
+                laufzeit.bild(dt);
+                for (const f of gesteuert) f.schritt(dt);
+            }
             texteAuffrischen(jetzt);
             malen(leinwand.width, leinwand.height, einstellungen._astrie_anpassen === 'ganz', dt);
         }
@@ -1365,17 +1556,20 @@ void main() { ${text} }`;
                 const sx = 2 * mass / breite, sy = 2 * mass / hoehe;
                 const lage = Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1;
                 const ueber = [Math.max(0, gross[0] * sx / 2 - 1), Math.max(0, gross[1] * sy / 2 - 1)];
+                const auge = objekte.find(o => o?.camera && sichtbar(o.visible)), [kx, ky] = auge ? vektor(auge.origin, [0, 0]) : [0, 0], zoom = auge ? Math.max(0.05, zahl(auge.zoom, 1)) : 1;
                 Object.assign(rechnung, {
                     _stand: stand, _farbe: vektor(szene.general?.clearcolor, [0, 0, 0]), _leuchtet: leuchtet(),
-                    _kamera: [sx, 0, 0, 0, sy, 0, -mitte[0] * sx - ueber[0] * lage, -mitte[1] * sy + ueber[1] * lage, 1],
+                    _kamera: [sx * zoom, 0, 0, 0, sy * zoom, 0, -(mitte[0] + kx) * sx * zoom - ueber[0] * lage, -(mitte[1] + ky) * sy * zoom + ueber[1] * lage, 1],
                     _par: wert(szene.general?.cameraparallax) === true ? zahl(szene.general.cameraparallaxamount, 0.5) * zahl(szene.general.cameraparallaxmouseinfluence, 0.5) * 0.1 : 0
                 });
                 for (const d of dinge) werteLesen(d);
                 filmeSteuern();
                 rechnung._dinge = dinge.filter(d => d.da);
-                const erstes = rechnung._dinge.findIndex(d => !d.ruhig);
-                rechnung._still = erstes < 0 ? rechnung._dinge.length : erstes;
-            }
+                fertigBild.stand = 0;
+                stillRechnen();
+            } else if (schmutzig.size) teilweise();
+            else if (laufzeit && Math.abs(uhr - stillZeit) > 1) stillRechnen();
+            schmutzig.clear();
             const par = rechnung._par;
             for (const a of ['x', 'y']) { const weg = maus[`z${a}`] - maus[a]; maus[a] = Math.abs(weg) < 2e-4 ? maus[`z${a}`] : maus[a] + weg * Math.min(1, dt * 4); }
             const bewegt = neu || par !== 0 && (maus.x !== mausBild.x || maus.y !== mausBild.y);
@@ -1422,6 +1616,32 @@ void main() { ${text} }`;
             if (rechnung._still === liste.length && rechnung._stand === stand) gemalt = stand;
         }
 
+        /** Bis zu welcher Ebene bewegt sich gerade nichts? Was ein Skript eben geändert hat, zählt zwei Sekunden lang als bewegt. */
+        let stillZeit = 0;
+        function stillRechnen() {
+            stillZeit = uhr;
+            const steht = d => (d.ruhig || d.still && folgen.has(d.o)) && !(d.rege != null && Math.abs(uhr - d.rege) < 2);
+            const erstes = rechnung._dinge.findIndex(d => !steht(d)), n = erstes < 0 ? rechnung._dinge.length : erstes;
+            if (n !== rechnung._still) fertigBild.stand = 0;
+            rechnung._still = n;
+        }
+        /** Ein Skript hat einzelne Ebenen geändert: nur die neu rechnen. */
+        function teilweise() {
+            let andere = false;
+            for (const d of schmutzig) {
+                const da = d.da;
+                werteLesen(d);
+                d.version = (d.version || 0) + 1;
+                d.rege = uhr;
+                if (d.da) lageRechnen(d, rechnung._par);
+                if (da !== d.da) andere = true;
+            }
+            if (andere) { rechnung._dinge = dinge.filter(d => d.da); filmeSteuern(); fertigBild.stand = 0; }
+            stillRechnen();
+            if (rechnung._still < fertigBild.zahl) fertigBild.stand = 0;
+            gemalt = 0;
+        }
+
         /** Was sich nur mit den Reglern ändert */
         function werteLesen(d) {
             const o = d.o;
@@ -1432,10 +1652,11 @@ void main() { ${text} }`;
             if (d.partikel) return;
             const [r, g, b] = vektor(o.color, [1, 1, 1]), hell = zahl(o.brightness, 1), a = zahl(o.alpha, 1) * (d.halb ? 0.5 : 1);       // „Average“ = halb durchsichtig
             d.da = a > 0 && !d.text?.leer;
-            d.toenung = d.text?.eigeneFarbe ? [hell, hell, hell, a] : [r * hell, g * hell, b * hell, a];
+            d.toenung = d.text?.eigeneFarbe || d.gruppe ? [hell, hell, hell, a] : [r * hell, g * hell, b * hell, a];
             d.groesse = d.text ? [d.t0.b, d.t0.h] : vektor(o.size, [d.t0.b, d.t0.h]);
             for (const s of d.stufen) for (const u of s.uniformen) if (!u.live) u.jetzt = u.wert();
         }
+        const VOLLBILD = new Float32Array([2, 0, 0, 0, 2, 0, 0, 0, 1]);
         function lageRechnen(d, par) {
             let m = rechnung._kamera;
             if (par) {
@@ -1443,10 +1664,11 @@ void main() { ${text} }`;
                 verschoben[7] = maus.y * d.tiefe[1] * par * gross[1];
                 m = mal(m, verschoben);
             }
+            if (/fullscreenlayer/.test(d.o.image)) { d.m = VOLLBILD; d.draussen = false; d.anteil = [1, 1]; return; }       // liegt immer genau auf dem Bildschirm
             m = d.m = mal(m, d.lokal);
             if (d.partikel) return;
             const [b, h] = d.groesse;
-            m = d.m = mal(m, [b, 0, 0, 0, h, 0, ...(d.text?.versatz || [0, 0]), 1]);
+            m = d.m = mal(m, [b, 0, 0, 0, h, 0, ...(d.text?.versatz || ausrichtung(d.o, b, h)), 1]);
             // Liegt es ganz neben dem Bildschirm? Dann gar nicht erst zeichnen.
             const x = (Math.abs(m[0]) + Math.abs(m[3])) / 2, y = (Math.abs(m[1]) + Math.abs(m[4])) / 2;
             d.draussen = m[6] - x >= 1 || m[6] + x <= -1 || m[7] - y >= 1 || m[7] + y <= -1;
@@ -1509,8 +1731,8 @@ void main() { ${text} }`;
             const { t0, m } = d, letzte = d.stufen.length - 1;
             let t = t0.bilder[0], aus = null, dreh = null;
             if (t0.gif) {
-                const g = t0.gif, jetzt = uhr % g.dauer;
-                const f = g.bilder.find(x => jetzt < x.bis) || g.bilder[0];
+                const g = t0.gif, jetzt = uhr % g.dauer, folge = folgen.get(d.o);
+                const f = (folge ? g.bilder[folge.nr] : g.bilder.find(x => jetzt < x.bis)) || g.bilder[0];
                 t = t0.bilder[f.bild] || t;
                 aus = [f.x / t0.tb, f.y / t0.th, f.bx / t0.tb, f.hy / t0.th];
                 dreh = [f.by / t0.th, f.hx / t0.tb];
@@ -1530,9 +1752,10 @@ void main() { ${text} }`;
                 }
                 gl.useProgram(p.p);
                 // Werte bleiben im Programm gespeichert. Neu setzen nur nach einer Änderung oder wenn ein anderes Bild es benutzt hat.
-                if (p.besitzer !== s || s.stand !== stand) {
+                if (p.besitzer !== s || s.stand !== stand || s.version !== d.version) {
                     p.besitzer = s;
                     s.stand = stand;
+                    s.version = d.version;
                     gl.uniform1i(p.ort('t0'), 0);
                     gl.uniform4fv(p.ort('bildAus'), [0, 0, t.u, t.v]);
                     gl.uniform2fv(p.ort('bildDreh'), [0, 0]);
@@ -1571,15 +1794,19 @@ void main() { ${text} }`;
 
         window.wallpaperPropertyListener = {
             applyUserProperties(p) {
+                const anders = Object.keys(p).filter(k => einstellungen[k] !== p[k]?.value);
                 for (const [k, v] of Object.entries(p)) einstellungen[k] = v?.value;
                 stand++;
+                if (anders.length) laufzeit?.regler(anders);
                 for (const d of dinge) if (d.text) { if (d.text.eigeneFarbe || Boolean(wert(d.o.opaquebackground))) d.text.zuletzt = null; textMalen(d.text); }
                 toeneSteuern();
                 for (const d of dinge) if (paket && 'schalter' in d && d.schalter !== effektSchalter(d.o)) { d.schalter = effektSchalter(d.o); umbauen(d); }
             },
-            applyGeneralProperties(p) { if (p.language && p.language !== sprache) { sprache = p.language; textBlick = -Infinity; } }
+            applyGeneralProperties(p) { laufzeit?.allgemein({ language: p.language }); if (p.language && p.language !== sprache) { sprache = p.language; textBlick = -Infinity; } }
         };
-        window.addEventListener('mousemove', e => { maus.zx = e.clientX / innerWidth - 0.5; maus.zy = e.clientY / innerHeight - 0.5; });
+        window.addEventListener('mousemove', e => { maus.zx = e.clientX / innerWidth - 0.5; maus.zy = e.clientY / innerHeight - 0.5; mausNeu = { clientX: e.clientX, clientY: e.clientY }; });
+        for (const [typ, art] of [['mousedown', 'down'], ['mouseup', 'up'], ['click', 'click']]) window.addEventListener(typ, e => { if (laufzeit) mausMelden(art, e); });
+        window.addEventListener('resize', () => laufzeit?.groesse());
         leinwand.addEventListener('webglcontextlost', e => e.preventDefault());
 
         return async function starten() {
@@ -1591,16 +1818,22 @@ void main() { ${text} }`;
             } else paket = paketLesen(await antwort(name));
             // Regler schon vor dem Bauen: Sie entscheiden, welche Effekte überhaupt in die Shader kommen.
             for (const [k, v] of Object.entries(window.astrieWerte || {})) einstellungen[k] = v?.value;
+            skriptText = JSON.stringify(szeneLesen(paket).objects || []);
+            const mitMusik = /"AUDIOPROCESSING"\s*:\s*[1-3]/.test(skriptText);
             await aufbauen();
             if (window.astrieSzene.suchen) {
                 // Die Regler kommen erst gleich nach dem Start. Hat jemand den Ausschnitt schon selbst gestellt, sucht hier niemand.
                 const n = await fetch(window.astrieSzene.suchen).then(a => a.blob()).then(ausschnittFinden).catch(() => null);
                 if (n !== null) window.astrieAusschnitt = n;
             }
-            if (dinge.some(d => d.text?.skript?.art === 'titel')) window.wallpaperRegisterMediaPropertiesListener(t => { lied = t || {}; textBlick = -Infinity; });
+            const selbst = dinge.some(d => d.text?.skript?.art === 'titel');
+            if (selbst || laufzeit?.hoert('mediaPropertiesChanged')) window.wallpaperRegisterMediaPropertiesListener(t => { lied = t || {}; textBlick = -Infinity; laufzeit?.medien('titel', t || {}); });
+            if (laufzeit) for (const [ruf, art, name] of [['mediaStatusChanged', 'status', 'Status'], ['mediaThumbnailChanged', 'cover', 'Thumbnail'], ['mediaPlaybackChanged', 'wiedergabe', 'Playback'], ['mediaTimelineChanged', 'zeit', 'Timeline']])
+                if (laufzeit.hoert(ruf)) window[`wallpaperRegisterMedia${name}Listener`](w => laufzeit.medien(art, w || {}));
             let spitze = 0;
             const neu = new Float32Array(32);
-            if (/"AUDIOPROCESSING"\s*:\s*[1-3]/.test(JSON.stringify(szene))) window.wallpaperRegisterAudioListener(w => {
+            if (mitMusik || laufzeit?.willKlang()) window.wallpaperRegisterAudioListener(w => {
+                laufzeit?.klang(w);
                 let laut = 0;
                 for (let k = 0; k < 2; k++) for (let i = 0; i < 16; i++) {
                     let s = 0;
@@ -1615,7 +1848,7 @@ void main() { ${text} }`;
             });
             cancelAnimationFrame(laeuft);
             laeuft = requestAnimationFrame(bild);
-            return { dinge: dinge.length };
+            return { dinge: dinge.length, skripte: laufzeit?.anzahl || 0 };
         };
     }
 
@@ -1642,6 +1875,7 @@ void main() { ${text} }`;
             const fehlt = new Set();
             const { width, height } = szene.general?.orthogonalprojection || {};
             let bilder = 0, partikel = 0, wichtig = 0;
+            const sicht = w => { while (w && typeof w === 'object') w = w.value; return w !== false; };
             for (const o of Array.isArray(szene.objects) ? szene.objects : []) {
                 if (!o || typeof o !== 'object') continue;
                 if (o.particle) partikel++;
@@ -1649,12 +1883,16 @@ void main() { ${text} }`;
                     // Gruppen verändern das ganze Bild: Fehlt dort ein Effekt, fällt es auf.
                     if ((o.effects || []).some(e => !K.EFFEKTE.includes(K.effektName(e?.file)))) wichtig++;
                 }
-                else if (o.image) bilder++;
+                else if (o.image) {
+                    bilder++;
+                    // Einfarbige Fläche über die ganze Szene, die erst ein Effekt zum Bild macht. Ohne ihn bliebe nur Weiß.
+                    const [b, h] = String(o.size || '').split(' ').map(Number), modell = paket.has(o.image) ? K.json(paket.get(o.image)) : {};
+                    if (modell.solidlayer && b >= Number(width) * 0.9 && h >= Number(height) * 0.9 && sicht(o.visible) && (o.effects || []).some(e => sicht(e?.visible) && !K.EFFEKTE.includes(K.effektName(e?.file)))) wichtig = Infinity;
+                }
                 else if (o.text != null) { /* geht, siehe textBauen */ }
                 else if (o.model) { fehlt.add('3D-Modelle'); wichtig++; }
                 for (const e of o.effects || []) { const n = K.effektName(e?.file); if (!K.EFFEKTE.includes(n)) fehlt.add(n); }
-                // Uhr, Datum und Musiktitel schreiben wir selbst
-                if (JSON.stringify(K.skriptArt(o.text) ? { ...o, text: '' } : o).includes('"script"')) fehlt.add('Skripte');
+                if ((o.animationlayers || []).length) fehlt.add('Bewegliche Figuren mit Knochen');
             }
             return { bilder, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder > 0 && wichtig <= bilder / 4 };
         },
@@ -1667,7 +1905,7 @@ void main() { ${text} }`;
 
         /** suchen: Pfad des Vorschaubilds, wenn der Ausschnitt noch von selbst gewählt werden soll */
         quelltext({ datei, lose }, suchen = '') {
-            const skript = `window.astrieSzene = ${JSON.stringify({ datei, lose, suchen })};\nconst K = (${kern})();\nwindow.astrieBereit = (async () => (${zeichner})(K)())();\nwindow.astrieBereit.catch(() => {});`;
+            const skript = `window.astrieSzene = ${JSON.stringify({ datei, lose, suchen })};\nconst K = (${kern})();\nwindow.astrieBereit = (async () => (${zeichner})(K, ${window.SzenenSkripte || 'null'})())();\nwindow.astrieBereit.catch(() => {});`;
             return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style></head><body><canvas id="szene"></canvas><script>${skript.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script></body></html>`;
         }
     };

@@ -195,13 +195,20 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
 - **Ohne Dateien aus Wallpaper Engine:** Rauschen, Blüten, Punkte und Lichtstrahlen entstehen im Code und sehen darum etwas anders aus.
 - **Texte** (`textBauen`): auf ein 2D-Canvas gemalt und danach wie jedes Bild behandelt, also auch mit Effekten. Schriften aus dem Paket gehen,
   „systemfont_…“ nimmt die Schrift vom Gerät. Die Größe wird am gespeicherten Kasten (`size`) geeicht, ohne ihn geschätzt (300 dpi).
-- **Uhr, Datum, Liedtitel:** `skriptArt()` sieht nur nach, welche Funktionen ein Text-Skript benutzt, und wir schreiben das Ergebnis selbst.
-  Ausgeführt wird nichts. Bei unbekannten Skripten bleibt der gespeicherte Text stehen.
+- **Uhr, Datum, Liedtitel:** schreibt das Skript der Szene. Läuft es nicht, sieht `skriptArt()` nach, welche Funktionen es benutzt, und wir
+  schreiben das Ergebnis selbst.
 - **Video-Texturen:** Die MP4 in der `.tex` läuft als stummes Video, hochgeladen wird nur, wenn es ein neues Bild gibt. Unsichtbare Videos stehen still.
 - **Töne:** `loop`, `random` und `single`, nur mit „Live-Hintergrund-Audio“. Browser erlauben Ton erst nach dem ersten Klick.
-  Töne mit `startsilent` startet nur ein Skript, darum bleiben sie still.
-- **Noch nicht:** 3D. Skripte laufen nie, es gilt ihr
-  Startwert. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
+  Töne mit `startsilent` startet erst ein Skript.
+- **Skripte** (`Szenen_skripte.js`, gebaut am 18.12.2026): `SzenenSkripte(K, u)` läuft **nur im abgeschotteten iframe** der Szene, ohne Netz und
+  ohne Zugriff auf AstrieOS. Das ist der Schutz. Dass `window` und `fetch` für Skripte verdeckt sind, ist nur wie im Original. Nie außerhalb ausführen.
+  - Module werden zu `new Function` umgeschrieben. Befehle: Ebenen, Effekte, Texte, Töne, Partikel, Bildfolgen, Kamera, Maus, Musik, Zeitgeber,
+    `shared`, `localStorage` (je Wallpaper in `web.ablage`, höchstens 20 000 Zeichen), dazu Animationskurven von Eigenschaften (weicher Verlauf geschätzt).
+  - Jede Änderung meldet `u.geaendert(o, art)`. Der Renderer rechnet nur diese Ebene neu (`teilweise()`), gleiche Werte melden nichts.
+  - Ein Skript mit 60 Fehlern in Folge wird abgeschaltet. Brauchen alle zusammen mehr als 7 ms je Bild, rechnen sie seltener.
+  - Geprüft mit 359 Skripten aus sieben echten Szenen: alle starten, 0,3 bis 1,2 ms je Bild.
+  - Platzhalter: Knochen-Figuren (`animationlayers`, Befestigungspunkte), Kamerafahrten, 3D, `openUserShortcut`.
+- **Noch nicht:** 3D, Knochen-Figuren („Puppet Warp“, Teile der Figur liegen dann falsch), eigene Effekt-Shader aus dem Workshop und Tropfen mit Lichtbrechung. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
 
@@ -225,7 +232,7 @@ Nachgesehen am 15.12.2026 in sechs Szenen mit `scene.pkg` (alle mit Texturformat
 | 2406282996 | 4 Bilder, 2 Partikel | pulse, blend, waterflow, blurprecise | 1 Objekt |
 | 3765081478 | 76 Bilder, 7 Partikel, 11 Texte, 3 Töne, 16 sonstige | über 20 verschiedene | 70 Objekte |
 
-Davon laufen alle außer 3765081478, auch 1693556377 (Ocean Audio Visualizer) mit 30 FPS auf dem Celeron N4500. Skripte zuletzt, falls überhaupt.
+Davon laufen alle außer 3765081478, auch 1693556377 (Ocean Audio Visualizer) mit 30 FPS auf dem Celeron N4500. 3765081478 besteht aus eigenen Effekt-Shadern und bekommt das Vorschaubild.
 
 ### Live2D-Ordner (gebaut)
 

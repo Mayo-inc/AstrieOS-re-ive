@@ -592,7 +592,7 @@ import(${JSON.stringify(modulUrl(f.datei))}).then(los, e => { los(); setTimeout(
         taktPatchen();
         zeigerPatchen();
         apiAnlegen();
-        if (d.szene) { window.astrieWerte = d.werte; window.astrieSprache = d.allgemein.language; }      // unser Renderer braucht sie schon beim Bauen
+        if (d.szene) { window.astrieWerte = d.werte; window.astrieSprache = d.allgemein.language; window.astrieAblage = d.ablage; window.astrieAblageMerken = text => sagen('ablage', { text }); }      // unser Renderer braucht sie schon beim Bauen
         if (d.live2d) {
             window.astrieMerken = werte => sagen('merken', { werte });
             if (d.ohneBild) window.astrieVorschau = bild => sagen('vorschaubild', { bild });

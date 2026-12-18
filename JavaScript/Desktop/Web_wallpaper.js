@@ -512,7 +512,7 @@
             const dateien = szene ? [...l.paket.dateien, { pfad: 'astrie-szene.html', blob: new Blob([SzenenRenderer.quelltext(szene, suchen)]) }, ...(suchen ? [{ pfad: suchen, blob: l.vorschau }] : [])] : l.paket.dateien;
             fenster.postMessage({
                 dateien, netz: l.paket.netz || null, ordner: l.ordner, einstieg: szene ? 'astrie-szene.html' : l.paket.einstieg, szene: Boolean(szene || l.paket.live2d), live2d: Boolean(l.paket.live2d), ohneBild: Boolean(l.paket.live2d && !this._finden(l.id)?.web?.vorschau), sparsam: l.stufe >= 2,
-                werte: alleWerte(l.paket.eigenschaften, this._werte(l.id)),
+                werte: alleWerte(l.paket.eigenschaften, this._werte(l.id)), ablage: szene ? this._finden(l.id)?.web?.ablage || '' : '',
                 allgemein: this._allgemeinWerte(), ton: this._tonWerte(), pausiert: l.pausiert
             }, '*', [kanal.port2]);
             l.paket = { ...l.paket, dateien: null };
@@ -548,6 +548,13 @@
                 // Figur verschoben: Die neue Stelle steht danach auch in den Reglern. _gueltig lässt nur passende Werte durch.
                 const ok = this._gueltig(l.paket, n.werte);
                 if (Object.keys(ok).length) this._werteSpeichern(l.id, { ...this._werte(l.id), ...ok });
+            } else if (n.t === 'ablage' && l.paket.szene) {
+                // Was sich die Skripte einer Szene merken, z. B. wohin jemand die Uhr gezogen hat. Nur kurzer JSON-Text, und nicht ständig.
+                const jetzt = performance.now();
+                if (typeof n.text !== 'string' || n.text.length > 20000 || jetzt - (l.abgelegt || -Infinity) < 500) return;
+                try { JSON.parse(n.text); } catch { return; }
+                l.abgelegt = jetzt;
+                this._webMerken(l.id, { ablage: n.text });
             } else if (n.t === 'vorschaubild' && l.paket.live2d) {
                 this._vorschaubild(l, n.bild);
             } else if (n.t === 'neustart') {
