@@ -3574,6 +3574,7 @@ Sprache.paket('ja', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "色の取得元：背景かジャケット。",
  "Wolf": "おおかみ座",
  "Wolke": "雲",
+ "Workshop-Effekt": "ワークショップのエフェクト",
  "Wurfphysik": "投げ物理",
  "Wähl dir einen Titel": "曲を選んでね",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "スマホの「画像」で選ぶと、すぐここに表示されます。",

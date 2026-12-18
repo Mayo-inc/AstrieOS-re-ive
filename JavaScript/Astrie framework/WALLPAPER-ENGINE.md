@@ -207,8 +207,16 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Jede Änderung meldet `u.geaendert(o, art)`. Der Renderer rechnet nur diese Ebene neu (`teilweise()`), gleiche Werte melden nichts.
   - Ein Skript mit 60 Fehlern in Folge wird abgeschaltet. Brauchen alle zusammen mehr als 7 ms je Bild, rechnen sie seltener.
   - Geprüft mit 359 Skripten aus sieben echten Szenen: alle starten, 0,3 bis 1,2 ms je Bild.
-  - Platzhalter: Knochen-Figuren (`animationlayers`, Befestigungspunkte), Kamerafahrten, 3D, `openUserShortcut`.
-- **Noch nicht:** 3D, Knochen-Figuren („Puppet Warp“, Teile der Figur liegen dann falsch), eigene Effekt-Shader aus dem Workshop und Tropfen mit Lichtbrechung. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
+  - Platzhalter: einzelne Knochen stellen, Kamerafahrten, 3D, `openUserShortcut`.
+- **Knochen-Figuren** („Puppet Warp“, gebaut am 18.12.2026): `figurLesen()` liest `.mdl`, `Figur` mischt die Animations-Ebenen und der
+  Vertex-Shader `KNOCHEN_V` biegt das Gitter. Effekte gelten im Bildraum, also vor dem Biegen.
+  - Aufbau, selbst herausgefunden (Version `MDLV0023`): `MDLV` Gitter (80 Bytes je Punkt: Ort, Normale, Tangente, 4 Knochen, 4 Gewichte, Bildstelle), `MDLS`
+    Gerippe (4×4 je Knochen, zum Eltern-Knochen), `MDAT` Befestigungspunkte, `MDLA` Animationen (je Bild Ort, Drehung, Größe) samt Ereignissen als JSON.
+  - Geprüft an `cropoffset`: Die berechnete Stelle der angehängten Teile trifft das Original auf etwa einen halben Pixel.
+  - Additive Ebenen zählen als Unterschied zur Ruhelage. Andere Versionen nur, wenn alles zusammenpasst, sonst bleibt das flache Bild.
+  - Bewegt sich nur die Lage, rechnet `verrueckt` nur Matrizen neu, nicht Farben und Effekte.
+- **Gruppen mit `copybackground: false`** zeigen nur ihre Kinder: Die landen erst in einem durchsichtigen Bild (`dingZeichnen`), dann kommen die Effekte.
+- **Noch nicht:** 3D, Federn und Schwerkraft an Knochen, eigene Effekt-Shader aus dem Workshop und Tropfen mit Lichtbrechung. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
 

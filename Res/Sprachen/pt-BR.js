@@ -3577,6 +3577,7 @@ Sprache.paket('pt-BR', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "De onde vêm as cores: fundo ou capa.",
  "Wolf": "Lobo",
  "Wolke": "Nuvem",
+ "Workshop-Effekt": "Efeito do Workshop",
  "Wurfphysik": "Física de arremesso",
  "Wähl dir einen Titel": "Escolha uma faixa",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "Escolha as imagens no celular em “Imagens” – elas aparecem aqui na hora.",

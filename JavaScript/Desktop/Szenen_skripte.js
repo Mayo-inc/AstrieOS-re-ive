@@ -318,7 +318,7 @@ window.SzenenSkripte = function (K, u) {
         set name(n) { this._o.name = String(n); }
         get id() { return String(this._o.id ?? ''); }
         get size() { return this._o.particle ? 1 : new Vec2(u.groesseVon(this._o)); }
-        set size(w) { setzen(this._o, this._o, 'size', 2, w, 'lage'); }
+        set size(w) { setzen(this._o, this._o, 'size', 2, w, 'farbe'); }
         get visible() { return fuerSkript('b', this._o.visible); }
         set visible(w) { setzen(this._o, this._o, 'visible', 'b', w, 'sicht'); u.tonVon(this._o)?.auffrischen(); }
         get volume() { return zahl(wert(this._o.volume), 1); }
@@ -343,10 +343,11 @@ window.SzenenSkripte = function (K, u) {
             }
             u.umsortiert();
         }
-        getAttachmentIndex() { return -1; }
-        getAttachmentOrigin() { return this.origin; }
-        getAttachmentAngles() { return this.angles; }
-        getAttachmentMatrix() { return this.getTransformMatrix(); }
+        _halt(n) { const f = u.figur(this._o), name = typeof n === 'number' ? [...f?.f.halter.keys() || []][n] : n; return new Mat3([...f?.halt(name) || [1, 0, 0, 0, 1, 0, 0, 0, 1]]); }
+        getAttachmentIndex(n) { return [...u.figur(this._o)?.f.halter.keys() || []].indexOf(String(n)); }
+        getAttachmentOrigin(n) { const t = new Mat3([...u.matrix(this._o)]).transformPoint(this._halt(n).translation()); return new Vec3(t.x, t.y, 0); }
+        getAttachmentAngles(n) { return new Vec3(0, 0, new Mat3([...u.matrix(this._o)]).multiply(this._halt(n)).angle()); }
+        getAttachmentMatrix(n) { const m = new Mat3([...u.matrix(this._o)]).multiply(this._halt(n)).m; return new Mat4([m[0], m[1], 0, 0, m[3], m[4], 0, 0, 0, 0, 1, 0, m[6], m[7], 0, 1]); }
 
         getEffectCount() { return (this._o.effects || []).length; }
         getEffect(n) {
@@ -358,19 +359,19 @@ window.SzenenSkripte = function (K, u) {
         getTextureAnimation() { return u.bildfolge(this._o); }
         getVideoTexture() { return u.film(this._o); }
 
-        // Knochen-Figuren („Puppet Warp“) zeichnet der Renderer noch nicht. Die Skripte bekommen eine Uhr, damit sie weiterlaufen.
+        // Animationen der Knochen-Figuren. Einzelne Knochen lassen sich noch nicht stellen.
         getAnimationLayerCount() { return (this._o.animationlayers || []).length; }
         getAnimationLayer(n) {
             const l = this._o.animationlayers || [];
             const a = typeof n === 'number' ? l[n] : l.find(x => x?.name === n);
-            return a ? figurEbene(a) : null;
+            return a ? figurEbene(a, this._o) : null;
         }
-        createAnimationLayer(a, o) { const neu = { ...(a && typeof a === 'object' ? a : { animation: a }), ...o }; (this._o.animationlayers ||= []).push(neu); return figurEbene(neu); }
+        createAnimationLayer(a, o) { const neu = { ...(a && typeof a === 'object' ? a : { animation: a }), ...o }; (this._o.animationlayers ||= []).push(neu); return figurEbene(neu, this._o); }
         playSingleAnimation(a, o) { const e = this.createAnimationLayer(a, o); e.play(); return e; }
         destroyAnimationLayer(a) { const l = this._o.animationlayers || [], i = typeof a === 'number' ? a : l.findIndex(x => x?.name === a || figurEbenen.get(x) === a); if (i < 0 || !l[i]) return false; l.splice(i, 1); return true; }
-        getBoneCount() { return 0; }
-        getBoneIndex() { return -1; }
-        getBoneParentIndex() { return -1; }
+        getBoneCount() { return u.figur(this._o)?.zahl || 0; }
+        getBoneIndex(n) { return u.figur(this._o)?.f.gerippe.findIndex(k => k.name === n) ?? -1; }
+        getBoneParentIndex(n) { return u.figur(this._o)?.f.gerippe[n]?.eltern ?? -1; }
         getBoneTransform() { return new Mat4(); }
         getLocalBoneTransform() { return new Mat4(); }
         getLocalBoneAngles() { return new Vec3(0); }
@@ -451,23 +452,25 @@ window.SzenenSkripte = function (K, u) {
     }
 
     const figurEbenen = new WeakMap(), figurUhren = new Set();
-    function figurEbene(a) {
+    function figurEbene(a, o) {
         let s = figurEbenen.get(a);
         if (s) return s;
-        const z = { frame: 0, laeuft: fuerSkript('b', a.visible), enden: [] };
+        // Die Uhr gehört dem Renderer. Ohne lesbare Figur läuft hier eine eigene, damit die Skripte weiterkommen.
+        const echt = u.figurEbene(o, a), z = echt || { frame: 0, laeuft: fuerSkript('b', a.visible), enden: [] };
+        const n = echt ? echt.film.bilder : 60, fps = echt ? echt.film.fps : 30, hin = f => { z.frame = begrenzt(zahl(f), 0, n); z.vor = z.frame - 1e-6; z.rueck = false; z.neu = true; };
         s = {
-            fps: 30, frameCount: 60, duration: 2, name: String(a.name || ''),
+            fps, frameCount: n, duration: n / fps, name: String(a.name || ''),
             get rate() { return zahl(wert(a.rate), 1); }, set rate(w) { a.rate = zahl(w, 1); },
             get blend() { return zahl(wert(a.blend), 1); }, set blend(w) { a.blend = zahl(w, 1); },
             get visible() { return fuerSkript('b', a.visible); }, set visible(w) { a.visible = Boolean(w); },
             additive: Boolean(a.additive), blendin: false, blendout: false, blendtime: 0,
-            play() { z.laeuft = true; }, pause() { z.laeuft = false; }, stop() { z.laeuft = false; z.frame = 0; }, isPlaying: () => z.laeuft,
-            getFrame: () => z.frame, setFrame(n) { z.frame = zahl(n); }, addEndedCallback(fn) { if (typeof fn === 'function') z.enden.push(fn); },
+            play() { if (!z.laeuft && (z.frame >= n || !z.frame)) hin(0); z.laeuft = true; }, pause() { z.laeuft = false; }, stop() { z.laeuft = false; hin(0); }, isPlaying: () => z.laeuft,
+            getFrame: () => z.frame, setFrame: hin, addEndedCallback(fn) { if (typeof fn === 'function') z.enden.push(() => sicher(null, fn)); },
             setBlendParameter: () => false, getBlendParameter: () => 0, resetBlendParameter: () => false, resetBlendParameters: () => false,
             requestTarget: () => false, getTarget: () => '', getState: () => '', getAvailableTargetRequests: () => [], getAnimation: () => null
         };
-        z.schritt = dt => { if (!z.laeuft) return; z.frame += dt * 30 * s.rate; if (z.frame >= 60 || z.frame < 0) { z.frame = (z.frame % 60 + 60) % 60; z.enden.splice(0).forEach(fn => sicher(null, fn)); } };
-        figurUhren.add(z);
+        if (!echt) z.schritt = dt => { if (!z.laeuft) return; z.frame += dt * 30 * s.rate; if (z.frame >= 60 || z.frame < 0) { z.frame = (z.frame % 60 + 60) % 60; z.enden.splice(0).forEach(fn => fn()); } };
+        if (!echt) figurUhren.add(z);
         figurEbenen.set(a, s);
         return s;
     }
@@ -880,6 +883,8 @@ window.SzenenSkripte = function (K, u) {
             const s = reglerSicht(namen);
             for (const p of [...eigenschaften]) rufen(p, 'applyUserProperties', s);
         },
+        /** Eine Animation ist an einer markierten Stelle: „Taube fliegt los“ */
+        animEreignis(o, e) { for (const p of [...eigenschaften]) if (p.o === o && p.rufe.animationEvent) schreiben(p, rufen(p, 'animationEvent', { name: e.name, frame: e.frame }, jetzigerWert(p))); },
         allgemein(w) { for (const p of [...eigenschaften]) rufen(p, 'applyGeneralSettings', w); },
         groesse() { for (const p of [...eigenschaften]) rufen(p, 'resizeScreen', new Vec2(innerWidth, innerHeight)); }
     };

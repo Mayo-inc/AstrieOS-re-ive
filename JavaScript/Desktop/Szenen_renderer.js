@@ -103,7 +103,8 @@
             let datei = -1, film = 0;
             if (version >= 3) datei = l.i32();
             if (version >= 4) film = l.i32();
-            if (film) return { format, flags, breite, hoehe, bilder: [], gif: null, video: mp4Finden(bytes, l.o) };
+            // Das Feld „film“ ist nicht immer gesetzt, das Zeichen 32 schon.
+            if (film || flags & 32) return { format, flags, breite, hoehe, bilder: [], gif: null, video: mp4Finden(bytes, l.o) };
             if (zahl < 1 || zahl > 1024) throw new Error('Textur ist beschädigt.');
             const bilder = [];
             for (let i = 0; i < zahl; i++) {
@@ -138,6 +139,100 @@
             return { format, flags, tb, th, breite, hoehe, datei: datei >= 0, bilder, gif };
         }
 
+        /** Knochen-Figur (.mdl, „Puppet Warp“) → { ort, uv, knochen, gewicht, ecken, gerippe, halter, filme }. Alles ist in Pixeln des Bildes, Mitte = 0.
+         *  Das Format hat keine Beschreibung. Darum wird geprüft, ob alles zusammenpasst, und sonst aufgegeben: Dann bleibt es beim flachen Bild. */
+        function figurLesen(bytes) {
+            const l = new Leser(bytes), kaputt = () => { throw new Error('Unbekanntes Figurenformat.'); };
+            const suchen = (kennung, ab) => { for (let i = ab; i < bytes.length - 8; i++) if (bytes[i] === 77 && bytes[i + 1] === 68 && bytes[i + 2] === 76 + (kennung === 'MDAT' ? -11 : 0) && bytes[i + 3] === kennung.charCodeAt(3)) return i; return -1; };
+            if (!/^MDLV/.test(l.kennung())) kaputt();
+            l.o += 12;
+            l.nulltext();                                    // Name des Materials
+            const mdls = suchen('MDLS', l.o);
+            if (mdls < 0) kaputt();
+            // Davor steht je nach Version Verschiedenes: die Längenangabe suchen, hinter der wirklich Punkte und Dreiecke liegen.
+            const GROESSEN = [[80, 40, 56, 72], [52, 12, 28, 44]];      // Bytes je Punkt, dann wo Knochen, Gewichte und Bildstelle stehen
+            let gitter = null;
+            for (let ab = l.o; ab < l.o + 64 && !gitter; ab++) for (const [je, k, g, t] of GROESSEN) {
+                const n = l.v.getInt32(ab, true), punkte = n / je, i0 = ab + 4 + n;
+                if (n < je * 3 || !Number.isInteger(punkte) || i0 + 4 > mdls) continue;
+                const m = l.v.getInt32(i0, true);
+                if (m < 6 || m % 6 || i0 + 4 + m > mdls) continue;
+                gitter = { punkte, je, ab: ab + 4, k, g, t, i0: i0 + 4, m: m / 2 };
+                break;
+            }
+            if (!gitter || gitter.punkte > 65535) kaputt();
+            const n = gitter.punkte, ort = new Float32Array(n * 2), uv = new Float32Array(n * 2), knochen = new Uint16Array(n * 4), gewicht = new Float32Array(n * 4);
+            for (let i = 0; i < n; i++) {
+                const p = gitter.ab + i * gitter.je;
+                for (let a = 0; a < 2; a++) { ort[i * 2 + a] = l.v.getFloat32(p + a * 4, true); uv[i * 2 + a] = l.v.getFloat32(p + gitter.t + a * 4, true); }
+                let summe = 0;
+                for (let a = 0; a < 4; a++) { knochen[i * 4 + a] = l.v.getUint32(p + gitter.k + a * 4, true); summe += gewicht[i * 4 + a] = l.v.getFloat32(p + gitter.g + a * 4, true); }
+                if (!(Math.abs(summe - 1) < 0.02) || !Number.isFinite(ort[i * 2] + ort[i * 2 + 1] + uv[i * 2] + uv[i * 2 + 1])) kaputt();
+            }
+            const ecken = Uint16Array.from({ length: gitter.m }, (_, i) => l.v.getUint16(gitter.i0 + i * 2, true));
+            if (ecken.some(e => e >= n)) kaputt();
+
+            const matrix = () => { const m = Array.from({ length: 16 }, () => l.f32()); return [m[0], m[1], 0, m[4], m[5], 0, m[12], m[13], 1]; };      // flach gemacht
+            l.o = mdls + 9;
+            const ende = l.i32(), zahl = l.i32(), gerippe = [];
+            if (zahl < 1 || zahl > 512) kaputt();
+            for (let i = 0; i < zahl; i++) {
+                const name = l.nulltext();
+                l.o += 4;
+                const eltern = l.i32();
+                if (l.i32() !== 64 || eltern >= i) kaputt();
+                gerippe.push({ name, eltern, ruhe: matrix() });
+                l.nulltext();                                // Schwerkraft und Federn: rechnen wir nicht
+            }
+            if (knochen.some((k, i) => k >= zahl && gewicht[i])) kaputt();
+            l.o = ende;
+            const halter = new Map(), filme = [];
+            if (l.o + 9 < bytes.length && l.kennung().startsWith('MDAT')) {
+                l.o += 4;
+                for (let i = l.v.getUint16(l.o, true), k = (l.o += 2, 0); k < i; k++) { const an = l.v.getUint16(l.o, true); l.o += 2; halter.set(l.nulltext(), { knochen: an, m: matrix() }); }
+            }
+            const mdla = suchen('MDLA', ende);
+            if (mdla >= 0) try {
+                l.o = mdla + 9;
+                const schluss = Math.min(bytes.length, l.i32() || bytes.length), anzahl = l.i32();
+                const kopf = ab => {            // Steht hier wirklich der Anfang einer Animation?
+                    l.o = ab;
+                    const id = l.i32();
+                    if (id < 1 || l.i32() !== 0) return null;
+                    let n = 0; while (n < 200 && bytes[l.o + n]) n++;
+                    if (n >= 200) return null;
+                    const f = { id, name: l.nulltext(), modus: l.nulltext().slice(0, 12) };
+                    if (!/^(single|loop|mirror)$/.test(f.modus)) return null;
+                    return Object.assign(f, { fps: l.f32(), bilder: l.i32(), _: l.i32(), spuren: l.i32() });
+                };
+                for (let i = 0, ab = l.o; i < anzahl && i < 200; i++) {
+                    let f = null, von = ab;
+                    while (ab < schluss - 24 && !(f = kopf(ab))) ab++;
+                    if (i) filme.at(-1).ereignisse = ereignisse(bytes.subarray(von, f ? ab : schluss));
+                    if (!f || !(f.fps > 0) || f.bilder < 1 || f.spuren !== zahl) break;
+                    f.daten = [];
+                    for (let k = 0; k < f.spuren; k++) {
+                        l.o += 4;
+                        const laenge = l.i32();
+                        if (laenge % 36) kaputt();
+                        // je Bild: Ort, Drehung, Größe → flach: x, y, Drehung, Größe x, Größe y
+                        const b = l.bytes(laenge), v = new DataView(b.buffer, b.byteOffset, laenge), d = new Float32Array(laenge / 36 * 5);
+                        for (let q = 0; q < laenge / 36; q++) { const z = s => v.getFloat32(q * 36 + s * 4, true); d.set([z(0), z(1), z(5), z(6) * Math.cos(z(4)), z(7) * Math.cos(z(3))], q * 5); }
+                        f.daten.push(d);
+                    }
+                    filme.push(f);
+                    ab = l.o;
+                    if (i === anzahl - 1) f.ereignisse = ereignisse(bytes.subarray(ab, schluss));
+                }
+            } catch { /* die Figur steht dann still */ }
+            return { ort, uv, knochen, gewicht, ecken, gerippe, halter, filme };
+        }
+        function ereignisse(bytes) {
+            const aus = [];
+            for (const [t] of dekoder.decode(bytes).matchAll(/\{[^{}\0]*\}/g)) try { const e = JSON.parse(t); if (Number.isFinite(e.frame) && e.name) aus.push({ frame: e.frame, name: String(e.name) }); } catch { /* kein Ereignis */ }
+            return aus;
+        }
+
         const json = bytes => JSON.parse(dekoder.decode(bytes).replace(/^﻿/, ''));
         /** Die Szene im Paket: scene.json oder gifscene.json */
         const szeneLesen = paket => json(paket.get('scene.json') || paket.get('gifscene.json') || (() => { throw new Error('Im Paket fehlt die scene.json.'); })());
@@ -163,14 +258,14 @@
             return { art: 'zeit', ...t, p, mitSekunden: gibt('showSeconds') ? 'showSeconds' : hat(/showSeconds/) ? false : t.sekunde };
         }
 
-        return { Leser, paketLesen, texturLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt };
+        return { Leser, paketLesen, texturLesen, figurLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt };
     }
 
     // ================================================================== Zeichnen (läuft nur im iframe)
 
     function zeichner(K, skripte) {
         'use strict';
-        const { paketLesen, texturLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt } = K;
+        const { paketLesen, texturLesen, figurLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt } = K;
         const TAU = Math.PI * 2;
         const leinwand = document.getElementById('szene');
         const gl = leinwand.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
@@ -645,11 +740,11 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
         }
 
         /** gruppe: zeigt kein eigenes Bild, sondern verändert das bisher Gezeichnete darunter (composelayer). */
-        function bauen(effekte, gruppe, premult) {
+        function bauen(effekte, gruppe, premult, eigen = false) {
             let uniformen = [];          // { name, wert() }
             let samplers = [];           // { name, textur, kacheln }
             const stufen = [];           // jede außer der letzten zeichnet in ein Zwischenbild
-            let code = gruppe ? 'vec4 e0(vec2 u) { vec2 p = (lageBild * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; return vec4(texture(t0, clamp(p, 0.001, 0.999)).rgb, 1.0); }\n' : 'vec4 e0(vec2 u) { u = clamp(u, 0.0, 1.0); return texture(t0, bildAus.xy + vec2(u.x * bildAus.z + u.y * bildDreh.y, u.x * bildDreh.x + u.y * bildAus.w)); }\n';
+            let code = eigen ? 'vec4 e0(vec2 u) { vec2 p = (lageBild * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; vec4 c = texture(t0, p); c.rgb /= max(c.a, 1e-4); return c; }\n' : gruppe ? 'vec4 e0(vec2 u) { vec2 p = (lageBild * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; return vec4(texture(t0, clamp(p, 0.001, 0.999)).rgb, 1.0); }\n' : 'vec4 e0(vec2 u) { u = clamp(u, 0.0, 1.0); return texture(t0, bildAus.xy + vec2(u.x * bildAus.z + u.y * bildDreh.y, u.x * bildDreh.x + u.y * bildAus.w)); }\n';
             let nr = 0, gesamt = 0, kosten = 1;       // kosten: so viele Texturzugriffe braucht ein Aufruf von e<nr> ungefähr
             const ausgelassen = [];
             /** Bisheriges als eigene Stufe abschließen. Zwischenbilder sind vormultipliziert, sonst bekämen Kanten dunkle Säume. */
@@ -740,7 +835,9 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                     k = `vec2 r = dreh(vec2(0.0, 1.0), ${U('direction', 0)});
     float ort = abs(dot(u - 0.5, r));
     float s = sin(zeit * ${U('speed', 5)} + dot(u, r) * (${U('scale', 200)} + ${per} * ort));
-    s = pow(abs(s), ${hoch}) * sign(s);
+    s = pow(abs(s), ${hoch}) * sign(s);${combo.DUALWAVES ? `
+    float s2 = sin((zeit + ${U('offset2', 0)}) * ${U('speed2', 3)} + dot(u, dreh(vec2(0.0, 1.0), ${U('direction2', 0)})) * ${U('scale2', 66)});
+    s *= pow(abs(s2), ${U('exponent2', 1)}) * sign(s2);` : ''}
     return ${vorher}(u + s * vec2(r.y, -r.x) * (${st} * ${st} + ${per} * ort) * ${maske(T(1))});`;
                 } else if (art === 'waterflow') {
                     const fluss = T(1, 'util/noflow'), phase = T(2, 'util/noise');
@@ -954,6 +1051,141 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
             const c = Math.cos(w), s = Math.sin(w);
             return [c * sx, s * sx, 0, -s * sy, c * sy, 0, x, y, 1];
         }
+        /** Lage einer ganzen Kette. Hängt etwas an einer Figur („attachment“), geht es mit dem Knochen mit. */
+        function ketteRechnen(kette) {
+            let m = null;
+            for (const o of kette) {
+                const halt = o.attachment != null && figuren.get(nachId.get(o.parent))?.halt(o.attachment);
+                if (halt) m = mal(m, halt);
+                m = m ? mal(m, lokal(o)) : lokal(o);
+            }
+            return m;
+        }
+
+        // -------------------------------------------------- Knochen-Figuren
+
+        const figuren = new Map();          // Objekt → Figur
+        const KNOCHEN_MAX = 100;
+        const KNOCHEN_V = zahl => `#version 300 es
+layout(location = 0) in vec2 ort;
+layout(location = 1) in vec2 stelle;
+layout(location = 2) in uvec4 wer;
+layout(location = 3) in vec4 wieviel;
+uniform mat3 lage;
+uniform vec2 figurMass;
+uniform vec3 knochen[${zahl * 2}];
+out vec2 uv0;
+void main() {
+    vec3 p = vec3(ort, 1.0);
+    vec2 q = vec2(0.0);
+    for (int i = 0; i < 4; i++) { int k = int(wer[i]) * 2; q += wieviel[i] * vec2(dot(knochen[k], p), dot(knochen[k + 1], p)); }
+    uv0 = stelle;
+    gl_Position = vec4((lage * vec3(q / figurMass, 1.0)).xy, 0.0, 1.0);
+}`;
+        class Figur {
+            constructor(o, f) {
+                Object.assign(this, { o, f, zahl: f.gerippe.length, ecken: f.ecken.length, ebenen: new Map(), neu: true });
+                this.vao = gl.createVertexArray();
+                gl.bindVertexArray(this.vao);
+                this.puffer = [];
+                const puffer = (art, daten) => { const b = gl.createBuffer(); gl.bindBuffer(art, b); gl.bufferData(art, daten, gl.STATIC_DRAW); this.puffer.push(b); };
+                puffer(gl.ARRAY_BUFFER, f.ort); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+                puffer(gl.ARRAY_BUFFER, f.uv); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+                puffer(gl.ARRAY_BUFFER, f.knochen); gl.enableVertexAttribArray(2); gl.vertexAttribIPointer(2, 4, gl.UNSIGNED_SHORT, 0, 0);
+                puffer(gl.ARRAY_BUFFER, f.gewicht); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+                puffer(gl.ELEMENT_ARRAY_BUFFER, f.ecken);
+                gl.bindVertexArray(null);
+                const umkehr = m => { const d = m[0] * m[4] - m[1] * m[3] || 1e-9; return [m[4] / d, -m[1] / d, 0, -m[3] / d, m[0] / d, 0, (m[3] * m[7] - m[4] * m[6]) / d, (m[1] * m[6] - m[0] * m[7]) / d, 1]; };
+                const welt = [];
+                for (const k of f.gerippe) welt.push(k.eltern < 0 ? k.ruhe : mal(welt[k.eltern], k.ruhe));
+                this.zurueck = welt.map(umkehr);
+                // Ruhelage als Ort, Drehung, Größe, damit sich Animationen mischen lassen
+                this.ruhe = f.gerippe.map(({ ruhe: m }) => [m[6], m[7], Math.atan2(m[1], m[0]), Math.hypot(m[0], m[1]), Math.hypot(m[3], m[4]) * Math.sign(m[0] * m[4] - m[1] * m[3] || 1)]);
+                this.welt = f.gerippe.map(() => new Float32Array(9));
+                this.werte = new Float32Array(this.zahl * 6);
+                this.stellen();
+            }
+            /** Uhr einer Animations-Ebene aus der Szene */
+            ebene(a) {
+                let e = this.ebenen.get(a);
+                if (!e) {
+                    const film = this.f.filme.find(x => x.id === Number(wert(a.animation))) || null;
+                    this.ebenen.set(a, e = { film, frame: 0, vor: -1, laeuft: true, enden: [] });
+                }
+                return e;
+            }
+            schritt(dt) {
+                for (const a of this.o.animationlayers || []) {
+                    const e = a && this.ebene(a);
+                    if (!e?.film || !sichtbar(a.visible)) { if (e && e.da) { e.da = false; this.neu = true; } continue; }
+                    if (!e.da) e.da = this.neu = true;
+                    const menge = zahl(a.blend, 1);
+                    if (menge !== e.menge) { e.menge = menge; this.neu = true; }
+                    if (e.neu) { e.neu = false; this.neu = true; }
+                    if (!e.laeuft) continue;
+                    const f = e.film, n = f.bilder, weg = dt * f.fps * zahl(a.rate, 1);
+                    let neu = e.frame + weg * (e.rueck ? -1 : 1), melden = [[e.vor, neu]];
+                    if (neu >= n || neu < 0) {
+                        if (f.modus === 'loop') { neu = (neu % n + n) % n; melden = [[e.vor, n], [-1, neu]]; }
+                        else if (f.modus === 'mirror') { e.rueck = neu >= n; neu = Math.max(0, Math.min(n, neu >= n ? 2 * n - neu : -neu)); }
+                        else { neu = Math.max(0, Math.min(n, neu)); e.laeuft = false; }
+                        e.enden.splice(0).forEach(fn => fn());
+                    }
+                    if (neu !== e.frame) this.neu = true;
+                    e.frame = e.vor = neu;
+                    if (laufzeit) for (const x of f.ereignisse || []) if (melden.some(([von, bis]) => x.frame > von && x.frame <= bis)) laufzeit.animEreignis(this.o, x);
+                }
+                return this.neu && this.stellen();
+            }
+            /** Aus den Animationen die Lage aller Knochen rechnen → true */
+            stellen() {
+                this.neu = false;
+                const { gerippe } = this.f, an = (this.o.animationlayers || []).map(a => [a, a && this.ebene(a)]).filter(([a, e]) => e?.film && sichtbar(a.visible));
+                for (let k = 0; k < this.zahl; k++) {
+                    const r = this.ruhe[k], t = r.slice();
+                    for (const [a, e] of an) {
+                        const d = e.film.daten[k], letzte = d.length / 5 - 1, i = Math.min(letzte, Math.floor(e.frame)), j = Math.min(letzte, i + 1), z = Math.min(1, e.frame - i), menge = zahl(a.blend, 1), dazu = wert(a.additive) === true;
+                        for (let s = 0; s < 5; s++) {
+                            const von = d[i * 5 + s];
+                            let weg = d[j * 5 + s] - von;
+                            if (s === 2) weg -= TAU * Math.round(weg / TAU);
+                            const w = von + weg * z;
+                            if (!dazu) t[s] += (w - t[s]) * menge;
+                            else if (s < 3) t[s] += (w - r[s]) * menge;        // additiv: Unterschied zur Ruhelage
+                            else t[s] *= 1 + (w / (r[s] || 1) - 1) * menge;
+                        }
+                    }
+                    const c = Math.cos(t[2]), s = Math.sin(t[2]), m = [c * t[3], s * t[3], 0, -s * t[4], c * t[4], 0, t[0], t[1], 1], p = gerippe[k].eltern;
+                    if (p < 0) this.welt[k].set(m); else mal(this.welt[p], m, this.welt[k]);
+                    const v = mal(this.welt[k], this.zurueck[k], HILFE);
+                    this.werte.set([v[0], v[3], v[6], v[1], v[4], v[7]], k * 6);
+                }
+                return true;
+            }
+            halt(name) { const h = this.f.halter.get(String(name)); return h && this.welt[h.knochen] ? mal(this.welt[h.knochen], h.m) : null; }
+            weg() { gl.deleteVertexArray(this.vao); this.puffer.forEach(b => gl.deleteBuffer(b)); figuren.delete(this.o); }
+        }
+        const HILFE = new Float32Array(9);
+        function figurVon(o, modell) {
+            if (figuren.has(o)) return figuren.get(o);
+            const bytes = typeof modell.puppet === 'string' && paket.get(modell.puppet);
+            if (!bytes) return null;
+            try { const f = figurLesen(bytes); if (f.gerippe.length > KNOCHEN_MAX) throw new Error('zu viele Knochen'); figuren.set(o, new Figur(o, f)); } catch (fehler) { console.warn('[Szene] Figur', o.name || o.id, fehler); return null; }
+            return figuren.get(o);
+        }
+        /** Alle Figuren ein Stück weiter. Was an ihnen hängt, wandert mit. */
+        function figurenSchritt(dt) {
+            for (const f of figuren.values()) {
+                if (!f.schritt(dt)) continue;
+                const d = dingVon(f.o);
+                if (d) d.rege = uhr;
+                figurBewegt = true;
+                for (const o of f.kinder ||= objekte.filter(x => x?.attachment != null && nachId.get(x.parent) === f.o)) vormerken(o, true, verrueckt);
+            }
+        }
+
+        /** Deckkraft getrennt mischen: In Gruppen mit eigenem Bild zählt sie. */
+        const mischen = additiv => gl.blendFuncSeparate(gl.SRC_ALPHA, additiv ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA, additiv ? gl.ZERO : gl.ONE, additiv ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
 
         // -------------------------------------------------- Partikel
 
@@ -1102,7 +1334,7 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
                 const gif = this.tex.gif;
                 // Bogen mit mehreren Bildern: gleich große Felder
                 gl.uniform4f(pr.ort('feld'), gif ? gif.b / this.tex.tb : t.u, gif ? gif.h / this.tex.th : t.v, gif ? gif.bilder.length : 1, gif ? Math.max(1, Math.round(this.tex.tb / gif.b)) : 1);
-                gl.blendFunc(gl.SRC_ALPHA, this.additiv ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+                mischen(this.additiv);
                 gl.bindVertexArray(this.vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.puffer);
                 gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW, 0, this.liste.length * FELDER);      // frischer Puffer: nicht auf die Grafikkarte warten
@@ -1243,16 +1475,19 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             const a = typeof o.image === 'string' ? String(wert(o.alignment) || '') : '';
             return [/left/.test(a) ? b / 2 : /right/.test(a) ? -b / 2 : 0, /bottom/.test(a) ? h / 2 : /top/.test(a) ? -h / 2 : 0];
         }
-        const matrix = o => ketteVon(o).map(lokal).reduce((a, b) => mal(a, b));
-        const vormerken = (o, kinder) => {
-            if (!kinder) { const d = dingVon(o); if (d) schmutzig.add(d); return; }
+        const matrix = o => ketteRechnen(ketteVon(o));
+        const verrueckt = new Set();             // … oder nur verschoben, gedreht, vergrößert: Farben und Effekte gelten weiter
+        let figurBewegt = false;
+        const vormerken = (o, kinder, wohin = schmutzig) => {
+            if (!kinder) { const d = dingVon(o); if (d) wohin.add(d); return; }
             if (!nachfahren) { nachfahren = new Map(); for (const d of dinge) for (const x of d.kette) nachfahren.has(x) ? nachfahren.get(x).push(d) : nachfahren.set(x, [d]); }
-            for (const d of nachfahren.get(o) || []) schmutzig.add(d);
+            for (const d of nachfahren.get(o) || []) wohin.add(d);
         };
         function umsortiert() {
             const platz = new Map(objekte.map((o, i) => [o, i]));
             dinge = dinge.filter(d => platz.has(d.o)).sort((a, b) => platz.get(a.o) - platz.get(b.o));
             for (const d of dinge) d.kette = ketteVon(d.o);
+            for (const f of figuren.values()) f.kinder = null;
             nachfahren = null;
             stand++;
         }
@@ -1277,7 +1512,9 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 ablage: window.astrieAblage, ablageMerken: window.astrieAblageMerken, sprache: () => sprache,
                 geaendert(o, art) {
                     if (!o || art === 'kamera') { stand++; return; }
-                    if (art === 'lage' || art === 'sicht') { vormerken(o, true); return; }
+                    if (art === 'lage') { vormerken(o, true, verrueckt); return; }
+                    if (art === 'sicht') { vormerken(o, true); return; }
+                    if (!art) return;
                     const d = dingVon(o);
                     if (!d) return;
                     if (art === 'partikel') d.partikel && (d.partikel.gelesen = 0);
@@ -1302,11 +1539,15 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                     nachId.delete(o.id);
                     const d = dingVon(o), t = toene.find(x => x.o === o);
                     if (t) tonWeg(t);
+                    figuren.get(o)?.weg();
                     if (!d) return;
                     umsortiert();
                     if (d.text) gl.deleteTexture(d.t0.bilder[0].tex);
                     else if (d.partikel) { gl.deleteVertexArray(d.partikel.vao); gl.deleteBuffer(d.partikel.puffer); } else texturAblegen(d);
                 },
+                /** Uhr und Angaben einer Animations-Ebene, oder null ohne Figur */
+                figurEbene(o, a) { const f = figuren.get(o); if (!f) return null; const e = f.ebene(a); return e.film ? e : null; },
+                figur: o => figuren.get(o),
                 tonVon: o => toene.find(t => t.o === o),
                 partikelVon: o => dingVon(o)?.partikel,
                 bildfolge(o) {
@@ -1357,20 +1598,22 @@ void main() { farbe = texture(t0, uv0) * f; }`;
         function grundTextur(o) {
             const modell = paket.has(o.image) ? json(paket.get(o.image)) : {};
             const pass = paket.has(modell.material) ? json(paket.get(modell.material)).passes?.[0] || {} : {};
-            return { pass, name: o.instance?.textures?.[0] || pass.textures?.[0] || 'util/white' };
+            return { pass, modell, name: o.instance?.textures?.[0] || pass.textures?.[0] || 'util/white' };
         }
         const effektSchalter = o => (o.effects || []).map(e => e && sichtbar(e.visible) ? 1 : 0).join('');
 
         async function bildBauen(o) {
             const gruppe = /composelayer|projectlayer|fullscreenlayer/.test(o.image);
-            const { pass, name } = grundTextur(o), ziel = zielBreite(o), schalter = effektSchalter(o);
+            const eigen = gruppe && wert(o.copybackground) === false;       // zeigt nicht den Hintergrund, sondern nur seine eigenen Kinder
+            const { pass, name, modell } = grundTextur(o), ziel = zielBreite(o), schalter = effektSchalter(o);
             const modus = zahl(o.colorBlendMode, 0), misch = { 2: 'mal', 7: 'schirm' }[modus];
-            const s = bauen((o.effects || []).filter(e => e && sichtbar(e.visible)), gruppe, Boolean(misch));
+            const s = bauen((o.effects || []).filter(e => e && sichtbar(e.visible)), gruppe, Boolean(misch), eigen);
             if (gruppe && !s.zahl) return { schalter, stufen: null };          // würde nur sich selbst zeichnen
-            const stufen = s.stufen.map(x => ({ ...x, prog: programm(ECKEN, x.quelle) }));        // übersetzt, während die Texturen laden
-            const t0 = gruppe ? { bilder: [schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
+            const figur = gruppe ? null : figurVon(o, modell);
+            const stufen = s.stufen.map((x, i) => ({ ...x, prog: programm(figur && i === s.stufen.length - 1 ? KNOCHEN_V(figur.zahl) : ECKEN, x.quelle) }));        // übersetzt, während die Texturen laden
+            const t0 = gruppe ? { bilder: [eigen ? { tex: null, u: 1, v: 1 } : schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
             await maskenLaden(stufen, ziel);
-            return { t0, stufen, schalter, gruppe, misch, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
+            return { t0, stufen, schalter, gruppe, eigen, misch, figur, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
         }
 
         async function maskenLaden(stufen, ziel) {
@@ -1539,6 +1782,7 @@ void main() { ${text} }`;
                 laufzeit.bild(dt);
                 for (const f of gesteuert) f.schritt(dt);
             }
+            figurenSchritt(dt);
             texteAuffrischen(jetzt);
             malen(leinwand.width, leinwand.height, einstellungen._astrie_anpassen === 'ganz', dt);
         }
@@ -1564,17 +1808,19 @@ void main() { ${text} }`;
                 });
                 for (const d of dinge) werteLesen(d);
                 filmeSteuern();
-                rechnung._dinge = dinge.filter(d => d.da);
+                listeBauen();
                 fertigBild.stand = 0;
                 stillRechnen();
-            } else if (schmutzig.size) teilweise();
+            } else if (schmutzig.size || verrueckt.size || figurBewegt) teilweise();
             else if (laufzeit && Math.abs(uhr - stillZeit) > 1) stillRechnen();
             schmutzig.clear();
+            verrueckt.clear();
+            figurBewegt = false;
             const par = rechnung._par;
             for (const a of ['x', 'y']) { const weg = maus[`z${a}`] - maus[a]; maus[a] = Math.abs(weg) < 2e-4 ? maus[`z${a}`] : maus[a] + weg * Math.min(1, dt * 4); }
             const bewegt = neu || par !== 0 && (maus.x !== mausBild.x || maus.y !== mausBild.y);
             mausBild.x = maus.x; mausBild.y = maus.y;
-            if (bewegt) { fertigBild.stand = gemalt = 0; for (const d of rechnung._dinge) lageRechnen(d, par); }
+            if (bewegt) { fertigBild.stand = gemalt = 0; for (const d of rechnung._alle) lageRechnen(d, par); }
             else if (gemalt === stand && !ausgabe) return;       // nichts bewegt sich: Das Bild auf der Leinwand stimmt noch
 
             for (const f of filme) if (f.an) filmHochladen(f);
@@ -1600,10 +1846,7 @@ void main() { ${text} }`;
                 }
                 const d = liste[i];
                 if (!d) break;
-                try {
-                    if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(d.m); }
-                    else if (!d.draussen) { if (d.gruppe) schirmKopieren(breite, hoehe); bildZeichnen(d, breite, hoehe); }
-                } catch (fehler) {          // ein kaputtes Ding soll nicht den Rest der Szene mitnehmen
+                try { dingZeichnen(d, breite, hoehe, dt); } catch (fehler) {          // ein kaputtes Ding soll nicht den Rest der Szene mitnehmen
                     console.warn('[Szene]', d.o.name || d.o.id, fehler);
                     d.kaputt = true;
                     stand++;
@@ -1616,11 +1859,58 @@ void main() { ${text} }`;
             if (rechnung._still === liste.length && rechnung._stand === stand) gemalt = stand;
         }
 
+        /** Leere durchsichtige Bilder in Bildschirmgröße, je Verschachtelung eins */
+        const gruppenBilder = [];
+        function dingZeichnen(d, breite, hoehe, dt, tiefe = 0) {
+            if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(d.m); return; }
+            if (d.draussen) return;
+            if (d.eigen) {
+                if (!d.kinder?.length || tiefe > 3) return;
+                let z = gruppenBilder[tiefe];
+                if (!z || z.b !== breite || z.h !== hoehe) {
+                    if (z) gl.deleteTexture(z.tex); else z = gruppenBilder[tiefe] = { puffer: gl.createFramebuffer() };
+                    Object.assign(z, { tex: gl.createTexture(), b: breite, h: hoehe });
+                    gl.activeTexture(gl.TEXTURE0);
+                    gl.bindTexture(gl.TEXTURE_2D, z.tex);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, breite, hoehe, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+                    einfach();
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, z.puffer);
+                    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, z.tex, 0);
+                }
+                const vorher = ausgabe;
+                ausgabe = z.puffer;
+                try {
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, ausgabe);
+                    gl.viewport(0, 0, breite, hoehe);
+                    gl.clearColor(0, 0, 0, 0);
+                    gl.clear(gl.COLOR_BUFFER_BIT);
+                    for (const k of d.kinder) dingZeichnen(k, breite, hoehe, dt, tiefe + 1);
+                } finally {
+                    ausgabe = vorher;
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, ausgabe);
+                    gl.viewport(0, 0, breite, hoehe);
+                }
+                d.t0.bilder[0].tex = z.tex;
+            } else if (d.gruppe) schirmKopieren(breite, hoehe);
+            bildZeichnen(d, breite, hoehe);
+        }
+
         /** Bis zu welcher Ebene bewegt sich gerade nichts? Was ein Skript eben geändert hat, zählt zwei Sekunden lang als bewegt. */
         let stillZeit = 0;
+        /** Was wird gezeichnet? Kinder einer Gruppe mit eigenem Bild zeichnet die Gruppe. */
+        function listeBauen() {
+            const gruppen = new Map(dinge.filter(d => d.eigen && d.stufen && !d.kaputt).map(d => [d.o, d]));
+            for (const g of gruppen.values()) g.kinder = [];
+            rechnung._alle = dinge.filter(d => d.da);
+            rechnung._dinge = rechnung._alle.filter(d => {
+                const g = gruppen.size && d.kette.slice(0, -1).reverse().map(o => gruppen.get(o)).find(Boolean);
+                if (g) g.kinder.push(d);
+                return !g;
+            });
+        }
         function stillRechnen() {
             stillZeit = uhr;
-            const steht = d => (d.ruhig || d.still && folgen.has(d.o)) && !(d.rege != null && Math.abs(uhr - d.rege) < 2);
+            const steht = d => !d.kinder?.some(k => !steht(k)) && (d.ruhig || d.still && folgen.has(d.o)) && !(d.rege != null && Math.abs(uhr - d.rege) < 2);
             const erstes = rechnung._dinge.findIndex(d => !steht(d)), n = erstes < 0 ? rechnung._dinge.length : erstes;
             if (n !== rechnung._still) fertigBild.stand = 0;
             rechnung._still = n;
@@ -1636,7 +1926,14 @@ void main() { ${text} }`;
                 if (d.da) lageRechnen(d, rechnung._par);
                 if (da !== d.da) andere = true;
             }
-            if (andere) { rechnung._dinge = dinge.filter(d => d.da); filmeSteuern(); fertigBild.stand = 0; }
+            for (const d of verrueckt) {
+                if (!d.da || schmutzig.has(d)) continue;
+                d.lokal = ketteRechnen(d.kette);
+                d.tiefe = vektor(d.o.parallaxDepth, [1, 1]);
+                d.rege = uhr;
+                lageRechnen(d, rechnung._par);
+            }
+            if (andere) { listeBauen(); filmeSteuern(); fertigBild.stand = 0; }
             stillRechnen();
             if (rechnung._still < fertigBild.zahl) fertigBild.stand = 0;
             gemalt = 0;
@@ -1647,7 +1944,7 @@ void main() { ${text} }`;
             const o = d.o;
             d.da = !d.kaputt && Boolean(d.partikel || d.stufen) && d.kette.every(x => sichtbar(x.visible));
             if (!d.da) return;
-            d.lokal = d.kette.map(lokal).reduce((a, b) => mal(a, b));
+            d.lokal = ketteRechnen(d.kette);
             d.tiefe = vektor(o.parallaxDepth, [1, 1]);
             if (d.partikel) return;
             const [r, g, b] = vektor(o.color, [1, 1, 1]), hell = zahl(o.brightness, 1), a = zahl(o.alpha, 1) * (d.halb ? 0.5 : 1);       // „Average“ = halb durchsichtig
@@ -1671,7 +1968,7 @@ void main() { ${text} }`;
             m = d.m = mal(m, [b, 0, 0, 0, h, 0, ...(d.text?.versatz || ausrichtung(d.o, b, h)), 1]);
             // Liegt es ganz neben dem Bildschirm? Dann gar nicht erst zeichnen.
             const x = (Math.abs(m[0]) + Math.abs(m[3])) / 2, y = (Math.abs(m[1]) + Math.abs(m[4])) / 2;
-            d.draussen = m[6] - x >= 1 || m[6] + x <= -1 || m[7] - y >= 1 || m[7] + y <= -1;
+            d.draussen = !d.figur && (m[6] - x >= 1 || m[6] + x <= -1 || m[7] - y >= 1 || m[7] + y <= -1);        // Knochen können eine Figur weit aus ihrem Bild schieben
             d.anteil = [Math.hypot(m[0], m[1]) / 2, Math.hypot(m[3], m[4]) / 2];
         }
 
@@ -1783,9 +2080,15 @@ void main() { ${text} }`;
                 if (!z) {
                     if (d.misch === 'mal') gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
                     else if (d.misch === 'schirm') gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
-                    else gl.blendFunc(gl.SRC_ALPHA, d.additiv ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+                    else mischen(d.additiv);
                 }
-                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                if (d.figur && !z) {
+                    gl.uniform2fv(p.ort('figurMass'), d.groesse);
+                    gl.uniform3fv(p.ort('knochen'), d.figur.werte);
+                    gl.bindVertexArray(d.figur.vao);
+                    gl.drawElements(gl.TRIANGLES, d.figur.ecken, gl.UNSIGNED_SHORT, 0);
+                    gl.bindVertexArray(eckVao);
+                } else gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
                 if (z) quelle = z.tex;
             });
         }
@@ -1891,8 +2194,8 @@ void main() { ${text} }`;
                 }
                 else if (o.text != null) { /* geht, siehe textBauen */ }
                 else if (o.model) { fehlt.add('3D-Modelle'); wichtig++; }
-                for (const e of o.effects || []) { const n = K.effektName(e?.file); if (!K.EFFEKTE.includes(n)) fehlt.add(n); }
-                if ((o.animationlayers || []).length) fehlt.add('Bewegliche Figuren mit Knochen');
+                for (const e of o.effects || []) { const n = K.effektName(e?.file); if (!K.EFFEKTE.includes(n)) fehlt.add(n || 'Workshop-Effekt'); }
+                if ((o.animationlayers || []).length && paket.has(o.image)) try { K.figurLesen(paket.get(K.json(paket.get(o.image)).puppet)); } catch { fehlt.add('Bewegliche Figuren mit Knochen'); }
             }
             return { bilder, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder > 0 && wichtig <= bilder / 4 };
         },

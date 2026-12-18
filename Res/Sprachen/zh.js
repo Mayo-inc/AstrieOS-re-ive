@@ -3574,6 +3574,7 @@ Sprache.paket('zh', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "颜色来源：背景或封面。",
  "Wolf": "豺狼座",
  "Wolke": "云",
+ "Workshop-Effekt": "创意工坊特效",
  "Wurfphysik": "投掷物理",
  "Wähl dir einen Titel": "选一首歌",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "在手机的“图片”中选择，它们会立即出现在这里。",

@@ -3589,6 +3589,7 @@ Sprache.paket('pl', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "Skąd biorą się kolory: tapeta czy okładka.",
  "Wolf": "Wilk",
  "Wolke": "Chmura",
+ "Workshop-Effekt": "Efekt z Warsztatu",
  "Wurfphysik": "Fizyka rzutu",
  "Wähl dir einen Titel": "Wybierz utwór",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "Wybierz obrazy w telefonie w „Obrazy” – od razu pojawią się tutaj.",

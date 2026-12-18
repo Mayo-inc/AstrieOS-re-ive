@@ -3577,6 +3577,7 @@ Sprache.paket('nl', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "Waar de kleuren vandaan komen: achtergrond of hoes.",
  "Wolf": "Wolf",
  "Wolke": "Wolk",
+ "Workshop-Effekt": "Workshop-effect",
  "Wurfphysik": "Gooifysica",
  "Wähl dir einen Titel": "Kies een nummer",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "Kies de afbeeldingen op je telefoon onder ‘Afbeeldingen’ – ze verschijnen meteen hier.",

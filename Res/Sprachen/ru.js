@@ -3589,6 +3589,7 @@ Sprache.paket('ru', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "Откуда берутся цвета: обои или обложка.",
  "Wolf": "Волк",
  "Wolke": "Облако",
+ "Workshop-Effekt": "Эффект из Мастерской",
  "Wurfphysik": "Физика броска",
  "Wähl dir einen Titel": "Выберите трек",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "Выберите изображения на телефоне в разделе «Изображения» — они сразу появятся здесь.",

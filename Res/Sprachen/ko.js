@@ -3574,6 +3574,7 @@ Sprache.paket('ko', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "색을 가져올 곳: 배경 또는 커버 아트.",
  "Wolf": "이리자리",
  "Wolke": "구름",
+ "Workshop-Effekt": "워크숍 효과",
  "Wurfphysik": "던지기 물리",
  "Wähl dir einen Titel": "곡을 골라 보세요",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "휴대폰의 ‘이미지’에서 고르면 바로 여기에 나타납니다.",

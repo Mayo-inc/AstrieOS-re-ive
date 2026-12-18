@@ -3577,6 +3577,7 @@ Sprache.paket('it', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "Da dove vengono i colori: sfondo o copertina.",
  "Wolf": "Lupo",
  "Wolke": "Nuvola",
+ "Workshop-Effekt": "Effetto del Workshop",
  "Wurfphysik": "Fisica del lancio",
  "Wähl dir einen Titel": "Scegli un brano",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "Scegli le immagini sul telefono in «Immagini»: compaiono subito qui.",

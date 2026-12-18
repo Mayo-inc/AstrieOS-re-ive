@@ -3577,6 +3577,7 @@ Sprache.paket('en', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "Where the colors come from: wallpaper or cover art.",
  "Wolf": "Wolf",
  "Wolke": "Cloud",
+ "Workshop-Effekt": "Workshop effect",
  "Wurfphysik": "Throw physics",
  "Wähl dir einen Titel": "Pick a track",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "Choose images on your phone under “Images” – they show up here right away.",

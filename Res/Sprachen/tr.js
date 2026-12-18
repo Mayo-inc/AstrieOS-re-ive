@@ -3574,6 +3574,7 @@ Sprache.paket('tr', {
  "Woher die Farben kommen: Hintergrund oder Cover-Art.": "Renklerin kaynağı: arka plan ya da kapak görseli.",
  "Wolf": "Kurt",
  "Wolke": "Bulut",
+ "Workshop-Effekt": "Workshop efekti",
  "Wurfphysik": "Fırlatma fiziği",
  "Wähl dir einen Titel": "Bir parça seç",
  "Wähle die Bilder am Handy unter „Bilder“ – sie erscheinen sofort hier.": "Görselleri telefonda “Görseller” altında seç – hemen burada görünürler.",
