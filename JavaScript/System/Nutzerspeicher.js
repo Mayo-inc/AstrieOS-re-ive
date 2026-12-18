@@ -962,15 +962,16 @@ const Nutzerspeicher = {
      * @param {File} file - Hochgeladene Datei
      * @param {string} type - Typ: 'static', 'live', oder 'video'
      * @param {Function} callback - Optional: Callback nach erfolgreichem Speichern
+     * @param {boolean} einstellen - gleich als Hintergrund nehmen?
      */
-    async speichereDateiAlsHintergrund(file, type = 'static', callback = null) {
+    async speichereDateiAlsHintergrund(file, type = 'static', callback = null, einstellen = true) {
         try {
             const id = `wallpaper_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
             await this._storeWallpaperBlob(id, file, type);
             const name = String(file.name || '').replace(/\.[^.]{1,5}$/, '').trim().slice(0, 80);
             const addedWallpaper = this.fügeWallpaperHinzu(`indexeddb:${id}`, type, null, name || null);
             if (!addedWallpaper) throw new Error('Wallpaper-Metadaten konnten nicht gespeichert werden.');
-            if (!await this.setzeWallpaperAlsAktiv(addedWallpaper.id)) throw new Error('Wallpaper konnte nicht aktiviert werden.');
+            if (einstellen && !await this.setzeWallpaperAlsAktiv(addedWallpaper.id)) throw new Error('Wallpaper konnte nicht aktiviert werden.');
             if (callback) callback(true);
         } catch (error) {
             console.error('[Nutzerspeicher] Fehler beim Speichern des Wallpapers:', error);

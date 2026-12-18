@@ -4,13 +4,16 @@
             <input type="search" data-wh="frage" maxlength="120" autocomplete="off" aria-label="Wallpaper suchen" placeholder="Zum Beispiel Nacht, Wald oder Figur">
             <button class="Hg-knopf haupt" type="submit">Suchen</button>
         </form>
+        <div class="Hg-reihe Wh-letzte" data-wh="letzte" role="group" aria-label="Letzte Suchen" hidden></div>
         <div class="Wh-filter">
             <div class="Hg-reihe" data-wh="kategorien" role="group" aria-label="Kategorie"></div>
-            <div class="Wh-passend"><span data-wh="passend"></span><span>Passt auf meinen Bildschirm</span></div>
+            <select class="Hg-wahl" data-wh="format" aria-label="Format"><option value="hier">Mein Bildschirm</option><option value="">Jedes Format</option><option value="landscape">Querformat</option><option value="portrait">Hochformat</option><option value="21x9,32x9">Ultrabreit</option><option value="1x1">Quadratisch</option></select>
             <select class="Hg-wahl" data-wh="mindestens" aria-label="Mindestgröße"><option value="">Jede Größe</option><option value="1920x1080">Ab Full HD</option><option value="2560x1440">Ab WQHD</option><option value="3840x2160">Ab 4K</option></select>
             <select class="Hg-wahl" data-wh="ordnung" aria-label="Reihenfolge"><option value="relevance">Beste Treffer</option><option value="toplist">Toplist</option><option value="date_added">Neueste</option><option value="favorites">Meiste Favoriten</option><option value="random">Zufällig</option></select>
+            <select class="Hg-wahl" data-wh="zeitraum" aria-label="Zeitraum der Toplist"><option value="1w">Letzte Woche</option><option value="1M">Letzter Monat</option><option value="3M">Letzte 3 Monate</option><option value="1y">Letztes Jahr</option></select>
             <select class="Hg-wahl" data-wh="stufe" aria-label="Inhalt" hidden><option value="100">Nur jugendfrei</option><option value="110">Auch freizügig</option><option value="111">Alle Stufen</option></select>
             <div class="Wh-farben" data-wh="farben" role="group" aria-label="Farbe"></div>
+            <button class="Hg-knopf klein" type="button" data-wh="zuruecksetzen" hidden>Filter zurücksetzen</button>
         </div>
         <p class="Wh-stand" data-wh="stand" role="status"></p>
         <div class="Wh-flaeche">

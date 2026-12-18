@@ -381,13 +381,11 @@ const EinstellungenHintergrund = {
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/*, video/*, image/gif, image/apng';
+        input.multiple = true;
         input.style.display = 'none';
 
         input.addEventListener('change', (event) => {
-            const file = event.target.files[0];
-            if (file) {
-                this._handleFileUpload(file);
-            }
+            this.hochladen([...event.target.files]);
             document.body.removeChild(input);
         });
 
@@ -395,45 +393,23 @@ const EinstellungenHintergrund = {
         input.click();
     },
 
-    /**
-     * Verarbeitet hochgeladene Datei
-     */
-    async _handleFileUpload(file) {
-        if (typeof Nutzerspeicher === 'undefined') {
-            this._showError('Nutzerspeicher nicht verfügbar!');
-            return;
+    /** Bilder und Videos speichern. Ein einzelnes wird gleich eingestellt, mehrere landen nur in der Sammlung. */
+    async hochladen(files) {
+        const T = (text, ...werte) => (window.Sprache ? Sprache.t(text, ...werte) : text.replace(/\{(\d+)\}/g, (_, i) => werte[i - 1]));
+        if (typeof Nutzerspeicher === 'undefined' || !files.length) return;
+        const gut = files.filter(f => /^(image|video)\//.test(f.type) || /\.(mp4|webm|mov|gif|apng|png|jpe?g|webp|avif)$/i.test(f.name));
+        if (!gut.length) { this._showError(T('Das sind keine Bilder oder Videos.')); return; }
+        const gross = gut.filter(f => f.size > 100 * 1024 * 1024);
+        if (gross.length && !await Popup.confirm(T('{1} ist sehr groß. Trotzdem speichern?', gross.map(f => f.name).slice(0, 3).join(', ')), { title: T('Große Datei'), type: 'warning', confirmLabel: T('Trotzdem laden') })) return;
+        let fertig = 0, letzter = null;
+        for (const file of gut) {
+            const type = this._detectBackgroundType(file);
+            if (gut.length === 1) this.currentBackgroundType = type;
+            await Nutzerspeicher.speichereDateiAlsHintergrund(file, type, (ok, fehler) => { if (ok) fertig++; else letzter = fehler; }, gut.length === 1);
         }
-
-        const maxSize = 100 * 1024 * 1024; // 100MB
-        if (file.size > maxSize) {
-            const confirmed = await Popup.confirm(`Die Datei ist sehr groß (${(file.size / (1024 * 1024)).toFixed(2)} MB). Möchtest du fortfahren?`, {
-                title: 'Große Datei',
-                type: 'warning',
-                confirmLabel: 'Trotzdem laden'
-            });
-            if (!confirmed) {
-                return;
-            }
-        }
-
-        const backgroundType = this._detectBackgroundType(file);
-        this.currentBackgroundType = backgroundType;
-
-        // Callback-Funktion für nach dem Speichern
-        const onComplete = (success, error) => {
-            if (success) {
-                this._renderWallpaperListe();
-                this._showSuccess(`Hintergrund hochgeladen! (Typ: ${backgroundType})`);
-            } else {
-                this._showError(`Fehler beim Hochladen: ${error?.message || 'Unbekannter Fehler'}`);
-            }
-        };
-
-        if (backgroundType === 'video') {
-            Nutzerspeicher.speichereVideoAlsHintergrund(file, onComplete);
-        } else {
-            Nutzerspeicher.speichereDateiAlsHintergrund(file, backgroundType, onComplete);
-        }
+        await this._renderWallpaperListe();
+        if (fertig) this._showSuccess(fertig === 1 ? T('Hintergrund hochgeladen!') : T('{1} Hintergründe hochgeladen!', fertig));
+        if (letzter) this._showError(letzter.name === 'QuotaExceededError' ? T('Im Browser ist nicht genug Speicherplatz frei.') : T('{1} konnten nicht gespeichert werden.', gut.length - fertig));
     },
 
     /**
@@ -482,48 +458,34 @@ const EinstellungenHintergrund = {
         }
     },
 
-    /**
-     * Löscht ein Wallpaper
-     * @param {string} id - Wallpaper-ID
-     * @param {Event} event - Event-Objekt
-     */
+    /** Ein Wallpaper löschen, mit Nachfrage */
     async deleteWallpaper(id, event) {
         if (event) event.stopPropagation();
+        return this.loeschen([id]);
+    },
 
-        if (await Popup.confirm('Möchtest du dieses Wallpaper wirklich löschen?', {
-            title: 'Wallpaper löschen',
-            type: 'warning',
-            confirmLabel: 'Löschen',
-            danger: true
-        })) {
-            if (typeof Nutzerspeicher !== 'undefined') {
-                // Speichere das Wallpaper-Objekt BEVOR es gelöscht wird
-                const wallpapersBefore = Nutzerspeicher.ladeWallpaperListe();
-                const deletedWallpaper = wallpapersBefore.find(wp => wp.id === id);
-
-                const success = await Nutzerspeicher.entferneWallpaper(id);
-
-                if (success) {
-                    // Prüfe ob gelöschtes Wallpaper aktiv war
-                    const settings = Nutzerspeicher.laden();
-                    if (deletedWallpaper && (deletedWallpaper.url === settings.hintergrundUrl || deletedWallpaper.id === settings.hintergrundWallpaperId)) {
-                        // Wenn aktives Wallpaper gelöscht wurde, setze Standard
-                        if (typeof Nutzerspeicher.standardHintergrund === 'function') {
-                            Nutzerspeicher.standardHintergrund();
-                        } else {
-                            const standardUrl = '/Res/Bild/Hintergrund/dylan-taylor-833xr3nsO64-unsplash.jpg';
-                            Nutzerspeicher.hintergrundSpeichern(standardUrl, 'static');
-                            Nutzerspeicher.ladeHintergrund(standardUrl, 'static');
-                        }
-                    }
-
-                    this._renderWallpaperListe();
-                    this._showSuccess('Wallpaper gelöscht!');
-                } else {
-                    this._showError('Fehler beim Löschen des Wallpapers');
-                }
-            }
-        }
+    /** Mehrere auf einmal löschen. War der aktive dabei, kommt der Standard-Hintergrund. → true, wenn gelöscht wurde */
+    async loeschen(ids) {
+        const T = (text, ...werte) => (window.Sprache ? Sprache.t(text, ...werte) : text.replace(/\{(\d+)\}/g, (_, i) => werte[i - 1]));
+        if (!ids.length || typeof Nutzerspeicher === 'undefined') return false;
+        const frage = ids.length === 1 ? T('Möchtest du dieses Wallpaper wirklich löschen?') : T('Möchtest du {1} Wallpaper wirklich löschen?', ids.length);
+        if (!await Popup.confirm(frage, { title: T('Wallpaper löschen'), type: 'warning', confirmLabel: T('Löschen'), danger: true })) return false;
+        const jetzt = Nutzerspeicher.laden(), aktiv = Nutzerspeicher.ladeWallpaperListe().find(w => w.id === jetzt.hintergrundWallpaperId || w.url === jetzt.hintergrundUrl);
+        let weg = 0;
+        for (const id of ids) if (await Nutzerspeicher.entferneWallpaper(id)) weg++;
+        if (aktiv && ids.includes(aktiv.id) && !Nutzerspeicher.ladeWallpaperListe().some(w => w.id === aktiv.id)) this._standard();
+        await this._renderWallpaperListe();
+        if (weg === ids.length) this._showSuccess(weg === 1 ? T('Wallpaper gelöscht!') : T('{1} Wallpaper gelöscht!', weg)); else this._showError(T('Fehler beim Löschen des Wallpapers'));
+        return weg > 0;
+    },
+    _standard() {
+        const url = '/Res/Bild/Hintergrund/dylan-taylor-833xr3nsO64-unsplash.jpg';
+        Nutzerspeicher.hintergrundSpeichern(url, 'static');
+        Nutzerspeicher.ladeHintergrund(url, 'static');
+        Nutzerspeicher.syncMaterialYou();
+        this.currentBackgroundType = 'static';
+        // In der Sammlung ist dann keiner mehr aktiv.
+        Nutzerspeicher.speichereWallpaperListe(Nutzerspeicher.ladeWallpaperListe().map(w => ({ ...w, isCurrent: false })));
     },
 
     /**
@@ -531,11 +493,7 @@ const EinstellungenHintergrund = {
      */
     resetHintergrund() {
         if (typeof Nutzerspeicher !== 'undefined') {
-            const standardUrl = '/Res/Bild/Hintergrund/dylan-taylor-833xr3nsO64-unsplash.jpg';
-            Nutzerspeicher.hintergrundSpeichern(standardUrl, 'static');
-            Nutzerspeicher.ladeHintergrund(standardUrl, 'static');
-            Nutzerspeicher.syncMaterialYou();
-            this.currentBackgroundType = 'static';
+            this._standard();
         }
         this._renderWallpaperListe();
         this._showSuccess('Hintergrund auf Standard zurückgesetzt!');

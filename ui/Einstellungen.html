@@ -192,19 +192,32 @@
                             <span data-hg="aktiv-angaben"></span>
                             <div class="Hg-reihe">
                                 <button class="Hg-knopf hell" type="button" onclick="UiRuhe.vorschau()">Vorschau</button>
+                                <button class="Hg-knopf" type="button" data-hg="zufall">Anderer</button>
                                 <button class="Hg-knopf" type="button" data-hg="aktiv-info">Info und Regler</button>
                                 <button class="Hg-knopf" id="Live_wallpaper-audio-toggle" type="button" aria-pressed="false" disabled><p>Ton: <span id="Live_wallpaper-audio">Aus</span></p></button>
                             </div>
                         </div>
                     </section>
-                    <section class="Hg-live" data-hg="live"></section>
-                    <div class="Hg-leiste">
-                        <div class="Hg-reihe" data-hg="filter" role="group" aria-label="Nach Art filtern"></div>
+                    <section class="Hg-live" data-hg="wechsel">
+                        <div class="Hg-live-text"><b>Automatisch wechseln</b><span data-hg="wechsel-stand" role="status"></span></div>
                         <div class="Hg-reihe">
-                            <button class="Hg-knopf" type="button" data-hg="erklaeren" aria-expanded="false">Arten erklärt</button>
-                            <select class="Hg-wahl" data-hg="ordnung" aria-label="Sortieren"><option value="neu">Neueste zuerst</option><option value="gross">Größte zuerst</option><option value="name">Nach Name</option></select>
+                            <span data-hg="woher-feld" hidden><select class="Hg-wahl" data-hg="woher" aria-label="Woraus gewechselt wird"><option value="alle">Aus allen</option><option value="favoriten">Nur Favoriten</option></select></span>
+                            <select class="Hg-wahl" data-hg="takt" aria-label="Wie oft gewechselt wird"><option value="aus">Aus</option><option value="start">Bei jedem Start</option><option value="15">Alle 15 Minuten</option><option value="60">Jede Stunde</option><option value="180">Alle 3 Stunden</option><option value="tag">Jeden Tag</option></select>
                         </div>
+                    </section>
+                    <section class="Hg-live" data-hg="live"></section>
+                    <div class="Hg-werkzeug" data-hg="werkzeug">
+                        <div class="Hg-reihe">
+                            <input class="Hg-suche" type="search" data-hg="suche" maxlength="60" autocomplete="off" aria-label="In deiner Sammlung suchen" placeholder="In deiner Sammlung suchen">
+                            <select class="Hg-wahl" data-hg="eigenschaft" aria-label="Nach Eigenschaft filtern"></select>
+                            <select class="Hg-wahl" data-hg="ordnung" aria-label="Sortieren"><option value="neu">Neueste zuerst</option><option value="alt">Älteste zuerst</option><option value="gross">Größte zuerst</option><option value="name">Nach Name</option></select>
+                            <button class="Hg-knopf" type="button" data-hg="auswaehlen" aria-pressed="false">Auswählen</button>
+                            <button class="Hg-knopf" type="button" data-hg="erklaeren" aria-expanded="false">Arten erklärt</button>
+                        </div>
+                        <div class="Hg-reihe" data-hg="filter" role="group" aria-label="Nach Art filtern"></div>
+                        <div class="Hg-reihe" data-hg="gefunden" hidden><span data-hg="gefunden-text" role="status"></span><button class="Hg-knopf klein" type="button" data-hg="zuruecksetzen">Filter zurücksetzen</button></div>
                     </div>
+                    <div class="Hg-auswahl" data-hg="auswahl" role="group" aria-label="Ausgewählte Hintergründe" hidden></div>
                     <section class="Hg-arten" data-hg="arten" hidden></section>
                     <div class="Hg-flaeche">
                         <div class="Hg-raster" data-hg="raster"></div>

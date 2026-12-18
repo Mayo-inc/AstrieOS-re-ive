@@ -138,3 +138,25 @@ html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.H
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Hg, .Wh) .Hg-knopf { border-radius: 24px; }
 html.touch-sticker :is(.Hg, .Wh) :is(.Hg-knopf, .Hg-pille, .Hg-karte, .Wh-kachel) { border: 2.5px solid var(--ts-linie); }
 @media (prefers-reduced-motion: reduce) { .Hg-schalter span, .Hg-schalter span::before { transition: none; } }
+
+/* ---- Suche, Favoriten, Auswahl */
+.Hg-werkzeug { display: flex; flex-direction: column; gap: 10px; }
+.Hg .Hg-suche { flex: 1 1 210px; box-sizing: border-box; min-width: 0; min-height: 40px; padding: 0 14px; border: 1px solid var(--hg-rand); border-radius: 13px; background: var(--hg-2); color: var(--hg-t); font: inherit; font-size: 1rem; }
+.Hg .Hg-suche::placeholder { color: var(--hg-t2); opacity: 1; }
+:is(.Hg, .Wh) .Hg-knopf.klein { min-height: 32px; padding: 0 12px; font-size: 0.85rem; }
+:is(.Hg, .Wh) .Hg-knopf[aria-pressed="true"] { background: var(--hg-a); color: var(--hg-auf-a); }
+.Hg-pille svg { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; fill: currentColor; }
+.Hg-stern { position: absolute; right: 0; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-top: -44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.Hg-stern svg { box-sizing: border-box; width: 28px; height: 28px; padding: 5px; border-radius: 50%; background: rgb(23 18 31 / 0.86); fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; }
+.Hg-stern:hover svg { background: #000; }
+.Hg-stern[aria-pressed="true"] svg { fill: #ffd24d; stroke: #ffd24d; }
+.Hg-auswahl { position: sticky; z-index: 3; top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 16px; background: #241c2f; color: #fff; box-shadow: 0 6px 24px rgb(0 0 0 / 0.4); }
+.Hg-auswahl b { margin-right: auto; }
+.Hg-auswahl .Hg-knopf { background: rgb(255 255 255 / 0.18) !important; color: #fff !important; }
+.Hg-auswahl .Hg-weg { box-shadow: inset 0 0 0 1px #ff9c9c; }
+.Hg.waehlt :is(.Hg-i, .Hg-stern) { display: none; }
+.Hg.waehlt .Hg-karte::after { content: ''; position: absolute; top: 8px; right: 8px; box-sizing: border-box; width: 26px; height: 26px; border: 2px solid #fff; border-radius: 8px; background: rgb(23 18 31 / 0.7); pointer-events: none; }
+.Hg.waehlt .Hg-karte.markiert { box-shadow: 0 0 0 3px var(--hg-a); }
+.Hg.waehlt .Hg-karte.markiert::after { background: var(--hg-a) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2321182b' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 18px no-repeat; }
+.Hg.drueber { outline: 3px dashed var(--hg-a); outline-offset: -6px; }
+@container (max-width: 480px) { .Hg-werkzeug > .Hg-reihe:first-child > * { flex: 1 1 40%; } .Hg-werkzeug > .Hg-reihe:first-child > .Hg-suche { flex-basis: 100%; } }

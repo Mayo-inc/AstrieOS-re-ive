@@ -48,12 +48,16 @@
         if (v < 1) return 'portrait';           // Handys sind verschieden lang, genaue Formate gäben kaum Treffer
         return Object.entries(FORMATE).sort((a, b) => Math.abs(Math.log(a[1] / v)) - Math.abs(Math.log(b[1] / v)))[0][0];
     }
+    const merkenLesen = () => ns()?.getSetting?.('hintergrundWallhaven', null) || {};
+    const STANDARD = { format: 'hier', mindestens: '', ordnung: 'relevance', zeitraum: '3M' };
     const inSammlung = id => ns().ladeWallpaperListe().find(w => w.quelle?.id === id || String(w.url).includes(`wallhaven-${id}.`));
 
     const Wallhaven = {
         mount(root, signal) {
             const w = root.querySelector('.Wh') || root, t = name => w.querySelector(`[data-wh="${name}"]`), an = (e, art, fn) => e.addEventListener(art, fn, { signal });
-            const s = this.s = { w, t, signal, seite: 1, letzte: 1, saat: '', treffer: [], wahl: null, lauf: 0, laedt: null, kat: [true, true, false], passend: true, farbe: '' };
+            const s = this.s = { w, t, signal, seite: 1, letzte: 1, saat: '', treffer: [], wahl: null, lauf: 0, laedt: null, kat: [true, true, false], farbe: '' }, merk = merkenLesen();
+            if (Array.isArray(merk.kat) && merk.kat.length === 3 && merk.kat.some(Boolean)) s.kat = merk.kat.map(Boolean);
+            if (FARBEN.some(f => f[1] === merk.farbe)) s.farbe = merk.farbe;
             signal?.addEventListener('abort', () => { s.lauf++; s.laedt?.abbruch.abort(); if (this.s === s) this.s = null; }, { once: true });
 
             t('kategorien').append(...KATEGORIEN.map((name, i) => {
@@ -61,23 +65,34 @@
                 k.setAttribute('aria-pressed', String(s.kat[i]));
                 return k;
             }));
-            const schalter = knopf('Hg-schalter', '', () => { s.passend = !s.passend; schalter.setAttribute('aria-checked', String(s.passend)); this.suchen(); });
-            schalter.append(el('span'));
-            schalter.setAttribute('role', 'switch');
-            schalter.setAttribute('aria-checked', 'true');
-            schalter.setAttribute('aria-label', T('Passt auf meinen Bildschirm'));
-            t('passend').append(schalter);
             t('farben').append(...FARBEN.map(([name, hex]) => {
                 const k = knopf('Wh-farbe', '', () => { s.farbe = s.farbe === hex ? '' : hex; t('farben').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === k && s.farbe === hex))); this.suchen(); });
                 k.setAttribute('aria-label', T(name));
                 k.title = T(name);
-                k.setAttribute('aria-pressed', 'false');
+                k.setAttribute('aria-pressed', String(s.farbe === hex));
                 const punkt = el('span'); punkt.style.background = `#${hex}`; k.append(punkt);
                 return k;
             }));
             an(t('form'), 'submit', e => { e.preventDefault(); this.suchen(); });
-            ['mindestens', 'ordnung', 'stufe'].forEach(n => an(t(n), 'change', () => this.suchen()));
+            for (const n of Object.keys(STANDARD)) if ([...t(n).options].some(o => o.value === merk[n])) t(n).value = merk[n]; else t(n).value = STANDARD[n];
+            [...Object.keys(STANDARD), 'stufe'].forEach(n => an(t(n), 'change', () => { if (!s.still) this.suchen(); }));
+            an(t('zuruecksetzen'), 'click', () => this._filterWeg());
+            an(t('frage'), 'focus', () => this._letzte());
+            an(t('frage'), 'input', () => this._letzte());
             an(t('mehr'), 'click', () => this.suchen(s.seite + 1));
+            // Beim Scrollen von selbst nachladen. Eine Seite nach der anderen, sonst wären die 45 Anfragen schnell verbraucht.
+            const waechter = new IntersectionObserver(([x]) => { if (x.isIntersecting && !t('mehr').disabled && !t('mehr').hidden && !t('stand').classList.contains('fehler') && w.scrollTop > 0) this.suchen(s.seite + 1); }, { root: w, rootMargin: '0px 0px 300px' });
+            waechter.observe(t('mehr'));
+            signal?.addEventListener('abort', () => waechter.disconnect(), { once: true });
+            // Mit den Pfeiltasten durch die Treffer
+            an(t('raster'), 'keydown', e => {
+                const alle = [...t('raster').children], i = alle.indexOf(document.activeElement), spalten = getComputedStyle(t('raster')).gridTemplateColumns.split(' ').length;
+                const ziel = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + spalten, ArrowUp: i - spalten }[e.key];
+                if (ziel === undefined || i < 0 || !alle[ziel]) return;
+                e.preventDefault();
+                alle[ziel].focus();
+                if (t('wahl').offsetParent) this.waehlen(s.treffer.find(x => x.id === alle[ziel].dataset.id), false);
+            });
             t('schluessel').value = lesen();
             t('stufe').hidden = !lesen();
             an(t('schluessel-form'), 'submit', e => {
@@ -93,18 +108,54 @@
             this.suchen();
         },
 
+        /** Filter für das nächste Mal merken. Die Inhaltsstufe fängt immer wieder bei „jugendfrei“ an. */
+        _merken() {
+            const { t, kat, farbe } = this.s, w = { kat, farbe };
+            for (const n of Object.keys(STANDARD)) w[n] = t(n).value;
+            ns()?.setSetting?.('hintergrundWallhaven', w);
+            t('zuruecksetzen').hidden = kat.join() === 'true,true,false' && !farbe && Object.entries(STANDARD).every(([n, x]) => w[n] === x) && t('stufe').value === '100';
+        },
+        _filterWeg() {
+            const s = this.s;
+            s.kat = [true, true, false];
+            s.farbe = '';
+            [...s.t('kategorien').children].forEach((k, i) => k.setAttribute('aria-pressed', String(s.kat[i])));
+            [...s.t('farben').children].forEach(k => k.setAttribute('aria-pressed', 'false'));
+            s.still = true;         // alle zusammen sind nur eine Suche
+            for (const [n, x] of [...Object.entries(STANDARD), ['stufe', '100']]) { s.t(n).value = x; s.t(n).dispatchEvent(new Event('change', { bubbles: true })); }
+            s.still = false;
+            this.suchen();
+        },
+
+        /** Letzte Suchen unter dem Suchfeld, solange es leer ist */
+        _letzte(neu) {
+            const s = this.s;
+            let liste = ns()?.getSetting?.('hintergrundWallhavenSuchen', []) || [];
+            if (!Array.isArray(liste)) liste = [];
+            if (neu) { liste = [neu, ...liste.filter(x => String(x).toLowerCase() !== neu.toLowerCase())].slice(0, 8); ns()?.setSetting?.('hintergrundWallhavenSuchen', liste); }
+            const feld = s.t('letzte');
+            feld.hidden = !liste.length || Boolean(s.t('frage').value.trim());
+            if (feld.hidden) return;
+            feld.replaceChildren(el('span', '', T('Zuletzt gesucht')), ...liste.map(x => knopf('Hg-pille', String(x), () => { s.t('frage').value = String(x); this.suchen(); })), knopf('Hg-knopf klein', T('Vergessen'), () => { ns()?.setSetting?.('hintergrundWallhavenSuchen', []); feld.hidden = true; }));
+        },
+
         async suchen(seite = 1) {
             const s = this.s;
             if (!s) return;
             const { t } = s, nr = ++s.lauf, frage = t('frage').value.trim().slice(0, 120), ordnung = t('ordnung').value;
             const p = new URLSearchParams({ categories: s.kat.map(Number).join(''), purity: lesen() ? t('stufe').value : '100', page: seite });
-            if (frage) p.set('q', frage);
+            // „Ähnliche zeigen“ sucht genau diese Stichwörter. Im Feld stehen sie lesbar, und sobald jemand tippt, ist es eine normale Suche.
+            const genau = frage && s.aehnlich?.text === frage ? s.aehnlich.q : '';
+            if (frage) p.set('q', genau || frage);
             // Ohne Suchwort gibt es keine „besten Treffer“: dann das Beliebteste der letzten Monate.
             const art = !frage && ordnung === 'relevance' ? 'toplist' : ordnung;
             p.set('sorting', art);
-            if (art === 'toplist') p.set('topRange', frage ? '1y' : '3M');
+            if (art === 'toplist') p.set('topRange', t('zeitraum').value);
+            t('zeitraum').hidden = art !== 'toplist';
+            this._merken();
             if (art === 'random' && seite > 1 && s.saat) p.set('seed', s.saat);
-            if (s.passend) p.set('ratios', formatHier());
+            const format = t('format').value;
+            if (format) p.set('ratios', format === 'hier' ? formatHier() : format);
             if (t('mindestens').value) p.set('atleast', t('mindestens').value);
             if (s.farbe) p.set('colors', s.farbe);
             t('mehr').disabled = true;
@@ -119,6 +170,7 @@
                 s.letzte = Number(d.meta?.last_page) || 1;
                 s.saat = /^[A-Za-z0-9]{1,20}$/.test(d.meta?.seed || '') ? d.meta.seed : '';
                 const anzahl = Number(d.meta?.total) || neu.length;
+                if (seite === 1) this._letzte(frage && neu.length && !genau ? frage : '');
                 if (seite === 1) { s.treffer = []; t('raster').replaceChildren(); s.w.scrollTop = 0; }
                 s.treffer.push(...neu);
                 t('raster').append(...neu.map(x => this._kachel(x)));
@@ -185,7 +237,11 @@
                 if (this.s !== s || s.wahl !== x) return;
                 fragen(`/__wallhaven/info/${x.id}`).then(({ data }) => {
                     if (s.wahl !== x) return;
-                    tags.append(...(Array.isArray(data?.tags) ? data.tags : []).slice(0, 8).map(g => { const name = String(g?.name || '').slice(0, 40); return knopf('Hg-pille', name, () => { s.t('frage').value = name; window.Sicherung?._d === s.dialog && s.dialog && Sicherung._schliessen(); this.suchen(); }); }));
+                    const namen = (Array.isArray(data?.tags) ? data.tags : []).map(g => String(g?.name || '').replace(/["+]/g, '').slice(0, 40)).filter(Boolean).slice(0, 8);
+                    const nach = frage => { s.t('frage').value = frage; if (s.dialog && window.Sicherung?._d === s.dialog) Sicherung._schliessen(); this.suchen(); };
+                    tags.append(...namen.map(name => knopf('Hg-pille', name, () => nach(name))));
+                    // Die eigene „like:“-Suche von Wallhaven geht nur dort im Browser. Zwei gemeinsame Stichwörter treffen es auch.
+                    if (namen.length > 1) knoepfe.append(knopf('Sg-knopf', T('Ähnliche zeigen'), () => { const zwei = namen.slice(0, 2); s.aehnlich = { text: zwei.join(', '), q: zwei.map(n => `+"${n}"`).join(' ') }; nach(s.aehnlich.text); }));
                 }, () => {});
             }, 450);
             return [rahmen, innen];

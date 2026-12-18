@@ -149,7 +149,22 @@
 
     // ------------------------------------------------------------------ Zeichnen
 
-    let filter = 'alle', ordnung = 'neu', gewaehlt = null, groessen = new Map(), lauf = 0, arbeitet = false;
+    /** Filter nach Eigenschaften: Name und Probe */
+    const kann = (w, text) => (w.info?.geht || []).some(([stand, t]) => stand !== 'nein' && t === text);
+    const EIGENSCHAFTEN = {
+        '': ['Alle Eigenschaften', () => true],
+        bewegt: ['Bewegt sich', w => artVon(w) !== 'bild' && !w.info?.nur],
+        musik: ['Reagiert auf Musik', w => kann(w, 'Reagiert auf deine Musik')],
+        figur: ['Mit Figur', w => artVon(w) === 'live2d' || kann(w, 'Bewegliche Figuren mit Knochen')],
+        wetter: ['Nutzt das Wetter', w => Boolean(w.info?.wetter)],
+        quer: ['Querformat', w => w.info?.b > w.info?.h],
+        hoch: ['Hochformat', w => w.info?.h > w.info?.b],
+        nur: ['Nur Vorschaubild', w => Boolean(w.info?.nur)]
+    };
+    const ORDNUNGEN = ['neu', 'alt', 'gross', 'name'];
+    let filter = 'alle', ordnung = 'neu', eigenschaft = '', suche = '', gewaehlt = null, groessen = new Map(), lauf = 0, arbeitet = false;
+    let auswahl = null;                 // Set der markierten Einträge, solange „Auswählen“ an ist
+    const stern = () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS(s.namespaceURI, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', 'M12 2.8l2.8 5.9 6.4.8-4.7 4.5 1.2 6.4L12 17.3l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8z'); s.append(p); return s; };
     const bilder = new Map();           // Adresse der Vorschau → fertige URL
     const wurzel = () => document.querySelector('.Hg');
     const teil = name => wurzel()?.querySelector(`[data-hg="${name}"]`);
@@ -172,20 +187,139 @@
             if (nr !== lauf || !wurzel()) return;
             if (!liste.some(w => w.id === gewaehlt)) gewaehlt = (liste.find(w => w.isCurrent) || liste[0])?.id || null;
             this._aktiv(liste.find(w => w.isCurrent));
-            this._filter(liste);
-            await this._karten(liste);
-            if (nr !== lauf) return;
+            this._neuFiltern(liste);
             this._speicher(liste);
             this._infoFeld();
             this._live();
+            this._wechsel();
             this._nachholen();
+        },
+
+        _merken() { ns().setSetting?.('hintergrundGalerie', { ordnung, eigenschaft, filter }); },
+        _neuFiltern(liste = ns().ladeWallpaperListe()) { this._filter(liste); this._karten(liste); this._auswahlLeiste(); },
+        _filterWeg() {
+            filter = 'alle'; eigenschaft = suche = '';
+            teil('suche').value = '';
+            const s = teil('eigenschaft');
+            s.value = '';
+            s.dispatchEvent(new Event('change', { bubbles: true }));       // auch das eigene Auswahlmenü soll es merken
+        },
+
+        /** Dateien aus dem Dateimanager auf die Seite ziehen. Ordner und ZIPs gehören zum Import aus Wallpaper Engine. */
+        _hineinziehen(w) {
+            let tiefe = 0;
+            const datei = e => [...e.dataTransfer?.types || []].includes('Files'), ende = () => { tiefe = 0; w.classList.remove('drueber'); };
+            w.addEventListener('dragenter', e => { if (!datei(e)) return; e.preventDefault(); tiefe++; w.classList.add('drueber'); });
+            w.addEventListener('dragleave', e => { if (datei(e) && --tiefe <= 0) ende(); });
+            w.addEventListener('dragover', e => { if (datei(e)) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; } });
+            w.addEventListener('drop', e => {
+                if (!datei(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                ende();
+                const ordner = [...e.dataTransfer.items || []].some(x => x.webkitGetAsEntry?.()?.isDirectory), dateien = [...e.dataTransfer.files];
+                if (ordner || dateien.some(f => /\.zip$/i.test(f.name))) { window.WallpaperImport?.oeffnen(); E()._showSuccess(T('Ordner und ZIPs ziehst du bitte in dieses Fenster.')); return; }
+                E().hochladen(dateien);
+            });
+        },
+
+        // -------------------------------------------------- Mehrere auswählen
+
+        _auswaehlen(an) {
+            auswahl = an ? new Set() : null;
+            wurzel().classList.toggle('waehlt', an);
+            teil('auswaehlen').setAttribute('aria-pressed', String(an));
+            this._karten(ns().ladeWallpaperListe());
+            this._auswahlLeiste();
+        },
+        _auswahlLeiste() {
+            const feld = teil('auswahl');
+            feld.hidden = !auswahl;
+            if (!auswahl) return;
+            const liste = ns().ladeWallpaperListe(), da = new Set(liste.map(w => w.id));
+            for (const id of auswahl) if (!da.has(id)) auswahl.delete(id);
+            const sicht = [...teil('raster').querySelectorAll('.Hg-karte')].map(k => k.dataset.id), alle = sicht.length > 0 && sicht.every(id => auswahl.has(id)), n = auswahl.size;
+            const favorit = n > 0 && liste.filter(w => auswahl.has(w.id)).every(w => w.favorit);
+            const knoepfe = [
+                knopf('Hg-knopf', alle ? T('Keine') : T('Alle'), () => { if (alle) auswahl.clear(); else sicht.forEach(id => auswahl.add(id)); this._karten(ns().ladeWallpaperListe()); this._auswahlLeiste(); }),
+                knopf('Hg-knopf', favorit ? T('Aus Favoriten nehmen') : T('Zu Favoriten'), () => { const ids = [...auswahl]; ns().speichereWallpaperListe(ns().ladeWallpaperListe().map(w => ids.includes(w.id) ? { ...w, favorit: !favorit } : w)); this._neuFiltern(); this._wechsel(); }),
+                knopf('Hg-knopf Hg-weg', T('Löschen'), async () => { if (await E().loeschen([...auswahl])) this._auswaehlen(false); })
+            ];
+            knoepfe[1].disabled = knoepfe[2].disabled = !n;
+            feld.replaceChildren(el('b', '', n === 1 ? T('1 ausgewählt') : T('{1} ausgewählt', n)), ...knoepfe, knopf('Hg-knopf', T('Fertig'), () => this._auswaehlen(false)));
+        },
+
+        favorit(id) {
+            const w = ns().ladeWallpaperListe().find(x => x.id === id);
+            if (!w) return;
+            ns().merkeWallpaper(id, { favorit: !w.favorit });
+            if (filter === 'favoriten') this._neuFiltern();
+            else {
+                this._filter(ns().ladeWallpaperListe());
+                wurzel()?.querySelectorAll(`.Hg-karte[data-id="${CSS.escape(id)}"] .Hg-stern`).forEach(k => k.setAttribute('aria-pressed', String(!w.favorit)));
+            }
+            if (id === gewaehlt) this._infoFeld();
+            this._wechsel();
+        },
+
+        async umbenennen(id) {
+            const w = ns().ladeWallpaperListe().find(x => x.id === id);
+            if (!w) return;
+            const neu = await window.Popup.prompt(T('Wie soll er heißen?'), { title: T('Umbenennen'), inputLabel: T('Name'), value: String(w.name || '') });
+            const name = String(neu ?? '').trim().slice(0, 80);
+            if (!name || name === w.name) return;
+            ns().merkeWallpaper(id, { name });
+            this.zeichnen();
+        },
+
+        // -------------------------------------------------- Automatisch wechseln
+
+        _wechsel() {
+            const feld = teil('wechsel'), W = window.HintergrundWechsel;
+            if (!feld || !W) return;
+            const { takt, aus } = W.werte, stand = teil('wechsel-stand'), anzahl = W.auswahl().length;
+            for (const [name, wert] of [['takt', takt], ['woher', aus]]) {
+                const s = teil(name);
+                if (s.value !== wert) s.value = wert;
+                if (!s.dataset.gebunden) {
+                    s.dataset.gebunden = 'true';
+                    s.addEventListener('change', e => { W.setzen({ [name === 'takt' ? 'takt' : 'aus']: e.target.value }); this._wechsel(); });
+                }
+            }
+            teil('woher-feld').hidden = takt === 'aus';
+            const wann = W.naechster(), sprache = document.documentElement.lang || 'de';
+            stand.textContent = takt === 'aus' ? T('Bringt Abwechslung in deine Sammlung.')
+                : anzahl < 2 ? (aus === 'favoriten' ? T('Markiere mindestens zwei Favoriten mit dem Stern.') : T('Dafür brauchst du mindestens zwei Hintergründe.'))
+                : takt === 'start' ? T('Ein anderer bei jedem Start, gemischt aus {1}.', anzahl)
+                : takt === 'tag' ? T('Morgen kommt der nächste, gemischt aus {1}.', anzahl)
+                : T('Der nächste kommt um {1}, gemischt aus {2}.', wann.toLocaleTimeString(sprache, { hour: '2-digit', minute: '2-digit' }), anzahl);
         },
 
         _binden() {
             const w = wurzel();
             if (w.dataset.gebunden) return;
             w.dataset.gebunden = 'true';
-            teil('ordnung').addEventListener('change', e => { ordnung = e.target.value; this._karten(ns().ladeWallpaperListe()); });
+            const merk = ns().getSetting?.('hintergrundGalerie', null) || {};
+            if (ORDNUNGEN.includes(merk.ordnung)) ordnung = merk.ordnung;
+            if (Object.hasOwn(EIGENSCHAFTEN, merk.eigenschaft || '')) eigenschaft = merk.eigenschaft || '';
+            if (merk.filter === 'favoriten' || ARTEN[merk.filter]) filter = merk.filter;
+            teil('eigenschaft').append(...Object.entries(EIGENSCHAFTEN).map(([id, [name]]) => { const o = el('option', '', T(name)); o.value = id; return o; }));
+            const anders = () => { this._merken(); this._neuFiltern(); };
+            for (const [name, wert, setze] of [['ordnung', ordnung, x => { ordnung = x; }], ['eigenschaft', eigenschaft, x => { eigenschaft = x; }]]) {
+                const s = teil(name);
+                s.value = wert;
+                s.addEventListener('change', e => { setze(e.target.value); anders(); });
+            }
+            teil('suche').addEventListener('input', e => { suche = e.target.value.trim().toLowerCase(); this._neuFiltern(); });
+            teil('suche').addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.value) { e.stopPropagation(); e.target.value = suche = ''; this._neuFiltern(); } });
+            teil('zuruecksetzen').addEventListener('click', () => this._filterWeg());
+            teil('auswaehlen').addEventListener('click', () => this._auswaehlen(!auswahl));
+            teil('zufall').addEventListener('click', async e => {
+                const k = e.currentTarget;
+                k.disabled = true;
+                try { if (!await window.HintergrundWechsel?.jetzt()) E()._showError(T('Dafür brauchst du mindestens zwei Hintergründe.')); } finally { k.disabled = false; }
+            });
+            this._hineinziehen(w);
             teil('erklaeren').addEventListener('click', e => {
                 const an = teil('arten').hidden;
                 teil('arten').hidden = !an;
@@ -211,18 +345,20 @@
         _filter(liste) {
             const anzahl = {};
             for (const w of liste) anzahl[artVon(w)] = (anzahl[artVon(w)] || 0) + 1;
-            if (filter !== 'alle' && !anzahl[filter]) filter = 'alle';
+            const sterne = liste.filter(w => w.favorit).length;
+            if (filter !== 'alle' && filter !== 'favoriten' && !anzahl[filter]) filter = 'alle';
             const feld = teil('filter');
-            feld.hidden = Object.keys(anzahl).length < 2;
-            feld.replaceChildren(...[['alle', T('Alle'), liste.length], ...Object.keys(ARTEN).filter(a => anzahl[a]).map(a => [a, T(ARTEN[a][1]), anzahl[a]])].map(([id, name, n]) => {
-                const k = knopf('Hg-pille', name, () => { filter = id; const l = ns().ladeWallpaperListe(); this._filter(l); this._karten(l); });
+            teil('werkzeug').hidden = !liste.length;
+            feld.replaceChildren(...[['alle', T('Alle'), liste.length], ...(sterne || filter === 'favoriten' ? [['favoriten', T('Favoriten'), sterne]] : []), ...Object.keys(ARTEN).filter(a => anzahl[a]).map(a => [a, T(ARTEN[a][1]), anzahl[a]])].map(([id, name, n]) => {
+                const k = knopf('Hg-pille', name, () => { filter = id; this._merken(); this._neuFiltern(); });
+                if (id === 'favoriten') k.prepend(stern());
                 k.append(el('small', '', String(n)));
                 k.setAttribute('aria-pressed', String(filter === id));
                 return k;
             }));
         },
 
-        async _karten(liste) {
+        _karten(liste) {
             const raster = teil('raster');
             if (!raster) return;
             if (!liste.length) {
@@ -231,17 +367,37 @@
                 raster.replaceChildren(leer);
                 return;
             }
-            let zeigen = liste.filter(w => filter === 'alle' || artVon(w) === filter);
+            let zeigen = liste.filter(w => (filter === 'alle' || (filter === 'favoriten' ? w.favorit : artVon(w) === filter)) && EIGENSCHAFTEN[eigenschaft][1](w) && (!suche || String(w.name).toLowerCase().includes(suche)));
+            const gefiltert = filter !== 'alle' || Boolean(eigenschaft || suche);
+            teil('gefunden').hidden = !gefiltert;
+            teil('gefunden-text').textContent = T('{1} von {2}', zeigen.length, liste.length);
+            if (ordnung === 'alt') zeigen = [...zeigen].reverse();
             if (ordnung === 'gross') zeigen = [...zeigen].sort((a, b) => (groessen.get(b.id) || 0) - (groessen.get(a.id) || 0));
             if (ordnung === 'name') zeigen = [...zeigen].sort((a, b) => String(a.name).localeCompare(String(b.name)));
+            if (!zeigen.length) {
+                const leer = el('div', 'Hintergrund-leer');
+                leer.append(el('b', '', filter === 'favoriten' && !eigenschaft && !suche ? T('Noch keine Favoriten') : T('Nichts gefunden')), el('span', '', filter === 'favoriten' && !eigenschaft && !suche ? T('Tippe bei einem Hintergrund auf den Stern.') : T('Mit diesen Filtern bleibt nichts übrig.')));
+                raster.replaceChildren(leer);
+                return;
+            }
             raster.replaceChildren(...zeigen.map(w => this._karte(w)));
         },
 
         _karte(w) {
             const art = artVon(w), name = String(w.name || 'Wallpaper'), karte = el('article', `Hg-karte${w.isCurrent ? ' aktiv' : ''}`);
             karte.dataset.id = w.id;
-            const bild = knopf('Hg-bild', '', () => E().setWallpaper(w.id));
-            bild.setAttribute('aria-label', T('„{1}“ als Hintergrund nehmen', name));
+            const markiert = Boolean(auswahl?.has(w.id));
+            const bild = knopf('Hg-bild', '', () => {
+                if (!auswahl) { E().setWallpaper(w.id); return; }
+                const an = !auswahl.has(w.id);
+                if (an) auswahl.add(w.id); else auswahl.delete(w.id);
+                karte.classList.toggle('markiert', an);
+                bild.setAttribute('aria-pressed', String(an));
+                this._auswahlLeiste();
+            });
+            karte.classList.toggle('markiert', markiert);
+            if (auswahl) bild.setAttribute('aria-pressed', String(markiert));
+            bild.setAttribute('aria-label', auswahl ? T('„{1}“ auswählen', name) : T('„{1}“ als Hintergrund nehmen', name));
             const img = el('img');
             img.alt = '';
             img.loading = 'lazy';
@@ -252,12 +408,16 @@
             const i = knopf('Hg-i', '', () => this.info(w.id));
             i.setAttribute('aria-label', T('Info zu „{1}“', name));
             i.append(el('span', '', 'i'));
+            const fav = knopf('Hg-stern', '', () => this.favorit(w.id));
+            fav.append(stern());
+            fav.setAttribute('aria-pressed', String(Boolean(w.favorit)));
+            fav.setAttribute('aria-label', T('„{1}“ als Favorit', name));
             const text = el('div', 'Hg-text'), titel = el('b', '', name);
             if (w.nurLokal) titel.translate = false;
             titel.title = name;
             const b = groessen.get(w.id), mit = el('span', `Hg-mit ${w.info?.nur ? 'nur' : `art-${art}`}`, laeuftMit(w));
             text.append(titel, el('small', '', [b ? mb(b) : T('Nicht gespeichert'), massText(w)].filter(Boolean).join(' · ')), mit);
-            karte.append(bild, marke, i, text);
+            karte.append(bild, marke, i, fav, text);
             return karte;
         },
 
@@ -315,6 +475,7 @@
             const knoepfe = [knopf('Sg-knopf haupt', w.isCurrent ? T('Ist aktiv') : T('Als Hintergrund'), () => { schliessen(); if (!w.isCurrent) E().setWallpaper(w.id); })];
             knoepfe[0].disabled = Boolean(w.isCurrent);
             if (w.web) knoepfe.push(knopf('Sg-knopf', T('Regler'), () => { schliessen(); window.WebWallpaper?.regler(w.id); }));
+            knoepfe.push(knopf('Sg-knopf', w.favorit ? T('Kein Favorit mehr') : T('Favorit'), () => { schliessen(); this.favorit(w.id); }), knopf('Sg-knopf', T('Umbenennen'), () => { schliessen(); this.umbenennen(w.id); }));
             if (w.quelle?.seite) {
                 const a = el('a', 'Sg-knopf', T('Seite öffnen'));
                 Object.assign(a, { href: w.quelle.seite, target: '_blank', rel: 'noopener noreferrer' });
