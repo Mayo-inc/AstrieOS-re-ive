@@ -84,7 +84,7 @@ const Untertitel = {
         ebene.content.append(element);
         this.zeilen.push(zeile);
         while (this.zeilen.length > this.MAX_ZEILEN) this.ausblenden(this.zeilen[0].id, true);
-        ebene.ui.classList.add('Open');
+        this._offen();
         this._timer(zeile, dauer);
         return zeile.id;
     },
@@ -101,6 +101,38 @@ const Untertitel = {
         return true;
     },
 
+    /** Liedtext (Lyrics.js): { text, danach, groesse: 'k' | 'm' | 'g' } oder null. Eigene Fläche über den anderen Zeilen, eigener Schalter.
+     *  Nicht vorgelesen: Ein Screenreader würde sonst über die Musik reden. Zum Nachlesen gibt es das Lyrics-Fenster. */
+    lyrics(x) {
+        const ebene = this._ebene();
+        if (!ebene) return;
+        let feld = ebene.ui.querySelector('.Untertitel-lyrics');
+        if (!x) { if (feld && !feld.hidden) { feld.hidden = true; this._offen(); } return; }
+        if (!feld) {
+            feld = document.createElement('div');
+            feld.className = 'Untertitel-lyrics';
+            feld.setAttribute('aria-hidden', 'true');
+            feld.translate = false;
+            feld.append(document.createElement('p'), document.createElement('p'));
+            ebene.ui.prepend(feld);
+        }
+        const [jetzt, danach] = feld.children;
+        if (jetzt.textContent !== x.text) {
+            jetzt.textContent = x.text;
+            jetzt.style.animation = 'none';
+            void jetzt.offsetWidth;                // Einblenden neu starten
+            jetzt.style.animation = '';
+        }
+        if (danach.textContent !== (x.danach || '')) danach.textContent = x.danach || '';
+        feld.dataset.groesse = x.groesse || 'm';
+        if (feld.hidden || !ebene.ui.classList.contains('Open')) { feld.hidden = false; this._offen(); }
+    },
+    _offen() {
+        const ebene = this._ebene(), lied = ebene?.ui.querySelector('.Untertitel-lyrics');
+        ebene?.ui.classList.toggle('Open', this.zeilen.length > 0 || Boolean(lied && !lied.hidden));
+        if (ebene) ebene.content.hidden = !this.zeilen.length;
+    },
+
     geraeusch(beschreibung, optionen = {}) {
         return this.zeigen(beschreibung, { dauer: 1800, ...optionen, art: 'geraeusch' });
     },
@@ -115,7 +147,7 @@ const Untertitel = {
             zeile.element.classList.add('is-leaving');
             window.setTimeout(() => zeile.element.remove(), 200);
         }
-        if (!this.zeilen.length) document.querySelector('.Untertitel-ui')?.classList.remove('Open');
+        if (!this.zeilen.length) this._offen();
     },
 
     leeren() {

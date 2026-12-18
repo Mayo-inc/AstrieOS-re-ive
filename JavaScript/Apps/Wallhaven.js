@@ -283,7 +283,7 @@
                 const blob = new Blob(teile, { type: x.format === 'PNG' ? 'image/png' : 'image/jpeg' }), H = window.Hintergruende;
                 const mass = await H.bildMass(blob).catch(() => null);
                 if (!mass) throw new Error(T('Das war kein Bild. Probier ein anderes.'));
-                const eintrag = await ns().importiereWallpaper({ name: `Wallhaven ${x.id}`, blob, type: 'static', vorschau: await H.vorschaubild(blob).catch(() => null), quelle: { art: 'wallhaven', id: x.id, bild: x.bild, seite: `https://wallhaven.cc/w/${x.id}` }, info: { v: 1, b: mass[0], h: mass[1] } });
+                const eintrag = await ns().importiereWallpaper({ name: `Wallhaven ${x.id}`, blob, type: 'static', vorschau: await H.vorschaubild(blob).catch(() => null), quelle: { art: 'wallhaven', id: x.id, bild: x.bild, seite: `https://wallhaven.cc/w/${x.id}` }, info: { v: 2, b: mass[0], h: mass[1] } });
                 await fertig(eintrag.id);
             } catch (fehler) {
                 if (fehler?.name === 'AbortError') return;

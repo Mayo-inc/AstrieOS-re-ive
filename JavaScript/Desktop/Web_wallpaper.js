@@ -533,12 +533,13 @@
                 this._medien();
             } else if (n.t === 'will') {
                 const art = String(n.art);
-                if (!['audio', 'status', 'titel', 'cover', 'wiedergabe', 'zeit', 'farben', 'takt', 'kiai', 'bild', 'wetter'].includes(art) || l.wille.has(art)) return;
+                if (!['audio', 'status', 'titel', 'cover', 'wiedergabe', 'zeit', 'farben', 'takt', 'kiai', 'bild', 'wetter', 'lyrics'].includes(art) || l.wille.has(art)) return;
                 l.wille.add(art);
                 if (art === 'audio') l.musik = window.setInterval(() => this._musik(l), 33);
                 else if (art === 'takt') l.schlagUhr = window.setInterval(() => this._schlag(l), 16);
                 else if (art === 'farben') this._farben();
                 else if (art === 'wetter') this._wetter();
+                else if (art === 'lyrics') this.lyricsZeile();
                 else if (art === 'bild') { this._liedbild(); window.Mediaplayer?.syncBeatmapWallpaper?.(); }
                 else this._medien();
             } else if (n.t === 'ausschnitt') {
@@ -550,12 +551,13 @@
                 const ok = this._gueltig(l.paket, n.werte);
                 if (Object.keys(ok).length) this._werteSpeichern(l.id, { ...this._werte(l.id), ...ok });
             } else if (n.t === 'live') {
-                // Das Wallpaper will das Wetter wissen. Wir fragen an seiner Stelle, höchstens 20-mal in der Minute.
+                // Das Wallpaper will das Wetter oder einen Liedtext. Wir antworten an seiner Stelle, höchstens 20-mal in der Minute.
                 const nr = Number(n.nr), jetzt = performance.now(), antworten = a => { if (this.lauf === l) l.port.postMessage({ t: 'liveAntwort', nr, status: a?.status || 0, text: a?.text || '' }); };
                 l.fragen = (l.fragen || []).filter(z => jetzt - z < 60000);
-                if (!this._live(l).an || l.fragen.length >= 20) { antworten(null); return; }
+                const darf = this._live(l), lied = /^https:\/\/lrclib\.net\//i.test(String(n.url));
+                if (!(lied ? darf.lyrics : darf.an) || l.fragen.length >= 20) { antworten(null); return; }
                 l.fragen.push(jetzt);
-                window.LiveDaten.antwort(n.url).then(antworten, () => antworten(null));
+                (lied ? window.Lyrics : window.LiveDaten).antwort(n.url).then(antworten, () => antworten(null));
             } else if (n.t === 'ablage' && l.paket.szene) {
                 // Was sich die Skripte einer Szene merken, z. B. wohin jemand die Uhr gezogen hat. Nur kurzer JSON-Text, und nicht ständig.
                 const jetzt = performance.now();
@@ -624,8 +626,8 @@
 
         /** Darf dieses Wallpaper Live-Daten sehen? Der Ort ist auf etwa einen Kilometer gerundet. */
         _live(l) {
-            const D = window.LiveDaten, o = D?.ort, an = Boolean(D?.an && o && this._finden(l.id)?.web?.live !== false);
-            return { an, ort: an ? [o.breite, o.laenge] : null };
+            const D = window.LiveDaten, o = D?.ort, erlaubt = this._finden(l.id)?.web?.live !== false, an = Boolean(D?.an && o && erlaubt);
+            return { an, ort: an ? [o.breite, o.laenge] : null, lyrics: Boolean(window.Lyrics?.an && erlaubt) };
         },
         /** Schalter oder Ort haben sich geändert */
         liveAuffrischen() {
@@ -633,6 +635,11 @@
             if (!l?.port || !l.fertig) return;
             l.port.postMessage({ t: 'live', ...this._live(l) });
             this._wetter();
+        },
+        /** Laufende Zeile für eigene Wallpaper: astrieWallpaper.on('lyrics', …) */
+        lyricsZeile() {
+            const l = this.lauf;
+            if (l?.fertig && l.wille.has('lyrics') && this._live(l).lyrics) l.port.postMessage({ t: 'medien', art: 'lyrics', wert: window.Lyrics.fuerWallpaper() });
         },
         async _wetter() {
             const l = this.lauf;
@@ -714,7 +721,7 @@
             senden('status', { enabled: true });
             senden('titel', { title: track?.title || '', artist: track?.artist || '', subTitle: '', albumTitle: track?.album || '', albumArtist: '', genres: '', contentType: track ? 'music' : '' });
             senden('wiedergabe', { state: !track || !a?.src ? 0 : a.paused ? 2 : 1 });
-            if (Number.isFinite(a?.duration)) senden('zeit', { position: Math.floor(a.currentTime), duration: Math.floor(a.duration) });
+            if (Number.isFinite(a?.duration)) senden('zeit', { position: Math.round(a.currentTime * 100) / 100, duration: Math.round(a.duration * 100) / 100 });        // genau, sonst kommen Liedtexte bis zu eine Sekunde zu spät
             const bild = fenster ? fenster.coverUrl || osu?.coverUrl || '' : mp.coverArtUrl || '';
             if (l.wille.has('cover') && l.coverUrl !== bild) {
                 const url = l.coverUrl = bild;

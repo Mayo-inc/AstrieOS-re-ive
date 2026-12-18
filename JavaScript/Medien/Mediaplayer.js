@@ -322,7 +322,7 @@ const Mediaplayer = {
 
             for (const file of files.filter(file => file.type.startsWith('audio/') || /\.(mp3|ogg|wav|m4a|aac|flac|opus)$/i.test(file.name))) {
                 if (beatmapAudioNames.has(file.name.toLowerCase())) continue;
-                await this.addTrack(file, { title: file.name.replace(/\.[^.]+$/, ''), artist: 'Lokale Datei', files: coverFiles });
+                await this.addTrack(file, { title: file.name.replace(/\.[^.]+$/, ''), artist: 'Lokale Datei', files: [...coverFiles, ...files.filter(f => /\.lrc$/i.test(f.name) && f.name.replace(/\.[^.]+$/, '').toLowerCase() === file.name.replace(/\.[^.]+$/, '').toLowerCase())] });       // Liedtext mit gleichem Namen (Lyrics.js)
                 added++;
             }
             const containsAudio = files.some(file => file.type.startsWith('audio/') || /\.(mp3|ogg|wav|m4a|aac|flac|opus)$/i.test(file.name));

@@ -14,7 +14,7 @@
     const E = () => window.EinstellungenHintergrund;
     const el = (tag, klasse, text) => { const n = document.createElement(tag); if (klasse) n.className = klasse; if (text != null) n.textContent = text; return n; };
     const knopf = (klasse, text, fn) => { const k = el('button', klasse, text); k.type = 'button'; k.addEventListener('click', fn); return k; };
-    const VERSION = 1;
+    const VERSION = 2;              // 2: erkennt Liedtexte
 
     /** Arten: Name, Mehrzahl für den Filter, womit es läuft, Erklärung */
     const ARTEN = {
@@ -100,6 +100,7 @@
         if (/wallpaperRegisterAudioListener/.test(text)) geht.push(['ja', 'Reagiert auf deine Musik']);
         if (/wallpaperRegisterMediaPropertiesListener/.test(text)) geht.push(['ja', 'Liedtitel und Cover']);
         if (wetter) geht.push(['teils', 'Wetter, wenn Live-Daten an sind']);
+        if (/lrclib\.net|astrieWallpaper[\s\S]{0,40}lyrics/.test(text)) geht.push(['teils', 'Liedtexte, wenn Lyrics an sind']);
         geht.push(['nein', 'Eigenes Internet, absichtlich gesperrt']);
         return { geht, wetter };
     }

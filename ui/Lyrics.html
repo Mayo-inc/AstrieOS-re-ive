@@ -1,0 +1,23 @@
+<template id="Lyrics-ui">
+    <main class="Ly" aria-label="Lyrics" tabindex="-1">
+        <header class="Ly-kopf">
+            <div class="Ly-lied"><b data-ly="titel"></b><span data-ly="kuenstler"></span></div>
+            <button class="Ly-schalter" type="button" role="switch" data-ly="an" aria-label="Lyrics"><span></span></button>
+        </header>
+        <div class="Ly-text" data-ly="text"></div>
+        <p class="Ly-hinweis" data-ly="hinweis" role="status"></p>
+        <footer class="Ly-fuss" data-ly="fuss">
+            <div class="Ly-reihe" data-ly="zeit" role="group" aria-label="Zeit verschieben">
+                <button type="button" data-ly="spaeter" aria-label="Text später zeigen">−0,5 s</button>
+                <button type="button" data-ly="null" aria-label="Verschiebung zurücksetzen"></button>
+                <button type="button" data-ly="frueher" aria-label="Text früher zeigen">+0,5 s</button>
+            </div>
+            <div class="Ly-reihe">
+                <button type="button" data-ly="andere">Andere Fassung</button>
+                <label class="Ly-datei">Eigene Datei<input type="file" data-ly="datei" accept=".lrc,.txt,text/plain"></label>
+                <button type="button" data-ly="aussehen" aria-expanded="false">Untertitel</button>
+            </div>
+        </footer>
+        <section class="Ly-blatt" data-ly="blatt" hidden></section>
+    </main>
+</template>

@@ -299,6 +299,15 @@ function openKlangkasten() {
 
 window.openKlangkasten = openKlangkasten;
 
+/** Lyrics: der Text zum laufenden Lied (JavaScript/Medien/Lyrics.js) */
+function openLyrics() {
+    // Einstellungen und Player liegen über den Fenstern.
+    if (document.querySelector('.Einstellungen-placeholder.Open')) window.placeholder_setting?.();
+    return AstrieRuntime.open('lyrics');
+}
+
+window.openLyrics = openLyrics;
+
 /** Mod-Werkstatt: Mods aus Wenn-dann-Blöcken bauen (JavaScript/Apps/Modwerkstatt.js) */
 function openModwerkstatt() {
     return AstrieRuntime.open('modwerkstatt');
@@ -423,6 +432,19 @@ AstrieRuntime.register({
     width: 1060,
     height: 700,
     mount: ({ root, signal }) => window.Klangkasten.mount(root, signal)
+});
+
+AstrieRuntime.register({
+    id: 'lyrics',
+    title: 'Lyrics',
+    icon: '/Res/Bild/Icon/Topbar/lyrics_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+    templateUrl: '/ui/Lyrics.html',
+    templateId: 'Lyrics-ui',
+    styleUrl: '/ui/Ui_css/Lyrics.css',
+    scriptUrls: ['/JavaScript/Apps/Lyrics_fenster.js'],
+    width: 620,
+    height: 680,
+    mount: ({ root, signal }) => window.LyricsFenster.mount(root, signal)
 });
 
 AstrieRuntime.register({

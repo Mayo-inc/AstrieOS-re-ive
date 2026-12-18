@@ -174,6 +174,12 @@ Adresse an AstrieOS. `LiveDaten.antwort()` baut die Anfrage neu: nur bekannte An
 Ortssuche beantworten wir selbst, ohne Netz. Höchstens 20 Anfragen in der Minute, Antworten gelten 20 Minuten. Hauptschalter
 `hintergrundLiveDaten` (anfangs aus), je Wallpaper `web.live`. Eigene Wallpaper: `astrieWallpaper.on('wetter', w => …)`. Nur `fetch`, kein XHR.
 
+### Liedtexte
+
+`JavaScript/Medien/Lyrics.js`, gebaut am 18.12.2026. Fragt ein Wallpaper `lrclib.net/api/get` oder `/api/search`, antwortet AstrieOS mit dem Text, den es selbst zum laufenden Lied gefunden hat, im Format von LRCLIB. Was das Wallpaper gefragt hat, geht nie ins Netz. Voraussetzung: Lyrics sind an, und „Live-Daten“ ist für das Wallpaper nicht abgeschaltet.
+
+Eigene Wallpaper bekommen die Zeile direkt: `astrieWallpaper.on('lyrics', ({ zeile, danach, beginn, ende }) => …)`. `beginn` und `ende` sind Sekunden. Die Zeit des Lieds wird mit Nachkommastellen gemeldet, damit Texte pünktlich sind.
+
 ### Stufe 3: Szenen (Anfang gebaut)
 
 `Szenen_renderer.js` ist unser eigener Renderer (WebGL2). Er läuft in derselben Abschottung wie ein Web-Wallpaper, darum gelten Pause,
