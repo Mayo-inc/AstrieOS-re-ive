@@ -3,6 +3,8 @@
  *   MusikHelfer.an / setzen(true)        anfangs aus. Fragt nur, solange auch Lyrics an sind.
  *   MusikHelfer.stand                    aus | sucht | fehlt (kein Helfer gestartet) | gesperrt (im Browser abgelehnt) | da
  *   MusikHelfer.programme()              [{ name, anzeige, browser, an, spielt }]
+ *   MusikHelfer.versatz(name) / versetzen(name, s)   Sekunden, um die der Text bei diesem Programm früher (+) oder später (−) kommt
+ *   MusikHelfer.alt                      true: Der Helfer auf dem PC ist eine ältere Fassung (Zeit ungenau)
  *   MusikHelfer.lied()                   { id, media, titel, kuenstler, programm, browser } oder null
  *   Ereignis „astrie-musikhelfer“        Stand oder Programme haben sich geändert
  *
@@ -27,9 +29,9 @@
         /** → true, wenn sich etwas Hörbares geändert hat (Pause, gesprungen) */
         abgleichen(x, gefragt) {
             if (this.gesprungen > gefragt) return false;           // die Antwort ist älter als unser Sprung
-            const weg = x.zeit - this.currentTime, anders = this.paused === x.spielt || Math.abs(weg) > 0.7;
-            // Manche Programme melden nur ganze Sekunden: Kleine Abweichungen darum sanft angleichen, sonst zappelt der Text.
-            this.zeit = anders || !x.spielt ? x.zeit : this.currentTime + weg * 0.25;
+            const weg = x.zeit - this.currentTime, anders = this.paused === x.spielt || Math.abs(weg) > 0.2;
+            // Die genaue Uhr führt der Helfer. Nur kleine Schwankungen der Anfrage selbst sanft angleichen.
+            this.zeit = anders || !x.spielt ? x.zeit : this.currentTime + weg * 0.5;
             this.ab = performance.now();
             this.paused = !x.spielt;
             return anders;
@@ -47,22 +49,31 @@
     let uhr = 0, laeuft = false, gemeldet = '', liste = [], aktuell = null, neuling = '', fehlt = 0;
 
     const MusikHelfer = {
-        stand: 'aus', ADRESSE,
+        stand: 'aus', alt: false, ADRESSE,
         get an() { return this._wahl().an === true; },
         _wahl() { return ns()?.getSetting?.('musikHelfer', null) || {}; },
         setzen(an) { ns()?.setSetting?.('musikHelfer', { ...this._wahl(), an: Boolean(an) }); fehlt = 0; this.stand = an ? 'sucht' : 'aus'; this._melden(); this.takt(); },
         erlaubt(name) { return this._wahl().programme?.[name] ?? !BROWSER.test(name); },
         erlauben(name, an) { const w = this._wahl(); ns()?.setSetting?.('musikHelfer', { ...w, programme: { ...w.programme, [name]: Boolean(an) } }); gemeldet = ''; this._melden(); this.takt(); },
+        versatz(name) { const v = Number(this._wahl().versatz?.[name]); return Number.isFinite(v) ? Math.max(-5, Math.min(5, v)) : 0; },
+        versetzen(name, s) {
+            const w = this._wahl(), v = s === 0 ? 0 : Math.max(-5, Math.min(5, Math.round((this.versatz(name) + s) * 10) / 10));
+            ns()?.setSetting?.('musikHelfer', { ...w, versatz: { ...w.versatz, [name]: v } });
+            if (aktuell?.name === name) aktuell.versatz = v;
+            gemeldet = '';
+            this._melden();
+            window.Lyrics?.takt();
+        },
         programme() {
             const aus = new Map();
-            for (const x of liste) aus.set(x.name, { name: x.name, anzeige: schoen(x.name), browser: BROWSER.test(x.name), an: this.erlaubt(x.name), spielt: x.spielt || Boolean(aus.get(x.name)?.spielt) });
+            for (const x of liste) aus.set(x.name, { name: x.name, anzeige: schoen(x.name), browser: BROWSER.test(x.name), an: this.erlaubt(x.name), versatz: this.versatz(x.name), spielt: x.spielt || Boolean(aus.get(x.name)?.spielt) });
             return [...aus.values()];
         },
         lied() { return this.stand === 'da' ? aktuell : null; },
         jetztFragen() { fehlt = 0; return this.takt(); },
 
         _melden() {
-            const neu = JSON.stringify([this.stand, this.programme()]);
+            const neu = JSON.stringify([this.stand, this.alt, this.programme()]);
             if (neu === gemeldet) return;
             gemeldet = neu;
             window.dispatchEvent(new CustomEvent('astrie-musikhelfer'));
@@ -81,6 +92,7 @@
                 // Unser eigener Ton taucht als Browser-Tab „AstrieOS“ ebenfalls auf.
                 liste = d.spieler.filter(x => typeof x?.id === 'string' && typeof x.name === 'string' && typeof x.titel === 'string' && !(BROWSER.test(x.name) && /^AstrieOS\b/.test(x.titel)))
                     .map(x => ({ id: x.id, name: x.name.slice(0, 60), titel: x.titel, kuenstler: String(x.kuenstler || ''), spielt: x.spielt === true, zeit: Number(x.zeit) || 0, dauer: Number(x.dauer) || 0 }));
+                this.alt = !(d.v >= 2);
                 this.stand = 'da';
                 fehlt = 0;
             } catch { this.stand = await gesperrt() ? 'gesperrt' : 'fehlt'; liste = []; fehlt++; }
@@ -101,7 +113,7 @@
             // Beim Liedwechsel kommt oft erst der Titel und dann die Länge: erst nehmen, wenn es zweimal gleich war.
             if (neuling !== id) { neuling = id; return true; }
             neuling = '';
-            aktuell = { id, media: new Fern(x), titel: x.titel, kuenstler: x.kuenstler, programm: schoen(x.name), browser: BROWSER.test(x.name) };
+            aktuell = { id, media: new Fern(x), titel: x.titel, kuenstler: x.kuenstler, programm: schoen(x.name), name: x.name, versatz: this.versatz(x.name), browser: BROWSER.test(x.name) };
             this._weiter();
             return false;
         },

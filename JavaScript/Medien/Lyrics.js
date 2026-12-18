@@ -174,9 +174,13 @@
             else if (!aus.kuenstler) { aus.titel = name.titel; aus.kuenstler = datei.kuenstler || name.kuenstler || ''; }
             aus.album = datei.album || '';
         }
+        // Zweiter und dritter Versuch, falls es so nichts gibt. YouTube Music schreibt „A und B“, je nach Sprache. Nicht gleich trennen: „Simon and Garfunkel“ ist einer.
+        const sonst = [], erster = ersterKuenstler(aus.kuenstler), allein = erster.split(/\s+(?:und|and|et|y|e|i|en|ve|и|with|mit)\s+|\s*[、と]\s*/i)[0].trim();
+        if (allein && allein !== erster) sonst.push({ ...aus, kuenstler: allein });
         // Videotitel im Browser: „Künstler - Titel“, und als Künstler steht oft nur der Kanal da.
         const geteilt = quelle.browser ? ausNamen(titelSauber(quelle.titel)) : null;
-        return { ...aus, datei, ...(geteilt?.kuenstler ? { sonst: { ...aus, ...geteilt } } : {}) };
+        if (geteilt?.kuenstler) sonst.push({ ...aus, ...geteilt });
+        return { ...aus, datei, sonst };
     }
 
     // ================================================================== LRCLIB
@@ -245,6 +249,8 @@
     // ================================================================== Ablauf
 
     const leer = art => ({ art, lied: null, zeilen: [], text: '', von: '', versatz: 0, i: -1, auswahl: [], hinweis: '' });
+    const ORTE = ['unten', 'mitte', 'oben'], SCHRIFTEN = ['normal', 'rund', 'serifen', 'maschine'], KAESTEN = ['ohne', 'dunkel', 'glas'], BEWEGUNGEN = ['hoch', 'blende', 'ohne'];
+    const wahl = (x, liste) => liste.includes(x) ? x : liste[0];
     let lauf = 0, uhr = 0, quelle = null, zuschauer = 0, inArbeit = null;
 
     const Lyrics = {
@@ -262,15 +268,18 @@
             this.takt();
             window.MusikHelfer?.jetztFragen();
         },
-        /** Als Untertitel zeigen? Größe: k, m, g. naechste: kommende Zeile blass darunter */
-        get stil() { const s = ns()?.getSetting?.('lyricsStil', null) || {}; return { untertitel: s.untertitel !== false, naechste: s.naechste !== false, groesse: ['k', 'm', 'g'].includes(s.groesse) ? s.groesse : 'm' }; },
+        /** Als Untertitel zeigen? Größe: k, m, g. naechste: kommende Zeile blass darunter. farbe: leer (weiß), akzent oder #rrggbb */
+        get stil() { const s = ns()?.getSetting?.('lyricsStil', null) || {}; return { untertitel: s.untertitel !== false, naechste: s.naechste !== false, groesse: ['k', 'm', 'g'].includes(s.groesse) ? s.groesse : 'm',
+            ort: wahl(s.ort, ORTE), schrift: wahl(s.schrift, SCHRIFTEN), kasten: wahl(s.kasten, KAESTEN), bewegung: wahl(s.bewegung, BEWEGUNGEN), farbe: s.farbe === 'akzent' || /^#[0-9a-f]{6}$/i.test(s.farbe) ? s.farbe : '' }; },
         stilSetzen(neu) { ns()?.setSetting?.('lyricsStil', { ...this.stil, ...neu }); this._zeigen(); this._melden(); },
 
         /** Das Fenster ist offen: Dann läuft die Uhr auch, wenn gerade nichts spielt. → zum Abmelden */
         zuschauen() { zuschauer++; this.takt(); return () => { zuschauer--; }; },
         /** Name des anderen Programms, aus dem das Lied kommt, sonst leer */
         get programm() { return quelle?.programm || ''; },
-        zeitJetzt() { return quelle ? quelle.media.currentTime + this.stand.versatz : 0; },
+        /** Verschiebung insgesamt: für dieses Lied und für das Programm, aus dem es kommt (Musik_helfer.js) */
+        get _versatz() { return this.stand.versatz + (quelle?.versatz || 0); },
+        zeitJetzt() { return quelle ? quelle.media.currentTime + this._versatz : 0; },
 
         _melden(zeile = false) { window.dispatchEvent(new CustomEvent('astrie-lyrics', { detail: { zeile } })); },
 
@@ -281,7 +290,7 @@
             // Ohne Länge noch nicht suchen: Sie entscheidet, welche Fassung passt.
             if (neu?.id !== quelle?.id) {
                 if (!neu || neu.media.readyState >= 1 || !Number.isNaN(neu.media.duration)) { quelle = neu; lauf++; this._laden(); }
-            } else if (neu) quelle.media = neu.media;         // beim Crossfade wechselt das Element
+            } else if (neu) { quelle.media = neu.media; quelle.versatz = neu.versatz; }         // beim Crossfade wechselt das Element
             let bis = 600;
             const s = this.stand, spielt = quelle && !quelle.media.paused;
             if (s.art === 'zeilen' && quelle) {
@@ -308,7 +317,7 @@
             if (text && danach && danach.zeit - zeile.zeit > 12 && jetzt - zeile.zeit > 5 + text.length * 0.08) text = '';
             if (text && !danach && jetzt - zeile.zeit > 8) text = '';
             const bald = danach && danach.zeit - jetzt < (text ? 12 : 3) ? danach.text : '';
-            window.Untertitel?.lyrics?.(text || bald ? { text, danach: stil.naechste ? bald : '', groesse: stil.groesse } : null);
+            window.Untertitel?.lyrics?.(text || bald ? { text, danach: stil.naechste ? bald : '', stil } : null);
         },
 
         async _laden({ neu = false } = {}) {
@@ -338,10 +347,11 @@
                 }
                 if (!a.titel) { this.stand.art = 'keine'; return; }
                 let auswahl = await suchen(a), bester = auswahl.find(k => k.sicher);
-                if (!bester && a.sonst && gilt()) {
-                    const mehr = await suchen(a.sonst);
+                for (const b of a.sonst) {
+                    if (bester || !gilt()) break;
+                    const mehr = await suchen(b);
                     bester = mehr.find(k => k.sicher);
-                    if (bester) { auswahl = mehr; q.angaben = a.sonst; }
+                    if (bester || mehr.length && !auswahl.length) { auswahl = mehr; q.angaben = b; }
                 }
                 if (!gilt()) return;
                 this.stand.auswahl = auswahl;
@@ -395,7 +405,7 @@
             const da = await speicherLesen(quelle.schluessel);
             if (da) speichern({ ...da, versatz: s.versatz });
         },
-        springen(i) { const z = this.stand.zeilen[i]; if (z && quelle) { quelle.media.currentTime = Math.max(0, z.zeit - this.stand.versatz + 0.01); this.takt(); } },
+        springen(i) { const z = this.stand.zeilen[i]; if (z && quelle) { quelle.media.currentTime = Math.max(0, z.zeit - this._versatz + 0.01); this.takt(); } },
         async vergessen() { await tun('readwrite', o => o.clear()).catch(() => {}); if (quelle && this.an) { lauf++; this._laden(); } },
         anzahl: () => tun('readonly', o => o.count()).catch(() => 0),
 
@@ -411,7 +421,7 @@
             const s = this.stand, da = ['zeilen', 'text', 'instrumental'].includes(s.art), zeit = t => `[${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}]`;
             const satz = da ? {
                 id: 1, name: s.lied.titel, trackName: s.lied.titel, artistName: s.lied.kuenstler || '', albumName: '', duration: Math.round(s.lied.dauer || 0), instrumental: s.art === 'instrumental',
-                plainLyrics: s.art === 'zeilen' ? s.zeilen.map(z => z.text).join('\n') : s.text || null, syncedLyrics: s.art === 'zeilen' ? s.zeilen.map(z => `${zeit(Math.max(0, z.zeit - s.versatz))} ${z.text}`).join('\n') : null
+                plainLyrics: s.art === 'zeilen' ? s.zeilen.map(z => z.text).join('\n') : s.text || null, syncedLyrics: s.art === 'zeilen' ? s.zeilen.map(z => `${zeit(Math.max(0, z.zeit - this._versatz))} ${z.text}`).join('\n') : null
             } : null;
             if (pfad === '/api/search') return { status: 200, text: JSON.stringify(satz ? [satz] : []) };
             return satz ? { status: 200, text: JSON.stringify(satz) } : { status: 404, text: '{"code":404,"name":"TrackNotFound","message":"Failed to find specified track"}' };

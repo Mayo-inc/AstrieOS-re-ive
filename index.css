@@ -922,7 +922,7 @@ html.tv-modus .Ui-vorschau-hinweis { font-size: calc(20px * var(--tv-faktor, 1))
 .Untertitel-ui.Open { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .Untertitel-content[hidden], .Untertitel-lyrics[hidden] { display: none; }
 /* Liedtext: ohne Kasten, dafür mit kräftigem Schatten. Ein Kasten, der alle paar Sekunden seine Breite ändert, wäre unruhig. */
-.Untertitel-lyrics { max-width: min(90vw, 1000px); padding: 0 12px; color: #fff; text-align: center; text-wrap: balance; text-shadow: 0 0 3px #000, 0 1px 4px #000, 0 2px 14px rgb(0 0 0 / 0.85); }
+.Untertitel-lyrics { max-width: min(90vw, 1000px); padding: 0 12px; color: var(--lt-farbe, #fff); text-align: center; text-wrap: balance; text-shadow: 0 0 3px rgb(var(--lt-grund, 0 0 0)), 0 1px 4px rgb(var(--lt-grund, 0 0 0)), 0 2px 14px rgb(var(--lt-grund, 0 0 0) / 0.85); }
 .Untertitel-lyrics p { margin: 0; overflow-wrap: anywhere; }
 .Untertitel-lyrics p:first-child { font-size: 1.7rem; font-weight: 700; line-height: 1.3; animation: Untertitel-rein 0.18s ease-out; }
 .Untertitel-lyrics p:last-child { margin-top: 2px; font-size: 1.1rem; font-weight: 500; line-height: 1.35; opacity: 0.82; }
@@ -933,9 +933,23 @@ html.tv-modus .Ui-vorschau-hinweis { font-size: calc(20px * var(--tv-faktor, 1))
 .Untertitel-lyrics[data-groesse="g"] p:first-child { font-size: 2.5rem; }
 .Untertitel-lyrics[data-groesse="g"] p:last-child { font-size: 1.45rem; }
 @media (max-width: 600px) { .Untertitel-lyrics p:first-child { font-size: 1.35rem; } .Untertitel-lyrics[data-groesse="g"] p:first-child { font-size: 1.75rem; } .Untertitel-lyrics p:last-child { font-size: 1rem; } }
+.Untertitel-lyrics:is([data-kasten="dunkel"], [data-kasten="glas"]) { box-sizing: border-box; padding: 10px 22px; border-radius: 20px; text-shadow: none; }
+.Untertitel-lyrics[data-kasten="dunkel"] { background: rgb(var(--lt-grund, 0 0 0) / 0.78); }
+.Untertitel-lyrics[data-kasten="glas"] { background: rgb(var(--lt-grund, 0 0 0) / 0.5); backdrop-filter: var(--ui-backdrop-override, blur(calc(18px * var(--ui-blur-scale, 1)))); }
+.Untertitel-lyrics[data-schrift="rund"] { font-family: Fredoka, Google-sans, sans-serif; }
+.Untertitel-lyrics[data-schrift="serifen"] { font-family: Georgia, 'Noto Serif', 'Liberation Serif', serif; }
+.Untertitel-lyrics[data-schrift="maschine"] { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+.Untertitel-lyrics[data-bewegung="blende"] p:first-child { animation: Lyrics-blende 0.35s ease-out; }
+.Untertitel-lyrics[data-bewegung="ohne"] p { animation: none; }
+@keyframes Lyrics-blende { from { opacity: 0; } }
+/* Oben und Mitte: löst sich aus der Reihe, gesprochene Untertitel bleiben unten. */
+.Untertitel-ui > .Untertitel-lyrics:is([data-ort="oben"], [data-ort="mitte"]) { position: fixed; left: 50%; translate: -50% 0; width: max-content; }
+.Untertitel-ui > .Untertitel-lyrics[data-ort="oben"] { top: max(112px, env(safe-area-inset-top) + 64px); }
+.Untertitel-ui > .Untertitel-lyrics[data-ort="mitte"] { top: 50%; translate: -50% -50%; }
 .anim-ruhig .Untertitel-lyrics p { animation: none !important; }
 /* Am Handy liegt die Zeile fast immer über Listen und Text, darum dort mit Kasten. */
-html.touch .Untertitel-lyrics { max-width: min(88vw, 620px); padding: 8px 18px; border-radius: 20px; background: rgb(0 0 0 / 0.78); text-shadow: none; }
+html.touch .Untertitel-lyrics { max-width: min(88vw, 620px); padding: 8px 18px; border-radius: 20px; text-shadow: none; }
+html.touch .Untertitel-lyrics:not([data-kasten="glas"]) { background: rgb(var(--lt-grund, 0 0 0) / 0.78); }
 
 .Untertitel-content {
     display: flex;

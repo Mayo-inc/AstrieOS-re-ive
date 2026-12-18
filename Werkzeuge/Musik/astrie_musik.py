@@ -46,21 +46,110 @@ def zahl(text):
         return 0.0
 
 
+class Uhr:
+    """Wo ist das Lied gerade wirklich?
+
+    Viele Programme melden ihre Position nur ab und zu neu (LiMusic alle 3 Sekunden, andere nur ganze Sekunden) und nennen
+    dazwischen die alte Zahl. Darum zählt nur der Moment, in dem die Zahl springt: Von dort läuft unsere Uhr weiter.
+    Wir sehen den Sprung immer etwas zu spät, nie zu früh. Von den letzten Sprüngen stimmt also der, der am weitesten vorn liegt.
+    """
+    SPRUNG = 0.7                                 # so viel daneben heißt: Es wurde gespult
+
+    def __init__(self, roh, jetzt, spielt, neu=False):
+        self.roh, self.seit, self.schritt = roh, jetzt, 3.5
+        self.spielt = spielt
+        self.stelle = 0.0 if neu else roh        # gilt, solange es pausiert
+        self.abstaende = [self.stelle - jetzt]   # Position minus Uhrzeit, je Sprung
+        self.vorlaeufig = True                   # noch kein Sprung gesehen
+
+    def zeit(self, jetzt):
+        if not self.spielt:
+            return self.stelle
+        # Kommt lange nichts Neues, lädt das Programm wohl gerade nach: nicht endlos weiterzählen.
+        return max(0.0, min(jetzt, self.seit + self.schritt * 1.5 + 1) + max(self.abstaende))
+
+    def setzen(self, stelle, jetzt, genau=False):
+        self.stelle, self.abstaende, self.vorlaeufig, self.seit = stelle, [stelle - jetzt], not genau, jetzt
+
+    def messen(self, roh, jetzt, spielt):
+        if spielt != self.spielt:
+            stelle = self.zeit(jetzt)
+            self.spielt = spielt
+            self.setzen(stelle, jetzt)
+        if abs(roh - self.roh) < 0.05:           # LiMusic zittert um Millionstel Sekunden, das ist kein Sprung
+            return
+        if spielt:
+            abstand = roh - jetzt
+            if self.vorlaeufig or abs(abstand - max(self.abstaende)) > self.SPRUNG:
+                self.abstaende = [abstand]
+            else:
+                self.abstaende = (self.abstaende + [abstand])[-16:]
+            self.schritt = min(10.0, max(0.5, jetzt - self.seit))
+            self.vorlaeufig = False
+        else:
+            self.stelle = roh
+        self.roh, self.seit = roh, jetzt
+
+    @property
+    def pause(self):
+        """So lange bis zum nächsten Blick: am Anfang oft, damit der erste Sprung genau sitzt, dann sparsam."""
+        if not self.spielt:
+            return 0.8
+        return 0.1 if self.vorlaeufig or len(self.abstaende) < 3 else 0.2 if len(self.abstaende) < 6 else 0.4
+
+
 class Spieler:
-    """Fragt playerctl höchstens alle 200 ms, auch wenn mehrere Tabs offen sind."""
+    """Schaut im Hintergrund nach, aber nur, solange AstrieOS fragt."""
 
     def __init__(self):
-        self.sperre = threading.Lock()
-        self.liste, self.wann = [], 0.0
+        self.sperre = threading.Condition()
+        self.liste, self.uhren = {}, {}
+        self.gefragt, self.laeuft, self.runde = 0.0, False, 0
+
+    def messen(self):
+        vor = time.monotonic()
+        antwort = playerctl('-a', 'metadata', '--format', FORMAT)
+        jetzt = (vor + time.monotonic()) / 2
+        neu = {x['id']: x for x in map(self.eintrag, (antwort.stdout if antwort else '').split(ENDE)) if x}
+        with self.sperre:
+            for k, x in neu.items():
+                alt, uhr = self.liste.get(k), self.uhren.get(k)
+                anders = alt is not None and (alt['titel'], alt['kuenstler']) != (x['titel'], x['kuenstler'])
+                if uhr is None or anders:
+                    # Beim Liedwechsel steht manchmal noch die Position des alten Lieds da.
+                    self.uhren[k] = Uhr(x['roh'], jetzt, x['spielt'], neu=anders and (abs(x['roh'] - uhr.roh) < 0.05 or x['roh'] > 5))
+                else:
+                    uhr.messen(x['roh'], jetzt, x['spielt'])
+            self.uhren = {k: u for k, u in self.uhren.items() if k in neu}
+            self.liste = neu
+            self.runde += 1
+            self.sperre.notify_all()
+            return min((u.pause for u in self.uhren.values()), default=0.8)
+
+    def schauen(self):
+        while True:
+            try:
+                pause = self.messen()
+            except Exception as fehler:          # der Helfer soll weiterlaufen, auch wenn ein Programm Unsinn meldet
+                print('Messen:', fehler, file=sys.stderr, flush=True)
+                pause = 2.0
+            with self.sperre:
+                if time.monotonic() - self.gefragt > 10:
+                    self.laeuft = False
+                    self.liste, self.uhren = {}, {}
+                    return
+            time.sleep(pause)
 
     def lesen(self):
         with self.sperre:
-            if time.monotonic() - self.wann > 0.2:
-                antwort = playerctl('-a', 'metadata', '--format', FORMAT)
-                self.wann = time.monotonic()
-                self.liste = [x for x in map(self.eintrag, (antwort.stdout if antwort else '').split(ENDE)) if x]
-            alter = time.monotonic() - self.wann
-            return [{**x, 'zeit': round(x['zeit'] + (alter if x['spielt'] else 0), 3)} for x in self.liste]
+            self.gefragt = time.monotonic()
+            if not self.laeuft:
+                self.laeuft = True
+                runde = self.runde
+                threading.Thread(target=self.schauen, daemon=True).start()
+                self.sperre.wait_for(lambda: self.runde > runde, timeout=4)
+            jetzt = time.monotonic()
+            return [{**{f: w for f, w in x.items() if f != 'roh'}, 'zeit': round(self.uhren[k].zeit(jetzt), 3)} for k, x in self.liste.items()]
 
     @staticmethod
     def eintrag(satz):
@@ -70,15 +159,18 @@ class Spieler:
         name, instanz, status, zeit, dauer, titel, kuenstler, album = teile
         if name == 'playerctld' or not titel.strip():
             return None
-        return {'id': instanz, 'name': name, 'spielt': status == 'Playing', 'zeit': zahl(zeit), 'dauer': round(zahl(dauer), 3),
+        return {'id': instanz, 'name': name, 'spielt': status == 'Playing', 'roh': zahl(zeit), 'dauer': round(zahl(dauer), 3),
                 'titel': titel.strip()[:300], 'kuenstler': kuenstler.strip()[:300], 'album': album.strip()[:300]}
 
     def springen(self, instanz, sekunden):
         if not any(x['id'] == instanz for x in self.lesen()):      # nur, was playerctl gerade selbst nennt
             return False
         antwort = playerctl('-p', instanz, 'position', f'{sekunden:.3f}')
-        self.wann = 0.0
-        return bool(antwort and antwort.returncode == 0)
+        gut = bool(antwort and antwort.returncode == 0)
+        with self.sperre:
+            if gut and instanz in self.uhren:
+                self.uhren[instanz].setzen(sekunden, time.monotonic(), genau=True)
+        return gut
 
 
 SPIELER = Spieler()
@@ -128,7 +220,7 @@ class Anfrage(http.server.BaseHTTPRequestHandler):
             return self.ablehnen(403)
         if self.path != '/musik':
             return self.ablehnen(404)
-        self.antworten(200, {'astrie': 'musik', 'v': 1, 'spieler': SPIELER.lesen()}, herkunft)
+        self.antworten(200, {'astrie': 'musik', 'v': 2, 'spieler': SPIELER.lesen()}, herkunft)
 
     def do_POST(self):
         herkunft = self.herkunft()

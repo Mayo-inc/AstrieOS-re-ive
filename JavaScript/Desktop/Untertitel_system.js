@@ -101,7 +101,7 @@ const Untertitel = {
         return true;
     },
 
-    /** Liedtext (Lyrics.js): { text, danach, groesse: 'k' | 'm' | 'g' } oder null. Eigene Fläche über den anderen Zeilen, eigener Schalter.
+    /** Liedtext (Lyrics.js): { text, danach, stil } oder null (stil: Lyrics.stil). Eigene Fläche über den anderen Zeilen, eigener Schalter.
      *  Nicht vorgelesen: Ein Screenreader würde sonst über die Musik reden. Zum Nachlesen gibt es das Lyrics-Fenster. */
     lyrics(x) {
         const ebene = this._ebene();
@@ -124,8 +124,18 @@ const Untertitel = {
             jetzt.style.animation = '';
         }
         if (danach.textContent !== (x.danach || '')) danach.textContent = x.danach || '';
-        feld.dataset.groesse = x.groesse || 'm';
+        this.lyricsStil(feld, x.stil);
         if (feld.hidden || !ebene.ui.classList.contains('Open')) { feld.hidden = false; this._offen(); }
+    },
+    /** Aussehen der Liedtexte, auch für die Vorschau im Lyrics-Fenster */
+    lyricsStil(feld, stil) {
+        const s = stil || {}, d = feld.dataset, eigene = /^#[0-9a-f]{6}$/i.test(s.farbe || '');
+        for (const [name, wert] of Object.entries({ groesse: s.groesse || 'm', ort: s.ort || 'unten', schrift: s.schrift || 'normal', kasten: s.kasten || 'ohne', bewegung: s.bewegung || 'hoch' })) if (d[name] !== wert) d[name] = wert;
+        // Aufgehellt: Im hellen Touch-Design ist der Akzent dunkel und wäre auf dunklem Grund kaum zu lesen.
+        const farbe = eigene ? s.farbe : s.farbe === 'akzent' ? 'color-mix(in srgb, var(--astrie-akzent, #cfa8f5) 45%, #fff)' : '';
+        // Zu einer dunklen Schrift gehört ein heller Schatten, sonst ist sie auf nichts zu lesen.
+        const [r, g, b] = eigene ? [1, 3, 5].map(i => parseInt(s.farbe.slice(i, i + 2), 16)) : [255, 255, 255], hell = r * 0.3 + g * 0.59 + b * 0.11 > 110;
+        if (d.farbe !== (s.farbe || '')) { d.farbe = s.farbe || ''; feld.style.setProperty('--lt-farbe', farbe || '#fff'); feld.style.setProperty('--lt-grund', hell ? '0 0 0' : '255 255 255'); }
     },
     _offen() {
         const ebene = this._ebene(), lied = ebene?.ui.querySelector('.Untertitel-lyrics');

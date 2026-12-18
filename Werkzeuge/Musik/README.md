@@ -22,7 +22,13 @@ Eine Webseite darf nicht sehen, was andere Programme spielen. Darum läuft diese
 | Autostart abschalten | `python3 astrie_musik.py --autostart-weg` |
 | AstrieOS auf einer eigenen Adresse | `python3 astrie_musik.py --erlauben https://mein-server.de` |
 
-`--autostart` legt eine Kopie nach `~/.local/share/astrieos/`. Nach einem Update also einmal neu ausführen.
+`--autostart` legt eine Kopie nach `~/.local/share/astrieos/`. Nach einem Update also den alten Helfer beenden und den Befehl einmal neu ausführen.
+
+## Der Text kommt zu früh oder zu spät?
+
+Viele Programme melden ihre Position nur ab und zu, LiMusic etwa alle 3 Sekunden. Der Helfer rechnet dazwischen selbst weiter.
+Direkt nach dem Start oder nach dem Spulen im anderen Programm braucht er dafür bis zu 3 Sekunden. Bleibt immer ein kleiner Rest,
+stellst du ihn in AstrieOS unter Lyrics → **Programme** → Zeit für alle Lieder aus diesem Programm ein.
 
 ## Was er darf
 

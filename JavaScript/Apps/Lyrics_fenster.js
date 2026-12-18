@@ -98,12 +98,34 @@
                 }
                 auf('fassung', ...teile);
             }
-            function aussehen() {
+            function aussehen(fokus = '') {
                 const stil = L.stil, zeileMit = (text, wert, fn) => schalter(text, wert, x => { fn(x); aussehen(); });
-                const groesse = el('div', 'Ly-wahl'), reihe = el('div', 'Ly-reihe');
-                reihe.append(...[['k', 'Klein'], ['m', 'Mittel'], ['g', 'Groß']].map(([id, name]) => { const k = knopf(stil.groesse === id ? 'haupt' : '', T(name), () => { L.stilSetzen({ groesse: id }); aussehen(); }); k.setAttribute('aria-pressed', String(stil.groesse === id)); return k; }));
-                groesse.append(el('span', '', T('Größe')), reihe);
-                auf('aussehen', el('b', '', T('Lyrics als Untertitel')), zeileMit(T('Unten auf dem Bildschirm zeigen'), stil.untertitel, x => L.stilSetzen({ untertitel: x })), zeileMit(T('Nächste Zeile zeigen'), stil.naechste, x => L.stilSetzen({ naechste: x })), groesse);
+                const auswahl = (text, feld, liste) => {
+                    const d = el('div', 'Ly-wahl'), reihe = el('div', 'Ly-reihe');
+                    reihe.setAttribute('role', 'group');
+                    reihe.setAttribute('aria-label', text);
+                    reihe.append(...liste.map(([id, name]) => { const k = knopf(stil[feld] === id ? 'haupt' : '', name, () => { L.stilSetzen({ [feld]: id }); aussehen(`${feld}:${id}`); }); k.dataset.wahl = `${feld}:${id}`; k.setAttribute('aria-pressed', String(stil[feld] === id)); return k; }));
+                    d.append(el('span', '', text), reihe);
+                    return d;
+                };
+                const eigene = /^#/.test(stil.farbe), farbe = auswahl(T('Farbe'), 'farbe', [['', T('Weiß')], ['akzent', T('Akzent')]]), feld = el('label', `Ly-farbe${eigene ? ' an' : ''}`, T('Eigene')), waehler = el('input');
+                waehler.type = 'color';
+                waehler.value = eigene ? stil.farbe : '#ffd166';
+                waehler.addEventListener('input', () => { L.stilSetzen({ farbe: waehler.value }); vorschau(); feld.classList.add('an'); for (const k of farbe.querySelectorAll('button')) { k.classList.remove('haupt'); k.setAttribute('aria-pressed', 'false'); } });
+                feld.append(waehler);
+                farbe.lastChild.append(feld);
+                const probe = el('div', 'Ly-probe'), text = el('div', 'Untertitel-lyrics'), vorschau = () => window.Untertitel.lyricsStil(text, L.stil);
+                text.append(el('p', '', T('So sehen deine Lyrics aus')), el('p', '', stil.naechste ? T('und so die nächste Zeile') : ''));
+                probe.setAttribute('aria-hidden', 'true');
+                probe.append(text);
+                vorschau();
+                const rollen = t('blatt').scrollTop;
+                auf('aussehen', el('b', '', T('Lyrics als Untertitel')), probe, zeileMit(T('Auf dem Bildschirm zeigen'), stil.untertitel, x => L.stilSetzen({ untertitel: x })), zeileMit(T('Nächste Zeile zeigen'), stil.naechste, x => L.stilSetzen({ naechste: x })),
+                    auswahl(T('Größe'), 'groesse', [['k', T('Klein')], ['m', T('Mittel')], ['g', T('Groß')]]), auswahl(T('Platz'), 'ort', [['unten', T('Unten')], ['mitte', T('Mitte')], ['oben', T('Oben')]]), farbe,
+                    auswahl(T('Hintergrund'), 'kasten', [['ohne', T('Ohne')], ['dunkel', T('Kasten')], ['glas', T('Glas')]]), auswahl(T('Schrift'), 'schrift', [['normal', T('Normal')], ['rund', T('Rund')], ['serifen', T('Serifen')], ['maschine', T('Schreibmaschine')]]),
+                    auswahl(T('Zeile erscheint'), 'bewegung', [['hoch', T('Von unten')], ['blende', T('Sanft')], ['ohne', T('Sofort')]]));
+                t('blatt').scrollTop = rollen;
+                if (fokus) t('blatt').querySelector(`[data-wahl="${fokus}"]`)?.focus({ preventScroll: true });
             }
 
             /** Musik aus YouTube Music, Spotify … über den Helfer am PC (Musik_helfer.js) */
@@ -121,7 +143,22 @@
                 if (H.stand === 'da') {
                     const p = H.programme();
                     if (!p.length) teile.push(el('p', '', T('Der Musik-Helfer ist da. Spiel jetzt in einem anderen Programm ein Lied ab.')));
-                    for (const x of p) { const d = schalter(x.anzeige, x.an, y => H.erlauben(x.name, y), x.browser ? T('Auch Titel von Videos gehen dann an LRCLIB.') : x.spielt ? T('spielt gerade') : ''); teile.push(d); }
+                    if (H.alt) {
+                        const laden = el('a', 'knopf', T('Musik-Helfer laden'));
+                        laden.href = '/Werkzeuge/Musik/astrie_musik.py'; laden.download = 'astrie_musik.py';
+                        teile.push(el('p', '', T('Dein Musik-Helfer ist eine ältere Fassung, damit kommt der Text oft zu spät. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.')), laden);
+                    }
+                    for (const x of p) {
+                        teile.push(schalter(x.anzeige, x.an, y => H.erlauben(x.name, y), x.browser ? T('Auch Titel von Videos gehen dann an LRCLIB.') : x.spielt ? T('spielt gerade') : ''));
+                        if (!x.an) continue;
+                        const d = el('div', 'Ly-wahl'), reihe = el('div', 'Ly-reihe'), schieben = (text, hilfe, s) => { const k = knopf('', text, () => H.versetzen(x.name, s)); k.setAttribute('aria-label', `${x.anzeige}: ${hilfe}`); return k; };
+                        const null_ = schieben(x.versatz ? `${x.versatz > 0 ? '+' : '−'}${komma(Math.abs(x.versatz))} s` : T('Passt'), T('Verschiebung zurücksetzen'), 0);
+                        null_.disabled = !x.versatz;
+                        reihe.append(schieben(`−${komma(0.1)} s`, T('Text später zeigen'), -0.1), null_, schieben(`+${komma(0.1)} s`, T('Text früher zeigen'), 0.1));
+                        const name = el('span', '', T('Zeit')); name.append(el('small', '', T('gilt für alle Lieder von dort')));
+                        d.append(name, reihe);
+                        teile.push(d);
+                    }
                 }
                 // Neu gebaut wird auch, während man hier tippt: Der Fokus soll dabei bleiben.
                 const vorher = t('blatt').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
