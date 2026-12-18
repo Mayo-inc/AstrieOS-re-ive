@@ -174,7 +174,9 @@
             else if (!aus.kuenstler) { aus.titel = name.titel; aus.kuenstler = datei.kuenstler || name.kuenstler || ''; }
             aus.album = datei.album || '';
         }
-        return { ...aus, datei };
+        // Videotitel im Browser: „Künstler - Titel“, und als Künstler steht oft nur der Kanal da.
+        const geteilt = quelle.browser ? ausNamen(titelSauber(quelle.titel)) : null;
+        return { ...aus, datei, ...(geteilt?.kuenstler ? { sonst: { ...aus, ...geteilt } } : {}) };
     }
 
     // ================================================================== LRCLIB
@@ -226,13 +228,16 @@
 
     // ================================================================== Was läuft gerade?
 
-    /** Spielt der Mediaplayer, zählt er. Sonst ein Fenster aus „Dateien“, sonst der angehaltene Mediaplayer. */
+    /** Spielt der Mediaplayer, zählt er. Sonst ein Fenster aus „Dateien“, dann andere Programme am PC (Musik_helfer.js), sonst der angehaltene Mediaplayer. */
     function quelleJetzt() {
         const mp = window.Mediaplayer, lied = mp?.tracks?.[mp.currentIndex];
         const haupt = mp?.audio?.src && lied ? { id: `mp:${lied.id}`, media: mp.audio, titel: lied.title, kuenstler: lied.artist, blob: lied.blob, dateien: lied.files || [], beatmap: lied.type === 'osu' } : null;
         if (haupt && !mp.audio.paused) return haupt;
         const f = [...(window.FensterPlayer?.players || [])].reverse().find(p => p.media && !p.closed && !p.media.paused);
-        if (!f) return haupt;
+        if (!f) {
+            const fern = window.MusikHelfer?.lied();
+            return fern && (!fern.media.paused || !haupt || quelle?.id === fern.id) ? { ...fern, dateien: [] } : haupt;
+        }
         const map = f.osu?.maps?.[f.osu.index], b = map?.beatmap;
         return { id: `f:${f.entry?.name}:${f.entry?.blob?.size}:${f.osu?.index ?? ''}`, media: f.media, titel: b?.title || f.entry?.name || '', kuenstler: b?.artist || '', blob: map?.audio?.blob || f.entry?.blob, dateien: [], beatmap: Boolean(b) };
     }
@@ -250,10 +255,12 @@
         setzen(an) {
             ns()?.setSetting?.('lyrics', Boolean(an));
             quelle = null;
-            this.stand = leer('aus');
+            lauf++;
+            this.stand = leer(an ? 'leer' : 'aus');
             this._melden();
             window.WebWallpaper?.liveAuffrischen?.();
             this.takt();
+            window.MusikHelfer?.jetztFragen();
         },
         /** Als Untertitel zeigen? Größe: k, m, g. naechste: kommende Zeile blass darunter */
         get stil() { const s = ns()?.getSetting?.('lyricsStil', null) || {}; return { untertitel: s.untertitel !== false, naechste: s.naechste !== false, groesse: ['k', 'm', 'g'].includes(s.groesse) ? s.groesse : 'm' }; },
@@ -261,6 +268,8 @@
 
         /** Das Fenster ist offen: Dann läuft die Uhr auch, wenn gerade nichts spielt. → zum Abmelden */
         zuschauen() { zuschauer++; this.takt(); return () => { zuschauer--; }; },
+        /** Name des anderen Programms, aus dem das Lied kommt, sonst leer */
+        get programm() { return quelle?.programm || ''; },
         zeitJetzt() { return quelle ? quelle.media.currentTime + this.stand.versatz : 0; },
 
         _melden(zeile = false) { window.dispatchEvent(new CustomEvent('astrie-lyrics', { detail: { zeile } })); },
@@ -328,9 +337,13 @@
                     if (zeilen.length || text.trim().length > 40) { this._uebernehmen({ schluessel, zeilen, text: zeilen.length ? '' : text.trim(), von: lrc ? 'lrc' : 'datei', versatz: da?.versatz || 0, zeit: Date.now() }, true); return; }
                 }
                 if (!a.titel) { this.stand.art = 'keine'; return; }
-                const auswahl = await suchen(a);
+                let auswahl = await suchen(a), bester = auswahl.find(k => k.sicher);
+                if (!bester && a.sonst && gilt()) {
+                    const mehr = await suchen(a.sonst);
+                    bester = mehr.find(k => k.sicher);
+                    if (bester) { auswahl = mehr; q.angaben = a.sonst; }
+                }
                 if (!gilt()) return;
-                const bester = auswahl.find(k => k.sicher);
                 this.stand.auswahl = auswahl;
                 if (bester) this._nehmen(bester, da?.versatz || 0);
                 else { this.stand.art = 'keine'; speichern({ schluessel, keine: true, zeit: Date.now() }); }

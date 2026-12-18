@@ -13,6 +13,8 @@
             const L = window.Lyrics, w = root.querySelector('.Ly') || root, t = n => w.querySelector(`[data-ly="${n}"]`), an = (e, art, fn) => e.addEventListener(art, fn, { signal });
             let gezeichnet = null, zeilen = [], selbstGescrollt = 0, blatt = '';
             const ruhig = () => Boolean(window.Animationen?.ruhig?.()) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+            // Den Musik-Helfer gibt es nur für den PC. Am Handy kann ihn niemand starten.
+            const amPc = !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
             const ab = L.zuschauen();
             signal?.addEventListener('abort', ab, { once: true });
 
@@ -35,7 +37,7 @@
                 t('an').setAttribute('aria-checked', String(L.an));
                 t('titel').textContent = lied?.titel || T('Lyrics');
                 t('titel').translate = !lied;
-                fremd(t('kuenstler')).textContent = lied?.kuenstler || '';
+                fremd(t('kuenstler')).textContent = [lied?.kuenstler, lied && L.programm].filter(Boolean).join(' · ');
                 const mitZeit = s.art === 'zeilen', da = ['zeilen', 'text', 'instrumental', 'keine', 'fehler'].includes(s.art);
                 t('fuss').hidden = !L.an;
                 t('zeit').hidden = !mitZeit;
@@ -61,14 +63,22 @@
                     else if (s.art === 'instrumental') leer(T('Ohne Gesang'), T('Dieses Lied ist instrumental.'));
                     else if (s.art === 'keine') leer(T('Kein Text gefunden'), T('Schau bei „Andere Fassung“ nach oder lade eine eigene .lrc-Datei.'));
                     else if (s.art === 'fehler') leer(T('LRCLIB antwortet nicht'), T('Bist du online?'), knopf('haupt', T('Nochmal versuchen'), () => L.neuSuchen()));
-                    else leer(T('Gerade läuft nichts'), T('Spiel ein Lied im Mediaplayer oder aus „Dateien“ ab.'));
+                    else leer(T('Gerade läuft nichts'), T('Spiel ein Lied im Mediaplayer oder aus „Dateien“ ab.'), ...(amPc ? [knopf('', T('Musik aus anderen Programmen'), programme)] : []));
                 }
                 if (blatt === 'fassung') fassungen();
             }
 
             // ---------------------------------------------- Blätter unten
-            const auf = (name, ...inhalt) => { blatt = name; t('blatt').replaceChildren(...inhalt); t('blatt').hidden = false; t('aussehen').setAttribute('aria-expanded', String(name === 'aussehen')); };
-            const zu = () => { blatt = ''; t('blatt').hidden = true; t('aussehen').setAttribute('aria-expanded', 'false'); };
+            const offen = () => { for (const n of ['aussehen', 'programme']) t(n).setAttribute('aria-expanded', String(n === blatt)); };
+            const auf = (name, ...inhalt) => { blatt = name; t('blatt').replaceChildren(...inhalt); t('blatt').hidden = false; offen(); };
+            const zu = () => { blatt = ''; t('blatt').hidden = true; offen(); };
+            const schalter = (text, wert, fn, dazu) => {
+                const d = el('div', 'Ly-wahl'), k = knopf('Ly-schalter', '', () => fn(k.getAttribute('aria-checked') !== 'true')), name = el('span', '', text);
+                k.append(el('span')); k.setAttribute('role', 'switch'); k.setAttribute('aria-checked', String(wert)); k.setAttribute('aria-label', text);
+                if (dazu) name.append(el('small', '', dazu));
+                d.append(name, k);
+                return d;
+            };
             let gesucht = null, sucht = false, hakt = false;
             function fassungen() {
                 const s = L.stand, teile = [el('b', '', T('Andere Fassung'))];
@@ -89,16 +99,34 @@
                 auf('fassung', ...teile);
             }
             function aussehen() {
-                const stil = L.stil, zeileMit = (text, wert, fn) => {
-                    const d = el('div', 'Ly-wahl'), k = knopf('Ly-schalter', '', () => { fn(k.getAttribute('aria-checked') !== 'true'); aussehen(); });
-                    k.append(el('span')); k.setAttribute('role', 'switch'); k.setAttribute('aria-checked', String(wert)); k.setAttribute('aria-label', text);
-                    d.append(el('span', '', text), k);
-                    return d;
-                };
+                const stil = L.stil, zeileMit = (text, wert, fn) => schalter(text, wert, x => { fn(x); aussehen(); });
                 const groesse = el('div', 'Ly-wahl'), reihe = el('div', 'Ly-reihe');
                 reihe.append(...[['k', 'Klein'], ['m', 'Mittel'], ['g', 'Groß']].map(([id, name]) => { const k = knopf(stil.groesse === id ? 'haupt' : '', T(name), () => { L.stilSetzen({ groesse: id }); aussehen(); }); k.setAttribute('aria-pressed', String(stil.groesse === id)); return k; }));
                 groesse.append(el('span', '', T('Größe')), reihe);
                 auf('aussehen', el('b', '', T('Lyrics als Untertitel')), zeileMit(T('Unten auf dem Bildschirm zeigen'), stil.untertitel, x => L.stilSetzen({ untertitel: x })), zeileMit(T('Nächste Zeile zeigen'), stil.naechste, x => L.stilSetzen({ naechste: x })), groesse);
+            }
+
+            /** Musik aus YouTube Music, Spotify … über den Helfer am PC (Musik_helfer.js) */
+            function programme() {
+                const H = window.MusikHelfer, teile = [el('b', '', T('Musik aus anderen Programmen')), schalter(T('YouTube Music, Spotify und andere'), H.an, x => H.setzen(x), T('Läuft nichts in AstrieOS, zählt das Lied von dort.'))];
+                if (H.stand === 'sucht') teile.push(el('p', '', T('Suche den Musik-Helfer … Fragt dein Browser nach Zugriff auf dieses Gerät, erlaube es.')));
+                if (H.stand === 'gesperrt') teile.push(el('p', '', T('Dein Browser blockiert den Zugriff auf dieses Gerät. Erlaube ihn in den Einstellungen der Website, links neben der Adresse.')), knopf('', T('Nochmal versuchen'), () => H.jetztFragen()));
+                if (H.stand === 'fehlt') {
+                    const laden = el('a', 'knopf', T('Musik-Helfer laden')), reihe = el('div', 'Ly-reihe');
+                    laden.href = '/Werkzeuge/Musik/astrie_musik.py'; laden.download = 'astrie_musik.py';
+                    reihe.append(laden, knopf('', T('Nochmal versuchen'), () => H.jetztFragen()));
+                    teile.push(el('p', '', T('Der Musik-Helfer läuft noch nicht. Das ist ein kleines Programm für Linux, denn eine Webseite darf nicht sehen, was andere Programme spielen. Lade es und starte es im Terminal:')),
+                        fremd(el('code', 'Ly-befehl', 'python3 ~/Downloads/astrie_musik.py --autostart')), el('p', '', T('Liegt dein Download woanders, passe den Pfad an. Mit „--autostart“ startet er künftig von selbst.')), reihe);
+                }
+                if (H.stand === 'da') {
+                    const p = H.programme();
+                    if (!p.length) teile.push(el('p', '', T('Der Musik-Helfer ist da. Spiel jetzt in einem anderen Programm ein Lied ab.')));
+                    for (const x of p) { const d = schalter(x.anzeige, x.an, y => H.erlauben(x.name, y), x.browser ? T('Auch Titel von Videos gehen dann an LRCLIB.') : x.spielt ? T('spielt gerade') : ''); teile.push(d); }
+                }
+                // Neu gebaut wird auch, während man hier tippt: Der Fokus soll dabei bleiben.
+                const vorher = t('blatt').contains(document.activeElement) ? document.activeElement.getAttribute('aria-label') : null;
+                auf('programme', ...teile);
+                if (vorher) [...t('blatt').querySelectorAll('button')].find(b => b.getAttribute('aria-label') === vorher)?.focus();
             }
 
             an(t('an'), 'click', () => L.setzen(!L.an));
@@ -107,6 +135,9 @@
             an(t('null'), 'click', () => L.verschieben(0));
             an(t('andere'), 'click', () => { if (blatt === 'fassung') zu(); else { if (hakt) gesucht = null; fassungen(); } });
             an(t('aussehen'), 'click', () => { if (blatt === 'aussehen') zu(); else aussehen(); });
+            t('programme').hidden = !amPc;
+            an(t('programme'), 'click', () => { if (blatt === 'programme') zu(); else programme(); });
+            an(window, 'astrie-musikhelfer', () => { if (blatt === 'programme') programme(); });
             an(t('datei'), 'change', async e => {
                 const datei = e.target.files[0];
                 e.target.value = '';
@@ -115,7 +146,7 @@
             });
             for (const art of ['wheel', 'touchmove', 'keydown']) an(t('text'), art, e => { if (art !== 'keydown' || /^(Arrow|Page|Home|End)/.test(e.key)) selbstGescrollt = performance.now(); });
             an(w, 'keydown', e => { if (e.key === 'Escape' && blatt) { e.stopPropagation(); zu(); } });
-            an(w, 'pointerdown', e => { if (blatt && !e.target.closest('.Ly-blatt, [data-ly="andere"], [data-ly="aussehen"]')) zu(); });
+            an(w, 'pointerdown', e => { if (blatt && !e.target.closest('.Ly-blatt, [data-ly="andere"], [data-ly="aussehen"], [data-ly="programme"]')) zu(); });
             an(window, 'astrie-lyrics', e => { if (e.detail?.zeile) zeile(); else alles(); });
             alles();
         }

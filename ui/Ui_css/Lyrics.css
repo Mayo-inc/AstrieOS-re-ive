@@ -44,6 +44,11 @@ html:not(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ly .
 .Ly-fassung small { color: var(--ly-t2); font-weight: 400; }
 .Ly .Ly-fassung[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ly-a); }
 .Ly-wahl { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; padding: 0 4px; }
+.Ly-wahl > span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.Ly-wahl small { color: var(--ly-t2); }
+.Ly-befehl { display: block; box-sizing: border-box; margin: 8px 4px; padding: 10px 14px; overflow-x: auto; border-radius: 12px; background: var(--ly-k); font-family: ui-monospace, monospace; font-size: 0.9rem; white-space: nowrap; user-select: all; }
+.Ly a.knopf { box-sizing: border-box; display: inline-flex; align-items: center; min-height: 40px; padding: 0 15px; border-radius: 13px; background: var(--ly-a); color: var(--ly-auf-a); font-size: 0.92rem; font-weight: 700; text-decoration: none; }
+.Ly a.knopf:focus-visible { outline: 3px solid var(--ly-t); outline-offset: 2px; }
 .Ly-blatt p { margin: 4px; color: var(--ly-t2); }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ly :is(button:not(.Ly-zeile, .Ly-schalter), .Ly-datei) { min-height: 48px; }
 @container (max-width: 480px) { .Ly-zeile { font-size: 1.2rem; } .Ly-fuss { justify-content: center; } .Ly-fuss .Ly-reihe { justify-content: center; } }

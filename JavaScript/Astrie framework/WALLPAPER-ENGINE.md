@@ -180,6 +180,8 @@ Ortssuche beantworten wir selbst, ohne Netz. Höchstens 20 Anfragen in der Minut
 
 Eigene Wallpaper bekommen die Zeile direkt: `astrieWallpaper.on('lyrics', ({ zeile, danach, beginn, ende }) => …)`. `beginn` und `ende` sind Sekunden. Die Zeit des Lieds wird mit Nachkommastellen gemeldet, damit Texte pünktlich sind.
 
+Spielt in AstrieOS nichts, kommen Titel, Zeit und Text aus anderen Programmen am PC (`JavaScript/Medien/Musik_helfer.js`, Anleitung in `Werkzeuge/Musik/README.md`). Deren Ton und Cover hat AstrieOS nicht: `audio` bleibt still.
+
 ### Stufe 3: Szenen (Anfang gebaut)
 
 `Szenen_renderer.js` ist unser eigener Renderer (WebGL2). Er läuft in derselben Abschottung wie ein Web-Wallpaper, darum gelten Pause,

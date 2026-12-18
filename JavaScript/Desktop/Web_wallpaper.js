@@ -609,7 +609,7 @@
 
         _takt(l) {
             this._playerAnmelden();
-            if (window.FensterPlayer?.players?.size || l.fenster) this._medien();      // gleiche Werte werden nicht doppelt geschickt
+            if (window.FensterPlayer?.players?.size || l.fenster || l.fern || window.MusikHelfer?.lied()) this._medien();      // gleiche Werte werden nicht doppelt geschickt
             this._modusPruefen();
             const jetzt = performance.now();
             // Nach Ruhezustand oder verstecktem Tab neu zählen, sonst sähe jede Pause wie ein Hänger aus.
@@ -701,12 +701,16 @@
             l.port.postMessage({ t: 'audio', werte: Musik.lesen() });
         },
 
+        medienAuffrischen() { this._medien(); },
         async _medien() {
             const l = this.lauf;
             const mp = window.Mediaplayer;
             const fenster = fensterLied() || (l?.fenster && !l.fenster.closed && !(mp?.audio && !mp.audio.paused) ? l.fenster : null);      // auch, wenn es gerade pausiert
-            if (!l?.port || !mp && !fenster || ![...l.wille].some(a => a !== 'audio')) return;
+            // Spielt hier nichts, zählt ein anderes Programm am PC (Musik_helfer.js). Sein Ton ist nicht hörbar für uns, nur Titel und Zeit.
+            const fern = !fenster && !(mp?.audio && !mp.audio.paused) ? window.MusikHelfer?.lied() : null;
+            if (!l?.port || !mp && !fenster && !fern && !l.fern || ![...l.wille].some(a => a !== 'audio')) return;
             l.fenster = fenster;
+            l.fern = Boolean(fern);
             const senden = (art, wert) => {
                 if (this.lauf !== l || !l.wille.has(art)) return;
                 const neu = JSON.stringify(wert);
@@ -715,14 +719,14 @@
                 l.medien[art] = neu;
                 l.port.postMessage({ t: 'medien', art, wert });
             };
-            const a = fenster ? fenster.media : mp.audio;
+            const a = fern ? fern.media : fenster ? fenster.media : mp?.audio;
             const osu = fenster?.osu?.maps?.[fenster.osu.index], map = osu?.beatmap;
-            const track = fenster ? { title: map?.title || String(fenster.entry?.name || '').replace(/\.[^.]+$/, ''), artist: map?.artist || '' } : mp.tracks?.[mp.currentIndex];
+            const track = fern ? { title: fern.titel, artist: fern.kuenstler } : fenster ? { title: map?.title || String(fenster.entry?.name || '').replace(/\.[^.]+$/, ''), artist: map?.artist || '' } : mp?.tracks?.[mp.currentIndex];
             senden('status', { enabled: true });
             senden('titel', { title: track?.title || '', artist: track?.artist || '', subTitle: '', albumTitle: track?.album || '', albumArtist: '', genres: '', contentType: track ? 'music' : '' });
             senden('wiedergabe', { state: !track || !a?.src ? 0 : a.paused ? 2 : 1 });
             if (Number.isFinite(a?.duration)) senden('zeit', { position: Math.round(a.currentTime * 100) / 100, duration: Math.round(a.duration * 100) / 100 });        // genau, sonst kommen Liedtexte bis zu eine Sekunde zu spät
-            const bild = fenster ? fenster.coverUrl || osu?.coverUrl || '' : mp.coverArtUrl || '';
+            const bild = fern ? '' : fenster ? fenster.coverUrl || osu?.coverUrl || '' : mp?.coverArtUrl || '';
             if (l.wille.has('cover') && l.coverUrl !== bild) {
                 const url = l.coverUrl = bild;
                 const cover = await coverLesen(url);
