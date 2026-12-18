@@ -1,0 +1,140 @@
+/* „Deine Hintergründe“ (Hintergruende.js). Knöpfe, Pillen, Schalter und das Info-Feld benutzt auch Wallhaven.
+   Farben kommen aus --hg-…, am Handy aus dem jeweiligen Design (--tm-…). Breit oder eng entscheidet das Fenster, nicht der Bildschirm. */
+:is(.Hg, .Wh, .Hg-dialog) {
+    --hg-1: rgb(0 0 0 / 0.36); --hg-2: rgb(0 0 0 / 0.5); --hg-k: rgb(255 255 255 / 0.15); --hg-k2: rgb(255 255 255 / 0.26);
+    --hg-t: #fff; --hg-t2: rgb(255 255 255 / 0.78); --hg-a: var(--astrie-akzent, #bd82eb); --hg-auf-a: #21182b; --hg-rand: rgb(255 255 255 / 0.42);
+}
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Hg, .Wh, .Hg-dialog) {
+    --hg-1: var(--tm-s2); --hg-2: var(--tm-s2); --hg-k: var(--tm-s3); --hg-k2: var(--tm-s3); --hg-t: var(--tm-t); --hg-t2: var(--tm-t2); --hg-a: var(--tm-p); --hg-auf-a: var(--tm-onp); --hg-rand: var(--tm-t2);
+}
+.Hg { container-type: inline-size; color: var(--hg-t); }
+.Hg [hidden], .Wh [hidden] { display: none !important; }
+.Hg .Hintergrund-header { margin: 0; font-size: 1.35rem; font-weight: 700; }
+.Hg-kopf, .Hg-leiste, .Hg-fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.Hg-reihe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.Hg > * + * { margin-top: 14px; }
+
+:is(.Hg, .Wh) :is(.Hg-knopf, .Hg-pille, .Hg-wahl) {
+    box-sizing: border-box; min-height: 40px; padding: 0 16px; border: 0; border-radius: 13px; background: var(--hg-k); color: var(--hg-t); font: inherit; font-size: 0.92rem; font-weight: 500; cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+:is(.Hg, .Wh) .Hg-knopf:hover:not(:disabled), :is(.Hg, .Wh) .Hg-pille:hover { background: var(--hg-k2); }
+:is(.Hg, .Wh) .Hg-knopf.haupt { background: var(--hg-a); color: var(--hg-auf-a); font-weight: 700; }
+:is(.Hg, .Wh) .Hg-knopf.haupt:hover { background: color-mix(in srgb, var(--hg-a) 84%, #fff); }
+:is(.Hg, .Wh) .Hg-knopf.hell { background: #fff; color: #21182b; font-weight: 700; }
+.Hg-knopf p { margin: 0; }
+.Hg-knopf:disabled { opacity: 0.5; cursor: default; }
+:is(.Hg, .Wh, .Hg-dialog) .Hg-pille { border-radius: 20px; }
+.Hg-dialog .Hg-pille { min-height: 40px; padding: 0 16px; border: 0; background: var(--hg-k); color: var(--hg-t); font: inherit; font-size: 0.92rem; cursor: pointer; }
+.Hg-pille small { margin-left: 6px; font-size: 0.85em; font-weight: 400; }
+:is(.Hg, .Wh) .Hg-pille[aria-pressed="true"] { background: #fff; color: #21182b; }
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Hg, .Wh) .Hg-pille[aria-pressed="true"] { background: var(--tm-pc); color: var(--tm-onpc); }
+:is(.Hg, .Wh, .Hg-dialog) :is(button, input, a, summary):focus-visible { outline: 3px solid var(--hg-t); outline-offset: 2px; }
+
+.Hg-schalter { flex: none; width: 54px; height: 40px; padding: 5px 0; border: 0; background: none; cursor: pointer; }
+.Hg-schalter span { display: block; box-sizing: border-box; width: 54px; height: 30px; padding: 4px; border-radius: 15px; background: color-mix(in srgb, var(--hg-t) 30%, transparent); transition: background-color 0.15s ease; }
+.Hg-schalter span::before { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: translate 0.15s ease; }
+.Hg-schalter[aria-checked="true"] span { background: var(--hg-a); }
+.Hg-schalter[aria-checked="true"] span::before { translate: 24px 0; }
+.Hg-schalter:disabled { opacity: 0.45; cursor: default; }
+
+/* ---- Gerade aktiv */
+.Hg-aktiv { position: relative; display: flex; align-items: flex-end; min-height: 250px; border-radius: 20px; overflow: hidden; background: var(--hg-2); }
+.Hg-aktiv > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.Hg-aktiv-karte { position: relative; display: flex; flex-direction: column; gap: 3px; max-width: min(560px, calc(100% - 28px)); box-sizing: border-box; margin: 14px; padding: 14px 16px; border-radius: 16px; background: rgb(23 18 31 / 0.88); color: #fff; }
+.Hg-aktiv-karte small { color: #e2b7ff; font-size: 0.82rem; font-weight: 500; }
+.Hg-aktiv-karte b { font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+.Hg-aktiv-karte > span { color: rgb(255 255 255 / 0.82); font-size: 0.92rem; }
+.Hg-aktiv-karte .Hg-reihe { margin-top: 9px; }
+.Hg-aktiv-karte .Hg-knopf:not(.hell) { background: rgb(255 255 255 / 0.2) !important; color: #fff !important; }
+
+/* ---- Live-Daten */
+.Hg-live { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 16px; border-radius: 16px; background: var(--hg-1); }
+.Hg-live-text { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.Hg-live-text b { font-size: 1.05rem; }
+.Hg-live-text span { color: var(--hg-t2); font-size: 0.9rem; }
+.Hg-ort { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.Hg-ort input, .Wh input { box-sizing: border-box; min-height: 40px; padding: 0 14px; border: 1px solid var(--hg-rand); border-radius: 13px; background: var(--hg-2); color: var(--hg-t); font: inherit; font-size: 1rem; }
+:is(.Hg-ort, .Wh) input::placeholder { color: var(--hg-t2); opacity: 1; }
+.Hg-ort input { width: 170px; }
+.Hg-orte { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.Hg-orte:empty, .Hg-wetter:empty { display: none; }
+
+.Hg-arten { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 22px; padding: 16px 18px; border-radius: 16px; background: #e2b7ff; color: #21182b; }
+.Hg-arten div { display: flex; flex-direction: column; gap: 2px; font-size: 0.92rem; }
+.Hg-arten b { font-size: 1rem; }
+.Hg-arten em { font-style: normal; font-weight: 700; }
+
+/* ---- Karten */
+.Hg-flaeche { display: flex; align-items: flex-start; gap: 14px; }
+.Hg-raster { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 12px; }
+.Hg-karte { position: relative; min-width: 0; border-radius: 15px; background: var(--hg-1); color: var(--hg-t); content-visibility: auto; contain-intrinsic-size: auto 190px; }
+.Hg-karte.gewaehlt { box-shadow: 0 0 0 2px var(--hg-rand); }
+.Hg-karte.aktiv { box-shadow: 0 0 0 3px var(--hg-a); }
+.Hg-bild { display: block; width: 100%; padding: 0; border: 0; border-radius: 15px 15px 0 0; overflow: hidden; background: var(--hg-2); cursor: pointer; }
+.Hg-bild img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.Hg-marke { position: absolute; top: 7px; left: 7px; max-width: calc(100% - 60px); padding: 2px 9px; border-radius: 9px; background: var(--art, #f1ecf6); color: #21182b; font-size: 0.8rem; font-weight: 700; pointer-events: none; }
+.Hg-i { position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.Hg-i span { width: 28px; height: 28px; border-radius: 50%; background: rgb(23 18 31 / 0.86); color: #fff; font: 700 0.98rem/28px Georgia, serif; }
+.Hg-i:hover span, .Hg-karte.gewaehlt .Hg-i span { background: #fff; color: #21182b; }
+.Hg-text { display: flex; flex-direction: column; gap: 2px; padding: 8px 11px 11px; }
+.Hg-text b { overflow: hidden; font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
+.Hg-text small { color: var(--hg-t2); font-size: 0.82rem; }
+.Hg-mit { display: flex; align-items: center; gap: 7px; margin-top: 3px; font-size: 0.82rem; }
+.Hg-mit::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--art, #fff); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25); }
+.Hg-mit.nur::before { border-radius: 2px; background: #ff9d9d; }
+.art-szene { --art: #e2b7ff; } .art-live2d { --art: #ffb7d8; } .art-web { --art: #9dc9ee; } .art-video, .art-gif { --art: #ffd58a; } .art-bild { --art: #f1ecf6; }
+.Hintergrund-leer { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; padding: 34px 20px; border-radius: 16px; background: var(--hg-1); text-align: center; }
+.Hintergrund-leer span { color: var(--hg-t2); }
+
+/* ---- Info-Feld */
+.Hg-info-feld { flex: none; width: 300px; border-radius: 16px; overflow: hidden; background: var(--hg-1); }
+.Hg-info-bild { display: block; width: 100%; height: 150px; object-fit: cover; }
+.Hg-info-innen { display: flex; flex-direction: column; gap: 12px; padding: 13px 15px 15px; }
+.Hg-info-kopf { display: flex; flex-direction: column; }
+.Hg-info-kopf b { font-size: 1.1rem; line-height: 1.25; overflow-wrap: anywhere; }
+.Hg-info-kopf span, :is(.Hg-info, .Hg-info-innen) dt { color: var(--hg-t2); }
+.Hg-info { display: flex; flex-direction: column; gap: 10px; color: var(--hg-t); }
+:is(.Hg-info, .Hg-info-innen) dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: 0.92rem; }
+:is(.Hg-info, .Hg-info-innen) dd { margin: 0; font-weight: 500; text-align: right; }
+.Hg-info ul { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 0.92rem; }
+.Hg-info li { display: flex; gap: 8px; }
+.Hg-info li em { flex: none; width: 48px; font-style: normal; font-weight: 700; color: #a9ecc0; }
+.Hg-info li em.teils { color: #ffd58a; }
+.Hg-info li em.nein { color: #ffb3b3; }
+.Hg-info li span { min-width: 0; overflow-wrap: anywhere; }
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Hg-info li em { color: inherit; }
+.Hg-schalterzeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 13px; background: var(--hg-2); }
+.Hg-schalterzeile div { display: flex; flex-direction: column; }
+.Hg-schalterzeile small { color: var(--hg-t2); font-size: 0.82rem; }
+.Hg-info-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+:is(.Hg, .Wh) .Hg-info-knoepfe .Sg-knopf { flex: 1 1 auto; box-sizing: border-box; min-height: 42px; padding: 9px 14px; border: 0; border-radius: 13px; background: var(--hg-k); color: var(--hg-t); font: inherit; font-size: 0.92rem; font-weight: 500; text-align: center; text-decoration: none; cursor: pointer; }
+:is(.Hg, .Wh) .Hg-info-knoepfe .Sg-knopf:hover:not(:disabled) { background: var(--hg-k2); }
+:is(.Hg, .Wh) .Hg-info-knoepfe .Sg-knopf.haupt { flex-basis: 100%; background: var(--hg-a); color: var(--hg-auf-a); font-weight: 700; }
+:is(.Hg, .Wh) .Hg-info-knoepfe .Sg-knopf:disabled { opacity: 0.6; cursor: default; }
+:is(.Hg, .Wh) .Hg-info-knoepfe .Hg-weg { background: none; box-shadow: inset 0 0 0 1px #ff9c9c; color: #ffc4c4; }
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Hg, .Wh) .Hg-info-knoepfe .Hg-weg { color: var(--tm-fehler); box-shadow: inset 0 0 0 1px var(--tm-fehler); }
+.Hg-dialog .Sg-fuss { flex-wrap: wrap; }
+.Hg-dialog a.Sg-knopf { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; text-decoration: none; }
+
+/* ---- Speicher */
+.Hg-speicher { flex: 1 1 300px; min-width: 0; }
+.Hg-balken { display: flex; gap: 2px; height: 11px; margin: 7px 0; border-radius: 6px; overflow: hidden; background: var(--hg-1); }
+.Hg-balken span { min-width: 3px; background: var(--art); }
+.Hg-worte { display: flex; flex-wrap: wrap; gap: 3px 16px; font-size: 0.85rem; }
+.Hg-worte span { display: flex; align-items: center; gap: 6px; }
+.Hg-worte span::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--art); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25); }
+
+@container (max-width: 739px) {
+    .Hg-info-feld { display: none; }          /* die Angaben kommen dann als Dialog */
+}
+@container (max-width: 480px) {
+    .Hg-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .Hg-kopf .Hg-reihe, .Hg-kopf .Hg-knopf { width: 100%; }
+    .Hg-aktiv { min-height: 290px; }
+    .Hg-karte { contain-intrinsic-size: auto 170px; }
+}
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Hg, .Wh) :is(.Hg-knopf, .Hg-pille, .Hg-wahl, input) { min-height: 48px; }
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Hg, .Wh) .Hg-knopf { border-radius: 24px; }
+html.touch-sticker :is(.Hg, .Wh) :is(.Hg-knopf, .Hg-pille, .Hg-karte, .Wh-kachel) { border: 2.5px solid var(--ts-linie); }
+@media (prefers-reduced-motion: reduce) { .Hg-schalter span, .Hg-schalter span::before { transition: none; } }

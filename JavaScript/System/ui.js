@@ -339,190 +339,12 @@ function openMusikplayerPanel({ toggle = false } = {}) {
  * WallhavenManager - Verwaltet die Wallhaven-Suche
  */
 const WallhavenManager = {
-    wallhavenWindow: null,
-    currentPage: 1,
-    lastPage: 1,
-    
-    /**
-     * Öffnet das Wallhaven-Suchfenster
-     */
+    /** Das Fenster macht Wallhaven.js. Die Einstellungen liegen über allen Fenstern, darum gehen sie dabei zu. */
     openWallhavenWindow() {
+        if (document.querySelector('.Einstellungen-placeholder.Open')) window.placeholder_setting?.();
         return window.AstrieRuntime.open('wallhaven-search');
-    },
-
-    mountWindow(root, win) {
-        this.wallhavenWindow = win;
-        root?.querySelector('.wallhaven-button')?.addEventListener('click', () => this._searchWallhaven(1));
-        root?.querySelector('.wallhaven-input')?.addEventListener('keydown', event => {
-            if (event.key === 'Enter') this._searchWallhaven(1);
-        });
-    },
-    
-    /**
-     * Sucht auf Wallhaven nach Wallpapers
-     */
-    async _searchWallhaven(page = 1) {
-        const root = WindowManager.windows['wallhaven-search']?.content;
-        const searchInput = root?.querySelector('.wallhaven-input');
-        const resultsContainer = root?.querySelector('#wallhaven-results');
-        const pagination = root?.querySelector('#wallhaven-pagination');
-        if (!searchInput || !resultsContainer) return;
-
-        const query = searchInput.value.trim();
-        const category = root.querySelector('#wallhaven-category')?.value || '111';
-        const purity = root.querySelector('#wallhaven-purity')?.value || '100';
-        const resolution = root.querySelector('#wallhaven-resolution')?.value || '';
-        const apiKey = root.querySelector('.wallhaven-api-key')?.value.trim() || '';
-        resultsContainer.replaceChildren();
-        resultsContainer.appendChild(this._statusMessage('wallhaven-loading', 'Suche auf Wallhaven…'));
-        if (pagination) pagination.replaceChildren();
-
-        try {
-            const apiUrl = this._buildWallhavenUrl(query, category, purity, resolution, page, apiKey);
-            const response = await fetch(apiUrl);
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.error || `Wallhaven antwortete mit HTTP ${response.status}.`);
-            }
-            this.currentPage = data.meta?.current_page || page;
-            this.lastPage = data.meta?.last_page || 1;
-            this._displayWallhavenResults(data, resultsContainer);
-            this._renderWallhavenPagination(pagination);
-        } catch (error) {
-            console.error('[Wallhaven] Fehler:', error);
-            resultsContainer.replaceChildren(this._statusMessage('wallhaven-error', `Wallhaven-Suche fehlgeschlagen: ${error.message}`));
-        }
-    },
-
-    _statusMessage(className, message) {
-        const element = document.createElement('p');
-        element.className = className;
-        element.textContent = message;
-        return element;
-    },
-    
-    /**
-     * Baut die Wallhaven API URL
-     */
-    _buildWallhavenUrl(query, category, purity, resolution, page = 1, apiKey = '') {
-        const baseUrl = 'https://wallhaven.cc/api/v1/search';
-        const params = new URLSearchParams();
-        if (query) params.set('q', query);
-        params.set('categories', category || '111');
-        params.set('purity', purity || '100');
-        if (resolution) params.set('resolutions', resolution);
-        if (apiKey) params.set('apikey', apiKey);
-        params.set('page', String(page));
-        params.set('sorting', 'relevance');
-        params.set('order', 'desc');
-        return `${baseUrl}?${params.toString()}`;
-    },
-
-    _renderWallhavenPagination(container) {
-        if (!container || this.lastPage <= 1) return;
-        const button = (label, page, disabled = false) => {
-            const element = document.createElement('button');
-            element.className = 'wallhaven-page';
-            element.textContent = label;
-            element.disabled = disabled;
-            element.addEventListener('click', () => this._searchWallhaven(page));
-            return element;
-        };
-        container.append(
-            button('‹', this.currentPage - 1, this.currentPage <= 1),
-            this._statusMessage('wallhaven-page-label', `${this.currentPage} / ${this.lastPage}`),
-            button('›', this.currentPage + 1, this.currentPage >= this.lastPage)
-        );
-    },
-    
-    /**
-     * Zeigt Wallhaven-Suchergebnisse an
-     */
-    _displayWallhavenResults(data, container) {
-        if (!data || !data.data || data.data.length === 0) {
-            container.replaceChildren(this._statusMessage('wallhaven-empty', 'Keine Wallpapers gefunden'));
-            return;
-        }
-        const grid = document.createElement('div');
-        grid.className = 'wallhaven-grid';
-        data.data.forEach(wallpaper => {
-            const card = document.createElement('button');
-            card.type = 'button';
-            card.className = 'wallhaven-card';
-            card.style.cssText = 'width:100%;padding:0;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;';
-            card.addEventListener('click', () => this._selectWallpaper(wallpaper.path || `https://wallhaven.cc/wallpaper/${wallpaper.id}`));
-            const image = document.createElement('img');
-            image.src = wallpaper.thumbs?.large || wallpaper.thumbs?.original || wallpaper.path || '';
-            image.alt = String(wallpaper.id || 'Wallhaven wallpaper');
-            image.className = 'wallhaven-thumb';
-            image.loading = 'lazy';
-            const info = document.createElement('div');
-            info.className = 'wallhaven-card-info';
-            const title = document.createElement('span');
-            title.className = 'wallhaven-card-title';
-            title.textContent = wallpaper.id || 'Wallhaven Wallpaper';
-            const stats = document.createElement('span');
-            stats.className = 'wallhaven-card-stats';
-            stats.textContent = `${Number(wallpaper.views || 0).toLocaleString()} Views | ${Number(wallpaper.favorites || 0).toLocaleString()} Favorites`;
-            info.append(title, stats);
-            card.append(image, info);
-            grid.appendChild(card);
-        });
-        container.replaceChildren(grid);
-    },
-    
-    /**
-     * Wählt ein Wallpaper aus
-     */
-    async _selectWallpaper(wallpaperUrl) {
-        try {
-            if (typeof Nutzerspeicher === 'undefined' || !await Nutzerspeicher.speichereWallhavenHintergrund(wallpaperUrl)) {
-                throw new Error('Das Wallpaper konnte nicht gespeichert oder aktiviert werden.');
-            }
-            if (typeof WindowManager !== 'undefined') WindowManager.closeWindow('wallhaven-search');
-            this._showSuccess('Hintergrund erfolgreich geändert!');
-        } catch (error) {
-            console.error('[Wallhaven] Wallpaper konnte nicht angewendet werden:', error);
-            const root = WindowManager.windows['wallhaven-search']?.content;
-            const results = root?.querySelector('#wallhaven-results');
-            if (results) results.replaceChildren(this._statusMessage('wallhaven-error', error.message));
-        }
-    },
-    
-    /**
-     * Zeigt eine Erfolgsmeldung an
-     */
-    _showSuccess(message) {
-        if (typeof Benachrichtigung !== 'undefined') {
-            new Benachrichtigung('Hintergrund', message, '/Res/Bild/Icon/Topbar/check_circle_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg');
-        } else {
-            const notification = document.createElement('div');
-            notification.className = 'hintergrund-notification';
-            notification.textContent = message;
-            notification.style.cssText = `
-                position: fixed;
-                bottom: 100px;
-                left: 50%;
-                transform: translateX(-50%);
-                background: rgba(0, 0, 0, 0.7);
-                color: white;
-                padding: 12px 24px;
-                border-radius: 8px;
-                z-index: 1000000;
-                animation: slideUp 0.3s ease;
-            `;
-            document.body.appendChild(notification);
-            
-            setTimeout(() => {
-                notification.style.opacity = '0';
-                notification.style.transition = 'opacity 0.3s ease';
-                setTimeout(() => notification.remove(), 300);
-            }, 3000);
-        }
     }
 };
-
-// Export für andere Module
 window.WallhavenManager = WallhavenManager;
 
 // Mod Loader + Modding Bibliothek (Astrie framework, siehe JavaScript/Astrie framework/Mod_fenster.js)
@@ -644,12 +466,13 @@ AstrieRuntime.register({
 
 AstrieRuntime.register({
     id: 'wallhaven-search',
-    title: 'Wallhaven Suche',
+    title: 'Wallhaven',
     icon: '/Res/Bild/Icon/Topbar/search_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
     templateUrl: '/ui/Wallhaven.html',
     templateId: 'wallhaven-ui',
     styleUrl: '/ui/Ui_css/Wallhaven.css',
-    width: 800,
-    height: 600,
-    mount: ({ root, window: win }) => WallhavenManager.mountWindow(root, win)
+    scriptUrls: ['/JavaScript/Apps/Wallhaven.js'],
+    width: 1120,
+    height: 740,
+    mount: ({ root, signal }) => window.Wallhaven.mount(root, signal)
 });

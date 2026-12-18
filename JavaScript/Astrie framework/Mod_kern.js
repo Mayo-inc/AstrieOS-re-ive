@@ -971,7 +971,7 @@ const AstrieMods = {
         eintrag.hintergrundUrl = '';
         window.WebWallpaper?.modEntfernen(eintrag.id);
         if (!await N.setzeWallpaperAlsAktiv(id)) throw new Error('Das Wallpaper konnte nicht geladen werden.');
-        if (document.querySelector('.Hintergrund-btn .wallpaper-gallery')) window.EinstellungenHintergrund?._renderWallpaperListe?.();
+        if (document.querySelector('.Hg-karte')) window.EinstellungenHintergrund?._renderWallpaperListe?.();
         const w = N.ladeWallpaperListe().find(x => x.id === id);
         return { id, name: String(w?.name || 'Wallpaper') };
     },

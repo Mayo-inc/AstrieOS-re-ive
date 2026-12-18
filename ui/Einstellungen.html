@@ -175,21 +175,44 @@
                 <div class="Einstellungen-links">
                     <div onclick="User_Wallpapier()" class="Placeholder-btn"><img class="Placeholder-icon" src="/Res/Bild/Icon/EInstellungen/keyboard_arrow_down_24dp_FFFFFF_FILL1_wght500_GRAD0_opsz24.svg"><p>Deine hintergrund!</p></div>
                 </div>
-                <div class="Einstellungen-hintergrund-display">
-                    <p class="Hintergrund-header">Ihre Hintergrund!</p>
-                    <div class="Hintergrund-btn"></div>
-                    <div class="Hintergrund-nutzer-tools">
-                        <div class="Hintergrund-nutzer-upload" onclick="EinstellungenHintergrund.openHintergrundUpload()"><p>Laden dein Hintergrund!</p></div>
-                        <div class="Hintergrund-nutzer-upload" data-wallpaper-import role="button" tabindex="0" onclick="WallpaperImport.oeffnen()" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); WallpaperImport.oeffnen(); }"><p>Aus Wallpaper Engine importieren</p></div>
-                        <div class="Live-wallpaper-audio-controls">
-                            <button class="Hintergrund-audio-erlauben" id="Live_wallpaper-audio-toggle" type="button" aria-pressed="false" disabled>
-                                <p>Live-Hintergrund-Audio: <span id="Live_wallpaper-audio">Aus</span></p>
-                            </button>
+                <div class="Einstellungen-hintergrund-display Hg">
+                    <div class="Hg-kopf">
+                        <p class="Hintergrund-header">Deine Hintergründe</p>
+                        <div class="Hg-reihe">
+                            <button class="Hg-knopf haupt" type="button" onclick="EinstellungenHintergrund.openHintergrundUpload()">Datei hochladen</button>
+                            <button class="Hg-knopf" type="button" data-wallpaper-import onclick="WallpaperImport.oeffnen()">Aus Wallpaper Engine</button>
+                            <button class="Hg-knopf" type="button" data-wallhaven onclick="WallhavenManager.openWallhavenWindow()">Wallhaven durchsuchen</button>
                         </div>
-                        <div class="Hintergrund-nutzer-wallhaven" onclick="WallhavenManager.openWallhavenWindow()"><p>Wallhaven durchsuchen!</p></div>
                     </div>
-                    <div class="Hintergrund-standard" onclick="EinstellungenHintergrund.resetHintergrund()">
-                        <p>Standard-Hintergrund wiederherstellen</p>
+                    <section class="Hg-aktiv">
+                        <img data-hg="aktiv-bild" alt="" hidden>
+                        <div class="Hg-aktiv-karte">
+                            <small>Gerade aktiv</small>
+                            <b data-hg="aktiv-name"></b>
+                            <span data-hg="aktiv-angaben"></span>
+                            <div class="Hg-reihe">
+                                <button class="Hg-knopf hell" type="button" onclick="UiRuhe.vorschau()">Vorschau</button>
+                                <button class="Hg-knopf" type="button" data-hg="aktiv-info">Info und Regler</button>
+                                <button class="Hg-knopf" id="Live_wallpaper-audio-toggle" type="button" aria-pressed="false" disabled><p>Ton: <span id="Live_wallpaper-audio">Aus</span></p></button>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="Hg-live" data-hg="live"></section>
+                    <div class="Hg-leiste">
+                        <div class="Hg-reihe" data-hg="filter" role="group" aria-label="Nach Art filtern"></div>
+                        <div class="Hg-reihe">
+                            <button class="Hg-knopf" type="button" data-hg="erklaeren" aria-expanded="false">Arten erklärt</button>
+                            <select class="Hg-wahl" data-hg="ordnung" aria-label="Sortieren"><option value="neu">Neueste zuerst</option><option value="gross">Größte zuerst</option><option value="name">Nach Name</option></select>
+                        </div>
+                    </div>
+                    <section class="Hg-arten" data-hg="arten" hidden></section>
+                    <div class="Hg-flaeche">
+                        <div class="Hg-raster" data-hg="raster"></div>
+                        <aside class="Hg-info-feld" data-hg="info" hidden></aside>
+                    </div>
+                    <div class="Hg-fuss">
+                        <div class="Hg-speicher" data-hg="speicher" hidden></div>
+                        <button class="Hg-knopf" type="button" onclick="EinstellungenHintergrund.resetHintergrund()">Standard wiederherstellen</button>
                     </div>
                 </div>
                 <div class="Einstellungen-links">

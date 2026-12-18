@@ -279,8 +279,18 @@ import(${JSON.stringify(modulUrl(f.datei))}).then(los, e => { los(); setTimeout(
         const nFetch = window.fetch;
         window.fetch = function (ziel, optionen) {
             const f = finden(ziel instanceof Request ? ziel.url : ziel);
-            return f ? nFetch.call(window, urlVon(f.datei)) : nFetch.call(window, ziel, optionen);
+            if (f) return nFetch.call(window, urlVon(f.datei));
+            const adresse = String(ziel instanceof Request ? ziel.url : ziel);
+            return live.an && WETTER.test(adresse) ? liveFragen(adresse) : nFetch.call(window, ziel, optionen);
         };
+        // Wo bin ich? Nur der Ort, den der Nutzer in AstrieOS eingetragen hat, sonst nichts.
+        try {
+            const ort = (gut, schlecht) => nativ.timeout(() => {
+                if (live.an && live.ort) gut?.({ coords: { latitude: live.ort[0], longitude: live.ort[1], accuracy: 1000, altitude: null, altitudeAccuracy: null, heading: null, speed: null }, timestamp: Date.now() });
+                else schlecht?.({ code: 1, message: 'Denied', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 });
+            });
+            Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: ort, watchPosition: (g, s) => { ort(g, s); return 1; }, clearWatch() {} } });
+        } catch { /* dann eben nicht */ }
         const nOpen = XMLHttpRequest.prototype.open;
         XMLHttpRequest.prototype.open = function (methode, ziel, ...rest) {
             const f = finden(ziel);
@@ -514,11 +524,11 @@ import(${JSON.stringify(modulUrl(f.datei))}).then(los, e => { los(); setTimeout(
         window.wallpaperRegisterMediaTimelineListener = anmelden('zeit');
         window.wallpaperMediaIntegration = { PLAYBACK_STOPPED: 0, PLAYBACK_PLAYING: 1, PLAYBACK_PAUSED: 2 };
         // Extras von AstrieOS. In Wallpaper Engine gibt es das Objekt nicht, also vorher prüfen: window.astrieWallpaper?.on(…)
-        const extras = { farben: new Set(), takt: new Set(), kiai: new Set(), bild: new Set() };
+        const extras = { farben: new Set(), takt: new Set(), kiai: new Set(), bild: new Set(), wetter: new Set() };
         window.astrieWallpaper = Object.freeze({
             version: 1,
             on(art, fn) {
-                if (!extras[art] || typeof fn !== 'function') throw new TypeError("astrieWallpaper.on('farben' | 'takt' | 'kiai' | 'bild', funktion)");
+                if (!extras[art] || typeof fn !== 'function') throw new TypeError("astrieWallpaper.on('farben' | 'takt' | 'kiai' | 'bild' | 'wetter', funktion)");
                 if (!rueckrufe[art]) anmelden(art)(wert => extras[art].forEach(f => { try { f(wert); } catch (fehler) { console.error('[Wallpaper]', fehler); } }));
                 else if (zuletzt[art]) nativ.timeout(() => fn(zuletzt[art]));
                 extras[art].add(fn);
@@ -539,6 +549,17 @@ import(${JSON.stringify(modulUrl(f.datei))}).then(los, e => { los(); setTimeout(
         if (alt.length) hoerer('userDirectoryFilesRemoved', name, alt);
         if (pfade.length) hoerer('userDirectoryFilesAddedOrChanged', name, pfade);
     }
+
+    // Live-Daten: AstrieOS fragt an Stelle des Wallpapers (Live_daten.js). Hier kommt nur die fertige Antwort an.
+    const WETTER = /^https:\/\/(api|geocoding-api)\.open-meteo\.com\//i;
+    const live = { an: false, ort: null }, liveOffen = new Map();
+    let liveNr = 0;
+    const liveFragen = url => new Promise((ok, fehler) => {
+        const nr = ++liveNr;
+        liveOffen.set(nr, ({ status, text }) => status ? ok(new Response(text, { status, headers: { 'content-type': 'application/json' } })) : fehler(new TypeError('Failed to fetch')));
+        sagen('live', { nr, url: url.slice(0, 2000) });
+        nativ.timeout(() => { if (liveOffen.delete(nr)) fehler(new TypeError('Failed to fetch')); }, 15000);
+    });
 
     let unterMaus = null, gefangen = null, gedrueckt = false, letzte = null;
     /** Live2D & Co. halten den Zeiger beim Ziehen fest. Unserer (Nummer 1) ist nachgebaut, das Original würde einen Fehler werfen. */
@@ -587,6 +608,7 @@ import(${JSON.stringify(modulUrl(f.datei))}).then(los, e => { los(); setTimeout(
         seite = scheinbar(d.einstieg);
         fps = d.allgemein.fps;
         ton = d.ton;
+        Object.assign(live, d.live);
         const html = htmlBauen(await dateien.get(d.einstieg.toLowerCase()).blob.text());
         patchen();
         taktPatchen();
@@ -663,6 +685,8 @@ import(${JSON.stringify(modulUrl(f.datei))}).then(los, e => { los(); setTimeout(
             else if (n.t === 'ordner') { for (const x of n.dateien) dateien.set(x.pfad.toLowerCase(), x); ordnerSetzen(n.name, n.modus, n.dateien.map(x => x.pfad)); }
             else if (n.t === 'werte') hoerer('applyUserProperties', n.werte);
             else if (n.t === 'allgemein') { fps = n.allgemein.fps; hoerer('applyGeneralProperties', n.allgemein); }
+            else if (n.t === 'live') Object.assign(live, { an: n.an, ort: n.ort });
+            else if (n.t === 'liveAntwort') { const fn = liveOffen.get(n.nr); liveOffen.delete(n.nr); fn?.(n); }
             else if (n.t === 'pause') pauseSetzen(n.an);
             else if (n.t === 'ton') { ton = n.ton; tonAnwenden(); }
             else if (n.t === 'maus') { if (!pausiert) maus(n); }

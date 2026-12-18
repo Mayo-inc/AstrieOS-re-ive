@@ -513,7 +513,7 @@
             fenster.postMessage({
                 dateien, netz: l.paket.netz || null, ordner: l.ordner, einstieg: szene ? 'astrie-szene.html' : l.paket.einstieg, szene: Boolean(szene || l.paket.live2d), live2d: Boolean(l.paket.live2d), ohneBild: Boolean(l.paket.live2d && !this._finden(l.id)?.web?.vorschau), sparsam: l.stufe >= 2,
                 werte: alleWerte(l.paket.eigenschaften, this._werte(l.id)), ablage: szene ? this._finden(l.id)?.web?.ablage || '' : '',
-                allgemein: this._allgemeinWerte(), ton: this._tonWerte(), pausiert: l.pausiert
+                allgemein: this._allgemeinWerte(), ton: this._tonWerte(), pausiert: l.pausiert, live: this._live(l)
             }, '*', [kanal.port2]);
             l.paket = { ...l.paket, dateien: null };
         },
@@ -533,11 +533,12 @@
                 this._medien();
             } else if (n.t === 'will') {
                 const art = String(n.art);
-                if (!['audio', 'status', 'titel', 'cover', 'wiedergabe', 'zeit', 'farben', 'takt', 'kiai', 'bild'].includes(art) || l.wille.has(art)) return;
+                if (!['audio', 'status', 'titel', 'cover', 'wiedergabe', 'zeit', 'farben', 'takt', 'kiai', 'bild', 'wetter'].includes(art) || l.wille.has(art)) return;
                 l.wille.add(art);
                 if (art === 'audio') l.musik = window.setInterval(() => this._musik(l), 33);
                 else if (art === 'takt') l.schlagUhr = window.setInterval(() => this._schlag(l), 16);
                 else if (art === 'farben') this._farben();
+                else if (art === 'wetter') this._wetter();
                 else if (art === 'bild') { this._liedbild(); window.Mediaplayer?.syncBeatmapWallpaper?.(); }
                 else this._medien();
             } else if (n.t === 'ausschnitt') {
@@ -548,6 +549,13 @@
                 // Figur verschoben: Die neue Stelle steht danach auch in den Reglern. _gueltig lässt nur passende Werte durch.
                 const ok = this._gueltig(l.paket, n.werte);
                 if (Object.keys(ok).length) this._werteSpeichern(l.id, { ...this._werte(l.id), ...ok });
+            } else if (n.t === 'live') {
+                // Das Wallpaper will das Wetter wissen. Wir fragen an seiner Stelle, höchstens 20-mal in der Minute.
+                const nr = Number(n.nr), jetzt = performance.now(), antworten = a => { if (this.lauf === l) l.port.postMessage({ t: 'liveAntwort', nr, status: a?.status || 0, text: a?.text || '' }); };
+                l.fragen = (l.fragen || []).filter(z => jetzt - z < 60000);
+                if (!this._live(l).an || l.fragen.length >= 20) { antworten(null); return; }
+                l.fragen.push(jetzt);
+                window.LiveDaten.antwort(n.url).then(antworten, () => antworten(null));
             } else if (n.t === 'ablage' && l.paket.szene) {
                 // Was sich die Skripte einer Szene merken, z. B. wohin jemand die Uhr gezogen hat. Nur kurzer JSON-Text, und nicht ständig.
                 const jetzt = performance.now();
@@ -613,6 +621,27 @@
             this.beenden();
             this._melden(T('„{1}“ reagiert nicht mehr und wurde beendet. Du siehst das Vorschaubild.', l.name));
         },
+
+        /** Darf dieses Wallpaper Live-Daten sehen? Der Ort ist auf etwa einen Kilometer gerundet. */
+        _live(l) {
+            const D = window.LiveDaten, o = D?.ort, an = Boolean(D?.an && o && this._finden(l.id)?.web?.live !== false);
+            return { an, ort: an ? [o.breite, o.laenge] : null };
+        },
+        /** Schalter oder Ort haben sich geändert */
+        liveAuffrischen() {
+            const l = this.lauf;
+            if (!l?.port || !l.fertig) return;
+            l.port.postMessage({ t: 'live', ...this._live(l) });
+            this._wetter();
+        },
+        async _wetter() {
+            const l = this.lauf;
+            if (!l?.wille.has('wetter') || !this._live(l).an) return;
+            const w = await window.LiveDaten.wetter().catch(() => null);
+            if (w && this.lauf === l) l.port.postMessage({ t: 'medien', art: 'wetter', wert: w });
+        },
+        /** Live-Daten für ein einzelnes Wallpaper erlauben oder sperren */
+        liveErlauben(id, an) { const ok = this._webMerken(id, { live: Boolean(an) }); this.liveAuffrischen(); return ok; },
 
         _melden(text) {
             if (typeof Benachrichtigung !== 'undefined') new Benachrichtigung(T('Hintergrund'), text, '/Res/Bild/Icon/Topbar/settings_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg');

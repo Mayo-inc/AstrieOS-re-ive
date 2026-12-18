@@ -819,9 +819,10 @@ const Nutzerspeicher = {
      * Legt ein importiertes Wallpaper (Wallpaper_import.js) in die Galerie, ohne es zu aktivieren.
      * `nurLokal`: gehört jemand anderem und wird nie geteilt.
      * `web`: { einstieg, dateien: [{ pfad, blob }], eigenschaften } – dann ist `blob` nur das Bild für den Rest von AstrieOS.
+     * `quelle`: { art: 'wallhaven', id, bild, seite }. `info`: was die Galerie zeigt (Hintergruende.js).
      * @returns {Promise<Object>} Das Wallpaper-Objekt. Wirft bei Fehlern und lässt dann nichts zurück.
      */
-    async importiereWallpaper({ name, blob, type, vorschau = null, web = null }) {
+    async importiereWallpaper({ name, blob, type, vorschau = null, web = null, quelle = null, info = null }) {
         if (this._wallpaperStorageReady) await this._wallpaperStorageReady;
         const id = `wallpaper_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
         const url = `indexeddb:${id}`;
@@ -836,6 +837,8 @@ const Nutzerspeicher = {
                 dateAdded: new Date().toISOString(),
                 isCurrent: false,
                 nurLokal: true,
+                ...(quelle ? { quelle } : {}),
+                ...(info ? { info } : {}),
                 ...(web ? { web: { werte: {}, ...(web.szene ? { szene: true } : {}), ...(web.live2d ? { live2d: true } : {}) } } : {})
             };
             if (!this.speichereWallpaperListe([wallpaper, ...this.ladeWallpaperListe()])) throw new Error('Wallpaper-Metadaten konnten nicht gespeichert werden.');
@@ -964,7 +967,8 @@ const Nutzerspeicher = {
         try {
             const id = `wallpaper_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
             await this._storeWallpaperBlob(id, file, type);
-            const addedWallpaper = this.fügeWallpaperHinzu(`indexeddb:${id}`, type);
+            const name = String(file.name || '').replace(/\.[^.]{1,5}$/, '').trim().slice(0, 80);
+            const addedWallpaper = this.fügeWallpaperHinzu(`indexeddb:${id}`, type, null, name || null);
             if (!addedWallpaper) throw new Error('Wallpaper-Metadaten konnten nicht gespeichert werden.');
             if (!await this.setzeWallpaperAlsAktiv(addedWallpaper.id)) throw new Error('Wallpaper konnte nicht aktiviert werden.');
             if (callback) callback(true);
@@ -1492,6 +1496,38 @@ const Nutzerspeicher = {
 
     _storeWallpaperBlob(id, blob, type) {
         return this._storeWallpaperRecord({ id, blob, type });
+    },
+
+    /** Wie viel Platz belegt jedes Wallpaper mit allem, was dazugehört? → Map(Eintrag → Bytes) */
+    async wallpaperGroessen() {
+        const database = await this._openWallpaperDatabase();
+        const bytes = new Map();
+        await new Promise((resolve, reject) => {
+            const anfrage = database.transaction(this.WALLPAPER_DB_STORE, 'readonly').objectStore(this.WALLPAPER_DB_STORE).openCursor();
+            anfrage.onerror = () => reject(anfrage.error);
+            anfrage.onsuccess = () => {
+                const c = anfrage.result;
+                if (!c) { resolve(); return; }
+                const { id, blob, web } = c.value;
+                const dateien = web?.dateien ? (Array.isArray(web.dateien) ? web.dateien : Object.values(web.dateien).flatMap(x => x?.liste || [x])) : [];
+                bytes.set(id, (blob?.size || 0) + dateien.reduce((s, d) => s + ((d?.blob || d)?.size || 0), 0));
+                c.continue();
+            };
+        });
+        const datei = wert => typeof wert === 'string' && wert.startsWith('indexeddb:') ? wert.slice('indexeddb:'.length) : '';
+        return new Map(this.ladeWallpaperListe().map(w => {
+            const ids = new Set([w.id, datei(w.url), datei(w.thumbnail), ...['_web', '_web_klein', '_web_nutzer'].map(t => `${w.id}${t}`)]);
+            const eingebettet = String(w.url).startsWith('data:') ? Math.round(w.url.length * 0.75) : 0;
+            return [w.id, [...ids].reduce((s, id) => s + (bytes.get(id) || 0), eingebettet)];
+        }));
+    },
+
+    /** Einzelne Angaben zu einem Wallpaper ergänzen, ohne den Rest anzufassen */
+    merkeWallpaper(id, neu) {
+        const liste = this.ladeWallpaperListe(), w = liste.find(x => x.id === id);
+        if (!w) return false;
+        Object.assign(w, neu);
+        return this.speichereWallpaperListe(liste);
     },
 
     /** Dateien eines Web-Wallpapers (Web_wallpaper.js) oder null. */

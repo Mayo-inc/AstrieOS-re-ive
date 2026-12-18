@@ -427,7 +427,9 @@
                             blob: standbild ? bild : w.datei,
                             type: !standbild ? 'video' : bild.type === 'image/gif' ? 'live' : 'static',
                             vorschau: standbild ? null : w.vorschau,
-                            web: w.web
+                            web: w.web,
+                            // Läuft es nicht, soll die Galerie das auch sagen.
+                            info: w.status === 'standbild' ? { nur: true, ...(w.art === 'scene' ? { art: 'szene' } : w.art === 'web' ? { art: 'web' } : {}), geht: w.urteil?.fehlt?.length ? [['teils', 'Noch ohne: {1}', w.urteil.fehlt.slice(0, 5).join(', ')]] : [] } : null
                         });
                         ids.push(eintrag.id);
                     } catch (e) {

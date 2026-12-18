@@ -167,32 +167,10 @@ html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einst
  * Die Blöcke stammen vom Desktop (dunkle Kästen, Knöpfe nebeneinander) – hier Flächen und Knöpfe wie der Rest, in einer Spalte. */
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .Einstellungen-hintergrund-display, html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .osu-skin-overview { padding: 16px; }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder :is(.Hintergrund-header, .osu-skin-header p) { margin: 0 4px 12px; font-size: 16px; font-weight: 500; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .Hintergrund-btn { max-height: none; margin: 0 0 12px; padding: 0; border-radius: 0; background: none; overflow: visible; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .Hintergrund-leer { margin: 0; padding: 22px 12px; border-radius: 18px; background: var(--tm-s2); color: var(--tm-t2); font-size: 14px; opacity: 1; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-item { box-sizing: border-box; border: 3px solid transparent; border-radius: 18px; background: var(--tm-s2); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-item:hover { background: var(--tm-s2); border-color: transparent; transform: none; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-item.active, html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-item.active:hover { border-color: var(--tm-p); box-shadow: none; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-thumbnail { height: auto; aspect-ratio: 4 / 3; background: var(--tm-s3); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-info { padding: 8px 10px; background: var(--tm-s2); color: var(--tm-t); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-name { font-size: 13px; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-type { color: var(--tm-t2); font-size: 12px; opacity: 1; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-current-badge { top: 6px; left: 6px; padding: 4px 9px; border-radius: 10px; background: var(--tm-p); color: var(--tm-onp); font-size: 11px; }
+
+
 /* Am Handy gibt es kein Drüberfahren: Einstellen und Löschen sind immer zu sehen (der Tipp aufs Bild setzt es) */
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-actions { top: 6px; right: 6px; gap: 6px; opacity: 1; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-actions .wallpaper-set-btn { display: none; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-actions button { width: 40px; height: 40px; border-radius: 50%; background: var(--tm-glas); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .wallpaper-actions button:hover { background: var(--tm-glas); transform: none; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .Hintergrund-nutzer-tools { flex-direction: column; gap: 8px; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder :is(.Hintergrund-nutzer-upload, .Hintergrund-audio-erlauben, .Hintergrund-nutzer-wallhaven, .Hintergrund-standard) {
-    display: grid; place-items: center; box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 8px 18px; border: 0; border-radius: 24px;
-    background: var(--tm-s3); color: var(--tm-t); font-size: 14px; font-weight: 500; text-align: center;
-}
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder :is(.Hintergrund-nutzer-upload, .Hintergrund-audio-erlauben, .Hintergrund-nutzer-wallhaven, .Hintergrund-standard):hover { background: var(--tm-s3); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder :is(.Hintergrund-nutzer-upload, .Hintergrund-audio-erlauben, .Hintergrund-nutzer-wallhaven, .Hintergrund-standard) p { margin: 0; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .Hintergrund-nutzer-upload:not([data-wallpaper-import]), html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .Hintergrund-nutzer-upload:not([data-wallpaper-import]):hover { background: var(--tm-p); color: var(--tm-onp); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .Hintergrund-standard { margin-top: 8px; background: none; color: var(--tm-p); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .Hintergrund-standard:hover { background: none; }
+
 
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .osu-skin-overview-preview { margin: 0 0 8px; padding: 18px; border-radius: 18px; background: var(--tm-s2); color: var(--tm-t); font-size: 14px; }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .osu-skin-overview-preview-leer { color: var(--tm-t2); }
@@ -602,36 +580,13 @@ html:root:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .
 html:root:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Bn-zu { width: 40px; height: 40px; border-radius: 50%; opacity: 1; }
 
 /* ------------------------------------------------------------------ Wallhaven (Hintergründe suchen) */
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-container { padding: 4px 16px 16px; gap: 12px; background: var(--tm-s); color: var(--tm-t); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-search { flex-wrap: wrap; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-input { flex: 1 1 100%; height: 52px; padding: 0 20px; border-radius: 26px; background: var(--tm-s3); color: var(--tm-t); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-input:focus { background: var(--tm-s3); box-shadow: inset 0 0 0 2px var(--tm-p); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.wallhaven-input, .wallhaven-api-key)::placeholder { color: var(--tm-t2); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-button { min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--tm-p); color: var(--tm-onp); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-button:hover { background: var(--tm-p); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-select { flex: none; min-height: 40px; border: 1px solid color-mix(in srgb, var(--tm-t2) 45%, transparent); border-radius: 10px; background: transparent; color: var(--tm-t); color-scheme: var(--tm-schema); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-select option { background: var(--tm-s); color: var(--tm-t); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-results { padding: 0; border-radius: 0; background: transparent; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-card { border-radius: 20px; background: var(--tm-s1); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-card:hover { transform: none; background: var(--tm-s1); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-thumb { height: 120px; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-card-stats { color: var(--tm-t2); opacity: 1; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-error { color: var(--tm-fehler); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-page { min-width: 44px; min-height: 44px; border-radius: 22px; background: var(--tm-s2); color: var(--tm-t); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-page:hover { background: var(--tm-s2); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-page.active { background: var(--tm-p); color: var(--tm-onp); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-api-key-label { flex-wrap: wrap; color: var(--tm-t2); opacity: 1; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-api-key { min-width: 0; flex: 1; min-height: 44px; border-radius: 12px; background: var(--tm-s3); color: var(--tm-t); }
+
+
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .popup-dialog { box-sizing: border-box; width: min(calc(100vw - 48px), 340px) !important; max-width: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .popup-actions { display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 22px; }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .popup-action { width: auto; }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .popup-action-hold { width: 100%; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-api-key-label { flex-direction: column; align-items: stretch; gap: 6px; font-size: 13px; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-api-key { flex: none; padding: 0 16px; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-select { background: transparent !important; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .wallhaven-select { border: 1px solid color-mix(in srgb, var(--tm-t2) 45%, transparent) !important; }
+
 
 /* Chromium: Kinder einer scrollenden Flex-Spalte dürfen nicht schrumpfen (sonst wird die Titelzeile 0 px hoch) */
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Mediaplayer-placeholder, .Mediaplayer-box) > * { flex-shrink: 0; }
@@ -697,9 +652,9 @@ html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einst
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Einstellungen-placeholder .Os-blase { background: var(--tm-p) !important; }
 
 /* Antippen in allen Apps: dieselbe kleine Rückmeldung wie auf der Startseite */
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Os-kachel, .Os-schnell-knopf, .Achievement-card, .Datein-row, .Modb-karte, .Mediaplayer-btn, .Br-kachel, .On-zk, .wallhaven-card) { transition: transform .14s ease, background-color .14s ease; }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Os-kachel, .Os-schnell-knopf, .Achievement-card, .Datein-row, .Modb-karte, .Mediaplayer-btn, .Br-kachel, .On-zk, .wallhaven-card):active { transform: scale(.975); }
-:root.anim-ruhig:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Os-kachel, .Os-schnell-knopf, .Achievement-card, .Datein-row, .Modb-karte, .Mediaplayer-btn, .Br-kachel, .On-zk, .wallhaven-card) { transition: none; transform: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Os-kachel, .Os-schnell-knopf, .Achievement-card, .Datein-row, .Modb-karte, .Mediaplayer-btn, .Br-kachel, .On-zk) { transition: transform .14s ease, background-color .14s ease; }
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Os-kachel, .Os-schnell-knopf, .Achievement-card, .Datein-row, .Modb-karte, .Mediaplayer-btn, .Br-kachel, .On-zk):active { transform: scale(.975); }
+:root.anim-ruhig:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Os-kachel, .Os-schnell-knopf, .Achievement-card, .Datein-row, .Modb-karte, .Mediaplayer-btn, .Br-kachel, .On-zk) { transition: none; transform: none; }
 
 /* ------------------------------------------------------------------ Über AstrieOS (wie „Über das Telefon“) */
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Info-kopf { flex-direction: column; align-items: center; gap: 10px; padding: 26px 20px 20px; border: 0; border-radius: 28px; text-align: center;

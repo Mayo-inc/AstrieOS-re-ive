@@ -268,23 +268,23 @@ html.touch-sticker :is(
 ) { border: var(--ts-rand) !important; box-shadow: var(--ts-schatten) !important; }
 html.touch-sticker body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-kacheln { gap: 0; }
 html.touch-sticker body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-kachel + .Os-kachel { border-top: 2px solid var(--ts-linie); }
-html.touch-sticker :is(.popup-action-primary, .Modb-knopf, .wallhaven-button, .Bn-aktion.is-primaer, .On-pille.haupt, .Gretter-login) {
+html.touch-sticker :is(.popup-action-primary, .Modb-knopf, .Bn-aktion.is-primaer, .On-pille.haupt, .Gretter-login) {
     background: var(--ts-gelb) !important; color: var(--ts-tinte) !important; border: var(--ts-rand) !important; box-shadow: 3px 3px 0 var(--ts-schatten-farbe) !important;
 }
-html.touch-sticker :is(.popup-action, .Modb-knopf, .wallhaven-button, .Bn-aktion, .On-pille, .Gretter-login, .Os-schnell-knopf, .Mediaplayer-maincore-btn) {
+html.touch-sticker :is(.popup-action, .Modb-knopf, .Bn-aktion, .On-pille, .Gretter-login, .Os-schnell-knopf, .Mediaplayer-maincore-btn) {
     transition: translate .09s ease, box-shadow .09s ease;
 }
-html.touch-sticker :is(.popup-action-primary, .Modb-knopf, .wallhaven-button, .Bn-aktion.is-primaer, .On-pille, .Gretter-login, .Os-schnell-knopf, .Mediaplayer-maincore-btn[data-player-toggle], .Achievement-card, .Modb-karte):active {
+html.touch-sticker :is(.popup-action-primary, .Modb-knopf, .Bn-aktion.is-primaer, .On-pille, .Gretter-login, .Os-schnell-knopf, .Mediaplayer-maincore-btn[data-player-toggle], .Achievement-card, .Modb-karte):active {
     translate: 3px 3px; box-shadow: 0 0 0 var(--ts-schatten-farbe) !important;
 }
 html.touch-sticker :is(.popup-action-danger, .popup-action-hold) { border: var(--ts-rand) !important; box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
 html.touch-sticker .Os-blase { border: 2.5px solid var(--ts-linie); }
 /* Eigene Hintergründe, osu!-Skin, Farbintervall (Touch_material_apps.css) */
-html.touch-sticker .Einstellungen-placeholder :is(.Hintergrund-nutzer-upload, .Hintergrund-audio-erlauben, .Hintergrund-nutzer-wallhaven, .osu-skin-remove) { border: var(--ts-rand); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
-html.touch-sticker .Einstellungen-placeholder :is(.Hintergrund-nutzer-upload, .Hintergrund-audio-erlauben, .Hintergrund-nutzer-wallhaven, .osu-skin-remove):active { translate: 3px 3px; box-shadow: none; }
-html.touch-sticker .Einstellungen-placeholder :is(.wallpaper-item, .wallpaper-actions button, .osu-skin-overview-preview, .Materialyou-live-interval-entry input[type="number"]) { border: 2.5px solid var(--ts-linie); }
+html.touch-sticker .Einstellungen-placeholder :is(.osu-skin-remove) { border: var(--ts-rand); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+html.touch-sticker .Einstellungen-placeholder :is(.osu-skin-remove):active { translate: 3px 3px; box-shadow: none; }
+html.touch-sticker .Einstellungen-placeholder :is(.osu-skin-overview-preview, .Materialyou-live-interval-entry input[type="number"]) { border: 2.5px solid var(--ts-linie); }
 html.touch-sticker body:not(.Einstellungen-alt) .Einstellungen-placeholder .osu-skin-overview .Placeholder-btn { border: 2.5px solid var(--ts-linie); }
-html.touch-sticker .Einstellungen-placeholder .wallpaper-item.active { border-color: var(--ts-akzent); }
+
 /* Display-Block als Sticker: Karten, Kacheln, Pillen und Listen mit Tinte-Rand */
 html.touch-sticker :is(.Einstellungen-placeholder, .Aw) { --osd-menue: var(--ts-papier); --osd-wahl: var(--ts-gelb); --osd-onwahl: var(--ts-tinte); --osd-k1: var(--ts-gelb); --osd-onk1: var(--ts-tinte); }
 html.touch-sticker :is(.Osd-karte, .Osd-kachel, .Osd-liste) { border: var(--ts-rand) !important; box-shadow: var(--ts-schatten) !important; }

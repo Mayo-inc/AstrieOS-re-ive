@@ -1,37 +1,32 @@
 <template id="wallhaven-ui">
-    <div class="wallhaven-container">
-        <div class="wallhaven-search">
-            <input type="text" class="wallhaven-input" placeholder="Suche nach Wallpapers...">
-            <button class="wallhaven-button" type="button">
-                <img src="/Res/Bild/Icon/Topbar/search_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg" width="24" height="24">
-                Suche
-            </button>
+    <div class="Wh">
+        <form class="Wh-suche" data-wh="form" role="search">
+            <input type="search" data-wh="frage" maxlength="120" autocomplete="off" aria-label="Wallpaper suchen" placeholder="Zum Beispiel Nacht, Wald oder Figur">
+            <button class="Hg-knopf haupt" type="submit">Suchen</button>
+        </form>
+        <div class="Wh-filter">
+            <div class="Hg-reihe" data-wh="kategorien" role="group" aria-label="Kategorie"></div>
+            <div class="Wh-passend"><span data-wh="passend"></span><span>Passt auf meinen Bildschirm</span></div>
+            <select class="Hg-wahl" data-wh="mindestens" aria-label="Mindestgröße"><option value="">Jede Größe</option><option value="1920x1080">Ab Full HD</option><option value="2560x1440">Ab WQHD</option><option value="3840x2160">Ab 4K</option></select>
+            <select class="Hg-wahl" data-wh="ordnung" aria-label="Reihenfolge"><option value="relevance">Beste Treffer</option><option value="toplist">Toplist</option><option value="date_added">Neueste</option><option value="favorites">Meiste Favoriten</option><option value="random">Zufällig</option></select>
+            <select class="Hg-wahl" data-wh="stufe" aria-label="Inhalt" hidden><option value="100">Nur jugendfrei</option><option value="110">Auch freizügig</option><option value="111">Alle Stufen</option></select>
+            <div class="Wh-farben" data-wh="farben" role="group" aria-label="Farbe"></div>
         </div>
-        <div class="wallhaven-filters">
-            <select class="wallhaven-select" id="wallhaven-category" aria-label="Kategorie">
-                <option value="111">Alle Kategorien</option>
-                <option value="100">General</option>
-                <option value="010">Anime</option>
-                <option value="001">People</option>
-            </select>
-            <select class="wallhaven-select" id="wallhaven-purity" aria-label="Inhalt">
-                <option value="100" selected>Nur SFW</option>
-                <option value="110">SFW + Sketchy</option>
-                <option value="111">Alle Stufen</option>
-            </select>
-            <select class="wallhaven-select" id="wallhaven-resolution" aria-label="Auflösung">
-                <option value="">Alle Auflösungen</option>
-                <option value="1920x1080">1920x1080</option>
-                <option value="2560x1440">2560x1440</option>
-                <option value="3840x2160">3840x2160</option>
-            </select>
+        <p class="Wh-stand" data-wh="stand" role="status"></p>
+        <div class="Wh-flaeche">
+            <div class="Wh-links">
+                <div class="Wh-raster" data-wh="raster"></div>
+                <button class="Hg-knopf Wh-mehr" type="button" data-wh="mehr" hidden>Mehr laden</button>
+            </div>
+            <aside class="Hg-info-feld Wh-wahl" data-wh="wahl" hidden></aside>
         </div>
-        <div class="wallhaven-results" id="wallhaven-results">
-            <p class="wallhaven-empty">Suche nach Wallpapers, um Ergebnisse zu sehen</p>
-        </div>
-        <div class="wallhaven-pagination" id="wallhaven-pagination"></div>
-        <label class="wallhaven-api-key-label">API-Key (optional, für Sketchy/NSFW)
-            <input class="wallhaven-api-key" type="password" autocomplete="off" placeholder="Wallhaven API-Key">
-        </label>
+        <details class="Wh-schluessel">
+            <summary>Eigener Wallhaven-Schlüssel</summary>
+            <p>Ohne Schlüssel siehst du nur jugendfreie Bilder. Deinen findest du auf wallhaven.cc in den Einstellungen unter „Account“. Er bleibt in diesem Browser und geht nur für die Suche über den AstrieOS-Server an Wallhaven. In Sicherungen und geteilten Setups kommt er nie vor.</p>
+            <form class="Hg-reihe" data-wh="schluessel-form">
+                <input type="password" data-wh="schluessel" autocomplete="off" maxlength="64" aria-label="Wallhaven-Schlüssel">
+                <button class="Hg-knopf" type="submit">Speichern</button>
+            </form>
+        </details>
     </div>
 </template>

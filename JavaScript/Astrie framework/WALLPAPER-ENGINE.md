@@ -167,6 +167,13 @@ So ist es gelöst:
 Geht noch nicht: Live-Daten aus dem Internet (Wetter, Nachrichten), fremde Webseiten in einem iframe und Module, die sich in einem Worker
 gegenseitig importieren.
 
+### Live-Daten (Wetter)
+
+`Live_daten.js`, gebaut am 18.12.2026. Wallpaper bleiben ohne Netz. Fragt eins `api.open-meteo.com/v1/forecast`, schickt die Brücke nur die
+Adresse an AstrieOS. `LiveDaten.antwort()` baut die Anfrage neu: nur bekannte Angaben, immer der Ort des Nutzers (auf etwa 1 km gerundet). Die
+Ortssuche beantworten wir selbst, ohne Netz. Höchstens 20 Anfragen in der Minute, Antworten gelten 20 Minuten. Hauptschalter
+`hintergrundLiveDaten` (anfangs aus), je Wallpaper `web.live`. Eigene Wallpaper: `astrieWallpaper.on('wetter', w => …)`. Nur `fetch`, kein XHR.
+
 ### Stufe 3: Szenen (Anfang gebaut)
 
 `Szenen_renderer.js` ist unser eigener Renderer (WebGL2). Er läuft in derselben Abschottung wie ein Web-Wallpaper, darum gelten Pause,

@@ -371,26 +371,7 @@ const EinstellungenHintergrund = {
      * Befestigt Event Listener an die UI-Elemente
      */
     _attachEventListeners() {
-        const uploadButton = document.querySelector('.Hintergrund-nutzer-upload');
-        if (uploadButton) {
-            uploadButton.addEventListener('click', () => this.openHintergrundUpload());
-        }
-
-        const wallhavenButton = document.querySelector('.Hintergrund-nutzer-wallhaven');
-        if (wallhavenButton) {
-            wallhavenButton.addEventListener('click', () => {
-                if (typeof WallhavenManager !== 'undefined') {
-                    WallhavenManager.openWallhavenWindow();
-                } else {
-                    this._showError('Wallhaven-Integration nicht verfügbar!');
-                }
-            });
-        }
-
-        const resetButton = document.querySelector('.Hintergrund-standard');
-        if (resetButton) {
-            resetButton.addEventListener('click', () => this.resetHintergrund());
-        }
+        // Die Knöpfe stehen mit onclick in Einstellungen.html.
     },
 
     /**
@@ -482,128 +463,7 @@ const EinstellungenHintergrund = {
      * Rendert die Wallpaper-Liste
      */
     async _renderWallpaperListe() {
-        if (typeof Nutzerspeicher === 'undefined') return;
-
-        if (Nutzerspeicher._wallpaperStorageReady) await Nutzerspeicher._wallpaperStorageReady;
-
-        const wallpapers = Nutzerspeicher.ladeWallpaperListe();
-        const container = document.querySelector('.Hintergrund-btn');
-
-        if (!container) return;
-
-        container.replaceChildren();
-
-        if (wallpapers.length === 0) {
-            const emptyMessage = document.createElement('p');
-            emptyMessage.className = 'Hintergrund-leer';
-            emptyMessage.textContent = 'Keine Wallpapers in der Galerie :(';
-            container.appendChild(emptyMessage);
-            return;
-        }
-
-        const gallery = document.createElement('div');
-        gallery.className = 'wallpaper-gallery';
-
-        const resolvedWallpapers = await Promise.all(wallpapers.map(async wallpaper => {
-            try {
-                return {
-                    ...wallpaper,
-                    resolvedUrl: await Nutzerspeicher.resolveWallpaperUrl(wallpaper.url),
-                    resolvedThumbnail: await Nutzerspeicher.resolveWallpaperUrl(wallpaper.thumbnail || wallpaper.url)
-                };
-            } catch (error) {
-                console.error('[Einstellungen] Wallpaper-Datei konnte nicht angezeigt werden:', error);
-                return { ...wallpaper, resolvedUrl: '', resolvedThumbnail: '' };
-            }
-        }));
-
-        resolvedWallpapers.forEach(wallpaper => {
-            const isCurrent = Boolean(wallpaper.isCurrent);
-            const isVideo = wallpaper.type === 'video';
-            const item = document.createElement('div');
-            item.className = `wallpaper-item${isCurrent ? ' active' : ''}`;
-            item.title = String(wallpaper.name || 'Wallpaper');
-            item.addEventListener('click', () => this.setWallpaper(wallpaper.id));
-
-            const thumbnail = document.createElement('div');
-            thumbnail.className = 'wallpaper-thumbnail';
-            // Importierte Videos haben ein Vorschaubild: spart ein laufendes Video pro Kachel.
-            if (isVideo && !String(wallpaper.thumbnail).startsWith('indexeddb:')) {
-                const video = document.createElement('video');
-                video.autoplay = true;
-                video.loop = true;
-                video.muted = true;
-                video.playsInline = true;
-                video.className = 'wallpaper-video-thumb';
-                if (String(wallpaper.url).startsWith('data:')) video.controls = true;
-                const source = document.createElement('source');
-                source.src = wallpaper.resolvedUrl;
-                source.type = this._getVideoMimeType(String(wallpaper.resolvedUrl));
-                video.appendChild(source);
-                thumbnail.appendChild(video);
-            } else {
-                const image = document.createElement('img');
-                image.src = wallpaper.resolvedThumbnail || wallpaper.resolvedUrl || '';
-                image.alt = String(wallpaper.name || 'Wallpaper');
-                image.loading = 'lazy';
-                thumbnail.appendChild(image);
-            }
-
-            const info = document.createElement('div');
-            info.className = 'wallpaper-info';
-            const name = document.createElement('span');
-            name.className = 'wallpaper-name';
-            name.textContent = String(wallpaper.name || 'Wallpaper');
-            if (wallpaper.nurLokal) name.translate = false; // Titel gehören dem Ersteller
-            const type = document.createElement('span');
-            type.className = 'wallpaper-type';
-            type.textContent = wallpaper.web ? (wallpaper.web.szene ? 'Szene' : wallpaper.web.live2d ? 'Live2D' : 'Web') : this._getTypeLabel(wallpaper.type);
-            info.append(name, type);
-
-            const actions = document.createElement('div');
-            actions.className = 'wallpaper-actions';
-            const makeAction = (className, title, icon, onClick) => {
-                const button = document.createElement('button');
-                button.className = className;
-                button.title = title;
-                button.addEventListener('click', onClick);
-                const iconImage = document.createElement('img');
-                iconImage.src = icon;
-                iconImage.width = 18;
-                iconImage.height = 18;
-                iconImage.alt = '';
-                button.appendChild(iconImage);
-                return button;
-            };
-            actions.append(
-                makeAction('wallpaper-set-btn', 'Als Hintergrund setzen', '/Res/Bild/Icon/EInstellungen/Hintergrund formaten/image_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', event => {
-                    event.stopPropagation();
-                    this.setWallpaper(wallpaper.id);
-                }),
-                makeAction('wallpaper-delete-btn', 'Löschen', '/Res/Bild/Icon/Datein/Folder/delete_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', event => {
-                    event.stopPropagation();
-                    this.deleteWallpaper(wallpaper.id, event);
-                })
-            );
-
-            if (wallpaper.web) {
-                actions.prepend(makeAction('wallpaper-regler-btn', 'Einstellen', '/Res/Bild/Icon/Topbar/settings_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', event => {
-                    event.stopPropagation();
-                    window.WebWallpaper?.regler(wallpaper.id);
-                }));
-            }
-
-            item.append(thumbnail, info, actions);
-            if (isCurrent) {
-                const badge = document.createElement('div');
-                badge.className = 'wallpaper-current-badge';
-                badge.textContent = 'Aktiv';
-                item.appendChild(badge);
-            }
-            gallery.appendChild(item);
-        });
-
-        container.appendChild(gallery);
+        await window.Hintergruende?.zeichnen();       // Hintergruende.js
     },
 
     /**
@@ -667,17 +527,6 @@ const EinstellungenHintergrund = {
     },
 
     /**
-     * Gibt Label für Typ zurück
-     */
-    _getTypeLabel(type) {
-        switch (type) {
-            case 'video': return 'Video';
-            case 'live': return 'Animiert';
-            default: return 'Bild';
-        }
-    },
-
-    /**
      * Setzt den Hintergrund auf Standard zurück
      */
     resetHintergrund() {
@@ -693,27 +542,6 @@ const EinstellungenHintergrund = {
     },
 
     /* ===== HILFSMETHODEN ===== */
-
-    /**
-     * Gibt den korrekten MIME-Type für Video-URLs zurück
-     * @param {string} url - Video-URL
-     * @returns {string} MIME-Type
-     */
-    _getVideoMimeType(url) {
-        if (url.startsWith('data:')) {
-            const match = url.match(/^data:(video\/[^;]+)/);
-            return match ? match[1] : 'video/mp4';
-        }
-        const ext = url.split('.').pop().toLowerCase();
-        const mimeTypes = {
-            mp4: 'video/mp4',
-            webm: 'video/webm',
-            mov: 'video/quicktime',
-            avi: 'video/x-msvideo',
-            mkv: 'video/x-matroska'
-        };
-        return mimeTypes[ext] || 'video/mp4';
-    },
 
     /* ===== BESTEHENDE METHODEN ===== */
 

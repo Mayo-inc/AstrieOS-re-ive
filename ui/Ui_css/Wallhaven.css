@@ -1,219 +1,48 @@
-/* Wallhaven Suche Styles */
-
-.wallhaven-container {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 18px;
-    box-sizing: border-box;
-    color: #ffffff;
-}
-
-.wallhaven-search {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-}
-
-.wallhaven-input {
-    flex: 1;
-    padding: 12px 16px;
-    border: none;
-    border-radius: 14px;
-    background-color: rgb(0 0 0 / 0.45);
-    color: #ffffff;
-    font: inherit;
-    font-size: 1rem;
-    outline: none;
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0.18s;
-    transition-timing-function: ease;
-}
-
-.wallhaven-input:focus {
-    background-color: rgb(255 255 255 / 0.18);
-}
-
-.wallhaven-input::placeholder {
-    color: rgb(255 255 255 / 0.45);
-}
-
-.wallhaven-button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 16px;
-    border: none;
-    border-radius: 14px;
-    background-color: color-mix(in srgb, var(--astrie-akzent, rgb(189 130 235)) 65%, transparent);
-    color: #ffffff;
-    font: inherit;
-    font-size: 1rem;
-    cursor: pointer;
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0.18s;
-    transition-timing-function: ease;
-}
-
-.wallhaven-button:hover {
-    background-color: color-mix(in srgb, var(--astrie-akzent, rgb(189 130 235)) 85%, transparent);
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0s;
-    transition-timing-function: ease;
-}
-
-.wallhaven-filters {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.wallhaven-select {
-    padding: 8px 12px;
-    border: none;
-    border-radius: 14px;
-    background-color: rgb(0 0 0 / 0.45);
-    color: #ffffff;
-    font: inherit;
-    cursor: pointer;
-    outline: none;
-}
-
-.wallhaven-select option {
-    background-color: rgb(42 42 58);
-    color: #ffffff;
-}
-
-.wallhaven-results {
-    flex: 1;
-    overflow-y: auto;
-    border-radius: 14px;
-    background-color: rgb(0 0 0 / 0.28);
-    padding: 8px;
-}
-
-.wallhaven-empty, .wallhaven-loading, .wallhaven-error {
-    text-align: center;
-    padding: 24px;
-    opacity: 0.65;
-}
-
-.wallhaven-loading {
-    opacity: 0.85;
-}
-
-.wallhaven-error {
-    color: rgb(255 113 113);
-}
-
-.wallhaven-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 12px;
-}
-
-.wallhaven-card {
-    border-radius: 14px;
-    background-color: rgb(0 0 0 / 0.38);
-    overflow: hidden;
-    cursor: pointer;
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0.18s;
-    transition-timing-function: ease;
-}
-
-.wallhaven-card:hover {
-    background-color: rgb(0 0 0 / 0.58);
-    transform: translateY(-2px);
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0s;
-    transition-timing-function: ease;
-}
-
-.wallhaven-thumb {
-    width: 100%;
-    height: 140px;
-    object-fit: cover;
-    display: block;
-}
-
-.wallhaven-card-info {
-    padding: 8px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.wallhaven-card-title {
-    font-size: 0.85rem;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.wallhaven-card-stats {
-    font-size: 0.75rem;
-    opacity: 0.65;
-}
-
-.wallhaven-pagination {
-    display: flex;
-    justify-content: center;
-    gap: 8px;
-    padding: 12px;
-}
-
-.wallhaven-page {
-    padding: 8px 12px;
-    border-radius: 10px;
-    background-color: rgb(0 0 0 / 0.45);
-    cursor: pointer;
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0.18s;
-    transition-timing-function: ease;
-    border: 0;
-    color: #ffffff;
-    font: inherit;
-}
-
-.wallhaven-page:disabled {
-    opacity: 0.4;
-    cursor: default;
-}
-
-.wallhaven-page-label {
-    margin: 0;
-    align-self: center;
-}
-
-.wallhaven-api-key-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.8rem;
-    opacity: 0.75;
-}
-
-.wallhaven-api-key {
-    min-width: 220px;
-    padding: 7px 10px;
-    border: 0;
-    border-radius: 10px;
-    color: #ffffff;
-    background: rgb(0 0 0 / 0.35);
-    font: inherit;
-}
-
-.wallhaven-page:hover {
-    background-color: rgb(255 255 255 / 0.28);
-    transition-property: var(--ui-transition-props);
-    transition-duration: 0s;
-    transition-timing-function: ease;
-}
-
-.wallhaven-page.active {
-    background-color: var(--astrie-akzent, rgb(189 130 235));
+/* Wallhaven (Wallhaven.js). Knöpfe, Pillen und Info-Feld kommen aus Hintergruende.css. */
+.Wh { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; width: 100%; height: 100%; padding: 16px 18px; overflow-y: auto; color: var(--hg-t); }
+.Wh > * { flex: none; }
+.Wh-suche { display: flex; gap: 8px; margin: 0; }
+.Wh-suche input { flex: 1; min-width: 0; min-height: 46px; }
+.Wh-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 14px; border-radius: 16px; background: var(--hg-1); }
+.Wh-passend { display: flex; align-items: center; gap: 9px; font-size: 0.92rem; }
+.Wh-farben { display: flex; flex-wrap: wrap; }
+.Wh-farbe { display: flex; align-items: center; justify-content: center; width: 36px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; }
+.Wh-farbe span { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5); }
+.Wh-farbe[aria-pressed="true"] span { box-shadow: 0 0 0 2px #241c2f, 0 0 0 5px var(--hg-t); }
+.Wh-stand { min-height: 1.4em; margin: 0; color: var(--hg-t2); }
+.Wh-stand.fehler, .Wh-laden.fehler { color: #ffb3b3; }
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) :is(.Wh-stand, .Wh-laden).fehler { color: var(--tm-fehler); }
+.Wh-flaeche { display: flex; align-items: flex-start; gap: 14px; }
+.Wh-links { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.Wh-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; transition: opacity 0.15s ease; }
+.Wh[aria-busy="true"] .Wh-raster { opacity: 0.55; }
+.Wh-kachel { position: relative; display: block; min-width: 0; padding: 0; border: 0; border-radius: 15px; overflow: hidden; background: var(--hg-1); color: var(--hg-t); font: inherit; text-align: left; cursor: pointer; }
+.Wh-kachel.gewaehlt { box-shadow: 0 0 0 3px var(--hg-a); }
+.Wh-kachel img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: var(--hg-2); }
+.Wh-unten { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 7px 11px 9px; font-size: 0.85rem; }
+.Wh-unten small { color: var(--hg-t2); font-size: 0.82rem; }
+.Wh-da { position: absolute; top: 7px; left: 7px; padding: 2px 9px; border-radius: 9px; background: #a9ecc0; color: #0c2b18; font-size: 0.8rem; font-weight: 700; }
+.Wh-mehr { align-self: center; min-width: 180px; }
+.Wh-wahl { position: sticky; top: 0; }
+.Wh-vorschau { position: relative; }
+.Wh-vorschau img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.Wh-vorschau i { position: absolute; height: 11%; border: 1px solid rgb(255 255 255 / 0.5); border-radius: 7px; background: rgb(20 16 27 / 0.55); }
+.Wh-vorschau .oben { top: 5%; left: 3%; width: 36%; }
+.Wh-vorschau .unten { bottom: 5%; left: 22%; width: 56%; }
+.Wh-tags:empty, .Wh-laden:empty { display: none; }
+:is(.Wh, .Hg-dialog) .Wh-tags .Hg-pille { min-height: 34px; padding: 0 12px; font-size: 0.85rem; }
+.Wh-laden { display: flex; flex-direction: column; gap: 5px; }
+.Wh-laden progress { width: 100%; height: 10px; accent-color: var(--hg-a); }
+.Wh-hinweis { color: var(--hg-t2); font-size: 0.82rem; }
+.Wh-schluessel { padding: 10px 14px; border-radius: 16px; background: var(--hg-1); }
+.Wh-schluessel summary { cursor: pointer; font-weight: 500; }
+.Wh-schluessel p { margin: 8px 0; color: var(--hg-t2); font-size: 0.9rem; }
+.Wh-schluessel input { flex: 1 1 200px; min-width: 0; }
+.Hg-dialog .Wh-vorschau { border-radius: 14px; overflow: hidden; }
+.Hg-dialog .Hg-info-innen { padding: 14px 0 0; color: var(--hg-t); }
+.Hg-dialog .Wh-vorschau + .Hg-info-innen .Hg-info-kopf b { display: none; }      /* steht schon im Titel */
+@container (max-width: 820px) { .Wh-wahl { display: none; } }
+@container (max-width: 480px) {
+    .Wh-raster { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .Wh-unten { flex-direction: column; }
 }

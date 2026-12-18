@@ -2177,10 +2177,11 @@ void main() { ${text} }`;
             const szene = K.szeneLesen(paket);
             const fehlt = new Set();
             const { width, height } = szene.general?.orthogonalprojection || {};
-            let bilder = 0, partikel = 0, wichtig = 0;
+            let bilder = 0, partikel = 0, wichtig = 0, texte = 0, toene = 0, figuren = 0;
             const sicht = w => { while (w && typeof w === 'object') w = w.value; return w !== false; };
             for (const o of Array.isArray(szene.objects) ? szene.objects : []) {
                 if (!o || typeof o !== 'object') continue;
+                if (o.sound) toene++;
                 if (o.particle) partikel++;
                 else if (o.image && /composelayer|projectlayer|fullscreenlayer/.test(o.image)) {
                     // Gruppen verändern das ganze Bild: Fehlt dort ein Effekt, fällt es auf.
@@ -2192,12 +2193,16 @@ void main() { ${text} }`;
                     const [b, h] = String(o.size || '').split(' ').map(Number), modell = paket.has(o.image) ? K.json(paket.get(o.image)) : {};
                     if (modell.solidlayer && b >= Number(width) * 0.9 && h >= Number(height) * 0.9 && sicht(o.visible) && (o.effects || []).some(e => sicht(e?.visible) && !K.EFFEKTE.includes(K.effektName(e?.file)))) wichtig = Infinity;
                 }
-                else if (o.text != null) { /* geht, siehe textBauen */ }
+                else if (o.text != null) texte++;
                 else if (o.model) { fehlt.add('3D-Modelle'); wichtig++; }
                 for (const e of o.effects || []) { const n = K.effektName(e?.file); if (!K.EFFEKTE.includes(n)) fehlt.add(n || 'Workshop-Effekt'); }
-                if ((o.animationlayers || []).length && paket.has(o.image)) try { K.figurLesen(paket.get(K.json(paket.get(o.image)).puppet)); } catch { fehlt.add('Bewegliche Figuren mit Knochen'); }
+                if ((o.animationlayers || []).length && paket.has(o.image)) try { K.figurLesen(paket.get(K.json(paket.get(o.image)).puppet)); figuren++; } catch { fehlt.add('Bewegliche Figuren mit Knochen'); }
             }
-            return { bilder, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder > 0 && wichtig <= bilder / 4 };
+            const roh = JSON.stringify(szene.objects || []);
+            return {
+                breite: Math.round(Number(width)) || 0, hoehe: Math.round(Number(height)) || 0, texte, toene, figuren, skripte: (roh.match(/"script":/g) || []).length, musik: /"AUDIOPROCESSING":[1-3]|registerAudioBuffers/.test(roh),
+                bilder, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder > 0 && wichtig <= bilder / 4
+            };
         },
 
         /** Regler, die jede Szene zusätzlich bekommt. Hochkant-Szenen fangen weiter oben an: Dort ist meistens das Gesicht. */

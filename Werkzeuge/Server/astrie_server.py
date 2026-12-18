@@ -7,6 +7,7 @@ Macht dasselbe wie netlify.toml:
   - Sicherheitsregel (CSP) für den Mod-Worker
   - Proxy für die Modding Bibliothek (/__mod-quelle/…) – nur Release-Zips von GitHub/GitLab, kein allgemeiner Proxy
   - Angaben zu einem Workshop-Link (/__workshop) – schickt nur die Nummer an Steam
+  - Wallhaven (/__wallhaven/…) – suchen, Angaben und Bild, kein allgemeiner Proxy
 Dazu:
   - Header „X-Astrie-Hosting“ (docker | handy | lokal), damit das Early-access-Wasserzeichen zeigt, woher AstrieOS kommt
   - Range-Anfragen (Spulen in Audio/Video)
@@ -51,6 +52,10 @@ CACHE = {
 GITHUB = re.compile(r'^/__mod-quelle/github/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})/zip/refs/tags/([A-Za-z0-9_.~%+-][A-Za-z0-9_.~%+/-]{0,250})$')
 GITLAB = re.compile(r'^/__mod-quelle/gitlab/([0-9]{1,12})/([A-Za-z0-9_.~%+-]{1,250})$')
 WORKSHOP = 'https://api.steampowered.com/ISteamRemoteStorage/GetPublishedFileDetails/v1/'
+# Wallhaven: nur die Suche mit bekannten Angaben, ein Bild nach Nummer und seine Datei
+WALLHAVEN_ANGABEN = re.compile(r'^(q|categories|purity|sorting|order|topRange|atleast|ratios|colors|page|seed)$')
+WALLHAVEN_INFO = re.compile(r'^/__wallhaven/info/([a-z0-9]{4,10})$')
+WALLHAVEN_BILD = re.compile(r'^/__wallhaven/bild/([a-z0-9]{2})/(wallhaven-[a-z0-9]{4,10}\.(?:jpg|png))$')
 BLOCK = 256 * 1024
 
 # Räume für „Zusammen gestalten“
@@ -171,7 +176,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Cache-Control', CACHE[pfad])
         elif pfad.startswith('/Res/'):
             self.send_header('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800')
-        elif not pfad.startswith(('/__mod-quelle/', '/__raum/')):
+        elif not pfad.startswith(('/__mod-quelle/', '/__raum/', '/__wallhaven/')):
             self.send_header('Cache-Control', 'no-cache')
         if pfad in ('/JavaScript/Astrie framework/Mod_worker.js', '/JavaScript/Apps/Konsole_lua.js'):
             self.send_header('Content-Security-Policy', MOD_WORKER_CSP)
@@ -195,6 +200,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._raum_get()
         if self.path.startswith('/__mod-quelle/'):
             return self._mod_quelle()
+        if self.path.startswith('/__wallhaven/'):
+            return self._wallhaven()
         if self._versteckt():
             return self.send_error(404)
         if self.headers.get('Range') and self._bereich():
@@ -349,16 +356,36 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             ziel = f'https://gitlab.com/api/v4/projects/{t[1]}/repository/archive.zip?sha={t[2]}'
         else:
             return self.send_error(404, 'Nur Release-Zips von GitHub und GitLab')
-        anfrage = urllib.request.Request(ziel, headers={'User-Agent': 'AstrieOS-Server', 'Accept': 'application/zip, */*'})
+        self._weiterreichen(ziel, {'Accept': 'application/zip, */*'}, 'application/zip')
+
+    def _wallhaven(self):
+        teile = urllib.parse.urlsplit(self.path)
+        kopf = {}
+        if teile.path == '/__wallhaven/suche':
+            frage = [(k, w[:300]) for k, w in urllib.parse.parse_qsl(teile.query) if WALLHAVEN_ANGABEN.match(k)]
+            ziel = f'https://wallhaven.cc/api/v1/search?{urllib.parse.urlencode(frage)}'
+        elif (t := WALLHAVEN_INFO.match(teile.path)):
+            ziel = f'https://wallhaven.cc/api/v1/w/{t[1]}'
+        elif (t := WALLHAVEN_BILD.match(teile.path)):
+            ziel = f'https://w.wallhaven.cc/full/{t[1]}/{t[2]}'
+        else:
+            return self.send_error(404)
+        schluessel = self.headers.get('X-API-Key', '')
+        if '/api/' in ziel and re.fullmatch(r'[A-Za-z0-9]{10,64}', schluessel):
+            kopf['X-API-Key'] = schluessel
+        self._weiterreichen(ziel, kopf, 'application/octet-stream')
+
+    def _weiterreichen(self, ziel, kopf, art):
+        anfrage = urllib.request.Request(ziel, headers={'User-Agent': 'AstrieOS-Server', **kopf})
         try:
             antwort = urllib.request.urlopen(anfrage, timeout=60)
         except urllib.error.HTTPError as fehler:
-            return self.send_error(fehler.code if fehler.code in (403, 404, 406, 429) else 502)
+            return self.send_error(fehler.code if fehler.code in (401, 403, 404, 406, 429) else 502)
         except (urllib.error.URLError, OSError):
             return self.send_error(502, 'Quelle nicht erreichbar')
         with antwort:
             self.send_response(200)
-            self.send_header('Content-Type', antwort.headers.get('Content-Type', 'application/zip'))
+            self.send_header('Content-Type', antwort.headers.get('Content-Type', art))
             for kopf in ('Content-Length', 'Content-Disposition'):
                 if antwort.headers.get(kopf):
                     self.send_header(kopf, antwort.headers[kopf])

@@ -164,6 +164,10 @@
 
     async function hintergrundJetzt() {
         const h = ns()?.hintergrundLaden?.();
+        // Bilder von Wallhaven liegen hier im Browser, geteilt wird aber nur ihre Adresse.
+        const quelle = h?.wallpaperId && ns().ladeWallpaperListe().find(w => w.id === h.wallpaperId)?.quelle;
+        const vonWallhaven = quelle?.art === 'wallhaven' && urlPruefen(quelle.bild);
+        if (vonWallhaven) return { art: 'url', type: 'static', ...vonWallhaven };
         if (!h?.url || h.nurLokal) return null;
         if (h.url.startsWith('indexeddb:')) {
             try {

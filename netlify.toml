@@ -63,6 +63,26 @@
   status = 200
   force = true
 
+# Wallhaven schickt keine CORS-Freigabe. Genau drei Wege: suchen, Angaben zu einem Bild, das Bild selbst. Kein allgemeiner Proxy.
+# Ein eigener Schlüssel kommt als Kopfzeile X-API-Key mit, nie in der Adresse.
+[[redirects]]
+  from = "/__wallhaven/suche"
+  to = "https://wallhaven.cc/api/v1/search"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/__wallhaven/info/:id"
+  to = "https://wallhaven.cc/api/v1/w/:id"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/__wallhaven/bild/:ordner/:datei"
+  to = "https://w.wallhaven.cc/full/:ordner/:datei"
+  status = 200
+  force = true
+
 [[headers]]
   for = "/version.js"
   [headers.values]
