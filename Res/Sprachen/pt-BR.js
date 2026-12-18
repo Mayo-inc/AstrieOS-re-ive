@@ -4132,6 +4132,7 @@ Sprache.paket('pt-BR', {
  "„{1}“ auswählen": "Selecionar “{1}”",
  "„{1}“ behalten": "“{1}” mantido",
  "„{1}“ dupliziert": "“{1}” duplicado",
+ "„{1}“ einstellen": "Ajustar “{1}”",
  "„{1}“ endgültig löschen?": "Excluir “{1}” permanentemente?",
  "„{1}“ entfernen": "Remover “{1}”",
  "„{1}“ entfernt": "“{1}” removido",

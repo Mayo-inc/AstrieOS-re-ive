@@ -4147,6 +4147,7 @@ Sprache.paket('en', {
  "„{1}“ auswählen": "Select “{1}”",
  "„{1}“ behalten": "Kept “{1}”",
  "„{1}“ dupliziert": "“{1}” duplicated",
+ "„{1}“ einstellen": "Adjust “{1}”",
  "„{1}“ endgültig löschen?": "Delete “{1}” permanently?",
  "„{1}“ entfernen": "Remove “{1}”",
  "„{1}“ entfernt": "“{1}” removed",

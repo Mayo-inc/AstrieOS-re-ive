@@ -4132,6 +4132,7 @@ Sprache.paket('es', {
  "„{1}“ auswählen": "Seleccionar «{1}»",
  "„{1}“ behalten": "«{1}» conservado",
  "„{1}“ dupliziert": "«{1}» duplicado",
+ "„{1}“ einstellen": "Ajustar «{1}»",
  "„{1}“ endgültig löschen?": "¿Eliminar «{1}» definitivamente?",
  "„{1}“ entfernen": "Quitar «{1}»",
  "„{1}“ entfernt": "«{1}» quitado",

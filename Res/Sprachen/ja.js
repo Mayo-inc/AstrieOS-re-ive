@@ -4117,6 +4117,7 @@ Sprache.paket('ja', {
  "„{1}“ auswählen": "「{1}」を選択",
  "„{1}“ behalten": "「{1}」をこのままにしました",
  "„{1}“ dupliziert": "「{1}」を複製しました",
+ "„{1}“ einstellen": "「{1}」を設定",
  "„{1}“ endgültig löschen?": "「{1}」を完全に削除しますか？",
  "„{1}“ entfernen": "「{1}」を削除",
  "„{1}“ entfernt": "「{1}」を削除しました",

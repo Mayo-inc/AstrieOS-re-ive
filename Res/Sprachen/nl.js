@@ -4132,6 +4132,7 @@ Sprache.paket('nl', {
  "„{1}“ auswählen": "‘{1}’ selecteren",
  "„{1}“ behalten": "„{1}” behouden",
  "„{1}“ dupliziert": "‘{1}’ gedupliceerd",
+ "„{1}“ einstellen": "“{1}” instellen",
  "„{1}“ endgültig löschen?": "‘{1}’ definitief verwijderen?",
  "„{1}“ entfernen": "‘{1}’ verwijderen",
  "„{1}“ entfernt": "‘{1}’ verwijderd",

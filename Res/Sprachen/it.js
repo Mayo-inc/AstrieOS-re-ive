@@ -4132,6 +4132,7 @@ Sprache.paket('it', {
  "„{1}“ auswählen": "Seleziona “{1}”",
  "„{1}“ behalten": "«{1}» tenuto",
  "„{1}“ dupliziert": "«{1}» duplicato",
+ "„{1}“ einstellen": "Regola “{1}”",
  "„{1}“ endgültig löschen?": "Eliminare definitivamente “{1}”?",
  "„{1}“ entfernen": "Rimuovi «{1}»",
  "„{1}“ entfernt": "«{1}» rimosso",

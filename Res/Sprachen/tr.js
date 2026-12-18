@@ -4117,6 +4117,7 @@ Sprache.paket('tr', {
  "„{1}“ auswählen": "“{1}” seç",
  "„{1}“ behalten": "„{1}“ korundu",
  "„{1}“ dupliziert": "“{1}” çoğaltıldı",
+ "„{1}“ einstellen": "“{1}” ayarla",
  "„{1}“ endgültig löschen?": "“{1}” kalıcı olarak silinsin mi?",
  "„{1}“ entfernen": "“{1}” öğesini kaldır",
  "„{1}“ entfernt": "“{1}” kaldırıldı",

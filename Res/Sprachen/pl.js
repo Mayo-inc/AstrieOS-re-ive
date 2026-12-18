@@ -4242,6 +4242,7 @@ Sprache.paket('pl', {
  "„{1}“ auswählen": "Zaznacz „{1}”",
  "„{1}“ behalten": "Zachowano „{1}”",
  "„{1}“ dupliziert": "„{1}” zduplikowano",
+ "„{1}“ einstellen": "Ustawienia „{1}”",
  "„{1}“ endgültig löschen?": "Usunąć „{1}” na zawsze?",
  "„{1}“ entfernen": "Usuń „{1}”",
  "„{1}“ entfernt": "„{1}” usunięto",

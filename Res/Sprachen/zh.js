@@ -4117,6 +4117,7 @@ Sprache.paket('zh', {
  "„{1}“ auswählen": "选择“{1}”",
  "„{1}“ behalten": "已保留“{1}”",
  "„{1}“ dupliziert": "已复制“{1}”",
+ "„{1}“ einstellen": "调整“{1}”",
  "„{1}“ endgültig löschen?": "要永久删除“{1}”吗？",
  "„{1}“ entfernen": "移除“{1}”",
  "„{1}“ entfernt": "已移除“{1}”",

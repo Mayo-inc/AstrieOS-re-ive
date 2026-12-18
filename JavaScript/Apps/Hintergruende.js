@@ -326,6 +326,7 @@
                 e.currentTarget.setAttribute('aria-expanded', String(an));
                 if (an && !teil('arten').childElementCount) teil('arten').append(...Object.values(ARTEN).map(([name, , mit, text]) => { const d = el('div'); d.append(el('b', '', T(name)), el('span', '', T(text)), el('em', '', T(mit))); return d; }));
             });
+            teil('aktiv-regler').addEventListener('click', () => { const a = ns().ladeWallpaperListe().find(x => x.isCurrent); if (a?.web) window.WebWallpaper?.regler(a.id); });
             teil('aktiv-info').addEventListener('click', () => { const a = ns().ladeWallpaperListe().find(x => x.isCurrent); if (a) this.info(a.id); });
             window.addEventListener('astrie-live-daten', () => { window.WebWallpaper?.liveAuffrischen?.(); if (wurzel()) { this._live(); this._infoFeld(); } });
         },
@@ -336,6 +337,7 @@
             teil('aktiv-name').translate = !w?.nurLokal;
             teil('aktiv-angaben').textContent = w ? this._angaben(w).join(' · ') : T('Kommt mit AstrieOS');
             teil('aktiv-info').hidden = !w;
+            teil('aktiv-regler').hidden = !w?.web;
             const url = w ? await vorschauUrl(w) : document.querySelector('.Desktop-wallpaper')?.currentSrc || '';
             if (url) bild.src = url;
             bild.hidden = !url;
@@ -404,7 +406,7 @@
             img.decoding = 'async';
             vorschauUrl(w).then(u => { if (u) img.src = u; });
             bild.append(img);
-            const marke = el('span', `Hg-marke art-${art}`, w.isCurrent ? T('{1} · aktiv', T(ARTEN[art][0])) : T(ARTEN[art][0]));
+            const marke = el('span', `Hg-marke art-${art}`, w.isCurrent && !w.web ? T('{1} · aktiv', T(ARTEN[art][0])) : T(ARTEN[art][0]));        // neben dem Zahnrad ist kein Platz, der Rahmen zeigt es auch
             const i = knopf('Hg-i', '', () => this.info(w.id));
             i.setAttribute('aria-label', T('Info zu „{1}“', name));
             i.append(el('span', '', 'i'));
@@ -418,6 +420,14 @@
             const b = groessen.get(w.id), mit = el('span', `Hg-mit ${w.info?.nur ? 'nur' : `art-${art}`}`, laeuftMit(w));
             text.append(titel, el('small', '', [b ? mb(b) : T('Nicht gespeichert'), massText(w)].filter(Boolean).join(' · ')), mit);
             karte.append(bild, marke, i, fav, text);
+            if (w.web) {
+                const rad = knopf('Hg-rad', '', () => window.WebWallpaper?.regler(w.id)), zeichen = el('img');
+                Object.assign(zeichen, { alt: '', src: '/Res/Bild/Icon/Topbar/settings_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg' });
+                rad.setAttribute('aria-label', T('„{1}“ einstellen', name));
+                rad.title = T('Einstellen');
+                rad.append(zeichen);
+                karte.append(rad);
+            }
             return karte;
         },
 

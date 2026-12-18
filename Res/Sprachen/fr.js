@@ -4132,6 +4132,7 @@ Sprache.paket('fr', {
  "„{1}“ auswählen": "Sélectionner « {1} »",
  "„{1}“ behalten": "« {1} » gardé",
  "„{1}“ dupliziert": "« {1} » dupliqué",
+ "„{1}“ einstellen": "Régler « {1} »",
  "„{1}“ endgültig löschen?": "Supprimer « {1} » définitivement ?",
  "„{1}“ entfernen": "Supprimer « {1} »",
  "„{1}“ entfernt": "« {1} » supprimé",

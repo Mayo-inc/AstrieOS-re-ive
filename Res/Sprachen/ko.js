@@ -4117,6 +4117,7 @@ Sprache.paket('ko', {
  "„{1}“ auswählen": "‘{1}’ 선택",
  "„{1}“ behalten": "„{1}“ 유지",
  "„{1}“ dupliziert": "‘{1}’ 복제됨",
+ "„{1}“ einstellen": "‘{1}’ 설정",
  "„{1}“ endgültig löschen?": "‘{1}’을(를) 영구 삭제할까요?",
  "„{1}“ entfernen": "‘{1}’ 삭제",
  "„{1}“ entfernt": "‘{1}’ 삭제됨",
