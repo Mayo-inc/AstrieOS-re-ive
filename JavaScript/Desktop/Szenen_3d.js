@@ -706,7 +706,9 @@ void main() {
             bildNr++;
             if (!R.perspektive) return;
             const k = jetzt.k = kameraRechnen(dt), blick = blickM(k.eye, k.center, k.up);
-            mal4(weitwinkel(k.fov, verh, Math.max(0.02, zahl(allgemein.nearz, 0.1)), Math.min(50000, zahl(allgemein.farz, 10000))), blick, jetzt.sicht);
+            // Hochkant bliebe von einer breit gebauten Szene nur ein schmaler Streifen: den Blick weiter öffnen.
+            const grad = verh < 1 ? Math.min(110, Math.atan(Math.tan(Math.min(170, k.fov) * Math.PI / 360) / verh ** 0.8) * 360 / Math.PI) : k.fov;
+            mal4(weitwinkel(grad, verh, Math.max(0.02, zahl(allgemein.nearz, 0.1)), Math.min(50000, zahl(allgemein.farz, 10000))), blick, jetzt.sicht);
             Object.assign(jetzt, { auge: k.eye, rechts: [blick[0], blick[4], blick[8]], oben: [blick[1], blick[5], blick[9]], vor: [-blick[2], -blick[6], -blick[10]], fov: k.fov });
         };
         /** Flache Ebene im Raum → 3×3-Matrix für die Shader der Bilder und die Tiefe dazu */

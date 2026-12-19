@@ -230,6 +230,7 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Jede Änderung meldet `u.geaendert(o, art)`. Der Renderer rechnet nur diese Ebene neu (`teilweise()`), gleiche Werte melden nichts.
   - Ein Skript mit 60 Fehlern in Folge wird abgeschaltet. Brauchen alle zusammen mehr als 7 ms je Bild, rechnen sie seltener.
   - Geprüft mit 359 Skripten aus sieben echten Szenen: alle starten, 0,3 bis 1,2 ms je Bild.
+  - Zeitachsen melden ihre markierten Stellen (`options.events`) als `animationEvent`, erst nachdem alle Animationen weitergelaufen sind.
   - Platzhalter: `openUserShortcut`.
 - **Knochen-Figuren** („Puppet Warp“, gebaut am 18.12.2026): `figurLesen()` liest `.mdl`, `Figur` mischt die Animations-Ebenen und der
   Vertex-Shader `KNOCHEN_V` biegt das Gitter. Effekte gelten im Bildraum, also vor dem Biegen.
@@ -264,6 +265,7 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Gezeichnet wird in ein eigenes Bild mit Tiefe und geglätteten Kanten, Farben vormultipliziert. Erst alles Feste, dann Durchsichtiges, Partikel und Bilder in ihrer Reihenfolge. Ganzflächige Ebenen unterbrechen das.
   - Bilder und Texte im Raum benutzen dieselben Shader wie immer: Die 3×3-Matrix `lage` trägt die Perspektive in der dritten Zeile, `tief` liefert die Tiefe. In 2D-Szenen bleibt `tief` 0.
   - Licht: Punktlichter und Sonne (scheint entlang ihrer x-Achse), eine Schattenkarte für die Sonne, `ambientcolor` von unten, `skylightcolor` von oben. Maske: Rot Metall, Grün Rauheit, Alpha Leuchten, unbenutzt = 255.
+  - Hochkant wird der Blickwinkel weiter (`R.bild`). Flaches auf dem Bildschirm rechnet mit mindestens 720 Punkten an der kurzen Seite (`raumMass`), Skripte und Maus bekommen dieselben Maße (`schirmFaktor`).
   - Kamera: erste sichtbare Kamera, Fahrten aus `scripts/camera_paths_….json`, Skripte über `setCameraTransforms`. Kommt die Bildrate nicht mit, wird nur das 3D-Bild gröber (`STUFEN`).
   - **Geschätzt** sind Laub im Wind, Comic-Abstufung ohne Verlaufs-Textur, Spiegelung (nur Himmel und Boden) und das Aussehen des Feuers.
 - **Noch nicht:** Modelle mit eigenen Shadern (die meisten Beispielprojekte von Wallpaper Engine), Schatten von Punktlichtern, Formänderungen (`MDMP`), Knochen von 3D-Modellen per Skript stellen,

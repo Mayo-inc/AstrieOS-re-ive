@@ -222,6 +222,7 @@ window.SzenenSkripte = function (K, u) {
     // ================================================================== Animationen von Eigenschaften (Kurven aus dem Editor)
 
     const animationen = [];
+    const passiert = [];            // [Objekt, Ereignis], gemeldet wird erst nach allen Animationen
     class Animation {
         constructor(roh, schluessel) {
             const o = roh.options || {};
@@ -235,27 +236,33 @@ window.SzenenSkripte = function (K, u) {
             this.relativ = Boolean(roh.relative);
             this.eltern = o.parent?.key || null;
             this.kurven = ['c0', 'c1', 'c2', 'c3'].map(k => roh[k]).filter(Array.isArray).map(k => k.filter(p => p && Number.isFinite(p.frame)).sort((a, b) => a.frame - b.frame));
+            this.ereignisse = (Array.isArray(o.events) ? o.events : []).filter(x => x && x.name && Number.isFinite(x.frame));
+            this.vor = -1e-6;          // bis hierhin sind die Ereignisse gemeldet
             this.frame = 0;
             this.richtung = 1;
             this.laeuft = !o.startpaused;
             this.neu = true;           // Wert muss einmal geschrieben werden, auch wenn sie steht
             animationen.push(this);
         }
-        play() { if (this.modus === 'single' && this.frame >= this.frameCount) this.frame = 0; this.laeuft = this.neu = true; }
+        play() { if (this.modus === 'single' && this.frame >= this.frameCount) { this.frame = 0; this.vor = -1e-6; } this.laeuft = this.neu = true; }
         pause() { this.laeuft = false; }
-        stop() { this.laeuft = false; this.frame = 0; this.richtung = 1; this.neu = true; }
+        stop() { this.laeuft = false; this.vor = -1e-6; this.frame = 0; this.richtung = 1; this.neu = true; }
         isPlaying() { return this.laeuft; }
         getFrame() { return this.chef ? this.chef.frame : this.frame; }
-        setFrame(n) { this.frame = begrenzt(zahl(n), 0, this.frameCount); this.neu = true; }
+        setFrame(n) { this.frame = begrenzt(zahl(n), 0, this.frameCount); this.vor = this.frame - 1e-6; this.neu = true; }
+        /** Markierte Stellen, an denen sie seit dem letzten Mal vorbeigekommen ist. Skripte warten darauf („scene_change“). */
+        melden(von, bis) { if (this.o) for (const x of this.ereignisse) if (x.frame > Math.min(von, bis) && x.frame <= Math.max(von, bis)) passiert.push([this.o, x]); this.vor = bis; }
         schritt(dt) {
             if (!this.laeuft) return;
             this.neu = true;
             this.frame += dt * this.fps * zahl(this.rate, 1) * this.richtung;
             const n = this.frameCount;
-            if (this.frame >= 0 && this.frame < n) return;
+            if (this.frame >= 0 && this.frame < n) { this.melden(this.vor, this.frame); return; }
+            this.melden(this.vor, this.frame < 0 ? -1e-6 : n);
             if (this.modus === 'single') { this.frame = begrenzt(this.frame, 0, n); this.laeuft = false; }
             else if (this.modus === 'mirror') { this.richtung = this.frame < 0 ? 1 : -1; this.frame = begrenzt(this.frame < 0 ? -this.frame : 2 * n - this.frame, 0, n); }
-            else this.frame = (this.frame % n + n) % n;
+            else { this.frame = (this.frame % n + n) % n; if (this.richtung * zahl(this.rate, 1) > 0) this.melden(-1e-6, this.frame); }
+            this.vor = this.frame;
         }
         /** Wert der Kurven an der jetzigen Stelle. Zwischen zwei Punkten weich, ohne Griffe gerade. */
         werte() {
@@ -608,7 +615,7 @@ window.SzenenSkripte = function (K, u) {
             griff.then = fn => { if (typeof fn === 'function') danach.push(fn); return griff; };
             return griff;
         },
-        get screenResolution() { return new Vec2(innerWidth, innerHeight); },
+        get screenResolution() { const f = u.schirmFaktor?.() ?? 1; return new Vec2(innerWidth * f, innerHeight * f); },
         get canvasSize() { return new Vec2(u.gross[0], u.gross[1]); },
         get userProperties() { return reglerSicht(); },
         get timeOfDay() { const d = new Date(); return (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000) / 86400; },
@@ -621,7 +628,7 @@ window.SzenenSkripte = function (K, u) {
     const reglerSicht = (namen = Object.keys(einstellungen)) => Object.fromEntries(namen.filter(k => !k.startsWith('_astrie')).map(k => [k, reglerWert(einstellungen[k])]));
     const input = {
         get cursorWorldPosition() { return new Vec3(zeiger.x, zeiger.y, 0); },
-        get cursorScreenPosition() { return new Vec2(...zeiger.schirm); },
+        get cursorScreenPosition() { const f = u.schirmFaktor?.() ?? 1; return new Vec2(zeiger.schirm[0] * f, zeiger.schirm[1] * f); },
         get cursorLeftDown() { return zeiger.unten; }
     };
 
@@ -723,7 +730,7 @@ window.SzenenSkripte = function (K, u) {
             if (!quelle) return;
             const p = { o, e, ziel, name, was, art: artVon(name, roh), basis: null, anim: null, rufe: {}, fehler: 0, js: typeof quelle.script === 'string' ? quelle.script : '', werte: quelle.scriptproperties || {} };
             p.basis = fuerSzene(p.art, wert(roh), wert(roh));
-            if (quelle.animation) { p.anim = new Animation(quelle.animation, name); }
+            if (quelle.animation) { p.anim = new Animation(quelle.animation, name); p.anim.o = o; }
             binden(ziel, name, o, was);
             neu.push(p);
         };
@@ -858,6 +865,7 @@ window.SzenenSkripte = function (K, u) {
         }
         for (const a of animationen) if (!a.chef) a.schritt(bildzeit);
         for (const z of figurUhren) z.schritt(bildzeit);
+        for (const [o, e] of passiert.splice(0)) ereignis(o, e);
         for (const p of [...eigenschaften]) {
             const a = p.anim;
             if (a && (a.chef ? a.chef.neu : a.neu)) {
@@ -870,6 +878,8 @@ window.SzenenSkripte = function (K, u) {
         dauer += (performance.now() - ab - dauer) * 0.05;
         if (nr % 120 === 0) jedes = dauer > 14 ? 4 : dauer > 7 ? 2 : jedes > 1 && dauer > 3.5 ? jedes : 1;
     }
+
+    function ereignis(o, e) { for (const p of [...eigenschaften]) if (p.o === o && p.rufe.animationEvent) schreiben(p, rufen(p, 'animationEvent', { name: e.name, frame: e.frame }, jetzigerWert(p))); }
 
     return {
         /** Einmal, wenn die Szene gebaut ist */
@@ -899,7 +909,7 @@ window.SzenenSkripte = function (K, u) {
             for (const p of [...eigenschaften]) rufen(p, 'applyUserProperties', s);
         },
         /** Eine Animation ist an einer markierten Stelle: „Taube fliegt los“ */
-        animEreignis(o, e) { for (const p of [...eigenschaften]) if (p.o === o && p.rufe.animationEvent) schreiben(p, rufen(p, 'animationEvent', { name: e.name, frame: e.frame }, jetzigerWert(p))); },
+        animEreignis: ereignis,
         allgemein(w) { for (const p of [...eigenschaften]) rufen(p, 'applyGeneralSettings', w); },
         groesse() { for (const p of [...eigenschaften]) rufen(p, 'resizeScreen', new Vec2(innerWidth, innerHeight)); }
     };

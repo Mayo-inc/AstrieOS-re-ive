@@ -2014,7 +2014,9 @@ void main() {
         /** Im Raum gibt es keine feste Zeichenfläche: Was flach auf dem Bildschirm liegt, rechnet mit dessen Größe, so wie die Skripte. */
         function raumMass() {
             if (!raum?.perspektive) return;
-            gross[0] = Math.max(1, innerWidth); gross[1] = Math.max(1, innerHeight);
+            // Diese Wallpaper setzen Uhr und Knöpfe mit festen Pixeln für Monitore. Ein Handy zählt nur etwa 375 Punkte, dort wäre alles riesig.
+            const f = Math.max(1, 720 / Math.max(1, Math.min(innerWidth, innerHeight)));
+            gross[0] = Math.max(1, innerWidth) * f; gross[1] = Math.max(1, innerHeight) * f;
             mitte[0] = gross[0] / 2; mitte[1] = gross[1] / 2;
         }
         /** Warten, bis die Shader eines Dings übersetzt sind. Mag die Grafikkarte einen fremden Effekt nicht, fehlt nur der, nicht das ganze Bild. */
@@ -2178,6 +2180,7 @@ void main() {
                 /** Uhr und Angaben einer Animations-Ebene, oder null ohne Figur */
                 figurEbene(o, a) { const f = figuren.get(o); if (!f) return null; const e = f.ebene(a); return e.film ? e : null; },
                 figur: o => { const f = figuren.get(o); return f?.halt4 ? null : f; },      // Knochen von 3D-Modellen können Skripte noch nicht stellen
+                schirmFaktor: () => raum?.perspektive ? gross[1] / Math.max(1, innerHeight) : 1,
                 kameraLesen: () => raum?.perspektive ? raum.kameraLesen() : null, kameraSetzen: t => raum?.perspektive ? (raum.kameraSetzen(t), true) : false,
                 tonVon: o => toene.find(t => t.o === o),
                 partikelVon: o => dingVon(o)?.partikel,
