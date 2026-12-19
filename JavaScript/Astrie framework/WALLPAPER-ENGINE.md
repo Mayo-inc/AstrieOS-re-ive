@@ -284,11 +284,18 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - `_rt_Reflection`: `spiegeln()` zeichnet die Modelle an y = 0 gespiegelt in halber Größe, nur wenn ein Material es liest. Bilder und Partikel fehlen darin.
   - Reihenfolge (`ordnen`): erst alles ohne Tiefe in Szenen-Reihenfolge (Himmel), dann Festes von vorne nach hinten, dann Durchsichtiges von hinten nach vorne.
   - Ältere Projekte: Die Szene heißt, wie `project.json` es sagt (`szeneName`). Bildgrößen stehen in der Modelldatei, Kamerafahrten unter `camera.paths` in Sekunden, und JSON darf Kommentare enthalten.
+- **Eigene Partikel-Shader** (gebaut am 19.12.2026), geprüft mit „Shimmering Particles“ gegen das Vorschaubild:
+  - `teilchenVon()` in `Szenen_shader.js` übersetzt, `teilchenEigen()` und `eigenZeichnen()` im Renderer füllen und zeichnen. Auch `pruefen()` fragt `teilchenVon()`. Geht ein Shader nicht, zeichnet unserer.
+  - `common_particles.h` ist eine eigene Fassung. Solche Teilchen bekommen auch Tiefe, Richtung, gelebten Anteil und Drehung um alle drei Achsen (`FELDER_EIGEN`).
+  - Sie starten gleichmäßig im Raum verteilt. Ballten sie sich in der Mitte, war das Bild überstrahlt.
+  - Liegen leuchtende Teilchen mehr als fünffach übereinander (`kleinAb`), werden sie in halber Größe gesammelt: 22 → 33 FPS, im Bild kein sichtbarer Unterschied.
+  - Der Vorlauf zählt bis 120 Sekunden (`starttime`), für alle Partikel. Bildbögen laufen über die Lebenszeit, außer `animationmode` ist `randomframe`.
+  - **Nicht:** Shader, die das Bild dahinter lesen (`_rt_…`). Spur, Bogen und 3D-Szenen sind übersetzt geprüft, aber mangels echter Beispiele nicht im Bild.
 - **Schatten von Punktlichtern** (gebaut am 19.12.2026): Würfelkarte mit 512 Punkten je Seite (Handy 384), `punktSchatten()` und `karteZeichnen()`. Kostet bei Mario Party 1,5 ms GPU-Zeit je Bild.
   - Nur ein Licht hat eine Karte und behält sie, sonst springt der Schatten beim Schwenken. Erneuert wird jedes zweite Bild, Laub wirft keinen Schatten, auf der gröbsten Stufe fällt er weg.
   - Mit zwei Lichtern und vier Proben kostete es über 30 ms, und die Szene wurde deshalb unschärfer. Im Shader erst nachsehen, wenn das Licht die Stelle überhaupt trifft.
   - Kosten so vergleichen: gleiche Kamera, gleicher Moment, abwechselnd mit und ohne. Einzelne Läufe schwanken durch die Kamerafahrt zu stark.
-- **Noch nicht:** eigene Partikel-Shader und der eingebaute Shader `flag` (beides meldet der Import), Schatten von mehr als einem Punktlicht, Formänderungen (`MDMP`), Knochen von 3D-Modellen per Skript stellen,
+- **Noch nicht:** der eingebaute Shader `flag` (meldet der Import), Schatten von mehr als einem Punktlicht, Formänderungen (`MDMP`), Knochen von 3D-Modellen per Skript stellen,
   Seile und Gelenkketten (`ik`), Mischregeln zwischen Knochen. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.

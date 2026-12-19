@@ -255,6 +255,10 @@ html.touch .Mediaplayer-placeholder.Mh { padding: 0 0 12px !important; overflow:
 html.touch.touch-expressive .Mediaplayer-placeholder.Mh { --mh-f: var(--tm-pc); --mu-t: var(--tm-onpc); --mu-t2: var(--tm-onpc); --mu-t3: var(--tm-onpc); }
 html.touch .Mh > .Touch-appleiste { background: transparent !important; color: inherit; height: 56px; }
 html.touch .Mh > .Touch-appleiste b { flex: 1; }
+/* Hier wischt man den Player nach unten zu (Touch_musik.js), gescrollt wird auf dem Rest */
+html.touch .Mh :is(.Touch-appleiste, .Mediaplayer-cover, .Mediaplayer-title-wrap, .Mediaplayer-arthur), .Mu.touch .Mu-mini { touch-action: none; }
+.Mh-blatt { overscroll-behavior: contain; }
+.Mh-blatt::before { content: ''; align-self: center; flex: none; width: 36px; height: 4px; margin: -10px 0 -2px; border-radius: 2px; background: color-mix(in srgb, currentColor 40%, transparent); }
 html.touch .Mh .Mediaplayer-box-menu, html.touch .Mh .Mediaplayer-box-menu.Open, html.touch .Mh .Te-hoch, html.touch .Mh [data-player-lyrics] { display: none; }
 html.touch .Mh .Mediaplayer-cover { max-height: 34dvh; margin-top: 2px; }
 html.touch .Mh .Mediaplayer-title-wrap { margin: 16px 76px 0 24px; }
@@ -277,6 +281,7 @@ html.touch .Mh-unten { order: 7; flex: 1 0 210px; display: flex; flex-direction:
 .Mh-feld { position: relative; flex: 1; min-height: 0; }
 .Mh-feld > * { position: absolute; inset: 0; }
 .Mh-feld [hidden], .Mh [hidden] { display: none !important; }
+.Mh-feld > * { touch-action: pan-y; }       /* sonst nimmt der Browser den seitlichen Wisch */
 .Mh .Mu-text { padding-block: 14px 60px; scrollbar-width: none; }
 .Mh .Mu-textzeile { min-height: 44px; padding: 8px 12px; border: 0; background: transparent; color: var(--mu-t2); font: inherit; font-size: 19px; line-height: 1.3; text-align: left; }
 .Mh .Mu-textzeile:not([aria-current="true"]) { opacity: 0.86; }

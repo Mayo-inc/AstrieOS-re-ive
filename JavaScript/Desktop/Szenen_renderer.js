@@ -1717,21 +1717,25 @@ void main() {
         const zufallV = (a, b, n = 3) => { const t = vektor(b, [0, 0, 0]), s = vektor(a, [0, 0, 0]); return Array.from({ length: n }, (_, i) => zufall(s[i], t[i])); };
         const PARTIKEL_MAX = TOUCH ? 800 : 1500;
         const FELDER = 11;      // x, y, Größe, Drehung, r, g, b, a, Bild, Länge, z (nur im Raum)
+        const FELDER_EIGEN = FELDER + 6;        // dazu Richtung x y z, gelebter Anteil, Drehung um x und y
 
         class Partikel {
-            /** brechung: { normal, staerke, hell } für Tropfen, die das Bild dahinter verzerren */
-            constructor(objekt, vorlage, tex, additiv, brechung = null) {
+            /** eigen: Shader aus dem Paket (teilchenEigen). Er bekommt zu jedem Teilchen auch Tiefe, Richtung und Drehung um alle Achsen.
+             *  brechung: { normal, staerke, hell } für Tropfen, die das Bild dahinter verzerren */
+            constructor(objekt, vorlage, tex, additiv, brechung = null, eigen = null) {
                 this.o = objekt; this.v = vorlage; this.tex = tex; this.additiv = additiv; this.nebel = brechung?.normal ? null : brechung; this.brechung = brechung?.normal ? brechung : null;
                 this.kinder = [];
+                this.eigen = eigen; this.tief = Boolean(raum || eigen); this.kleinAb = 5; this.felder = eigen ? FELDER_EIGEN : FELDER;
                 this.feuer = tex.feuer;         // im Raum halb so viele, dafür kräftiger: liegt großflächig übereinander
                 const spur = (vorlage.renderer || []).filter(Boolean);
                 this.spur = spur.length && spur.every(r => r.name === 'spritetrail') ? spur[0] : null;       // in Flugrichtung gestreckt
                 this.liste = [];
                 this.offen = 0;
+                this.zufallsbild = /random/.test(vorlage.animationmode || ''); this.folgeTempo = Math.max(0.01, zahl(vorlage.sequencemultiplier, 1));      // sonst läuft der Bogen einmal durch, solange das Teilchen lebt
                 const op = n => (vorlage.operator || []).find(x => x?.name === n);
                 this.op = { beweg: op('movement'), dreh: op('angularmovement'), blende: op('alphafade'), ort: op('oscillateposition'), alpha: op('oscillatealpha'), groesse: op('oscillatesize'), wirbel: op('turbulence'), gr: op('sizechange'), al: op('alphachange'), fa: op('colorchange') };
                 this.treiben = (vorlage.operator || []).filter(x => x?.name === 'remapvalue' && (x.output === 'velocity' || x.output === 'speed'));
-                this.daten = new Float32Array(PARTIKEL_MAX * FELDER);
+                this.daten = new Float32Array(PARTIKEL_MAX * this.felder);
                 this.vao = gl.createVertexArray();
                 this.puffer = gl.createBuffer();
                 gl.bindVertexArray(this.vao);
@@ -1740,11 +1744,11 @@ void main() {
                 gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.puffer);
                 gl.bufferData(gl.ARRAY_BUFFER, this.daten.byteLength, gl.DYNAMIC_DRAW);
-                [[1, 4, 0], [2, 4, 16], [3, 3, 32]].forEach(([ort, n, ab]) => { gl.enableVertexAttribArray(ort); gl.vertexAttribPointer(ort, n, gl.FLOAT, false, FELDER * 4, ab); gl.vertexAttribDivisor(ort, 1); });
+                [[1, 4, 0], [2, 4, 16], [3, 3, 32], ...eigen ? [[4, 4, 44], [5, 2, 60]] : []].forEach(([ort, n, ab]) => { gl.enableVertexAttribArray(ort); gl.vertexAttribPointer(ort, n, gl.FLOAT, false, this.felder * 4, ab); gl.vertexAttribDivisor(ort, 1); });
                 gl.bindVertexArray(null);
                 // Vorlauf: Die Szene soll nicht leer anfangen.
-                const vor = Math.min(20, zahl(vorlage.starttime, 0));
-                for (let t = 0; t < vor; t += 0.25) this.schritt(0.25);
+                const vor = Math.min(120, zahl(vorlage.starttime, 0)), je = Math.max(0.25, vor / 80);
+                for (let t = 0; t < vor; t += je) this.schritt(je);
             }
             /** Alle Zahlen aus der Vorlage, einmal gelesen statt für jedes Teilchen in jedem Bild */
             werte() {
@@ -1770,16 +1774,16 @@ void main() {
             }
             faktor(n) { return zahl(this.o.instanceoverride?.[n], 1); }
             neu(e) {
-                const p = { x: 0, y: 0, h: 0, vh: 0, vx: 0, vy: 0, w: 0, vw: 0, g: 20, r: 1, gr: 1, b: 1, a: 1, alter: 0, leben: 1, z: Math.random() * TAU, z2: Math.random(), bild: Math.random() };
+                const p = { x: 0, y: 0, h: 0, vh: 0, vx: 0, vy: 0, w: 0, vw: 0, wx: 0, wy: 0, vwx: 0, vwy: 0, g: 20, r: 1, gr: 1, b: 1, a: 1, alter: 0, leben: 1, z: Math.random() * TAU, z2: Math.random(), bild: Math.random() };
                 const [ox, oy, oh] = vektor(e.origin, [0, 0, 0]);
                 if (e.name === 'boxrandom') {
                     const m = vektor(e.distancemax, [0, 0, 0]);
-                    p.x = zufall(-m[0], m[0]); p.y = zufall(-m[1], m[1]); if (raum) p.h = zufall(-m[2], m[2]);
+                    p.x = zufall(-m[0], m[0]); p.y = zufall(-m[1], m[1]); if (this.tief) p.h = zufall(-m[2], m[2]);
                 } else {
                     const r = vektor(e.directions, [1, 1, 0]), w = Math.random() * TAU, vz = vektor(e.sign, [0, 0, 0]);
-                    const d = zufall(zahl(e.distancemin, 0), zahl(e.distancemax, 0));
+                    const von = zahl(e.distancemin, 0), bis = zahl(e.distancemax, 0), d = this.eigen ? Math.cbrt(zufall(von ** 3, bis ** 3)) : zufall(von, bis);       // eigen: gleichmäßig im Raum verteilt, sonst ballen sich große Teilchen in der Mitte
                     p.x = Math.cos(w) * r[0] * d; p.y = Math.sin(w) * r[1] * d;
-                    if (raum) { const c = Math.random() * 2 - 1, s = Math.sqrt(1 - c * c); p.x *= s; p.y *= s; p.h = c * r[2] * d; }       // Kugel statt Kreis
+                    if (this.tief) { const c = Math.random() * 2 - 1, s = Math.sqrt(1 - c * c); p.x *= s; p.y *= s; p.h = c * r[2] * d; }       // Kugel statt Kreis
                     if (vz[0]) p.x = Math.abs(p.x) * Math.sign(vz[0]);
                     if (vz[1]) p.y = Math.abs(p.y) * Math.sign(vz[1]);
                 }
@@ -1791,9 +1795,9 @@ void main() {
                     else if (i.name === 'velocityrandom') { const [x, y, z] = zufallV(i.min ?? '-32 -32 0', i.max ?? '32 32 0'); p.vx += x; p.vy += y; p.vh += z; }
                     else if (i.name === 'colorrandom') { const t = Math.random(), a = vektor(i.min, [0, 0, 0]), b = vektor(i.max, [255, 255, 255]); [p.r, p.gr, p.b] = a.map((x, k) => (x + (b[k] - x) * t) / 255); }
                     else if (i.name === 'alpharandom') p.a = zufall(zahl(i.min, 0.05), zahl(i.max, 1));
-                    else if (i.name === 'rotationrandom') p.w = zufall(vektor(i.min, [0, 0, 0])[2], vektor(i.max, [0, 0, TAU])[2]);
-                    else if (i.name === 'angularvelocityrandom') p.vw = zufall(vektor(i.min, [0, 0, -5])[2], vektor(i.max, [0, 0, 5])[2]);
-                    else if (i.name === 'turbulentvelocityrandom') { const w = Math.random() * TAU, v = zufall(zahl(i.speedmin, 100), zahl(i.speedmax, 250)) * Math.min(1, zahl(i.scale, 1)); p.vx += Math.cos(w) * v; p.vy += Math.sin(w) * v; if (raum) p.vh += (Math.random() - 0.5) * v; }
+                    else if (i.name === 'rotationrandom') { const n = this.drehen(i, [0, 0, 0], [0, 0, TAU]); p.w = n[2]; if (this.eigen) [p.wx, p.wy] = n; }
+                    else if (i.name === 'angularvelocityrandom') { const n = this.drehen(i, [0, 0, -5], [0, 0, 5]); p.vw = n[2]; if (this.eigen) [p.vwx, p.vwy] = n; }
+                    else if (i.name === 'turbulentvelocityrandom') { const w = Math.random() * TAU, v = zufall(zahl(i.speedmin, 100), zahl(i.speedmax, 250)) * Math.min(1, zahl(i.scale, 1)); p.vx += Math.cos(w) * v; p.vy += Math.sin(w) * v; if (this.tief) p.vh += (Math.random() - 0.5) * v; }
                 }
                 const tempo = this.faktor('speed'), farbe = this.o.instanceoverride?.colorn;
                 p.vx *= tempo; p.vy *= tempo; p.vh *= tempo;
@@ -1804,6 +1808,7 @@ void main() {
                 if (this.regler) { const f = vektor(this.regler, [1, 1, 1]); p.r *= f[0]; p.gr *= f[1]; p.b *= f[2]; }
                 return p;
             }
+            drehen(i, von, bis) { const a = vektor(i.min, von), b = vektor(i.max, bis), hoch = zahl(i.exponent, 1); return a.map((x, n) => x + Math.random() ** hoch * (b[n] - x)); }
             schritt(dt) {
                 for (const kind of this.kinder) kind.schritt(dt);
                 const k = this.werte(), liste = this.liste, [gx, gy, gh] = k.schwer, f = k.bremse ? Math.exp(-k.bremse * dt) : 1;
@@ -1812,7 +1817,7 @@ void main() {
                     p.alter += dt;
                     if (p.alter >= p.leben) continue;
                     p.vx = (p.vx + gx * dt) * f; p.vy = (p.vy + gy * dt) * f;
-                    if (raum) { p.vh = (p.vh + gh * dt) * f; p.h += p.vh * dt; }
+                    if (this.tief) { p.vh = (p.vh + gh * dt) * f; p.h += p.vh * dt; }
                     if (k.wirbel) {
                         const v = zufall(k.wirbel[0], k.wirbel[1]) * dt;
                         const r = (Math.sin(p.x * 0.011 + p.alter * 0.7 + p.z) + Math.cos(p.y * 0.013 + p.z)) * Math.PI;
@@ -1830,6 +1835,7 @@ void main() {
                         p.x += vx * dt; p.y += vy * dt;
                     } else { p.x += p.vx * dt; p.y += p.vy * dt; }
                     p.w += p.vw * dt;
+                    if (this.eigen) { p.wx += p.vwx * dt; p.wy += p.vwy * dt; }
                     liste[n++] = p;
                 }
                 liste.length = n;
@@ -1878,11 +1884,13 @@ void main() {
                         l = Math.max(0.1, lang[1], Math.min(lang[2], v * lang[0]));
                         if (v > 1) w = Math.atan2(vy, vx) + Math.PI / 2;
                     }
-                    d[i++] = x; d[i++] = y; d[i++] = g; d[i++] = w; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = p.bild; d[i++] = l; d[i++] = p.h;
+                    d[i++] = x; d[i++] = y; d[i++] = g; d[i++] = w; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = this.zufallsbild ? p.bild : a * this.folgeTempo % 1; d[i++] = l; d[i++] = p.h;
+                    if (this.eigen) { d[i++] = p.sx ?? p.vx; d[i++] = p.sy ?? p.vy; d[i++] = p.vh; d[i++] = this.zufallsbild ? p.bild : a * this.folgeTempo % 1; d[i++] = p.wx; d[i++] = p.wy; }
                 }
                 for (const kind of this.kinder) kind.zeichnen(m, breite, hoehe);
-                const zahlT = i / FELDER;
+                const zahlT = i / this.felder;
                 if (!zahlT) return;
+                if (this.eigen) { this.eigenZeichnen(m, im, d, i, zahlT, lang, breite, hoehe); return; }
                 const br = !im && this.brechung, nebel = !im && this.nebel, pr = im ? raum.teilchen(this.o, PARTIKEL_F) : programm(PARTIKEL_V, nebel ? NEBEL_F : br ? BRECHUNG_F : PARTIKEL_F);
                 // Tropfen teilen sich eine Kopie vom Bild dahinter. Andere Teilchen dazwischen fehlen darin, das fällt nicht auf.
                 if (br && !schirmGilt) { schirmKopieren(breite, hoehe); schirmGilt = true; }
@@ -1921,6 +1929,62 @@ void main() {
                     ganzesBild(KOPIE, klein.tex, GESPIEGELT);
                 }
             }
+            eigenZeichnen(m, im, d, i, zahlT, lang, breite, hoehe) {
+                const { prog, uniformen, texturen } = this.eigen, t = this.tex.bilder[0], gif = this.tex.gif, b = this.tex.b, h = this.tex.h;
+                let lage;
+                if (im) lage = raum.teilchenLage(this.o);
+                else {
+                    // Flach zählt nur x und y. Die Tiefe im Raum rechnen trotzdem manche Shader aus (Unschärfe).
+                    const k = ketteRechnen(ketteVon(this.o)), w = gross4(k), [wx, wy] = vektor(this.o.angles, [0, 0, 0]), s = vektor(this.o.scale, [1, 1, 1]);
+                    w[2] = -Math.sin(wy) * s[0]; w[6] = Math.cos(wy) * Math.sin(wx) * s[1]; w[10] = Math.cos(wy) * Math.cos(wx) * s[2]; w[14] = vektor(this.o.origin, [0, 0, 0])[2];
+                    lage = { welt: w, alles: gross4(m), rechts: [1, 0, 0], oben: [0, 1, 0], vorn: [0, 0, 1], auge: [0, 0, 1000] };
+                }
+                const L = { ...lage, d: { groesse: [b, h], m, lokal: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, bild: [b / (t.u || 1), h / (t.v || 1), b, h], spur: lang ? [lang[0], lang[2], lang[1], 0] : [0, 1, 0, 0],
+                    bogen: gif ? [gif.b / this.tex.tb, gif.h / this.tex.th, gif.bilder.length, gif.h / gif.b] : [1, 1, 1, h / b] };
+                // Große weiche Kreise liegen oft zwanzigfach übereinander: dann in halber Größe sammeln und einmal dazuzählen
+                let klein = null;
+                if (!im && this.additiv) {
+                    let schichten = 0;
+                    const je = Math.abs(m[0] * m[4] - m[1] * m[3]) / 4;
+                    for (let n = 2; n < i; n += this.felder) schichten += d[n] * d[n] * je;
+                    if (schichten > this.kleinAb) { klein = zwischenbild('teilchen', breite / 2, hoehe / 2); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+                }
+                gl.useProgram(prog.p);
+                texturen.forEach((x, n) => { gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, (x.t || this.tex).bilder[0].tex); gl.uniform1i(prog.ort(x.name), n); });
+                for (const u of uniformen) setzen(prog, u, u.teil ? u.teil(L) : u.wert(L.d));
+                mischen(this.additiv);
+                gl.bindVertexArray(this.vao);
+                gl.bindBuffer(gl.ARRAY_BUFFER, this.puffer);
+                gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW, 0, i);
+                gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, zahlT);
+                if (klein) {
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, ausgabe);
+                    gl.viewport(0, 0, breite, hoehe);
+                    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+                    ganzesBild(KOPIE, klein.tex, GESPIEGELT);
+                }
+            }
+        }
+        /** Werte, die nur Teilchen haben (siehe common_particles.h in Szenen_shader.js) */
+        const TEILWERT = {
+            g_ModelViewProjectionMatrix: L => L.alles, g_ModelMatrix: L => L.welt, g_OrientationRight: L => L.rechts, g_OrientationUp: L => L.oben, g_OrientationForward: L => L.vorn,
+            g_ViewRight: L => L.rechts, g_ViewUp: L => L.oben, g_ViewForward: L => L.vorn.map(x => -x), g_EyePosition: L => L.auge, g_RenderVar0: L => L.spur, g_RenderVar1: L => L.bogen, g_Texture0Resolution: L => L.bild
+        };
+        /** Teilchen mit eigenem Shader → { prog, uniformen, texturen }. Geht er nicht, zeichnet unserer: lieber schlicht als gar nicht. */
+        async function teilchenEigen(mat, tex, spur) {
+            try {
+                const e = fremde?.teilchenVon(mat, paket, { bogen: tex.gif?.bilder.length > 1, spur, flach: !raum?.perspektive });
+                if (!e) return null;
+                const { u, namen } = e, prog = programm(u.vert, u.frag), quellen = [fremde.vonReglern(mat), mat.constantshadervalues].filter(Boolean);
+                await programmFertig(prog);
+                const texturen = [];
+                for (const t of u.texturen) texturen.push({ name: t.name, t: t.nr === 0 ? null : await textur(namen[t.nr] || t.default || 'util/white', 512) });
+                if (u.ton) tonGefragt = true;
+                return { prog, texturen, uniformen: u.uniformen.map(x => {
+                    const nr = Number(x.name.match(/^g_Texture([1-9])Resolution$/)?.[1]), t = nr && texturen.find(t => t.name.endsWith(`g_Texture${nr}`))?.t, fn = t ? () => [t.b, t.h, t.b, t.h] : u.werte[x.name]?.material ? null : TEILWERT[x.name], aus = fremdWert(x, u.werte[x.name], quellen, 1);
+                    return fn ? { ...aus, teil: L => passend(fn(L), aus.n) } : aus;
+                }) };
+            } catch (fehler) { console.warn('[Szene] Teilchen-Shader', mat?.shader, fehler.message); return null; }
         }
         const PARTIKEL_V = `#version 300 es
 layout(location = 0) in vec2 ecke;
@@ -2094,7 +2158,8 @@ void main() {
             const bricht = Number(mat?.combos?.REFRACT), echt = n => bricht && !paket.has(`materials/${n}.tex`) && /drop|halo/.test(n) ? `tropfen/${n}` : n;
             // Ohne Wölbung (Nebel) wird das Bild dahinter nur heller: Das geht beim Mischen, ohne es zu kopieren.
             const brechung = bricht ? { normal: mat.textures?.[1] ? await textur(echt(mat.textures[1]), 512) : null, staerke: werte.refractamount ?? 0.05, hell: werte.overbright ?? 1 } : null;
-            const p = new Partikel(o, vorlage, await textur(echt(bild), 512), mat?.blending === 'additive', brechung);
+            const tex = await textur(echt(bild), 512), art = (vorlage.renderer || []).filter(Boolean);
+            const p = new Partikel(o, vorlage, tex, mat?.blending === 'additive', brechung, await teilchenEigen(mat, tex, art.length > 0 && art.every(r => r.name === 'spritetrail')));
             const r = fremde?.vonReglern(mat || {});
             p.regler = r && (r.tint || r.color);
             if (tiefe < 2) for (const kind of vorlage.children || []) {
@@ -3108,7 +3173,9 @@ void main() { ${text} }`;
                 if (o.sound) toene++;
                 if (o.particle) {
                     partikel++;
-                    try { const m = K.json(paket.get(K.json(paket.get(o.particle)).material)).passes[0].shader; if (m && !/^generic/.test(m)) { fehlt.add('Eigene Partikel-Shader'); wichtig++; } } catch { /* fehlt im Paket: Das merkt der Renderer */ }
+                    let mat = null;
+                    try { mat = K.json(paket.get(K.json(paket.get(o.particle)).material)).passes[0]; } catch { /* fehlt im Paket: Das merkt der Renderer */ }
+                    if (mat && !/^generic/.test(mat.shader || 'generic')) try { fremde.teilchenVon(mat, paket); } catch { fehlt.add('Eigene Partikel-Shader'); wichtig++; }
                 }
                 else if (o.image && /composelayer|projectlayer|fullscreenlayer/.test(o.image)) {
                     // Gruppen verändern das ganze Bild: Fehlt dort ein Effekt, fällt es auf.
@@ -3131,7 +3198,7 @@ void main() { ${text} }`;
             const roh = JSON.stringify(szene.objects || []);
             return {
                 breite: Math.round(Number(width)) || 0, hoehe: Math.round(Number(height)) || 0, texte, toene, figuren, skripte: (roh.match(/"script":/g) || []).length, musik: /"AUDIOPROCESSING":[1-3]|registerAudioBuffers/.test(roh),
-                bilder, modelle, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder + modelle > 0 && wichtig <= (bilder + modelle) / 4
+                bilder, modelle, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder + modelle > 0 ? wichtig <= (bilder + modelle) / 4 : partikel > 0 && !wichtig
             };
         },
 

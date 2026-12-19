@@ -1182,6 +1182,11 @@ void main() {
             gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             h.ganzesBild(h.KOPIEREN, z.tex, h.GESPIEGELT);
         };
+        /** Lage für Teilchen mit eigenem Shader: Achsen der Kamera und ihr Ort, gesehen vom Teilchen aus */
+        R.teilchenLage = o => {
+            const w = welt4(o), dreh = v => eins([0, 4, 8].map(i => (w[i] * v[0] + w[i + 1] * v[1] + w[i + 2] * v[2]) / (Math.hypot(w[i], w[i + 1], w[i + 2]) || 1))), u = umkehr4(w), a = jetzt.auge;
+            return { welt: w, alles: mal4(jetzt.sicht, w), rechts: dreh(jetzt.rechts), oben: dreh(jetzt.oben), vorn: dreh(jetzt.vor.map(x => -x)), auge: [0, 1, 2].map(i => u[i] * a[0] + u[i + 4] * a[1] + u[i + 8] * a[2] + u[i + 12]) };
+        };
         /** Teilchen im Raum: die Daten kommen vom Renderer, hier nur Kamera und Lage */
         R.teilchen = (o, frag) => {
             const p = h.programm(TEILCHEN_V, frag);

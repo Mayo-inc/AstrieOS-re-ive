@@ -89,6 +89,43 @@ vec4 ConvertTextureFormat(float f, vec4 c) { return c; }
         'common_vertex.h': `
 mat3 BuildTangentSpace(mat3 m, vec3 n, vec4 t) { vec3 c = normalize(mul(n, m)), a = normalize(mul(t.xyz, m)); return mat3(a, cross(c, a) * t.w, c); }
 `,
+        // Teilchen: g_Orientation… sind die Achsen der Kamera im Raum des Teilchens, g_RenderVar0 = Spur (je Tempo, höchstens, mindestens),
+        // g_RenderVar1 = Bogen (Breite und Höhe eines Felds, Anzahl, Seitenverhältnis). Gefüllt werden sie im Renderer (Partikel).
+        'common_particles.h': `
+uniform mat4 g_ModelViewProjectionMatrix;
+uniform mat4 g_ModelMatrixInverse;
+uniform vec3 g_OrientationUp;
+uniform vec3 g_OrientationRight;
+uniform vec3 g_OrientationForward;
+uniform vec3 g_ViewUp;
+uniform vec3 g_ViewRight;
+uniform vec3 g_EyePosition;
+uniform vec4 g_RenderVar0;
+uniform vec4 g_RenderVar1;
+uniform vec4 g_Texture0Resolution;
+void ComputeParticleTangents(vec3 rotation, out vec3 right, out vec3 up) {
+    vec3 s = sin(rotation), c = cos(rotation);
+    vec3 a = vec3(c.y * c.z, c.y * s.z, -s.y), b = vec3(s.x * s.y * c.z - c.x * s.z, s.x * s.y * s.z + c.x * c.z, s.x * c.y);
+    right = g_OrientationRight * a.x + g_OrientationUp * a.y + g_OrientationForward * a.z;
+    up = g_OrientationRight * b.x + g_OrientationUp * b.y + g_OrientationForward * b.z;
+}
+void ComputeParticleTrailTangents(vec3 ort, vec3 tempo, out vec3 right, out vec3 up) {
+    float v = length(tempo);
+    vec3 d = v > 0.001 ? tempo / v : g_OrientationUp * -1.0, q = cross(g_OrientationForward, d);
+    right = q / max(length(q), 0.0001);
+    up = d * -max(max(0.1, g_RenderVar0.z), min(g_RenderVar0.y, v * g_RenderVar0.x));
+}
+vec3 ComputeParticlePosition(vec2 uv, float verhaeltnis, vec4 ort, vec3 right, vec3 up) { return ort.xyz + (right * (uv.x - 0.5) - up * ((uv.y - 0.5) * verhaeltnis)) * ort.w; }
+vec4 ComputeParticleProjectedPosition(vec3 ort) { return mul(vec4(ort, 1.0), g_ModelViewProjectionMatrix); }
+vec4 ComputeParticleProjectedPosition(vec3 ort, out float nah) { nah = 1.0; return mul(vec4(ort, 1.0), g_ModelViewProjectionMatrix); }
+vec2 feldVon(float n) { float je = max(1.0, floor(1.0 / g_RenderVar1.x + 0.5)); return vec2(mod(n, je), floor(n / je)) * g_RenderVar1.xy; }
+void ComputeSpriteFrame(float leben, out vec4 uvs, out vec2 feld, out float misch) {
+    float n = max(1.0, g_RenderVar1.z), f = clamp(leben, 0.0, 0.9999) * n;
+    uvs = vec4(feldVon(floor(f)), feldVon(min(floor(f) + 1.0, n - 1.0)));
+    feld = g_RenderVar1.xy;
+    misch = fract(f);
+}
+`,
         'common_composite.h': `
 #include "common_blending.h"
 vec2 ApplyCompositeOffset(vec2 u, vec2 g) { return u; }
@@ -788,6 +825,55 @@ precision highp int;
 out vec4 farbe;
 ${fragBauen([{ b: t.b, her: t.her, ein: t.ein, weltB: t.weltB, hatB: t.hatB, lesen0: t.lesen0 }], null, ende)}` };
     }
+    /** Shader für Teilchen: eine Ecke je Punkt, alles andere je Teilchen (Partikel im Renderer). Flach bleibt die Tiefe 0, sonst schnitte die Grafikkarte Teilchen weg. */
+    function teilchen(vert, frag, schalter, gefuellt, datei, flach) {
+        const u = uebersetzen(vert, frag, schalter, gefuellt, datei), t = u.teile;
+        // Was hinter den Teilchen liegt, gibt es für fremde Shader nicht.
+        if (u.texturen.some(x => /^_rt_/.test(x.default || '') && !gefuellt.includes(x.nr))) throw new Error('braucht das Bild dahinter');
+        const WERT = { a_Position: 'vec4(ort.xy, nummer.z, 1.0)', a_TexCoordVec4: 'vec4(ecke.x, 1.0 - ecke.y, ort.w, ort.z)', a_TexCoordC2: 'vec4(drehung, 0.0, 0.0)', a_TexCoordVec4C1: 'tempo', a_TexCoord: 'vec4(ecke.x, 1.0 - ecke.y, 0.0, 0.0)', a_Color: 'farb' };
+        const attr = t.a.attribute.map(x => {
+            if (!WERT[x.name] || x.typ.b !== 'f') throw new Error(`„${x.name}“ kennen Teilchen nicht`);
+            return `${name(x.name)} = (${WERT[x.name]})${x.typ.n < 4 ? `.${'xyzw'.slice(0, x.typ.n)}` : ''};`;
+        });
+        return { ...u, vert: `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec2 ecke;
+layout(location = 1) in vec4 ort;
+layout(location = 2) in vec4 farb;
+layout(location = 3) in vec3 nummer;
+layout(location = 4) in vec4 tempo;       // Richtung, gelebter Anteil
+layout(location = 5) in vec2 drehung;
+${HILFEN}
+${t.hin.join('\n')}
+${t.a.kopf.join('\n')}
+${t.brauchtA ? t.lesen0 : ''}
+vec4 x_gl_Position;
+${t.weltA.join('\n')}
+${t.a.attribute.map(x => `${typName(x.typ)} ${name(x.name)};`).join('\n')}
+${t.a.ankuendigung.join('\n')}
+${t.a.rumpf.join('\n')}
+void main() {
+    ${attr.join('\n    ')}
+    ${t.a.starten.join('\n    ')}
+    x_main();
+    ${t.aus.join('\n    ')}
+    gl_Position = ${flach ? 'vec4(x_gl_Position.xy, 0.0, x_gl_Position.w)' : 'x_gl_Position'};
+}`, frag: `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 farbe;
+${fragBauen([{ b: t.b, her: t.her, ein: t.ein, weltB: t.weltB, hatB: t.hatB, lesen0: t.lesen0 }], null, 'farbe = clamp(x_gl_FragColor, 0.0, 1.0);')}` };
+    }
+    /** Teilchen aus dem Paket → { u, texturen } oder null, wenn unser eigener Shader reicht. Wirft, wenn etwas davon nicht geht. Auch pruefen() fragt hier. */
+    function teilchenVon(mat, paket, { bogen = false, spur = false, flach = true } = {}) {
+        const s = String(mat?.shader || ''), text = n => { const b = paket.get(`shaders/${n}`); return b ? dekoder.decode(b) : null; };
+        if (!s || /^generic/.test(s)) return null;
+        const vert = text(`${s}.vert`), frag = text(`${s}.frag`), namen = mat.textures || [];
+        if (!vert || !frag) throw new Error('Shader fehlt');
+        if (namen.some(n => /^_rt_/.test(n || ''))) throw new Error('braucht das Bild dahinter');
+        return { namen, u: teilchen(vert, frag, { ...mat.combos, SPRITESHEET: bogen ? 1 : 0, TRAILRENDERER: spur ? 1 : 0, THICKFORMAT: bogen || spur ? 1 : 0 }, namen.flatMap((n, i) => n ? [i] : []), text, flach) };
+    }
     function fragBauen(l, vorher, ende) {
         return `${HILFEN}
 ${l.map((t, k) => umbenennen(`${vorher || k ? t.b.kopf.filter(x => x !== 'uniform sampler2D x_g_Texture0;').join('\n') : `${t.b.kopf.join('\n')}\n${t.hatB ? t.lesen0 : ''}`}
@@ -849,5 +935,5 @@ void main() {
         return { paesse, fbos };
     }
 
-    return { uebersetzen, vorgaben, effekt, verbinden, umbenennen, modell, vonReglern };
+    return { uebersetzen, vorgaben, effekt, verbinden, umbenennen, modell, teilchenVon, vonReglern };
 };

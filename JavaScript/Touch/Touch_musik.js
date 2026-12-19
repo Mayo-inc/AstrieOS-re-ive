@@ -67,6 +67,40 @@
             // Zugeklappt braucht niemand die Ebene über den Fenstern
             new MutationObserver(() => { if (this.offen()) this.zeigen(); else { this._blatt(false); window.setTimeout(() => { if (!this.offen()) document.documentElement.style.removeProperty('--mh-z'); }, 260); window.Lyrics?.takt(); } }).observe(P, { attributes: true, attributeFilter: ['class'] });
             this._reiter(true);
+            this._wischen(P);
+            return true;
+        },
+
+        /** Nach unten wischen: Auf dem Cover, dem Titel oder der Leiste geht der Player zu, auf dem Blatt das Blatt. Er folgt dem Finger. */
+        _wischen(P) {
+            const t = this.teile, oben = '.Touch-appleiste, .Mediaplayer-cover, .Mediaplayer-title-wrap, .Mediaplayer-arthur', nicht = 'input, .Mediaplayer-hit-circle, .Mediaplayer-gameplay, .Mediaplayer-visualizer';
+            const folgen = (teil, beiStart, weg, zurueck) => ({
+                richtung: 'runter', schwelle: 110, beiStart,
+                beiZug: w => { teil.style.transition = 'none'; teil.style.translate = `0 ${w}px`; },
+                beiEnde: (geschafft, w) => {
+                    teil.style.removeProperty('transition');
+                    teil.style.removeProperty('translate');
+                    const ruhig = document.documentElement.classList.contains('anim-ruhig') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    if (!geschafft) { if (ruhig) zurueck?.(); else teil.animate([{ translate: `0 ${w}px` }, { translate: '0 0' }], { duration: 240, easing: 'cubic-bezier(.2, .9, .25, 1)' }).finished.then(() => zurueck?.(), () => {}); return; }
+                    if (ruhig) { weg(); return; }
+                    const a = teil.animate([{ translate: `0 ${w}px` }, { translate: '0 100%' }], { duration: 200, easing: 'cubic-bezier(.3, 0, .8, .6)', fill: 'forwards' });
+                    // Erst schließen, wenn er unten ist. Seine eigene Bewegung beim Zugehen sieht dann niemand mehr.
+                    a.finished.then(() => { weg(); window.setTimeout(() => a.cancel(), 260); }, () => {});
+                }
+            });
+            // Dahinter liegt die Bibliothek oder die Startseite. Die Startseite ist sonst ausgeblendet, solange eine App offen ist.
+            const startseite = an => { if (!window.Touch.offeneFenster().length) document.documentElement.classList.toggle('touch-app-offen', !an); };
+            window.Touch.wischen(P, {
+                ...folgen(P, () => startseite(true), () => { P.classList.remove('Open'); window.Touch._pruefen(); }, () => { if (this.offen()) startseite(false); }),
+                abbrechen: e => !this.offen() || !t.blatt.hidden || P.scrollTop > 0 || !e.target.closest(oben) || e.target.closest(nicht)
+            });
+            window.Touch.wischen(t.blatt, { ...folgen(t.blatt, null, () => this._blatt(false)), abbrechen: e => t.blatt.scrollTop > 0 || e.target.closest('input') });
+        },
+        /** Seitlich wischen: Lyrics ↔ Als Nächstes. false = dort geht es nicht weiter. */
+        blaettern(richtung) {
+            const text = !this.teile.text.hidden;
+            if (text !== richtung > 0) return false;
+            this._reiter(!text);
             return true;
         },
 
@@ -139,7 +173,8 @@
             const t = this.teile;
             if (!t || t.blatt.hidden === !auf) return;
             t.blatt.hidden = t.schleier.hidden = !auf;
-            if (auf) { t.blattZeigen(); t.blatt.querySelector('button')?.focus({ preventScroll: true }); } else if (this.offen()) t.mehr.focus({ preventScroll: true });
+            // Passt alles hinein, gehört das Ziehen der Geste, sonst dem Scrollen
+            if (auf) { t.blattZeigen(); t.blatt.style.touchAction = t.blatt.scrollHeight > t.blatt.clientHeight + 1 ? 'pan-y' : 'none'; t.blatt.querySelector('button')?.focus({ preventScroll: true }); } else if (this.offen()) t.mehr.focus({ preventScroll: true });
         },
         /** Zurück-Taste und ←: erst das Blatt zu. false = der Player selbst soll zu. */
         zurueck() { if (!this.teile || this.teile.blatt.hidden) return false; this._blatt(false); return true; },

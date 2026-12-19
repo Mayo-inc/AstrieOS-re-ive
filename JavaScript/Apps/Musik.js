@@ -608,6 +608,8 @@
             an(window, 'astrie-musikhelfer', () => { helferKarte(); spieler(); });
             an(window, 'astrie-lyrics', e => { if (!e.detail?.zeile) spieler(); else if (touch) miniZeile(); });
             an(t('miniAuf'), 'click', () => window.openMusikSpieler?.());
+            // Nach oben wischen öffnet den großen Player
+            if (touch) window.Touch?.wischen(t('mini'), { richtung: 'hoch', schwelle: 45, beiZug: weg => { t('mini').style.translate = `0 ${-Math.min(40, weg * 0.4)}px`; }, beiEnde: geschafft => { t('mini').style.removeProperty('translate'); if (geschafft) window.openMusikSpieler?.(); } });
             an(t('miniSpiel'), 'click', () => p.togglePlayback());
             // Von PC auf Touch gewechselt oder zurück: Der Aufbau ist ein anderer, also neu öffnen.
             an(window, 'astrie-touch', e => { if (Boolean(e.detail?.aktiv) !== touch) window.WindowManager?.closeWindow('musik'); });

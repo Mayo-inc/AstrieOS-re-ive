@@ -2,7 +2,7 @@
  *
  *   Einstellungen   in einem Bereich: nächster/voriger Bereich (Reihenfolge der Übersicht), vor dem ersten: Übersicht
  *   Konto           nächster/voriger Reiter
- *   Mediaplayer     auf Cover oder Titel: nächstes/voriges Lied
+ *   Mediaplayer     auf Cover, Titel oder kleinem Player: nächstes/voriges Lied; unten: Lyrics / Als Nächstes. Hoch und runter: Touch_musik.js
  *   Designs         können eigene Zonen melden: design.wischZone(ziel) → { teil, los(richtung) } oder null
  *
  * richtung: 1 = weiter (nach links gewischt), -1 = zurück. Die Erkennung selbst macht Touch.wischen (Touch.js).
@@ -65,6 +65,14 @@
         return { teil, los: richtung => { mp.step(richtung); hinein(teil, richtung); return true; } };
     };
 
+    /** Kleiner Player der Bibliothek: Lied. Unterer Teil des großen: Lyrics ↔ Als Nächstes */
+    const musik = ziel => {
+        const mini = ziel.closest('.Mu.touch .Mu-mini'), unten = !mini && ziel.closest('.Mediaplayer-placeholder.Open .Mh-unten'), mp = window.Mediaplayer;
+        if (mini && mp?.step && (mp.tracks?.length || 0) > 1) return { teil: mini.querySelector('.Mu-mini-auf'), los: richtung => { mp.step(richtung); hinein(mini.querySelector('.Mu-mini-auf'), richtung); return true; } };
+        if (unten) return { teil: unten.querySelector('.Mh-feld'), los: richtung => window.TouchMusik?.blaettern(richtung) && (hinein(unten.querySelector('.Mh-feld'), richtung), true) };
+        return null;
+    };
+
     const ruhig = () => document.documentElement.classList.contains('anim-ruhig') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     /** Neuer Inhalt kommt von der Seite, zu der man blättert. */
@@ -76,7 +84,7 @@
     const zoneFuer = ziel => {
         const t = T();
         if (!t?.aktiv || !(ziel instanceof Element) || ziel.closest(NICHT)) return null;
-        const zone = einstellungen(ziel) || konto(ziel) || player(ziel) || t._designs?.[t.design]?.wischZone?.(ziel) || null;
+        const zone = einstellungen(ziel) || konto(ziel) || player(ziel) || musik(ziel) || t._designs?.[t.design]?.wischZone?.(ziel) || null;
         return zone && !scrolltSeitlich(ziel, zone.teil) ? zone : null;
     };
 
