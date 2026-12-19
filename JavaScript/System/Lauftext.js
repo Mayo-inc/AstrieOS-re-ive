@@ -83,19 +83,19 @@
             });
         },
 
-        /** Element (oder alle passenden darin) neu prüfen – gebündelt im nächsten Frame. */
+        /** Element (oder alle passenden darin) neu prüfen – gebündelt, gleich nach dem nächsten Bild. Vorher würde das Messen eine App beim Öffnen aufhalten. */
         vormerken(el) {
             if (!el?.isConnected) return;
             this.wartend.add(el);
             if (this.geplant) return;
             this.geplant = true;
-            requestAnimationFrame(() => {
+            requestAnimationFrame(() => window.setTimeout(() => {
                 this.geplant = false;
                 const liste = [...this.wartend];
                 this.wartend.clear();
                 // Erst alle messen, dann ändern: Abwechselnd rechnet der Browser nach jedem Text alles neu.
                 liste.map(element => [element, this.messen(element)]).forEach(([element, weite]) => this.pruefen(element, weite));
-            });
+            }, 0));
         },
 
         regel(el) {

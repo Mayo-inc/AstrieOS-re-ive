@@ -188,6 +188,9 @@
 .Achievement-card {
     display: flex;
     min-height: 176px;
+    /* Was nicht zu sehen ist, wird erst beim Scrollen ausgerechnet */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 176px;
     box-sizing: border-box;
     padding: 14px;
     flex-direction: column;

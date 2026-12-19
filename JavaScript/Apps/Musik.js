@@ -621,8 +621,10 @@
 
             lautZeigen();
             alles();
+            const lieder = () => p.tracks.map(x => x.id).join(), gebautMit = lieder();
             p.applyVisualizerSettings();
-            p.libraryReady?.then(() => { if (!signal.aborted) { alles(); X.nachlesen(); } });
+            // War die Bibliothek schon geladen, steht alles da. Dann nicht noch einmal bauen.
+            p.libraryReady?.then(() => { if (!signal.aborted) { if (lieder() !== gebautMit) alles(); X.nachlesen(); } });
         }
     };
     window.Musik = Musik;

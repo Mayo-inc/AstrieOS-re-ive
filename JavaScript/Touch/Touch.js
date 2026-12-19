@@ -686,7 +686,8 @@ const Touch = {
 
         window.addEventListener('astrie-window-opened', event => {
             const id = event.detail?.id;
-            if (this.aktiv && id) window.setTimeout(() => this._maximieren(id), 0);
+            // Sofort, nicht erst danach: Sonst wird die App einmal klein und gleich noch einmal groß ausgerechnet.
+            if (this.aktiv && id) this._maximieren(id);
             window.setTimeout(() => this._pruefen(), 30);
         });
         window.addEventListener('astrie-window-restored', event => {

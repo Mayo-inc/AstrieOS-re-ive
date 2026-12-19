@@ -77,11 +77,13 @@ const WindowManager = {
         windowContent.append(resizeHandle);
 
         this._setGeometry(win, pos, size);
-        requestAnimationFrame(() => {
+        const auf = () => {
             if (!this.windows[id]) return;
             outline.classList.add('Open');
             windowContent.classList.add('Open');
-        });
+        };
+        // Am Handy bewegt das Touch-Design die App. „Open“ erst ein Bild später würde dort nur den ganzen Inhalt zweimal ausrechnen (pointer-events vererbt sich).
+        if (document.documentElement.classList.contains('touch')) auf(); else requestAnimationFrame(auf);
         this._wireWindow(win, { minimizeButton, maximizeButton, closeButton, resizeHandle });
         this.focusWindow(id);
         this._playSound('menu-open');
@@ -422,7 +424,12 @@ const WindowManager = {
     reservedBottom: 0,
     // Platz oben (Zenit-Leiste)
     reservedTop: 0,
-    _availableBounds() { return { width: window.innerWidth, height: Math.max(160, window.innerHeight - (this.reservedBottom || 0)) }; },
+    // Gemerkt, weil innerWidth mitten im Öffnen einer App das ganze Layout ausrechnen lässt. „resize“ unten löscht den Wert.
+    _schirm: null,
+    _availableBounds() {
+        const { w, h } = this._schirm ||= { w: window.innerWidth, h: window.innerHeight };
+        return { width: w, height: Math.max(160, h - (this.reservedBottom || 0)) };
+    },
     _clamp(value, min, max) { return Math.min(Math.max(value, min), Math.max(min, max)); },
     _playSound(name) {
         if (typeof Sound !== 'undefined' && typeof Sound.play === 'function') Sound.play(name);
@@ -430,3 +437,5 @@ const WindowManager = {
 };
 
 window.WindowManager = WindowManager;
+// capture: vor allen anderen, die bei „resize“ Fenster anpassen
+window.addEventListener('resize', () => { WindowManager._schirm = null; }, { capture: true });

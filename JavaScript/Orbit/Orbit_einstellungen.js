@@ -148,6 +148,7 @@
             scroll.dataset.osGebaut = 'ja';
             this.osRoot = root;
             this.osScroll = scroll;
+            scroll.addEventListener('scroll', () => { this._osGescrollt = true; }, { passive: true });
             this.osSeiten = {};
 
             // 1) Seiten: echte Elemente in Abschnitte verschieben
@@ -572,9 +573,10 @@
                 this.osSuche.value = '';
                 this._osSuchen('');
             }
-            if (this.osScroll) this.osScroll.scrollTop = 0;
             if (id === 'materialyou') this._osHeldAuffrischen();
             if (id === 'uebersicht') this._osUebersichtAuffrischen();
+            // Nur wenn gescrollt wurde: scrollTop rechnet das ganze Layout aus, auch wenn es schon 0 ist
+            if (this.osScroll && this._osGescrollt) { this.osScroll.scrollTop = 0; this._osGescrollt = false; }
             if (!leise) ton('default-select');
             document.dispatchEvent(new CustomEvent('astrie-einstellungen-seite', { detail: { id } }));
         },
