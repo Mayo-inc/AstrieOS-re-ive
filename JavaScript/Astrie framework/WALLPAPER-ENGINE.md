@@ -213,7 +213,13 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
 - **Tiefe** (`depthparallax`) folgt der Maus. Der Wert ist `zeiger: true`: Ohne Mausbewegung gilt die Ebene als ruhig. Am Handy geht die Suche in weniger Schritten.
 - **Regen mit Brechung** (`REFRACT`): Alle Tropfen teilen sich eine Kopie vom Bild dahinter (`schirmGilt`), jede weitere Kopie ist am Handy teuer. Normalentexturen
   haben x in Alpha und y in Grün, Rot ist immer 255. Nebel ohne Normalentextur verzerrt nichts: Er wird in einem Viertel der Größe gesammelt und darübergelegt.
-- **Kinder von Partikeln** laufen mit. Solche, die an einzelnen Teilchen hängen (`eventfollow`, `eventspawn`), fehlen noch.
+- **Kinder von Partikeln** laufen mit oder hängen an einzelnen Teilchen (gebaut am 19.12.2026): `eventfollow` zieht mit, `eventspawn` und `eventdeath` stoßen beim Entstehen und Verschwinden.
+  Geprüft mit den Vorlagen in `assets/presets` (Feuerwerk, Funken, Glühwürmchen, Sternschnuppe, Regen). Vorschaubilder gibt es dort nicht, das Aussehen ist also nur gegen die Werte geprüft.
+  - Jedes auslösende Teilchen bekommt im Kind eine Gruppe (`gruppen`), alle teilen sich Liste und Puffer. Höchstens `maxcount` Gruppen, sonst 10 (geschätzt).
+  - `flags: 1` heißt: Teilchen bleiben stehen, wo sie entstanden (Schweif). Ohne hängen sie an ihrem Teilchen (Leuchten).
+  - Emitter kennen `instantaneous` (Stoß) und `speedmin`/`speedmax` (vom Mittelpunkt weg). Größen-, Deckkraft- und Farbverläufe dürfen mehrfach vorkommen.
+  - `ropetrail` zeichnet den geflogenen Weg der letzten `length` Sekunden in Stücken (`wegMerken`), nur flach und mit unserem Shader.
+  - **Nicht:** `rope` (Blitze als Band), `controlpointattract` (Glühwürmchen weichen der Maus aus), `inheritinitialvaluefromevent`.
 - **Am Handy messen:** Bilder pro Sekunde täuschen, sobald es warm ist und drosselt. Immer alt und neu abwechseln. Was eine Ebene kostet, zeigt eine Serie von
   20 Bildern mit einem `readPixels` am Ende. Nach jedem Bild warten taktet die Grafikkarte herunter und macht die Werte unbrauchbar.
 - **Texte** (`textBauen`): auf ein 2D-Canvas gemalt und danach wie jedes Bild behandelt, also auch mit Effekten. Schriften aus dem Paket gehen,

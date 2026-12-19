@@ -339,9 +339,16 @@
             return wert(w.value);
         }
         const zahl = (w, sonst) => { const n = Number(w = wert(w)); return w == null || w === '' || !Number.isFinite(n) ? sonst : n; };
+        // Jedes neue Teilchen fragt nach denselben Texten: zerlegt merken
+        const zerlegt = new Map();
+        function zahlenAus(text) {
+            let t = zerlegt.get(text);
+            if (!t) { if (zerlegt.size > 3000) zerlegt.clear(); zerlegt.set(text, t = text.trim().split(/\s+/).map(Number)); }
+            return t;
+        }
         function vektor(w, sonst) {
             w = wert(w);
-            const t = Array.isArray(w) ? w : typeof w === 'number' ? [w] : typeof w === 'string' ? w.trim().split(/\s+/).map(Number) : [];
+            const t = Array.isArray(w) ? w : typeof w === 'number' ? [w] : typeof w === 'string' ? zahlenAus(w) : [];
             return sonst.map((s, i) => Number.isFinite(t[i]) ? t[i] : t.length === 1 && Number.isFinite(t[0]) ? t[0] : s);
         }
         const sichtbar = w => { const s = wert(w); return s == null || s === true || s === 1 || s === 'true'; };
@@ -586,6 +593,8 @@ void main() {
             else if (/koernig/.test(name)) { let saat = 23; setzen(() => { const v = (saat = saat * 16807 % 2147483647) / 2147483647; return [v, v, v, 1]; }); }        // jeder Punkt für sich: gestreckt werden daraus einzelne Strahlen
             else if (/gradient/.test(name)) setzen(x => [0, 1, 2].map(k => 0.72 + 0.28 * Math.cos(TAU * (x * 1.1 + k / 3 + 0.08))).concat(1));        // schillernd, in Pastell
             else if (/^tropfen\//.test(name)) return tropfen(name);
+            // Wölbung eines Rings (Druckwelle): x in Alpha, y in Grün, 0,5 = eben. Jede andere unbekannte Wölbung ist eben.
+            else if (/normal/.test(name)) setzen((x, y) => { const dx = x - 0.5, dy = y - 0.5, r = Math.hypot(dx, dy), s = /ring/.test(name) ? Math.exp(-(((r - 0.34) / 0.07) ** 2)) * Math.sign(r - 0.34) * Math.min(1, Math.abs(r - 0.34) * 24) / 2 / Math.max(r, 1e-3) : 0; return [1, 0.5 - dy * s, 0, 0.5 + dx * s]; });
             else if (/cloud/.test(name)) wolken(setzen);
             else if (/noise|perlin/.test(name)) {
                 let saat = 7;
@@ -619,7 +628,7 @@ void main() {
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
             gl.generateMipmap(gl.TEXTURE_2D);
             filtern(false, true);
-            return { bilder: [{ tex, u: 1, v: 1 }], gif: null, b: n, h: n, feuer: /fire|flame/.test(name) };
+            return { eigen: true, bilder: [{ tex, u: 1, v: 1 }], gif: null, b: n, h: n, feuer: /fire|flame/.test(name) };
         }
 
         let paket = null;
@@ -1721,19 +1730,29 @@ void main() {
 
         class Partikel {
             /** eigen: Shader aus dem Paket (teilchenEigen). Er bekommt zu jedem Teilchen auch Tiefe, Richtung und Drehung um alle Achsen.
-             *  brechung: { normal, staerke, hell } für Tropfen, die das Bild dahinter verzerren */
+             *  brechung: { normal, staerke, hell } für Tropfen, die das Bild dahinter verzerren
+             *
+             *  Kinder mit Ereignis (kind.ereignis) hängen an einzelnen Teilchen: „folgt“ zieht mit, „start“ und „ende“ stoßen beim Entstehen und Verschwinden.
+             *  Für jedes solche Teilchen hat das Kind eine Gruppe { von, x, y, h, … }. Alle Gruppen teilen sich eine Liste und einen Puffer. */
             constructor(objekt, vorlage, tex, additiv, brechung = null, eigen = null) {
                 this.o = objekt; this.v = vorlage; this.tex = tex; this.additiv = additiv; this.nebel = brechung?.normal ? null : brechung; this.brechung = brechung?.normal ? brechung : null;
                 this.kinder = [];
+                this.gruppen = []; this.ereignis = null; this.grenze = 10; this.chance = 1; this.versatz = [0, 0, 0]; this.mass = 1; this.stoss = true;
+                this.welt = Boolean(Number(vorlage.flags) & 1);       // Teilchen bleiben, wo sie entstanden sind. Sonst hängen sie an ihrer Gruppe.
                 this.eigen = eigen; this.tief = Boolean(raum || eigen); this.kleinAb = 5; this.felder = eigen ? FELDER_EIGEN : FELDER;
                 this.feuer = tex.feuer;         // im Raum halb so viele, dafür kräftiger: liegt großflächig übereinander
                 const spur = (vorlage.renderer || []).filter(Boolean);
                 this.spur = spur.length && spur.every(r => r.name === 'spritetrail') ? spur[0] : null;       // in Flugrichtung gestreckt
+                // Schweif: der geflogene Weg der letzten Sekunden, in Stücken
+                const schweif = !eigen && !raum && spur.length && spur.every(r => r.name === 'ropetrail') ? spur[0] : null;
+                this.schweif = schweif && { n: Math.max(2, Math.min(TOUCH ? 8 : 14, zahl(schweif.segments, 14))), dauer: Math.max(0.02, zahl(schweif.length, 0.5)) };
                 this.liste = [];
                 this.offen = 0;
                 this.zufallsbild = /random/.test(vorlage.animationmode || ''); this.folgeTempo = Math.max(0.01, zahl(vorlage.sequencemultiplier, 1));      // sonst läuft der Bogen einmal durch, solange das Teilchen lebt
                 const op = n => (vorlage.operator || []).find(x => x?.name === n);
-                this.op = { beweg: op('movement'), dreh: op('angularmovement'), blende: op('alphafade'), ort: op('oscillateposition'), alpha: op('oscillatealpha'), groesse: op('oscillatesize'), wirbel: op('turbulence'), gr: op('sizechange'), al: op('alphachange'), fa: op('colorchange') };
+                this.op = { beweg: op('movement'), dreh: op('angularmovement'), blende: op('alphafade'), ort: op('oscillateposition'), alpha: op('oscillatealpha'), groesse: op('oscillatesize'), wirbel: op('turbulence') };
+                const ops = n => (vorlage.operator || []).filter(x => x?.name === n);
+                this.verlaeufe = { gr: ops('sizechange'), al: ops('alphachange'), fa: ops('colorchange') };        // dürfen mehrfach vorkommen: erst wachsen, dann schrumpfen
                 this.treiben = (vorlage.operator || []).filter(x => x?.name === 'remapvalue' && (x.output === 'velocity' || x.output === 'speed'));
                 this.daten = new Float32Array(PARTIKEL_MAX * this.felder);
                 this.vao = gl.createVertexArray();
@@ -1746,17 +1765,19 @@ void main() {
                 gl.bufferData(gl.ARRAY_BUFFER, this.daten.byteLength, gl.DYNAMIC_DRAW);
                 [[1, 4, 0], [2, 4, 16], [3, 3, 32], ...eigen ? [[4, 4, 44], [5, 2, 60]] : []].forEach(([ort, n, ab]) => { gl.enableVertexAttribArray(ort); gl.vertexAttribPointer(ort, n, gl.FLOAT, false, this.felder * 4, ab); gl.vertexAttribDivisor(ort, 1); });
                 gl.bindVertexArray(null);
-                // Vorlauf: Die Szene soll nicht leer anfangen.
-                const vor = Math.min(120, zahl(vorlage.starttime, 0)), je = Math.max(0.25, vor / 80);
-                for (let t = 0; t < vor; t += je) this.schritt(je);
+            }
+            /** Die Szene soll nicht leer anfangen. Erst wenn die Kinder da sind: Auch ihre Schweife sollen schon stehen. */
+            vorlauf() {
+                const vor = Math.min(120, zahl(this.v.starttime, 0)), je = Math.max(0.25, vor / 80);
+                for (let t = 0; t < vor; t += je) this.schritt(je, true);
             }
             /** Alle Zahlen aus der Vorlage, einmal gelesen statt für jedes Teilchen in jedem Bild */
             werte() {
                 if (this.gelesen === stand) return this.k;
                 this.gelesen = stand;
-                const o = this.op, v = this.v, spanne = (x, a, b) => x && [zahl(x[a[0]], b[0]), zahl(x[a[1]], b[1])];
+                const o = this.op, l = this.verlaeufe, v = this.v, spanne = (x, a, b) => x && [zahl(x[a[0]], b[0]), zahl(x[a[1]], b[1])];
                 const schwing = (x, tief, hoch) => x && { f0: zahl(x.frequencymin, 0), f1: zahl(x.frequencymax, 10), tief: zahl(x.scalemin, tief), hoch: zahl(x.scalemax, hoch) };
-                const verlauf = (x, lesen) => x && { ab: zahl(x.starttime, 0), bis: zahl(x.endtime, 1), ...lesen(x) };
+                const verlauf = (liste, lesen) => liste.length && liste.map(x => ({ ab: zahl(x.starttime, 0), bis: zahl(x.endtime, 1), ...lesen(x) }));
                 const von = x => ({ a: zahl(x.startvalue, 1), b: zahl(x.endvalue, 0) });
                 const menge = Math.max(0, this.faktor('count'));
                 const hoechstens = Math.min(PARTIKEL_MAX, Math.max(1, Math.round(zahl(v.maxcount, 100) * menge)));
@@ -1766,12 +1787,13 @@ void main() {
                 return this.k = {
                     hoechstens, schwer: vektor(o.beweg?.gravity, [0, 0, 0]), bremse: zahl(o.beweg?.drag, 0),
                     wirbel: spanne(o.wirbel, ['speedmin', 'speedmax'], [0, 0]), blende: spanne(o.blende, ['fadeintime', 'fadeouttime'], [0.5, 0.5]),
-                    emitter: menge > 0 ? (v.emitter || []).filter(Boolean).map(e => ({ e, rate: Math.min(zahl(e.rate, 5) * (raum && this.feuer ? 0.5 : 1) * menge * Math.max(0, this.faktor('rate')), hoechstens / Math.max(0.1, dauer)) })) : [],
+                    emitter: menge > 0 ? (v.emitter || []).filter(Boolean).map(e => ({ e, stoss: Math.round(zahl(e.instantaneous, 0) * menge), dauer: zahl(e.duration, 1), rate: Math.min(zahl(e.rate, 5) * (raum && this.feuer ? 0.5 : 1) * menge * Math.max(0, this.faktor('rate')), hoechstens / Math.max(0.1, dauer)) })) : [],
                     alpha: schwing(o.alpha, 0, 1), groesse: schwing(o.groesse, 0.8, 1.2), ort: o.ort && { ...schwing(o.ort, 0, 1), maske: vektor(o.ort.mask, [1, 1, 0]) },
                     treiben: this.treiben.map(r => r.output === 'velocity' ? { a: vektor(r.outputrangemin, [0, 0, 0]), b: vektor(r.outputrangemax, [1, 1, 1]) } : { tempo: [zahl(r.outputrangemin, 0), zahl(r.outputrangemax, 1)] }),
-                    gr: verlauf(o.gr, von), al: verlauf(o.al, von), fa: verlauf(o.fa, x => ({ a: vektor(x.startvalue, [1, 1, 1]), b: vektor(x.endvalue, [0, 0, 0]) }))
+                    gr: verlauf(l.gr, von), al: verlauf(l.al, von), fa: verlauf(l.fa, x => ({ a: vektor(x.startvalue, [1, 1, 1]), b: vektor(x.endvalue, [0, 0, 0]) }))
                 };
             }
+            neuLesen() { this.gelesen = 0; this.kinder.forEach(k => k.neuLesen()); }
             faktor(n) { return zahl(this.o.instanceoverride?.[n], 1); }
             neu(e) {
                 const p = { x: 0, y: 0, h: 0, vh: 0, vx: 0, vy: 0, w: 0, vw: 0, wx: 0, wy: 0, vwx: 0, vwy: 0, g: 20, r: 1, gr: 1, b: 1, a: 1, alter: 0, leben: 1, z: Math.random() * TAU, z2: Math.random(), bild: Math.random() };
@@ -1786,6 +1808,12 @@ void main() {
                     if (this.tief) { const c = Math.random() * 2 - 1, s = Math.sqrt(1 - c * c); p.x *= s; p.y *= s; p.h = c * r[2] * d; }       // Kugel statt Kreis
                     if (vz[0]) p.x = Math.abs(p.x) * Math.sign(vz[0]);
                     if (vz[1]) p.y = Math.abs(p.y) * Math.sign(vz[1]);
+                    const tempo = zufall(zahl(e.speedmin, 0), zahl(e.speedmax, 0));
+                    if (tempo) {        // vom Mittelpunkt weg, bei negativem Tempo auf ihn zu
+                        p.vx = Math.cos(w) * r[0] * tempo; p.vy = Math.sin(w) * r[1] * tempo;
+                        if (vz[0]) p.vx = Math.abs(p.vx) * Math.sign(vz[0] * tempo);
+                        if (vz[1]) p.vy = Math.abs(p.vy) * Math.sign(vz[1] * tempo);
+                    }
                 }
                 p.x += ox; p.y += oy; p.h += oh;
                 for (const i of this.v.initializer || []) {
@@ -1801,6 +1829,8 @@ void main() {
                 }
                 const tempo = this.faktor('speed'), farbe = this.o.instanceoverride?.colorn;
                 p.vx *= tempo; p.vy *= tempo; p.vh *= tempo;
+                if (this.mass !== 1) for (const n of ['x', 'y', 'h', 'vx', 'vy', 'vh', 'g']) p[n] *= this.mass;
+                p.x += this.versatz[0]; p.y += this.versatz[1]; p.h += this.versatz[2];
                 p.leben = Math.max(0.05, p.leben * this.faktor('lifetime'));
                 p.g *= this.faktor('size');
                 p.a *= this.faktor('alpha');
@@ -1809,13 +1839,61 @@ void main() {
                 return p;
             }
             drehen(i, von, bis) { const a = vektor(i.min, von), b = vektor(i.max, bis), hoch = zahl(i.exponent, 1); return a.map((x, n) => x + Math.random() ** hoch * (b[n] - x)); }
-            schritt(dt) {
-                for (const kind of this.kinder) kind.schritt(dt);
+            /** Wo ist dieses Teilchen gerade? Samt Schaukeln, damit ein Schweif genau dort entsteht, wo man es sieht. */
+            ortVon(p) {
+                const k = this.werte().ort, s = k ? Math.sin(p.alter * (k.f0 + p.z2 * (k.f1 - k.f0)) + p.z) * k.hoch : 0, q = this.welt ? null : p.q;
+                return [p.x + (k ? s * k.maske[0] : 0) + (q ? q.x : 0), p.y + (k ? s * k.maske[1] : 0) + (q ? q.y : 0), p.h + (q ? q.h : 0)];
+            }
+            /** Ein Teilchen des Elternsystems ist entstanden oder vergangen. von: solange es lebt, zieht die Gruppe mit. */
+            gruppeNeu(x, y, h, von = null, sys = null) {
+                if (this.gruppen.length >= this.grenze || Math.random() >= this.chance) return;
+                this.gruppen.push({ von, sys, x, y, h, ax: x, ay: y, ah: h, alter: 0, zahl: 0, stoss: true, offen: [] });
+                for (const kind of this.kinder) if (kind.ereignis === 'mit') kind.gruppeNeu(x, y, h, von, sys);
+            }
+            melden(art, p) {
+                const ort = this.ortVon(p);
+                for (const kind of this.kinder) if (kind.ereignis === art) kind.gruppeNeu(...ort); else if (art === 'start' && kind.ereignis === 'folgt') kind.gruppeNeu(...ort, p, this);
+            }
+            dazu(p) { this.liste.push(p); if (this.kinder.length) this.melden('start', p); }
+            /** Neue Teilchen für jede Gruppe, entlang des Wegs seit dem letzten Bild: So reißt ein Schweif auch bei wenig Bildern nicht ab. */
+            gruppenSchritt(dt, k) {
+                let n = 0;
+                for (const q of this.gruppen) {
+                    q.alter += dt;
+                    q.ax = q.x; q.ay = q.y; q.ah = q.h;
+                    if (q.von && !q.von.tot) [q.x, q.y, q.h] = q.sys.ortVon(q.von); else if (q.von) q.zu = true;
+                    if (!q.zu) k.emitter.forEach(({ e, rate, stoss, dauer }, i) => {
+                        const neu = (alter, t) => {
+                            if (q.zahl >= k.hoechstens || this.liste.length >= PARTIKEL_MAX) return;
+                            const p = this.neu(e);
+                            if (this.welt) { p.x += q.ax + (q.x - q.ax) * t; p.y += q.ay + (q.y - q.ay) * t; p.h += q.ah + (q.h - q.ah) * t; }
+                            p.alter = alter; p.q = q; q.zahl++;
+                            this.dazu(p);
+                        };
+                        if (q.stoss) for (let j = 0; j < stoss; j++) neu(0, 1);
+                        if (!q.von && q.alter > dauer) return;
+                        q.offen[i] = (q.offen[i] || 0) + rate * dt;
+                        for (; q.offen[i] >= 1; q.offen[i]--) { const t = Math.random(); neu((1 - t) * dt, t); }
+                    });
+                    q.stoss = false;
+                    if (!q.von && k.emitter.every(x => !x.rate || q.alter > x.dauer)) q.zu = true;
+                    if (!q.zu || q.zahl) this.gruppen[n++] = q;
+                }
+                this.gruppen.length = n;
+            }
+            /** vor: Vorlauf. Kinder ohne Ereignis haben ihren eigenen. */
+            schritt(dt, vor = false) {
+                if (!vor) for (const kind of this.kinder) if (!kind.ereignis) kind.schritt(dt);
+                this.bewegen(dt);
+                for (const kind of this.kinder) if (kind.ereignis) kind.schritt(dt, vor);
+            }
+            bewegen(dt) {
                 const k = this.werte(), liste = this.liste, [gx, gy, gh] = k.schwer, f = k.bremse ? Math.exp(-k.bremse * dt) : 1;
                 let n = 0;
                 for (const p of liste) {
                     p.alter += dt;
-                    if (p.alter >= p.leben) continue;
+                    if (p.alter >= p.leben) { p.tot = true; if (p.q) p.q.zahl--; if (this.kinder.length) this.melden('ende', p); continue; }
+                    if (this.schweif) this.wegMerken(p);
                     p.vx = (p.vx + gx * dt) * f; p.vy = (p.vy + gy * dt) * f;
                     if (this.tief) { p.vh = (p.vh + gh * dt) * f; p.h += p.vh * dt; }
                     if (k.wirbel) {
@@ -1839,34 +1917,46 @@ void main() {
                     liste[n++] = p;
                 }
                 liste.length = n;
-                if (!this.aus) for (const { e, rate } of k.emitter) {
+                if (this.ereignis) { this.gruppenSchritt(dt, k); return; }
+                if (!this.aus) for (const { e, rate, stoss } of k.emitter) {
+                    if (this.stoss) for (let i = 0; i < stoss && liste.length < k.hoechstens; i++) this.dazu(this.neu(e));
                     this.offen += rate * dt;
                     while (this.offen >= 1) {
                         this.offen--;
-                        if (liste.length < k.hoechstens) { const p = this.neu(e); p.alter = Math.random() * dt; liste.push(p); }
+                        if (liste.length < k.hoechstens) { const p = this.neu(e); p.alter = Math.random() * dt; this.dazu(p); }
                     }
                 }
+                if (!this.aus) this.stoss = false;
+            }
+            /** Stützpunkte für den Schweif, der neueste zuerst */
+            wegMerken(p) {
+                const { n, dauer } = this.schweif, je = dauer / n, w = p.weg ||= [];
+                if (w.length && p.alter - w[0][2] < je) return;
+                w.unshift([...this.ortVon(p).slice(0, 2), p.alter]);
+                if (w.length > n + 1) w.length = n + 1;
             }
             weg() { gl.deleteVertexArray(this.vao); gl.deleteBuffer(this.puffer); this.kinder.forEach(k => k.weg()); }
             // Für Skripte
-            play() { this.aus = false; }
+            play() { if (this.aus) this.stoss = true; this.aus = false; }
             pause() { this.aus = true; }
-            stop() { this.aus = true; this.liste.length = 0; }
+            stop() { this.aus = true; this.liste.length = this.gruppen.length = 0; this.kinder.forEach(k => k.stop()); this.kinder.forEach(k => { k.aus = false; }); }
             isPlaying() { return !this.aus; }
-            emitParticles(n) { const { emitter, hoechstens } = this.werte(); for (let i = 0; emitter.length && i < n && this.liste.length < hoechstens; i++) this.liste.push(this.neu(emitter[i % emitter.length].e)); }
+            emitParticles(n) { const { emitter, hoechstens } = this.werte(); for (let i = 0; emitter.length && i < n && this.liste.length < hoechstens; i++) this.dazu(this.neu(emitter[i % emitter.length].e)); }
             zeichnen(m, breite, hoehe) {
                 const d = this.daten, k = this.werte(), spur = this.spur, lang = spur && [zahl(spur.length, 0.05), zahl(spur.minlength, 0), zahl(spur.maxlength, 10)];
                 const zwischen = (x, a) => Math.max(0, Math.min(1, (a - x.ab) / Math.max(1e-4, x.bis - x.ab)));
                 const schwing = (x, p) => Math.sin(p.alter * (x.f0 + p.z2 * (x.f1 - x.f0)) + p.z);
                 // Was neben dem Bildschirm liegt, braucht niemand: Hochkant ist das der größte Teil der Szene.
-                const im = raum?.perspektive, [m0, m1, , m3, m4, , m6, m7] = im ? VOLLBILD : m, weit = (lang ? Math.max(1, lang[2]) : 1) * (k.groesse ? Math.max(1, k.groesse.hoch) : 1) * (k.gr ? Math.max(1, k.gr.a, k.gr.b) : 1);
+                const im = raum?.perspektive, [m0, m1, , m3, m4, , m6, m7] = im ? VOLLBILD : m, weit = (lang ? Math.max(1, lang[2]) : 1) * (k.groesse ? Math.max(1, k.groesse.hoch) : 1) * (k.gr ? k.gr.reduce((s, g) => s * Math.max(1, g.a, g.b), 1) : 1), schweif = this.schweif;
                 const rx = (Math.abs(m0) + Math.abs(m3)) * weit, ry = (Math.abs(m1) + Math.abs(m4)) * weit, ortX = k.ort ? Math.abs(k.ort.hoch) : 0;
                 let i = 0;
                 for (const p of this.liste) {
-                    const g0 = p.g + ortX, sx = p.x * m0 + p.y * m3 + m6, sy = p.x * m1 + p.y * m4 + m7;
-                    if (!im && (sx > 1 + g0 * rx || sx < -1 - g0 * rx || sy > 1 + g0 * ry || sy < -1 - g0 * ry)) continue;
+                    if (i >= d.length) break;
+                    const q = this.welt ? null : p.q, px = q ? p.x + q.x : p.x, py = q ? p.y + q.y : p.y;
+                    const g0 = p.g + ortX, sx = px * m0 + py * m3 + m6, sy = px * m1 + py * m4 + m7;
+                    if (!im && !schweif && (sx > 1 + g0 * rx || sx < -1 - g0 * rx || sy > 1 + g0 * ry || sy < -1 - g0 * ry)) continue;
                     const a = p.alter / p.leben;
-                    let alpha = p.a, g = p.g, x = p.x, y = p.y, r = p.r, gr = p.gr, b = p.b;
+                    let alpha = p.a, g = p.g, x = px, y = py, r = p.r, gr = p.gr, b = p.b;
                     if (k.blende) {
                         const [ein, aus] = k.blende;
                         if (a < ein) alpha *= a / ein;
@@ -1874,17 +1964,30 @@ void main() {
                     }
                     if (k.alpha) alpha *= k.alpha.tief + (schwing(k.alpha, p) * 0.5 + 0.5) * (k.alpha.hoch - k.alpha.tief);
                     if (k.groesse) g *= k.groesse.tief + (schwing(k.groesse, p) * 0.5 + 0.5) * (k.groesse.hoch - k.groesse.tief);
-                    if (k.gr) g *= k.gr.a + (k.gr.b - k.gr.a) * zwischen(k.gr, a);
-                    if (k.al) alpha *= k.al.a + (k.al.b - k.al.a) * zwischen(k.al, a);
-                    if (k.fa) { const t = zwischen(k.fa, a), s = k.fa.a, e = k.fa.b; r *= s[0] + (e[0] - s[0]) * t; gr *= s[1] + (e[1] - s[1]) * t; b *= s[2] + (e[2] - s[2]) * t; }
+                    if (k.gr) for (const v of k.gr) g *= v.a + (v.b - v.a) * zwischen(v, a);
+                    if (k.al) for (const v of k.al) alpha *= v.a + (v.b - v.a) * zwischen(v, a);
+                    if (k.fa) for (const v of k.fa) { const t = zwischen(v, a), s = v.a, e = v.b; r *= s[0] + (e[0] - s[0]) * t; gr *= s[1] + (e[1] - s[1]) * t; b *= s[2] + (e[2] - s[2]) * t; }
                     if (k.ort) { const s = schwing(k.ort, p) * k.ort.hoch; x += s * k.ort.maske[0]; y += s * k.ort.maske[1]; }
+                    if (schweif) {
+                        // Jedes Stück zeigt seinen Streifen der Textur, zusammen ergeben sie den ganzen Schweif
+                        let vx = x, vy = y, nr = 0;
+                        for (const [nx, ny, wann] of p.weg || []) {
+                            const alt = p.alter - wann;
+                            let ex = nx, ey = ny;
+                            if (alt > schweif.dauer) { const vorher = p.weg[nr - 1]?.[2] ?? p.alter, t = Math.max(0, Math.min(1, (schweif.dauer - (p.alter - vorher)) / Math.max(1e-4, vorher - wann))); ex = vx + (nx - vx) * t; ey = vy + (ny - vy) * t; }
+                            const lx = vx - ex, ly = vy - ey, lang = Math.hypot(lx, ly);
+                            if (nr < schweif.n && lang > 0.01 && i < d.length) { d[i++] = (vx + ex) / 2; d[i++] = (vy + ey) / 2; d[i++] = g; d[i++] = Math.atan2(ly, lx) - Math.PI / 2; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = (nr + (this.tex.eigen ? schweif.n : 0) + 0.5) / (this.tex.eigen ? schweif.n * 2 : schweif.n); d[i++] = lang / Math.max(0.01, g); d[i++] = p.h; }
+                            vx = ex; vy = ey; nr++;
+                        }
+                        continue;
+                    }
                     let w = p.w, l = 1;
                     if (lang) {
                         const vx = p.sx ?? p.vx, vy = p.sy ?? p.vy, v = Math.hypot(vx, vy);
                         l = Math.max(0.1, lang[1], Math.min(lang[2], v * lang[0]));
                         if (v > 1) w = Math.atan2(vy, vx) + Math.PI / 2;
                     }
-                    d[i++] = x; d[i++] = y; d[i++] = g; d[i++] = w; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = this.zufallsbild ? p.bild : a * this.folgeTempo % 1; d[i++] = l; d[i++] = p.h;
+                    d[i++] = x; d[i++] = y; d[i++] = g; d[i++] = w; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = this.zufallsbild ? p.bild : a * this.folgeTempo % 1; d[i++] = l; d[i++] = q ? p.h + q.h : p.h;
                     if (this.eigen) { d[i++] = p.sx ?? p.vx; d[i++] = p.sy ?? p.vy; d[i++] = p.vh; d[i++] = this.zufallsbild ? p.bild : a * this.folgeTempo % 1; d[i++] = p.wx; d[i++] = p.wy; }
                 }
                 for (const kind of this.kinder) kind.zeichnen(m, breite, hoehe);
@@ -1915,8 +2018,8 @@ void main() {
                     gl.uniform1f(pr.ort('form'), hoehe / breite);
                 }
                 const gif = this.tex.gif;
-                // Bogen mit mehreren Bildern: gleich große Felder
-                gl.uniform4f(pr.ort('feld'), gif ? gif.b / this.tex.tb : t.u, gif ? gif.h / this.tex.th : t.v, gif ? gif.bilder.length : 1, gif ? Math.max(1, Math.round(this.tex.tb / gif.b)) : 1);
+                // Bogen mit mehreren Bildern: gleich große Felder. Schweif: Streifen von vorn nach hinten. Unsere eigenen Punkte sind in der Mitte am hellsten, dort fängt er an.
+                if (schweif) { const n = this.tex.eigen ? schweif.n * 2 : schweif.n; gl.uniform4f(pr.ort('feld'), t.u, t.v / n, n, 1); } else gl.uniform4f(pr.ort('feld'), gif ? gif.b / this.tex.tb : t.u, gif ? gif.h / this.tex.th : t.v, gif ? gif.bilder.length : 1, gif ? Math.max(1, Math.round(this.tex.tb / gif.b)) : 1);
                 if (nebel) { gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); } else mischen(this.additiv);
                 gl.bindVertexArray(this.vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.puffer);
@@ -2150,8 +2253,9 @@ void main() {
             } catch (fehler) { console.warn('[Szene]', o.name || o.id, fehler); }
             return null;
         }
-        /** Partikel samt Kindern, die einfach mitlaufen. Kinder, die an einzelnen Teilchen hängen („eventfollow“ usw.), fehlen noch. */
-        async function partikelBauen(o, vorlage, mat, tiefe = 0) {
+        const EREIGNIS = { eventfollow: 'folgt', eventspawn: 'start', eventdeath: 'ende' };
+        /** Partikel samt Kindern. Manche laufen einfach mit, andere hängen an einzelnen Teilchen (EREIGNIS). */
+        async function partikelBauen(o, vorlage, mat, tiefe = 0, ereignis = null) {
             const bild = mat?.textures?.[0] || 'particle/punkt', werte = {};
             for (const [k, v] of Object.entries(mat?.constantshadervalues || {})) werte[schluesselKurz(k)] = v;
             // Nur hier sind es Tropfen: Dieselben Namen heißen ohne Brechung einfach „leuchtender Punkt“.
@@ -2162,11 +2266,16 @@ void main() {
             const p = new Partikel(o, vorlage, tex, mat?.blending === 'additive', brechung, await teilchenEigen(mat, tex, art.length > 0 && art.every(r => r.name === 'spritetrail')));
             const r = fremde?.vonReglern(mat || {});
             p.regler = r && (r.tint || r.color);
-            if (tiefe < 2) for (const kind of vorlage.children || []) {
-                if (!kind?.name || kind.type && kind.type !== 'static' || !paket.has(kind.name)) continue;
+            p.ereignis = ereignis;
+            if (tiefe < 3) for (const kind of vorlage.children || []) {
+                const art = EREIGNIS[kind?.type];
+                if (!kind?.name || kind.type && kind.type !== 'static' && !art || !paket.has(kind.name)) continue;
                 const v = json(paket.get(kind.name));
-                p.kinder.push(await partikelBauen(o, v, paket.has(v.material) ? json(paket.get(v.material)).passes?.[0] : null, tiefe + 1));
+                const k = await partikelBauen(o, v, paket.has(v.material) ? json(paket.get(v.material)).passes?.[0] : null, tiefe + 1, art || (ereignis ? 'mit' : null));
+                k.versatz = vektor(kind.origin, [0, 0, 0]); k.mass = vektor(kind.scale, [1, 1, 1])[0] || 1; k.grenze = Math.max(1, zahl(kind.maxcount, 10)); k.chance = zahl(kind.probability, 1);
+                p.kinder.push(k);
             }
+            if (!ereignis) p.vorlauf();
             return p;
         }
         function ketteVon(o) {
@@ -2249,7 +2358,7 @@ void main() {
                     if (!art) return;
                     const d = dingVon(o);
                     if (!d) return;
-                    if (art === 'partikel') d.partikel && [d.partikel, ...d.partikel.kinder].forEach(x => { x.gelesen = 0; });
+                    if (art === 'partikel') d.partikel && d.partikel.neuLesen();
                     else if (art === 'textneu' || art === 'neubau' || art === 'schalter') { if (art !== 'schalter' || d.schalter !== effektSchalter(o)) { d.schalter = effektSchalter(o); umbauen(d); } }
                     else { if (art === 'text' && d.text && !textMalen(d.text)) return; schmutzig.add(d); }
                 },
