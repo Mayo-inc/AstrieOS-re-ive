@@ -82,9 +82,9 @@ window.SzenenRaum = function () {
         let o = 9;
         const i32 = () => { o += 4; return v.getInt32(o - 4, true); };
         const text = () => { const ab = o; while (o < bytes.length && bytes[o]) o++; return dekoder.decode(bytes.subarray(ab, o++)); };
-        const PUNKT = [[1, 'ort', 12], [2, 'normale', 12], [4, 'tangente', 16], [0x800000, 'wer', 16], [0x1000000, 'wieviel', 16], [8, 'stelle', 8]];
+        const PUNKT = [[1, 'ort', 12], [2, 'normale', 12], [4, 'tangente', 16], [0x800000, 'wer', 16], [0x1000000, 'wieviel', 16], [8, 'stelle', 8], [0x20, 'stelle', 16]];      // 0x20: zwei Bildstellen hintereinander
         const aufbau = s => {
-            if (!(s & 1) || s & ~0x180000f) kaputt(`Punkte ${s.toString(16)}`);
+            if (!(s & 1) || s & ~0x180002f || (s & 0x28) === 0x28) kaputt(`Punkte ${s.toString(16)}`);
             const hat = {};
             let je = 0;
             for (const [bit, name, n] of PUNKT) if (s & bit) { hat[name] = je; je += n; }
@@ -96,11 +96,12 @@ window.SzenenRaum = function () {
         const roh = [], box = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
         for (let t = 0; t < anzahl; t++) {
             const material = text();
+            for (let k = 1; k < runden && k < 16; k++) text();         // weitere Materialien zur Auswahl, wir nehmen das erste
             o += 4;
             // Neuere Dateien haben hier Maße und noch einmal das Schalterfeld.
             let n = 0;
             const neu = v.getInt32(o + 24, true), lang = v.getInt32(o + 28, true);
-            if ((neu & ~0x180000f) === 0 && neu & 1 && lang > 0 && lang < bytes.length - o && lang % aufbau(neu).je === 0) {
+            if ((neu & ~0x180002f) === 0 && neu & 1 && lang > 0 && lang < bytes.length - o && lang % aufbau(neu).je === 0) {
                 const a = aufbau(neu);
                 if (t && a.je !== je) kaputt('gemischte Punkte');
                 ({ hat, je } = a);
@@ -391,9 +392,9 @@ void main() {
         vec3 f = f0 + (1.0 - f0) * (s2 * s2 * s5);
         float glanz = r2 / (3.14159265 * q * q) / (4.0 * (nv * (1.0 - k) + k) * (max(dot(n, l), 1e-3) * (1.0 - k) + k));
         vec3 licht = lichtFarbe[i].rgb * staerke * frei;
-        summe += ((1.0 - f) * (1.0 - metall) * c.rgb / 3.14159265 + f * glanz) * licht * nl;
+        summe += ((1.0 - f) * (1.0 - metall) * c.rgb / TEILER + f * glanz) * licht * nl;
 #ifdef RAND
-        summe += c.rgb * licht * pow(1.0 - nv, stoff.w) * stoff.z * nl / 3.14159265;
+        summe += c.rgb * licht * pow(1.0 - nv, stoff.w) * stoff.z * nl / TEILER;
 #endif
     }
     vec3 um = mix(boden, himmel, n.y * 0.5 + 0.5);
@@ -521,7 +522,8 @@ void main() {
             const shader = String(p.shader || ''), licht = /^(generic\d?|foliage\d?)$/.test(shader) && combo.LIGHTING !== 0 && hat.normale != null, laub = /^foliage/.test(shader);
             const art = ['translucent', 'additive', 'alphatocoverage'].includes(p.blending) ? p.blending : 'normal';
             const eigeneTextur = (p.usertextures || [])[0]?.name, ersatz = namen[0] || 'util/white', groesse = TOUCH ? 512 : 1024;
-            const hol = (n, ziel = groesse) => n ? h.textur(n, ziel) : null;
+            const hol = (n, ziel = groesse) => !n || /^_rt_(?!image)/.test(n) ? null : h.textur(n, ziel);
+            for (const [n, x] of Object.entries(h.fremde?.vonReglern(p) || {})) w[n.toLowerCase()] = x;
             const s = {
                 pfad, w, art, laub, uvmodus: Number(combo.LEAVESUVMODE) || 0, zweiseitig: p.cullmode === 'nocull', tiefe: p.depthtest !== 'disabled', tiefeSchreiben: p.depthwrite !== 'disabled', wirft: p.castshadow !== false && art !== 'translucent' && art !== 'additive' && licht,
                 rollt: Number(combo.UVSCROLLING) ? true : false,
@@ -529,10 +531,13 @@ void main() {
                 woelbung: licht && hat.tangente != null ? await hol(namen[1]) : null, maske: await hol(namen[2], 512),
                 verlauf: namen[4] && h.paket()?.has(`materials/${namen[4]}.tex`) ? await hol(namen[4], 256) : null
             };
+            s.eigen = !BEKANNT.test(shader) && h.fremde && h.paket()?.has(`shaders/${shader}.vert`) && h.paket().has(`shaders/${shader}.frag`) ? await eigenBauen(p, shader, hat, art, hol) : null;
+            if (s.eigen) { s.prog = [s.eigen.prog, s.eigen.prog]; s.wurf = null; s.wirft = false; stoffe.set(k, s); return s; }
             const glut = s.maske && (w.emissivecolor != null || w.emissivebrightness != null), nebelAn = wert(allgemein.fogdistance) === true && combo.FOG !== 0;
             const def = [hat.normale != null && 'NORMALE', hat.tangente != null && 'TANGENTE', hat.wer != null && 'KNOCHEN', hat.stelle != null && 'STELLE', laub && 'LAUB', art === 'alphatocoverage' && 'AUSSTANZEN', art === 'normal' && 'DICHT', art === 'additive' && 'LEUCHTET', nebelAn && 'NEBEL', glut && 'GLUT',
                 licht && 'LICHT', licht && s.maske && 'MASKE', licht && s.woelbung && 'WOELBUNG', licht && (s.zweiseitig || Number(combo.DOUBLESIDEDLIGHTING)) && 'BEIDSEITIG', licht && Number(combo.RIMLIGHTING) && 'RAND', licht && Number(combo.REFLECTION) && 'SPIEGELT', licht && Number(combo.SHADINGGRADIENT) && 'STUFEN'].filter(Boolean);
-            const werte = [s.woelbung && `#define WOELBUNG_XY ${s.woelbung.zweiKanaele ? 'roh.rg' : 'roh.ag'}`, `#define STUFEN_WERT(x) ${s.verlauf ? 'texture(verlauf, vec2(clamp(x, 0.01, 0.99), 0.5)).r' : '(0.55 * smoothstep(0.02, 0.12, x) + 0.45 * smoothstep(0.42, 0.55, x))'}`].filter(Boolean);
+            // Die ersten Fassungen von „generic“ teilen das Licht nicht durch π.
+            const werte = [`#define TEILER ${/^generic2?$/.test(shader) ? '1.0' : '3.14159265'}`, s.woelbung && `#define WOELBUNG_XY ${s.woelbung.zweiKanaele ? 'roh.rg' : 'roh.ag'}`, `#define STUFEN_WERT(x) ${s.verlauf ? 'texture(verlauf, vec2(clamp(x, 0.01, 0.99), 0.5)).r' : '(0.55 * smoothstep(0.02, 0.12, x) + 0.45 * smoothstep(0.42, 0.55, x))'}`].filter(Boolean);
             const kopf = d => `#version 300 es\n${d.map(x => `#define ${x}`).join('\n')}\n${werte.join('\n')}\n`;
             s.prog = [false, true].map(mit => licht || !mit ? h.programm(kopf(mit ? [...def, 'SCHATTEN'] : def) + VERT, kopf(mit ? [...def, 'SCHATTEN'] : def) + FRAG) : null);
             s.prog[1] ||= s.prog[0];
@@ -540,6 +545,51 @@ void main() {
             s.wurf = s.wirft ? h.programm(kopf(kurz) + VERT, kopf(kurz) + FRAG) : null;
             stoffe.set(k, s);
             return s;
+        }
+
+        const BEKANNT = /^(generic|foliage|genericimage|unlit)\d?$/;
+        const ENDE = { normal: 'farbe = vec4(x_gl_FragColor.rgb, 1.0);', translucent: 'vec4 c = clamp(x_gl_FragColor, 0.0, 1.0); if (c.a < 0.002) discard; farbe = vec4(c.rgb * c.a, c.a);', additive: 'vec4 c = clamp(x_gl_FragColor, 0.0, 1.0); farbe = vec4(c.rgb * c.a, 0.0);', alphatocoverage: 'if (x_gl_FragColor.a < 0.5) discard; farbe = vec4(x_gl_FragColor.rgb, 1.0);' };
+        /** Modell mit eigenem Shader aus dem Paket. Geht er nicht, zeichnet unser eigener Stoff: lieber schlicht als gar nicht. */
+        async function eigenBauen(p, shader, hat, art, hol) {
+            try {
+                const text = n => { const b = h.paket().get(n); return b ? new TextDecoder().decode(b) : null; }, namen = p.textures || [], gefuellt = namen.flatMap((n, i) => n ? [i] : []);
+                const u = h.fremde.modell(text(`shaders/${shader}.vert`), text(`shaders/${shader}.frag`), p.combos || {}, gefuellt, n => text(`shaders/${n}`), hat, ENDE[art]);
+                const prog = h.programm(u.vert, u.frag), quellen = [h.fremde.vonReglern(p), p.constantshadervalues].filter(Boolean), texturen = [];
+                await h.programmFertig(prog);
+                for (const t of u.texturen) if (t.nr >= 0) { const n = namen[t.nr] || t.default || 'util/white'; texturen.push({ name: t.name, nr: t.nr, t: n === '_rt_Reflection' ? spiegel.textur : await hol(/^_rt_(?!image)/.test(n) ? 'util/black' : n) }); }
+                if (u.ton) h.tonAn();
+                const uniformen = u.uniformen.map(x => {
+                    const m = x.name.match(/^g_Texture(\d+)Resolution$/), fn = m ? () => { const t = texturen.find(t => t.nr === Number(m[1]))?.t, b = t?.bilder[0]; return t ? [t.b / (b?.u || 1), t.h / (b?.v || 1), t.b, t.h] : [1, 1, 1, 1]; } : RAUMWERT[x.name], angabe = u.werte[x.name];
+                    const aus = h.fremdWert(x, angabe, quellen, 1);
+                    return fn && !angabe?.material ? { ...aus, wert: (d, w) => fn(d, w, x.typ) } : aus;
+                });
+                return { prog, uniformen, texturen, spiegelt: texturen.some(t => t.t === spiegel.textur) };
+            } catch (fehler) { console.warn('[Szene] Shader', shader, fehler.message); return null; }
+        }
+        const alsM = (m, typ) => typ.n === 3 ? [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]] : m;
+        const vier = (n, fn) => Array.from({ length: 4 }, (_, i) => licht[i] ? fn(licht[i]) : Array(n).fill(0)).flat();
+        /** Werte, die Wallpaper Engine für Modelle selbst füllt */
+        const RAUMWERT = {
+            g_ModelMatrix: (d, w, t) => alsM(w, t), g_ModelMatrixInverse: (d, w, t) => alsM(umkehr4(w), t), g_ViewProjectionMatrix: (d, w, t) => alsM(jetzt.sicht, t), g_ModelViewProjectionMatrix: (d, w, t) => alsM(mal4(jetzt.sicht, w), t),
+            g_EyePosition: () => jetzt.auge, g_ViewRight: () => jetzt.rechts, g_ViewUp: () => jetzt.oben, g_ViewForward: () => jetzt.vor, g_Alpha: d => [zahl(d.o.alpha, 1)], g_Brightness: d => [zahl(d.o.brightness, 1)],
+            g_TexelSize: () => [1 / bildRaum.b, 1 / bildRaum.h], g_TexelSizeHalf: () => [0.5 / bildRaum.b, 0.5 / bildRaum.h],
+            g_LightsPosition: () => vier(3, l => l.sonne ? l.ort.map(x => x * 1e4) : l.ort), g_LightsColorRadius: () => vier(4, l => [...l.farbe, l.sonne ? 1e6 : l.weit]),
+            g_LightAmbientColor: () => vektor(allgemein.ambientcolor, [0.3, 0.3, 0.3]), g_LightSkylightColor: () => vektor(allgemein.skylightcolor, [0.3, 0.3, 0.3])
+        };
+        function eigenZeichnen(d, t, w) {
+            const s = t.stoff, e = s.eigen, p = e.prog;
+            gl.useProgram(p.p);
+            e.texturen.forEach((x, i) => { binden(i, x.t?.bilder[0]); gl.uniform1i(p.ort(x.name), i); });
+            if (d.figur) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, knochenTex); gl.uniform1i(p.ort('knochen'), 8); gl.uniform1i(p.ort('zeile'), d.figur.zeile); }
+            for (const u of e.uniformen) h.setzen(p, u, u.wert(d, w));
+            zustand(d, t);
+            gl.bindVertexArray(d.netz.vao);
+            gl.drawElements(gl.TRIANGLES, t.zahl, d.netz.art, t.ab * d.netz.je);
+        }
+        function zustand(d, t) {
+            const s = t.stoff;
+            if (s.zweiseitig) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.frontFace(t.rechts === !d.gespiegelt ? gl.CCW : gl.CW); }
+            if (s.tiefe) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
         }
 
         /** Modell einer Ebene → { netz, figur } */
@@ -652,11 +702,26 @@ void main() {
         const fahrten = new Map();          // Kamera-Objekt → ihre Fahrten
         const eigene = { eye: null, center: null, up: null, fov: null };        // vom Skript gesetzt
         R.fahrtenLesen = () => {
+            alteFahrten();
             for (const o of h.objekte()) if (o?.camera && typeof o.path === 'string' && h.paket()?.has(o.path)) try {
                 const l = (h.json(h.paket().get(o.path)).paths || []).filter(p => p && p.visible !== false && p.eye && p.center);
                 if (l.length) fahrten.set(o, { liste: l, nr: -1, t: 0, offen: [] });
             } catch { /* dann steht die Kamera eben */ }
         };
+        /** Ältere Szenen: Fahrten der eingebauten Kamera, je Punkt Zeit in Sekunden, Auge, Ziel und oben */
+        function alteFahrten() {
+            const liste = [];
+            for (const pfad of h.szene().camera?.paths || []) if (typeof pfad === 'string' && h.paket()?.has(pfad)) try {
+                for (const p of h.json(h.paket().get(pfad)).paths || []) {
+                    const t = (p.transforms || []).filter(x => x?.eye && x.center), lang = zahl(t.at(-1)?.timestamp, 0) || zahl(p.duration, 5);
+                    if (!t.length) continue;
+                    const k = n => Object.fromEntries([0, 1, 2].map(i => [`c${i}`, t.map(x => ({ frame: zahl(x.timestamp, 0), value: vektor(x[n], n === 'up' ? [0, 1, 0] : [0, 0, 0])[i] }))]));
+                    liste.push({ eye: k('eye'), center: k('center'), up: k('up'), options: { length: lang, fps: 1 } });
+                }
+            } catch { /* dann steht die Kamera eben */ }
+            if (liste.length) fahrten.set(SZENE, { liste, nr: -1, t: 0, offen: [] });
+        }
+        const SZENE = { queuemode: 'sequential', get fov() { return allgemein.fov; } };
         const punkte = new WeakMap();
         function kurve(k, f, sonst) {
             if (!Array.isArray(k) || !k.length) return sonst;
@@ -672,7 +737,7 @@ void main() {
         function fahren(o, dt) {
             const z = fahrten.get(o);
             if (!z) return null;
-            const lang = p => Math.max(1, zahl(p.options?.length, 1)) / Math.max(1, zahl(p.options?.fps, 30));
+            const lang = p => Math.max(0.1, zahl(p.options?.length, 1)) / Math.max(1, zahl(p.options?.fps, 30));
             if (z.nr < 0 || z.t >= lang(z.liste[z.nr])) {
                 if (z.nr >= 0 && !z.offen.length && wert(o.repeatsequence) === false) z.t = lang(z.liste[z.nr]);
                 else {
@@ -694,6 +759,7 @@ void main() {
                 const m = welt4(o), p = [m[12], m[13], m[14]], vor = eins([m[8], m[9], m[10]]);
                 k = { eye: p, center: minus(p, vor), up: [m[4], m[5], m[6]], fov: zahl(o.fov, 50) / Math.max(0.05, zahl(o.zoom, 1)) };
             }
+            if (!k && !eigene.eye) k = fahren(SZENE, dt);
             if (!k) { const c = h.szene().camera || {}; k = { eye: eigene.eye || vektor(c.eye, [0, 0, 1]), center: eigene.center || vektor(c.center, [0, 0, 0]), up: eigene.up || vektor(c.up, [0, 1, 0]), fov: eigene.fov || zahl(allgemein.fov, 50) }; }
             if (![...k.eye, ...k.center, ...k.up, k.fov].every(Number.isFinite) || Math.hypot(...minus(k.eye, k.center)) < 1e-6) k = { eye: [0, 1, 5], center: [0, 1, 0], up: [0, 1, 0], fov: 50 };
             return k;
@@ -807,6 +873,76 @@ void main() {
             return z;
         }
 
+        /** Spiegelung am Boden (y = 0), wie sie manche Shader als „_rt_Reflection“ lesen: die Szene noch einmal auf dem Kopf, in halber Größe. */
+        const spiegel = { textur: { bilder: [{ tex: null, u: 1, v: 1 }], b: 1, h: 1 }, puffer: null, tiefe: null };
+        function spiegeln(modelle, breite, hoehe) {
+            const b = Math.max(16, breite >> 1), hh = Math.max(16, hoehe >> 1), t = spiegel.textur;
+            if (t.b !== b || t.h !== hh) {
+                if (t.bilder[0].tex) { gl.deleteTexture(t.bilder[0].tex); gl.deleteRenderbuffer(spiegel.tiefe); }
+                Object.assign(t, { b, h: hh });
+                t.bilder[0].tex = gl.createTexture();
+                spiegel.puffer ||= gl.createFramebuffer();
+                spiegel.tiefe = gl.createRenderbuffer();
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, t.bilder[0].tex);
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, b, hh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+                for (const [a, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, w);
+                gl.bindFramebuffer(gl.FRAMEBUFFER, spiegel.puffer);
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.bilder[0].tex, 0);
+                gl.bindRenderbuffer(gl.RENDERBUFFER, spiegel.tiefe);
+                gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, b, hh);
+                gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, spiegel.tiefe);
+            }
+            const { sicht, auge } = jetzt, kopf = EINS();
+            kopf[5] = -1;
+            jetzt.sicht = mal4(sicht, kopf);
+            jetzt.auge = [auge[0], -auge[1], auge[2]];
+            gl.bindFramebuffer(gl.FRAMEBUFFER, spiegel.puffer);
+            gl.viewport(0, 0, b, hh);
+            gl.depthMask(true);
+            gl.depthFunc(gl.LEQUAL);
+            gl.clearColor(...vektor(allgemein.clearcolor, [0, 0, 0]), 1);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            const teile = [], spaet = [];
+            for (const d of modelle) {
+                const w = welt4(d.o);
+                if (!imBild(d, w)) continue;
+                lageMerken(d, w);
+                d.gespiegelt = !d.gespiegelt;
+                for (const t of d.netz.teile) if (!t.stoff.eigen?.spiegelt) (durchsichtig(t) ? spaet : teile).push({ d, t, w, vorne: 0 });
+            }
+            ordnen(teile, spaet);
+            gl.disable(gl.BLEND);
+            for (const x of teile) { gl.depthMask(x.t.stoff.tiefeSchreiben); teilZeichnen(x.d, x.t, x.t.stoff.prog[0], x.w, jetzt.sicht, true); }
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            for (const x of spaet) { gl.depthMask(x.t.stoff.tiefeSchreiben && x.t.stoff.art === 'translucent'); teilZeichnen(x.d, x.t, x.t.stoff.prog[0], x.w, jetzt.sicht, true); }
+            gl.depthMask(true);
+            Object.assign(jetzt, { sicht, auge });
+        }
+        const durchsichtig = t => t.stoff.art === 'translucent' || t.stoff.art === 'additive';
+        /** Lage, Lichter und Entfernung eines Modells für dieses Bild */
+        function lageMerken(d, w) {
+            const [x, y, z, r] = kugel(d, w);
+            d.weg = Math.hypot(x - jetzt.auge[0], y - jetzt.auge[1], z - jetzt.auge[2]);
+            d.licht = licht.reduce((m, l, i) => l.weit && Math.hypot(l.ort[0] - x, l.ort[1] - y, l.ort[2] - z) > l.weit + r ? m : m | 1 << i, 0);
+            d.gespiegelt = w[0] * (w[5] * w[10] - w[6] * w[9]) - w[1] * (w[4] * w[10] - w[6] * w[8]) + w[2] * (w[4] * w[9] - w[5] * w[8]) < 0;
+            return Math.max(0, d.weg - r) + r * 0.2;        // Großes wie Himmel und Boden zuletzt
+        }
+        function ordnen(teile, spaet) {
+            // Was keine Tiefe prüft oder schreibt (Himmel, Hintergrund), kommt in seiner Reihenfolge zuerst.
+            const hinten = x => !x.t.stoff.tiefe || !x.t.stoff.tiefeSchreiben;
+            // Dann von vorne nach hinten: Was verdeckt ist, muss die Grafikkarte nicht beleuchten. Ausgestanztes danach, es kann das schlechter.
+            teile.sort((a, b) => hinten(b) - hinten(a) || (hinten(a) ? 0 : (a.t.stoff.art === 'alphatocoverage') - (b.t.stoff.art === 'alphatocoverage') || a.vorne - b.vorne));
+            // Durchsichtige Modelle hintereinander: das fernste zuerst. Bilder und Teilchen dazwischen bleiben an ihrem Platz.
+            for (let i = 0; i < spaet.length; i++) if (spaet[i].t && R.perspektive) {
+                let bis = i;
+                while (spaet[bis]?.t) bis++;
+                spaet.splice(i, bis - i, ...spaet.slice(i, bis).sort((a, b) => b.d.weg - a.d.weg));
+                i = bis;
+            }
+        }
+
         /** Mitte und Radius eines Modells in der Szene */
         function kugel(d, w) {
             const [x, y, z] = d.netz.mitte, g = Math.max(Math.hypot(w[0], w[1], w[2]), Math.hypot(w[4], w[5], w[6]), Math.hypot(w[8], w[9], w[10]));
@@ -848,6 +984,7 @@ void main() {
             if (p.ort('schattenM')) { gl.uniformMatrix4fv(p.ort('schattenM'), false, schatten.m); gl.uniform1f(p.ort('schattenPunkt'), schatten.punkt); }
         }
         function teilZeichnen(d, t, p, w, sicht, ganz) {
+            if (t.stoff.eigen) { eigenZeichnen(d, t, w); return; }
             const s = t.stoff, b = s.bild.bilder[0], uhr = h.uhr();
             bildWerte(p, sicht);
             gl.uniformMatrix4fv(p.ort('welt'), false, w);
@@ -870,8 +1007,7 @@ void main() {
                 gl.uniform1i(p.ort('lichtMaske'), d.licht);
                 gl.uniform4f(p.ort('stoff'), zahl(s.w.roughness, 0.7), zahl(s.w.metallic, 0), zahl(s.w.rimamount, 2), zahl(s.w.rimexponent, 4));
                 if (p.ort('glut')) { const g = vektor(s.w.emissivecolor, [1, 1, 1]), e = zahl(s.w.emissivebrightness, 1); gl.uniform3f(p.ort('glut'), g[0] * e, g[1] * e, g[2] * e); }
-                if (s.zweiseitig) gl.disable(gl.CULL_FACE); else { gl.enable(gl.CULL_FACE); gl.frontFace(t.rechts === !d.gespiegelt ? gl.CCW : gl.CW); }
-                if (s.tiefe) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
+                zustand(d, t);
             }
             gl.bindVertexArray(d.netz.vao);
             gl.drawElements(gl.TRIANGLES, t.zahl, d.netz.art, t.ab * d.netz.je);
@@ -892,6 +1028,7 @@ void main() {
             knochenHochladen();
             const sonne = licht[0]?.sonne && licht[0].wirft && stufe < 5 && R.perspektive;
             if (sonne && erste) schattenZeichnen(licht[0], modelle);
+            if (erste && R.perspektive && modelle.some(d => d.netz.teile.some(t => t.stoff.eigen?.spiegelt))) spiegeln(modelle, breite, hoehe);
             const z = bildAnpassen(breite, hoehe);
             setzeAusgabe(z.puffer);
             gl.bindFramebuffer(gl.FRAMEBUFFER, z.puffer);
@@ -909,18 +1046,14 @@ void main() {
                 let w = welt4(d.o);
                 if (!R.perspektive) { const [x, y] = h.versatz2d(d.o); if (x || y) { w = Float32Array.from(w); w[12] += x; w[13] += y; } }
                 else if (!imBild(d, w)) continue;
-                const [mx, my, mz, mr] = kugel(d, w);
-                d.licht = licht.reduce((m, l, i) => l.weit && Math.hypot(l.ort[0] - mx, l.ort[1] - my, l.ort[2] - mz) > l.weit + mr ? m : m | 1 << i, 0);
-                d.gespiegelt = w[0] * (w[5] * w[10] - w[6] * w[9]) - w[1] * (w[4] * w[10] - w[6] * w[8]) + w[2] * (w[4] * w[9] - w[5] * w[8]) < 0;
-                const [kx, ky, kz, kr] = kugel(d, w), vorne = Math.max(0, Math.hypot(kx - jetzt.auge[0], ky - jetzt.auge[1], kz - jetzt.auge[2]) - kr) + kr * 0.2;       // Großes wie Himmel und Boden zuletzt
+                const vorne = lageMerken(d, w);
                 for (const t of d.netz.teile) {
-                    const spaeter = t.stoff.art === 'translucent' || t.stoff.art === 'additive';
-                    if (spaeter && zahl(t.stoff.w.alpha, 1) * zahl(d.o.alpha, 1) <= 0.002) continue;         // unsichtbare Hilfsflächen sollen auch nichts verdecken
+                    const spaeter = durchsichtig(t);
+                    if (spaeter && !t.stoff.eigen && zahl(t.stoff.w.alpha, 1) * zahl(d.o.alpha, 1) <= 0.002) continue;         // unsichtbare Hilfsflächen sollen auch nichts verdecken
                     (spaeter ? spaet : teile).push({ d, t, w, vorne });
                 }
             }
-            // Von vorne nach hinten: Was verdeckt ist, muss die Grafikkarte nicht beleuchten. Ausgestanztes danach, es kann das schlechter.
-            teile.sort((a, b) => (a.t.stoff.art === 'alphatocoverage') - (b.t.stoff.art === 'alphatocoverage') || a.vorne - b.vorne);
+            ordnen(teile, spaet);
             gl.disable(gl.BLEND);
             for (const { d, t, w } of teile) {
                 const stanzt = t.stoff.art === 'alphatocoverage';

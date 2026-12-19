@@ -67,7 +67,7 @@
         const titel = w.medien ? [['Liedtitel und Cover', w.art === 'web' ? 'ja' : 'teils', '']] : [];
         if (w.art === 'video') return [['Video und Ton', 'ja', ''], ['Videos in H.265', 'teils', T('Das hängt von deinem Browser ab')]];
         if (w.art === 'web') return [['Animation und Maus', 'ja', ''], ['Regler des Wallpapers', 'ja', ''], ...musik, ...titel, ['Bibliotheken aus dem Internet', 'teils', T('Von bekannten Anbietern, einmal beim Import')], ['Live-Daten wie Wetter', 'nein', T('Das Wallpaper bekommt kein Internet')]];
-        if (w.art === 'scene') return [['Bilder und Partikel', 'ja', ''], ['Texte, Uhr und Datum', 'ja', ''], ['Videos und Töne', 'ja', ''], ...musik, ...titel, ['Effekte', 'teils', T('Die häufigsten gehen')], ['Skripte', 'ja', T('Abgeschottet: kein Internet, keine Daten aus AstrieOS')], ['Bewegliche Figuren mit Knochen', 'ja', ''], ['3D-Modelle, Licht und Kamera', 'teils', T('Modelle mit eigenen Shadern fehlen noch')]];
+        if (w.art === 'scene') return [['Bilder und Partikel', 'ja', ''], ['Texte, Uhr und Datum', 'ja', ''], ['Videos und Töne', 'ja', ''], ...musik, ...titel, ['Effekte', 'teils', T('Die häufigsten gehen')], ['Skripte', 'ja', T('Abgeschottet: kein Internet, keine Daten aus AstrieOS')], ['Bewegliche Figuren mit Knochen', 'ja', ''], ['3D-Modelle, Licht und Kamera', 'ja', '']];
         return [];
     }
 

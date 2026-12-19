@@ -74,9 +74,21 @@ vec3 DecompressNormal(vec4 n) { vec2 v = n.wy * 2.0 - 1.0; return vec3(v, sqrt(m
 vec4 DecompressNormalWithMask(vec4 n) { vec2 v = n.wy * 2.0 - 1.0; return vec4(v, sqrt(max(0.0, 1.0 - dot(v, v))), n.z); }
 float ConvertSampleR8(vec4 c) { return c.r; }
 vec4 ConvertTexture0Format(vec4 c) { return c; }
+float ComputeMaterialSpecularPower(float rau, float metall) { return mix(90.0, 5.0, rau) * (1.0 + metall); }
+float ComputeMaterialSpecularStrength(float rau, float metall) { return (1.0 - rau) * mix(0.6, 1.0, metall); }
+vec3 ComputeLightSpecular(vec3 n, vec3 weg, vec3 farbe, float weit, vec3 v, float scharf, float stark, float halb, float metall, inout vec3 glanz) {
+    float d = length(weg), nah = saturate(1.0 - d / max(weit, 1e-4));
+    vec3 l = weg / max(d, 1e-5);
+    float nl = dot(n, l), hell = max(mix(nl, nl * 0.5 + 0.5, halb), 0.0);
+    nah *= nah;
+    glanz += farbe * pow(max(dot(n, normalize(l + v)), 0.0), scharf) * stark * nah * step(0.0, nl);
+    return farbe * hell * nah * (1.0 - 0.5 * metall);
+}
 vec4 ConvertTextureFormat(float f, vec4 c) { return c; }
 `,
-        'common_vertex.h': '',
+        'common_vertex.h': `
+mat3 BuildTangentSpace(mat3 m, vec3 n, vec4 t) { vec3 c = normalize(mul(n, m)), a = normalize(mul(t.xyz, m)); return mat3(a, cross(c, a) * t.w, c); }
+`,
         'common_composite.h': `
 #include "common_blending.h"
 vec2 ApplyCompositeOffset(vec2 u, vec2 g) { return u; }
@@ -735,6 +747,47 @@ void main() {
     gl_Position = vec4(wohin_.xy, dot(tief, vec3(ecke - 0.5, 1.0)), wohin_.z);
 }`;
     }
+    /** Shader für ein 3D-Modell: wie uebersetzen(), aber mit den echten Punkten. `hat` sagt, welche Werte das Netz mitbringt. Knochen biegen wir vorher. */
+    function modell(vert, frag, schalter, gefuellt, datei, hat, ende) {
+        const u = uebersetzen(vert, frag, schalter, gefuellt, datei), t = u.teile, da = n => hat[n] != null;
+        const attr = t.a.attribute.map(x => {
+            const n = x.typ.n, typ = typName(x.typ), voll = /Position/i.test(x.name) ? ['p_', 3, '1.0'] : /Normal/i.test(x.name) ? ['n_', 3, '0.0'] : /Bitangent/i.test(x.name) ? ['(cross(n_, t_.xyz) * t_.w)', 3, '0.0'] : /Tangent/i.test(x.name) ? ['t_', 4, '0.0'] : /TexCoord|uv/i.test(x.name) ? ['uv_', 2, '0.0'] : /Color/i.test(x.name) ? ['vec4(1.0)', 4, '1.0'] : ['vec4(0.0)', 4, '0.0'];
+            const [w, hatN, rest] = voll, c = n === hatN ? w : n < hatN ? `${w}.${'xyzw'.slice(0, n)}` : `vec${n}(${[w, ...Array(n - hatN - 1).fill('0.0'), rest].join(', ')})`;
+            return `${name(x.name)} = ${x.typ.b === 'f' ? c : `${typ}(${c})`};`;
+        });
+        return { ...u, vert: `#version 300 es
+precision highp float;
+precision highp int;
+layout(location = 0) in vec3 ort;
+${da('normale') ? 'layout(location = 1) in vec3 normale;' : ''}
+${da('tangente') ? 'layout(location = 2) in vec4 tangente;' : ''}
+${da('wer') ? 'layout(location = 3) in uvec4 wer;\nlayout(location = 4) in vec4 wieviel;\nuniform highp sampler2D knochen;\nuniform int zeile;\nmat4 knochenM(uint k) { int x = int(k) * 3; return transpose(mat4(texelFetch(knochen, ivec2(x, zeile), 0), texelFetch(knochen, ivec2(x + 1, zeile), 0), texelFetch(knochen, ivec2(x + 2, zeile), 0), vec4(0.0, 0.0, 0.0, 1.0))); }' : ''}
+${da('stelle') ? 'layout(location = 5) in vec2 stelle;' : ''}
+${HILFEN}
+${t.hin.join('\n')}
+${t.a.kopf.join('\n')}
+${t.brauchtA ? t.lesen0 : ''}
+vec4 x_gl_Position;
+${t.weltA.join('\n')}
+${t.a.attribute.map(x => `${typName(x.typ)} ${name(x.name)};`).join('\n')}
+${t.a.ankuendigung.join('\n')}
+${t.a.rumpf.join('\n')}
+void main() {
+    vec3 p_ = ort, n_ = ${da('normale') ? 'normale' : 'vec3(0.0, 1.0, 0.0)'};
+    vec4 t_ = ${da('tangente') ? 'tangente' : 'vec4(1.0, 0.0, 0.0, 1.0)'};
+    vec2 uv_ = ${da('stelle') ? 'stelle' : 'vec2(0.0)'};
+    ${da('wer') ? 'mat4 k_ = knochenM(wer.x) * wieviel.x + knochenM(wer.y) * wieviel.y + knochenM(wer.z) * wieviel.z + knochenM(wer.w) * wieviel.w;\n    p_ = (k_ * vec4(p_, 1.0)).xyz; n_ = mat3(k_) * n_; t_.xyz = mat3(k_) * t_.xyz;' : ''}
+    ${attr.join('\n    ')}
+    ${t.a.starten.join('\n    ')}
+    x_main();
+    ${t.aus.join('\n    ')}
+    gl_Position = x_gl_Position;
+}`, frag: `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 farbe;
+${fragBauen([{ b: t.b, her: t.her, ein: t.ein, weltB: t.weltB, hatB: t.hatB, lesen0: t.lesen0 }], null, ende)}` };
+    }
     function fragBauen(l, vorher, ende) {
         return `${HILFEN}
 ${l.map((t, k) => umbenennen(`${vorher || k ? t.b.kopf.filter(x => x !== 'uniform sampler2D x_g_Texture0;').join('\n') : `${t.b.kopf.join('\n')}\n${t.hatB ? t.lesen0 : ''}`}
@@ -759,6 +812,12 @@ void main() {
     /** Mehrere Effekte in einen Durchgang: Alle nach dem ersten müssen punktweise sein. */
     const verbinden = l => l.length === 1 ? l[0] : { ...l[0], vert: vertBauen(l.map(u => u.teile)), frag: (vorher, ende) => fragBauen(l.map(u => u.teile), vorher, ende) };
 
+    /** „usershadervalues“: Regler → Name im Shader. Der Regler gewinnt, sonst gilt der feste Wert. */
+    function vonReglern(mat) {
+        const l = Object.entries(mat.usershadervalues || {}).filter(([, n]) => typeof n === 'string');
+        return l.length ? Object.fromEntries(l.map(([regler, n]) => [n, { user: regler, value: mat.constantshadervalues?.[n] }])) : null;
+    }
+
     // ================================================================== Ein ganzer Effekt
 
     const dekoder = new TextDecoder();
@@ -782,7 +841,7 @@ void main() {
             const gefuellt = [...new Set([...Object.keys(namen).filter(k => namen[k]), ...Object.keys(binde)])].map(Number), schalter = { ...mat.combos, ...sz.combos };
             const schluessel = JSON.stringify([mat.shader, schalter, gefuellt]);
             if (!gemerkt.has(schluessel)) gemerkt.set(schluessel, uebersetzen(vert, frag, schalter, gefuellt, n => text(`shaders/${n}`)));
-            paesse.push({ u: gemerkt.get(schluessel), namen, binde, werte: [sz.constantshadervalues, mat.constantshadervalues].filter(Boolean), ziel: p.target || null });
+            paesse.push({ u: gemerkt.get(schluessel), namen, binde, werte: [vonReglern(mat), sz.constantshadervalues, mat.constantshadervalues].filter(Boolean), ziel: p.target || null });
         }
         if (!paesse.length) throw new Error('Effekt ist leer');
         if (paesse.at(-1).ziel) throw new Error('Effekt hat keine Ausgabe');
@@ -790,5 +849,5 @@ void main() {
         return { paesse, fbos };
     }
 
-    return { uebersetzen, vorgaben, effekt, verbinden, umbenennen };
+    return { uebersetzen, vorgaben, effekt, verbinden, umbenennen, modell, vonReglern };
 };

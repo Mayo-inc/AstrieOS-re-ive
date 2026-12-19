@@ -531,7 +531,6 @@ Sprache.paket('nl', {
  "Bewahre sie gut auf – sie enthält auch Privates.": "Bewaar hem goed – er zit ook privé spul in.",
  "Bewegliche Figuren mit Knochen": "Figuren die met botten bewegen",
  "3D-Modelle, Licht und Kamera": "3D-modellen, licht en camera",
- "Modelle mit eigenen Shadern fehlen noch": "Modellen met eigen shaders werken nog niet",
  "Bewegt sich": "Beweegt",
  "Bewegtes Bild ohne Ton": "Bewegend beeld zonder geluid",
  "bewölkt": "bewolkt",

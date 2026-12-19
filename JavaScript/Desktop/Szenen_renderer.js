@@ -254,9 +254,32 @@
             return aus;
         }
 
-        const json = bytes => JSON.parse(dekoder.decode(bytes).replace(/^﻿/, ''));
+        /** Wallpaper Engine nimmt es nicht genau: Kommentare und Kommas am Ende kommen vor. */
+        function json(bytes) {
+            const text = dekoder.decode(bytes).replace(/^\uFEFF/, '');
+            try { return JSON.parse(text); } catch (fehler) {
+                const sauber = text.replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (_, t) => t || '').replace(/("(?:[^"\\]|\\.)*")|,(?=\s*[}\]])/g, (_, t) => t || '');
+                try { return JSON.parse(sauber); } catch { throw fehler; }
+            }
+        }
         /** Die Szene im Paket: scene.json oder gifscene.json */
-        const szeneLesen = paket => json(paket.get('scene.json') || paket.get('gifscene.json') || (() => { throw new Error('Im Paket fehlt die scene.json.'); })());
+        const szeneLesen = paket => json(paket.get(szeneName([...paket.keys()], paket)) || (() => { throw new Error('Im Paket fehlt die scene.json.'); })());
+        /** Meistens scene.json. Manche Projekte nennen sie anders, dann steht der Name in der project.json. */
+        function szeneName(namen, paket = null) {
+            const fest = ['scene.json', 'gifscene.json'].find(n => namen.includes(n));
+            if (fest) return fest;
+            try { const n = paket?.has('project.json') && json(paket.get('project.json')).file; if (typeof n === 'string' && namen.includes(n)) return n; } catch { /* dann raten */ }
+            return namen.find(n => /^[^/]+\.json$/.test(n) && n !== 'project.json' && (() => { try { return Array.isArray(json(paket.get(n)).objects); } catch { return false; } })());
+        }
+        /** Bild mit eigenem Shader im Paket → als ob es ein Effekt wäre, oder null */
+        function bildShader(paket, modell) {
+            const pass = paket.has(modell?.material) ? json(paket.get(modell.material)).passes?.[0] : null, shader = String(pass?.shader || '');
+            if (!shader || /^(generic|solid|composelayer|projectlayer|fullscreenlayer|util)/.test(shader) || !paket.has(`shaders/${shader}.vert`) || !paket.has(`shaders/${shader}.frag`)) return null;
+            const file = `eigen/bild_${modell.material.replace(/[^\w]/g, '_')}/effect.json`;
+            const ganz = /gl_Position\s*=\s*vec4\s*\(\s*a_Position/.test(dekoder.decode(paket.get(`shaders/${shader}.vert`)));        // füllt ohne Kamera den ganzen Bildschirm
+            if (!paket.has(file)) paket.set(file, new TextEncoder().encode(JSON.stringify({ passes: [{ material: modell.material }] })));
+            return { file, ganz, anteil: [1, 1], visible: true, passes: [{}] };
+        }
         const effektName = datei => String(datei || '').split('/').slice(-2)[0].replace(/_+$/, '');
         const EFFEKTE = ['shake', 'opacity', 'pulse', 'scroll', 'waterwaves', 'waterflow', 'waterripple', 'foliagesway', 'twirl', 'tint', 'blend', 'clouds', 'reflection', 'godrays', 'blur', 'blurprecise', 'blendgradient', 'lightshafts', 'cloudmotion', 'iris', 'depthparallax', 'wateroverlay'];
 
@@ -279,7 +302,7 @@
             return { art: 'zeit', ...t, p, mitSekunden: gibt('showSeconds') ? 'showSeconds' : hat(/showSeconds/) ? false : t.sekunde };
         }
 
-        return { Leser, paketLesen, texturLesen, figurLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt };
+        return { Leser, paketLesen, texturLesen, figurLesen, szeneLesen, szeneName, bildShader, json, effektName, EFFEKTE, skriptArt };
     }
 
     // ================================================================== Zeichnen (läuft nur im iframe)
@@ -1335,11 +1358,15 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                     if (p.u.zeit || p.u.ton || p.u.maus) ruhig = false;
                     if (p.u.maus) zeiger = true;
                 });
+                // Shader eines Bilds rechnen mit Bildstellen, die am Rand des Bilds enden, nicht am Rand der oft aufgerundeten Textur.
+                const anteil = glieder[0].e.anteil;
+                if (anteil) eigene.push({ name: 'anteil_', n: 2, wert: () => anteil });
+                const vert = anteil ? u.vert.replace('uniform vec2 masse_;', 'uniform vec2 masse_;\nuniform vec2 anteil_;').replace(/(\bx_\w*TexCoord\w* = (?:vec\d\()?)uv0\b/g, '$1uv0 * anteil_') : u.vert;
                 return letzte => {
                     const ende = letzte ? `farbe = x_gl_FragColor * toenung;${premult ? ' farbe.rgb *= farbe.a;' : ''}` : 'farbe = clamp(x_gl_FragColor, 0.0, 1.0);';
-                    const s = verbunden ? fertigstellen(letzte, true, { rumpf: code => u.frag(`${code}\nvec4 vorher_(vec2 u) { return e${nr}(u); }`, ende), eigene, bilder, ruhig, zeiger })
+                    const s = verbunden ? fertigstellen(letzte, true, { rumpf: code => u.frag(`${code}\n${anteil ? 'uniform vec2 anteil_;\n' : ''}vec4 vorher_(vec2 u) { return e${nr}(u${anteil ? ' / anteil_' : ''}); }`, ende), eigene, bilder, ruhig, zeiger })
                         : { quelle: `${KOPF}uniform sampler2D t0;\n${u.frag(null, ende)}`, uniformen: eigene, samplers: bilder, ruhig, zeiger };
-                    return Object.assign(s, { vert: u.vert, fremd: verbundName(glieder), ziel: letztes.ziel, teiler: letztes.ziel ? fbos.get(letztes.ziel) || 1 : 1 });
+                    return Object.assign(s, { vert, fremd: verbundName(glieder), ziel: letztes.ziel, teiler: letztes.ziel ? fbos.get(letztes.ziel) || 1 : 1 });
                 };
             }
 
@@ -1774,6 +1801,7 @@ void main() {
                 p.g *= this.faktor('size');
                 p.a *= this.faktor('alpha');
                 if (farbe) { const f = vektor(farbe, [1, 1, 1]); p.r *= f[0]; p.gr *= f[1]; p.b *= f[2]; }
+                if (this.regler) { const f = vektor(this.regler, [1, 1, 1]); p.r *= f[0]; p.gr *= f[1]; p.b *= f[2]; }
                 return p;
             }
             schritt(dt) {
@@ -1985,7 +2013,7 @@ void main() {
             }
             nachId = new Map(objekte.map(o => [o?.id, o]));
             if (raumBauer && objekte.some(o => typeof o?.model === 'string')) {
-                raum = raumBauer().bauen({ gl, wert, zahl, vektor, sichtbar, json, textur, programm, programmFertig, ganzesBild, KOPIEREN: GENAU, GESPIEGELT, TOUCH, Bewegt, figuren, paket: () => paket, szene: () => szene, objekte: () => objekte, nachId: () => nachId, kette: ketteVon, uhr: () => uhr,
+                raum = raumBauer().bauen({ gl, wert, zahl, vektor, sichtbar, json, textur, programm, programmFertig, ganzesBild, fremde, fremdWert, setzen, tonAn: () => { tonGefragt = true; }, KOPIEREN: GENAU, GESPIEGELT, TOUCH, Bewegt, figuren, paket: () => paket, szene: () => szene, objekte: () => objekte, nachId: () => nachId, kette: ketteVon, uhr: () => uhr,
                     kamera2d: () => rechnung._kamera, versatz2d: o => { const t = vektor(o.parallaxDepth, [1, 1]), p = rechnung._par; return [-maus.x * t[0] * p * gross[0], maus.y * t[1] * p * gross[1]]; } });
                 raum.weiss = await textur('util/white', 2);
                 raum.fahrtenLesen();
@@ -2067,6 +2095,8 @@ void main() {
             // Ohne Wölbung (Nebel) wird das Bild dahinter nur heller: Das geht beim Mischen, ohne es zu kopieren.
             const brechung = bricht ? { normal: mat.textures?.[1] ? await textur(echt(mat.textures[1]), 512) : null, staerke: werte.refractamount ?? 0.05, hell: werte.overbright ?? 1 } : null;
             const p = new Partikel(o, vorlage, await textur(echt(bild), 512), mat?.blending === 'additive', brechung);
+            const r = fremde?.vonReglern(mat || {});
+            p.regler = r && (r.tint || r.color);
             if (tiefe < 2) for (const kind of vorlage.children || []) {
                 if (!kind?.name || kind.type && kind.type !== 'static' || !paket.has(kind.name)) continue;
                 const v = json(paket.get(kind.name));
@@ -2103,7 +2133,7 @@ void main() {
         function groesseVon(o) {
             const d = o.text != null && typeof o.image !== 'string' ? dingVon(o) : null;
             if (d) return [d.t0.b, d.t0.h];
-            const i = typeof o.image === 'string' && o.size == null ? texturInfo(o) : null;
+            const i = typeof o.image === 'string' && o.size == null ? (m => m ? { b: m[0], h: m[1] } : texturInfo(o))(dingVon(o)?.mass) : null;
             return vektor(o.size, i ? [i.b, i.h] : /composelayer|projectlayer|fullscreenlayer/.test(o.image) ? gross : [0, 0]);
         }
         /** Wo der Ursprung einer Ebene in ihrem Bild liegt: „bottom“ heißt, sie steht auf ihm */
@@ -2248,18 +2278,22 @@ void main() {
             const eigen = gruppe && wert(o.copybackground) === false;       // zeigt nicht den Hintergrund, sondern nur seine eigenen Kinder
             const { pass, name, modell } = grundTextur(o), ziel = zielBreite(o), schalter = effektSchalter(o);
             const modus = zahl(o.colorBlendMode, 0), misch = { 2: 'mal', 7: 'schirm' }[modus];
-            const s = bauen((o.effects || []).filter(e => e && sichtbar(e.visible)), gruppe, Boolean(misch), eigen, false, o);
+            const selbst = gruppe ? null : K.bildShader(paket, modell);
+            const s = bauen([selbst, ...o.effects || []].filter(e => e && sichtbar(e.visible)), gruppe, Boolean(misch), eigen, false, o);
             if (gruppe && !s.zahl) return { schalter, stufen: null };          // würde nur sich selbst zeichnen
             const figur = gruppe ? null : figurVon(o, modell);
             const stufen = s.stufen.map((x, i) => ({ ...x, prog: programm(figur && i === s.stufen.length - 1 ? KNOCHEN_V(figur.zahl) : x.vert || ECKEN, x.quelle) }));        // übersetzt, während die Texturen laden
             const t0 = gruppe ? { bilder: [eigen ? { tex: null, u: 1, v: 1 } : schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
             const direkt = s.direkt && { ...s.direkt, prog: programm(s.direkt.vert || ECKEN, s.direkt.quelle) };
             await maskenLaden(direkt ? [...stufen, direkt] : stufen, ziel);
+            if (selbst) { selbst.anteil[0] = t0.bilder[0].u; selbst.anteil[1] = t0.bilder[0].v; }
             const wirkt = (o.effects || []).filter(e => e && sichtbar(e.visible));
             // Leere Flächen überspringen geht nur, wenn kein Effekt etwas in sie hineinzieht.
-            const felder = !gruppe && !figur && !t0.gif && !t0.film && !t0.lebt && wirkt.every(e => ['opacity', 'pulse', 'tint', 'chromaticaberration', 'filmgrain'].includes(effektName(e.file))) ? leereFelder(t0) : null;
+            const felder = !gruppe && !selbst && !figur && !t0.gif && !t0.film && !t0.lebt && wirkt.every(e => ['opacity', 'pulse', 'tint', 'chromaticaberration', 'filmgrain'].includes(effektName(e.file))) ? leereFelder(t0) : null;
             const klein = gruppe && !eigen && /fullscreenlayer/.test(o.image) && stufen.length === 1 && !misch && wirkt.length > 0 && wirkt.every(kleinesBild);
-            return { felder, klein, kopie: s.kopie, direkt, kurz: direkt && [...stufen.slice(0, -2), direkt], t0, stufen, schalter, gruppe, eigen, misch, figur, pruefeTiefe: pass.depthtest === 'enabled' || !pass.shader && /depthtest/.test(modell.material || ''), zahl: s.zahl, last: s.last, teil: s.teil, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
+            // Ältere Szenen nennen die Größe nur in der Modelldatei.
+            const mass = !gruppe && Number(modell.width) > 0 && Number(modell.height) > 0 ? [Number(modell.width), Number(modell.height)] : null;
+            return { mass, ganz: selbst?.ganz || false, felder, klein, kopie: s.kopie, direkt, kurz: direkt && [...stufen.slice(0, -2), direkt], t0, stufen, schalter, gruppe, eigen, misch, figur, pruefeTiefe: pass.depthtest === 'enabled' || !pass.shader && /depthtest/.test(modell.material || ''), zahl: s.zahl, last: s.last, teil: s.teil, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
         }
 
         /** Fläche ohne Bild, die erst ein Effekt füllt (Lichtstrahlen). Ihre Größe steht nicht in der Szene: so hoch wie sie, das trifft die Vorschaubilder am besten. */
@@ -2755,14 +2789,15 @@ void main() { ${text} }`;
             const [r, g, b] = vektor(o.color, [1, 1, 1]), hell = zahl(o.brightness, 1), a = zahl(o.alpha, 1) * (d.halb ? 0.5 : 1);       // „Average“ = halb durchsichtig
             d.da = (a > 0 || quelle) && !d.text?.leer && !versteckt;
             d.toenung = d.text?.eigeneFarbe || d.gruppe ? [hell, hell, hell, a] : [r * hell, g * hell, b * hell, a];
-            d.groesse = d.text ? [d.t0.b, d.t0.h] : vektor(o.size, [d.t0.b, d.t0.h]);
+            d.groesse = d.text ? [d.t0.b, d.t0.h] : vektor(o.size, d.mass || [d.t0.b, d.t0.h]);
             for (const s of d.direkt ? [...d.stufen, d.direkt] : d.stufen) for (const u of s.uniformen) if (!u.live) u.jetzt = u.wert();
         }
-        const FLACH = [0, 0, 0];
+        const FLACH = [0, 0, 0], HINTEN = [0, 0, 0.99999];      // HINTEN: hinter allem anderen im Raum
         const VOLLBILD = new Float32Array([2, 0, 0, 0, 2, 0, 0, 0, 1]);
         /** Lage einer flachen Ebene im Raum, mit Perspektive */
         function raumLage(d) {
             if (d.partikel) return;
+            if (d.ganz) { Object.assign(d, { m: VOLLBILD, tief: HINTEN, draussen: false, anteil: [1, 1], tiefePruefen: true }); return; }
             const [b, h] = d.groesse, e = raum.ebene(d.o, b, h, d.text?.versatz || ausrichtung(d.o, b, h)), m = d.m = e.m;
             d.tief = e.tief;
             let hinten = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -2784,7 +2819,7 @@ void main() { ${text} }`;
                 verschoben[7] = maus.y * d.tiefe[1] * par * gross[1];
                 m = mal(m, verschoben);
             }
-            if (/fullscreenlayer/.test(d.o.image)) { d.m = VOLLBILD; d.draussen = false; d.anteil = [1, 1]; return; }       // liegt immer genau auf dem Bildschirm
+            if (d.ganz || /fullscreenlayer/.test(d.o.image)) { d.m = VOLLBILD; d.draussen = false; d.anteil = [1, 1]; return; }       // liegt immer genau auf dem Bildschirm
             m = d.m = mal(m, d.lokal);
             if (d.partikel) return;
             const [b, h] = d.groesse;
@@ -3037,7 +3072,10 @@ void main() { ${text} }`;
         async lesen(dateien) {
             const pkg = dateien.find(d => PAKETE.includes(d.pfad.toLowerCase()));
             if (pkg) return { paket: K.paketLesen(new Uint8Array(await pkg.blob.arrayBuffer())), datei: pkg.pfad, lose: null };
-            if (!dateien.some(d => /^(gif)?scene\.json$/.test(d.pfad))) return null;
+            // Die Szene heißt meistens scene.json, sonst sagt es die project.json.
+            let name = dateien.find(d => /^(gif)?scene\.json$/.test(d.pfad))?.pfad;
+            if (!name) try { const n = K.json(new Uint8Array(await dateien.find(d => d.pfad === 'project.json').blob.arrayBuffer())).file; if (/^[^/]+\.json$/.test(n) && dateien.some(d => d.pfad === n)) name = n; } catch { /* keine Szene */ }
+            if (!name) return null;
             const noetig = dateien.filter(d => /\.(json|tex|mdl|vert|frag|h|ttf|otf|woff2?|mp3|ogg|wav|flac|m4a)$/i.test(d.pfad));
             const paket = new Map();
             for (const d of noetig) paket.set(d.pfad, new Uint8Array(await d.blob.arrayBuffer()));
@@ -3050,13 +3088,14 @@ void main() { ${text} }`;
             const fehlt = new Set();
             const { width, height } = szene.general?.orthogonalprojection || {};
             let bilder = 0, partikel = 0, wichtig = 0, texte = 0, toene = 0, figuren = 0, modelle = 0;
-            const raum = window.SzenenRaum?.(), netze = new Map();
+            const fremde = window.SzenenShader?.(), raum = window.SzenenRaum?.(), netze = new Map();
             const netzGeht = pfad => { if (!netze.has(pfad)) { let gut = false; try { const m = raum?.modellLesen(paket.get(pfad));
                         gut = Boolean(m);
                         // Modelle mit eigenem Shader sehen ohne ihn falsch aus.
-                        for (const t of m?.teile || []) { const s = paket.has(t.material) && K.json(paket.get(t.material)).passes?.[0]?.shader; if (s && !/^(generic|foliage|genericimage|unlit)\d?$/.test(s)) { gut = false; fehlt.add('Eigene 3D-Effekte'); } } } catch { /* geht nicht */ } netze.set(pfad, gut); } return netze.get(pfad); };
+                        for (const t of m?.teile || []) { const s = paket.has(t.material) && K.json(paket.get(t.material)).passes?.[0]?.shader; if (!s || /^(generic|foliage|genericimage|unlit)\d?$/.test(s)) continue;
+                            try { const q = n => { const b = paket.get(`shaders/${n}`); return b ? new TextDecoder().decode(b) : null; }, p = K.json(paket.get(t.material)).passes[0]; fremde.modell(q(`${s}.vert`), q(`${s}.frag`), p.combos || {}, (p.textures || []).flatMap((x, i) => x ? [i] : []), q, m.hat, ''); } catch { gut = false; fehlt.add('Eigene 3D-Effekte'); } } } catch { /* geht nicht */ } netze.set(pfad, gut); } return netze.get(pfad); };
             const sicht = w => { while (w && typeof w === 'object') w = w.value; return w !== false; };
-            const fremde = window.SzenenShader?.(), bekannt = new Map();
+            const bekannt = new Map();
             /** Können wir diesen Effekt? Fremde werden probeweise übersetzt. */
             const kann = e => {
                 if (K.EFFEKTE.includes(K.effektName(e?.file))) return true;
@@ -3067,7 +3106,10 @@ void main() { ${text} }`;
             for (const o of Array.isArray(szene.objects) ? szene.objects : []) {
                 if (!o || typeof o !== 'object') continue;
                 if (o.sound) toene++;
-                if (o.particle) partikel++;
+                if (o.particle) {
+                    partikel++;
+                    try { const m = K.json(paket.get(K.json(paket.get(o.particle)).material)).passes[0].shader; if (m && !/^generic/.test(m)) { fehlt.add('Eigene Partikel-Shader'); wichtig++; } } catch { /* fehlt im Paket: Das merkt der Renderer */ }
+                }
                 else if (o.image && /composelayer|projectlayer|fullscreenlayer/.test(o.image)) {
                     // Gruppen verändern das ganze Bild: Fehlt dort ein Effekt, fällt es auf.
                     if ((o.effects || []).some(e => !kann(e))) wichtig++;
@@ -3076,6 +3118,9 @@ void main() { ${text} }`;
                     bilder++;
                     // Einfarbige Fläche über die ganze Szene, die erst ein Effekt zum Bild macht. Ohne ihn bliebe nur Weiß.
                     const [b, h] = String(o.size || '').split(' ').map(Number), modell = paket.has(o.image) ? K.json(paket.get(o.image)) : {};
+                    // Shader, der weder bekannt ist noch im Paket liegt
+                    const eigen = paket.has(modell.material) ? K.json(paket.get(modell.material)).passes?.[0]?.shader : null;
+                    if (eigen && !/^(generic|solid|util|composelayer|projectlayer|fullscreenlayer)/.test(eigen) && !paket.has(`shaders/${eigen}.frag`)) { fehlt.add('Eigene Bild-Shader'); wichtig++; }
                     if (modell.solidlayer && b >= Number(width) * 0.9 && h >= Number(height) * 0.9 && sicht(o.visible) && (o.effects || []).some(e => sicht(e?.visible) && !kann(e))) wichtig = Infinity;
                 }
                 else if (o.text != null) texte++;

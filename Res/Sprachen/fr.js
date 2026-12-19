@@ -531,7 +531,6 @@ Sprache.paket('fr', {
  "Bewahre sie gut auf – sie enthält auch Privates.": "Garde-la bien – elle contient aussi du privé.",
  "Bewegliche Figuren mit Knochen": "Personnages animés par squelette",
  "3D-Modelle, Licht und Kamera": "Modèles 3D, lumière et caméra",
- "Modelle mit eigenen Shadern fehlen noch": "Les modèles avec leurs propres shaders ne sont pas encore pris en charge",
  "Bewegt sich": "Animé",
  "Bewegtes Bild ohne Ton": "Image animée sans son",
  "bewölkt": "nuageux",

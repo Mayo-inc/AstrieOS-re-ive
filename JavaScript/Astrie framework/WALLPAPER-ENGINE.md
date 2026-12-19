@@ -266,7 +266,7 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Die Zahl vor jeder Animationsspur ist ein Schalter: Bei 1 gehört der Knochen nicht zu dieser Animation, sonst überschreibt eine Ebene die andere mit der Ruhelage.
 - **3D** (`Szenen_3d.js`, gebaut am 19.12.2026): `SzenenRaum()` wird wie Übersetzer und Skripte als Text ins iframe geschrieben. Eigene WebGL2-Schicht statt Three.js: So teilen sich 3D, Effekte,
   Texte und Skripte einen Kontext und dieselben Texturen.
-  - `modellLesen()` liest `.mdl` (geprüft mit `MDLV0004`, `0014`, `0023`, `0026`): Schalterfeld je Punkt (1 Ort, 2 Normale, 4 Tangente, 8 Bildstelle, `0x1800000` Knochen), dann Teile mit je einem Material.
+  - `modellLesen()` liest `.mdl` (geprüft mit 71 Modellen, `MDLV0004`, `0014`, `0023`, `0026`): Schalterfeld je Punkt (1 Ort, 2 Normale, 4 Tangente, 8 Bildstelle, `0x20` zwei Bildstellen, `0x1800000` Knochen), dann Teile mit je einem Material.
     Ab 0023 stehen je Teil Maße und das Schalterfeld noch einmal davor. Teile mit gleichem Material werden zusammengelegt.
   - `general.orthogonalprojection: null` heißt: Die ganze Szene steht im Raum (`R.perspektive`). Sonst liegen Modelle zwischen flachen Bildern und bekommen dieselbe Kamera wie diese.
   - Gezeichnet wird in ein eigenes Bild mit Tiefe und geglätteten Kanten, Farben vormultipliziert. Erst alles Feste, dann Durchsichtiges, Partikel und Bilder in ihrer Reihenfolge. Ganzflächige Ebenen unterbrechen das.
@@ -275,7 +275,16 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Hochkant wird der Blickwinkel weiter (`R.bild`). Flaches auf dem Bildschirm rechnet mit mindestens 720 Punkten an der kurzen Seite (`raumMass`), Skripte und Maus bekommen dieselben Maße (`schirmFaktor`).
   - Kamera: erste sichtbare Kamera, Fahrten aus `scripts/camera_paths_….json`, Skripte über `setCameraTransforms`. Kommt die Bildrate nicht mit, wird nur das 3D-Bild gröber (`STUFEN`).
   - **Geschätzt** sind Laub im Wind, Comic-Abstufung ohne Verlaufs-Textur, Spiegelung (nur Himmel und Boden) und das Aussehen des Feuers.
-- **Noch nicht:** Modelle mit eigenen Shadern (die meisten Beispielprojekte von Wallpaper Engine), Schatten von Punktlichtern, Formänderungen (`MDMP`), Knochen von 3D-Modellen per Skript stellen,
+- **Eigene Shader** (gebaut am 19.12.2026), geprüft mit den 16 Beispielprojekten von Wallpaper Engine gegen ihre Vorschaubilder:
+  - Modelle: `modell()` in `Szenen_shader.js` übersetzt sie wie Effekte, aber mit echten Punkten, Normalen und Knochen. `eigenBauen()` und `RAUMWERT` in `Szenen_3d.js` füllen Kamera, Lichter und Texturgrößen.
+    Geht ein Shader nicht, zeichnet unser eigener Stoff.
+  - Bilder: `bildShader()` macht aus dem Material einen Effekt an erster Stelle. Bildstellen enden dort am Rand des Bilds, nicht der aufgerundeten Textur (`anteil_`).
+    Setzt der Shader `gl_Position` ohne Kamera, füllt das Bild den ganzen Bildschirm hinter allem (`ganz`).
+  - Licht-Helfer aus `common_fragment.h` (`ComputeLightSpecular` …) sind eigene Fassungen, ihr Glanz ist geschätzt. `usershadervalues` verbindet Regler mit Werten (`vonReglern`).
+  - `_rt_Reflection`: `spiegeln()` zeichnet die Modelle an y = 0 gespiegelt in halber Größe, nur wenn ein Material es liest. Bilder und Partikel fehlen darin.
+  - Reihenfolge (`ordnen`): erst alles ohne Tiefe in Szenen-Reihenfolge (Himmel), dann Festes von vorne nach hinten, dann Durchsichtiges von hinten nach vorne.
+  - Ältere Projekte: Die Szene heißt, wie `project.json` es sagt (`szeneName`). Bildgrößen stehen in der Modelldatei, Kamerafahrten unter `camera.paths` in Sekunden, und JSON darf Kommentare enthalten.
+- **Noch nicht:** eigene Partikel-Shader und der eingebaute Shader `flag` (beides meldet der Import), Schatten von Punktlichtern, Formänderungen (`MDMP`), Knochen von 3D-Modellen per Skript stellen,
   Seile und Gelenkketten (`ik`), Mischregeln zwischen Knochen. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.

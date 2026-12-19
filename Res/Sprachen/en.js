@@ -531,7 +531,6 @@ Sprache.paket('en', {
  "Bewahre sie gut auf – sie enthält auch Privates.": "Keep it safe – it also contains private stuff.",
  "Bewegliche Figuren mit Knochen": "Characters animated with bones",
  "3D-Modelle, Licht und Kamera": "3D models, lighting and camera",
- "Modelle mit eigenen Shadern fehlen noch": "Models with custom shaders are not supported yet",
  "Bewegt sich": "Moves",
  "Bewegtes Bild ohne Ton": "Moving picture without sound",
  "bewölkt": "cloudy",

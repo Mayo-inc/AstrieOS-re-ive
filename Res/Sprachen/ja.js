@@ -531,7 +531,6 @@ Sprache.paket('ja', {
  "Bewahre sie gut auf – sie enthält auch Privates.": "大切に保管してね – プライベートな内容も入っています。",
  "Bewegliche Figuren mit Knochen": "ボーンで動くキャラクター",
  "3D-Modelle, Licht und Kamera": "3Dモデル、ライト、カメラ",
- "Modelle mit eigenen Shadern fehlen noch": "独自シェーダーを使うモデルにはまだ対応していません",
  "Bewegt sich": "動くもの",
  "Bewegtes Bild ohne Ton": "音のない動く画像",
  "bewölkt": "曇り",

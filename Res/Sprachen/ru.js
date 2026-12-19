@@ -531,7 +531,6 @@ Sprache.paket('ru', {
  "Bewahre sie gut auf – sie enthält auch Privates.": "Храните её бережно — там есть и личное.",
  "Bewegliche Figuren mit Knochen": "Персонажи со скелетной анимацией",
  "3D-Modelle, Licht und Kamera": "3D-модели, свет и камера",
- "Modelle mit eigenen Shadern fehlen noch": "Модели с собственными шейдерами пока не поддерживаются",
  "Bewegt sich": "Анимированные",
  "Bewegtes Bild ohne Ton": "Анимация без звука",
  "bewölkt": "облачно",

@@ -531,7 +531,6 @@ Sprache.paket('it', {
  "Bewahre sie gut auf – sie enthält auch Privates.": "Conservalo bene – contiene anche cose private.",
  "Bewegliche Figuren mit Knochen": "Personaggi animati con ossa",
  "3D-Modelle, Licht und Kamera": "Modelli 3D, luci e fotocamera",
- "Modelle mit eigenen Shadern fehlen noch": "I modelli con shader propri non sono ancora supportati",
  "Bewegt sich": "Animato",
  "Bewegtes Bild ohne Ton": "Immagine animata senza audio",
  "bewölkt": "nuvoloso",
