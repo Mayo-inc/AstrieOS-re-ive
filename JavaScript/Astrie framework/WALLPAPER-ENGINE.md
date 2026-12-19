@@ -248,6 +248,13 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Geht nicht: `command`-Durchgänge (Bilder tauschen), `_rt_FullFrameBuffer` (zeigt Weiß), mehr als etwa 15 Verlaufsfarben.
 - **Schwere Ebenen** (`leichter()`): Der Übersetzer schätzt Befehle × Schleifendurchläufe (`gewicht`). Ab `SCHWER` rechnet die Ebene in ein eigenes Zwischenbild. Kommt die Bildrate
   nicht mit, wird nur die teuerste Ebene kleiner (100 → 70 → 50 → 35 %). Text und Figuren bleiben scharf. Erst danach greift `STUFEN` in `Web_wallpaper.js`.
+- **Nichts Unsichtbares rechnen** (gebaut am 19.12.2026, GPU-Zeit bei 1600×900: Tarkov 53 → 25 ms, Mario 62 → etwa 40 ms):
+  - `sichtbaresFeld()`: Eine schwere Ebene füllt nur den Teil ihres Zwischenbilds, den man sieht (Schere). In voller Qualität geht sie ganz ohne Zwischenbild direkt auf den Bildschirm (`direkt`, `kurz`).
+  - `leereFelder()`: Die Grafikkarte prüft einmal je Bild, welche von 32 × 32 Feldern ganz durchsichtig sind. Die werden ausgelassen. Nur bei Effekten, die nichts in leere Flächen ziehen (Liste in `bildBauen()`).
+    Felder nicht zu größeren Rechtecken zusammenfassen: Bei gedrehten Ebenen entstehen sonst Risse.
+  - `bildRechteck()`: „blend“ mit verschobenem Bild (Uhr, Knopf) kopiert und zeichnet nur sein Rechteck. `wirkungslos()`: Effekte mit Stärke 0 fallen weg.
+  - So prüfen: dasselbe Bild mit und ohne zeichnen und Punkt für Punkt vergleichen. GPU-Zeit je Aufruf mit `EXT_disjoint_timer_query_webgl2` messen, sonst sucht man an der falschen Stelle.
+  - Grenze: Video-Hintergründe entpackt der Browser (Tarkov: 2048 × 2048 mit 30 Bildern), das kostet unabhängig von uns.
 - **DXT-Texturen am Handy** entpackt die Grafikkarte (`dxtEntpacken`), in JavaScript dauerte das bis zu einer Minute. Wichtig: `precision highp int`, sonst rechnen Handys mit 16 Bit
   und die Farben sind falsch. Am PC fällt das nicht auf.
 - **Texturen verkleinern** macht die Grafikkarte (`verkleinern`). `createImageBitmap` mit neuer Größe verliert in Firefox die Durchsichtigkeit.

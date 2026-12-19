@@ -1284,9 +1284,12 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
             if (haengt && wer?.animationlayers?.length) abhaengen(false);
             // Schwere Ebenen rechnen in ein Zwischenbild, dessen Größe sich nach dem Gerät richtet (leichter()). Danach nur noch abmalen.
             const schwer = !gruppe && Boolean(wer) && typeof wer.image === 'string' && (last >= SCHWER || weich >= 0.6);
+            // In voller Qualität ist der Umweg unnötig: Dafür gibt es denselben Durchgang noch einmal direkt für den Bildschirm.
+            let direkt = null;
+            if (schwer && haengt && weich < 0.6 && samplers.length + 1 <= EINHEITEN) { const davor = code; direkt = haengt(true); code = davor; }
             if (schwer) { if (haengt) abhaengen(false); else if (nr) abschliessen(); }
             if (haengt) abhaengen(true); else stufen.push(fertigstellen(true));
-            return { stufen, ausgelassen, zahl: gesamt, last: schwer ? last : 0, teil: weich >= 0.6 && (schwer || gruppe) ? (weich >= 1.5 ? 0.35 : 0.5) : 1 };
+            return { stufen, ausgelassen, zahl: gesamt, last: schwer ? last : 0, kopie: schwer, direkt, teil: weich >= 0.6 && (schwer || gruppe) ? (weich >= 1.5 ? 0.35 : 0.5) : 1 };
 
             /** Effekt aus dem Workshop: jeder Durchgang ist eine Stufe. Sie rechnen ohne vormultipliziertes Alpha, wie im Original. */
             function fremdBauen(e) {
@@ -2023,6 +2026,7 @@ void main() {
         async function stufenFertig(d) {
             for (let mal = 0; d && mal < 12; mal++) {
                 let schuld = null;
+                await direktFertig(d);
                 for (const s of d.stufen || []) try { await programmFertig(s.prog); } catch (fehler) {
                     console.warn('[Szene]', d.o.name || d.o.id, s.fremd || '', fehler.message);
                     if (!s.fremd || kaputteEffekte.has(s.fremd)) return null;
@@ -2035,6 +2039,8 @@ void main() {
             }
             return d;
         }
+        /** Geht der direkte Weg nicht, bleibt der über das Zwischenbild. */
+        async function direktFertig(d) { if (d.direkt) try { await programmFertig(d.direkt.prog); } catch { d.direkt = d.kurz = null; } }
         /** Ein Objekt der Szene → was davon gezeichnet wird, oder null */
         async function dingBauen(o) {
             if (!o || typeof o !== 'object') return null;
@@ -2247,8 +2253,13 @@ void main() {
             const figur = gruppe ? null : figurVon(o, modell);
             const stufen = s.stufen.map((x, i) => ({ ...x, prog: programm(figur && i === s.stufen.length - 1 ? KNOCHEN_V(figur.zahl) : x.vert || ECKEN, x.quelle) }));        // übersetzt, während die Texturen laden
             const t0 = gruppe ? { bilder: [eigen ? { tex: null, u: 1, v: 1 } : schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
-            await maskenLaden(stufen, ziel);
-            return { t0, stufen, schalter, gruppe, eigen, misch, figur, pruefeTiefe: pass.depthtest === 'enabled' || !pass.shader && /depthtest/.test(modell.material || ''), zahl: s.zahl, last: s.last, teil: s.teil, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
+            const direkt = s.direkt && { ...s.direkt, prog: programm(s.direkt.vert || ECKEN, s.direkt.quelle) };
+            await maskenLaden(direkt ? [...stufen, direkt] : stufen, ziel);
+            const wirkt = (o.effects || []).filter(e => e && sichtbar(e.visible));
+            // Leere Flächen überspringen geht nur, wenn kein Effekt etwas in sie hineinzieht.
+            const felder = !gruppe && !figur && !t0.gif && !t0.film && !t0.lebt && wirkt.every(e => ['opacity', 'pulse', 'tint', 'chromaticaberration', 'filmgrain'].includes(effektName(e.file))) ? leereFelder(t0) : null;
+            const klein = gruppe && !eigen && /fullscreenlayer/.test(o.image) && stufen.length === 1 && !misch && wirkt.length > 0 && wirkt.every(kleinesBild);
+            return { felder, klein, kopie: s.kopie, direkt, kurz: direkt && [...stufen.slice(0, -2), direkt], t0, stufen, schalter, gruppe, eigen, misch, figur, pruefeTiefe: pass.depthtest === 'enabled' || !pass.shader && /depthtest/.test(modell.material || ''), zahl: s.zahl, last: s.last, teil: s.teil, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
         }
 
         /** Fläche ohne Bild, die erst ein Effekt füllt (Lichtstrahlen). Ihre Größe steht nicht in der Szene: so hoch wie sie, das trifft die Vorschaubilder am besten. */
@@ -2263,7 +2274,7 @@ void main() {
         async function maskenLaden(stufen, ziel) {
             for (const x of stufen) {
                 x.masken = [];
-                for (const m of x.samplers) if (m.bild) x.masken.push({ name: m.name, aufl: m.aufl, bild: m.bild, mass: '', t: { bilder: [{ tex: null, u: 1, v: 1 }], b: 1, h: 1 } }); else x.masken.push({ name: m.name, aufl: m.aufl, mass: `${m.name}s`, t: m.teile ? await maskenPacken(m.teile, ziel) : await textur(m.textur, ziel) });
+                for (const m of x.samplers) if (m.bild) x.masken.push({ textur: null, name: m.name, aufl: m.aufl, bild: m.bild, mass: '', t: { bilder: [{ tex: null, u: 1, v: 1 }], b: 1, h: 1 } }); else x.masken.push({ textur: m.textur, name: m.name, aufl: m.aufl, mass: `${m.name}s`, t: m.teile ? await maskenPacken(m.teile, ziel) : await textur(m.textur, ziel) });
             }
         }
 
@@ -2272,6 +2283,7 @@ void main() {
             const nr = d.umbau = (d.umbau || 0) + 1;
             try {
                 const neu = await (d.text ? textBauen(d.o) : d.o.image ? bildBauen(d.o) : formBauen(d.o));
+                await direktFertig(neu);
                 for (const s of neu.stufen || []) try { await programmFertig(s.prog); } catch (fehler) { if (!s.fremd || kaputteEffekte.has(s.fremd)) throw fehler; kaputteEffekte.add(s.fremd); console.warn('[Szene] Effekt', s.fremd, fehler.message); umbauen(d); return; }
                 if (d.umbau !== nr) { if (d.text) gl.deleteTexture(neu.t0.bilder[0].tex); return; }
                 if (d.text) gl.deleteTexture(d.t0.bilder[0].tex);
@@ -2320,7 +2332,7 @@ void main() {
         const schirm = { tex: null, u: 1, v: 1, b: 0, h: 0 };
         let schirmGilt = false;     // `schirm` zeigt genau, was gerade auf der Leinwand ist
         const fertigBild = { tex: null, b: 0, h: 0, stand: 0, zahl: 0 };       // die unteren Ebenen, die sich nicht bewegen
-        function schirmKopieren(b, h, z = schirm) {
+        function schirmKopieren(b, h, z = schirm, rechtecke = null) {
             gl.activeTexture(gl.TEXTURE0);
             if (!z.tex) z.tex = gl.createTexture();
             gl.bindTexture(gl.TEXTURE_2D, z.tex);
@@ -2329,10 +2341,65 @@ void main() {
                 gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, b, h, 0, gl.RGB, gl.UNSIGNED_BYTE, null);
                 einfach();
             }
-            gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, b, h);
+            for (const [x, y, w, l] of rechtecke || [[0, 0, b, h]]) gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, x, y, x, y, w, l);
         }
         function einfach() {
             for (const [x, w] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, x, w);
+        }
+
+        /** Welche Felder eines Bilds sind ganz durchsichtig? Die Grafikkarte sieht jeden Punkt an und schreibt 32 × 32 Höchstwerte.
+         *  → { vao, zahl }: Dreiecke nur dort, wo etwas ist, mit einem Feld Rand. Oder null, wenn es sich nicht lohnt. */
+        const FELD = 32, FELDER_F = `#version 300 es
+precision highp float;
+precision highp int;
+uniform sampler2D t0;
+uniform vec2 anteil;
+out vec4 farbe;
+void main() {
+    ivec2 g = textureSize(t0, 0);
+    vec2 je = vec2(g) * anteil / ${FELD}.0, ab = floor(gl_FragCoord.xy) * je;
+    ivec2 a = max(ivec2(floor(ab)) - 1, ivec2(0)), b = min(ivec2(ceil(ab + je)) + 1, g);
+    float m = 0.0;
+    for (int y = a.y; y < b.y; y++) for (int x = a.x; x < b.x; x++) m = max(m, texelFetch(t0, ivec2(x, y), 0).a);
+    farbe = vec4(m);
+}`;
+        function leereFelder(t) {
+            if (t.felder !== undefined) return t.felder;
+            t.felder = null;
+            const b = t.bilder[0];
+            if (!b?.tex || t.zweiKanaele || t.b < 256 || t.h < 256) return null;
+            const z = zwischenbild('felder', 64, 64), p = programm(ECKEN, FELDER_F), px = new Uint8Array(FELD * FELD * 4);
+            gl.viewport(0, 0, FELD, FELD);
+            gl.disable(gl.BLEND);
+            gl.useProgram(p.p);
+            gl.uniformMatrix3fv(p.ort('lage'), false, GESPIEGELT);
+            gl.uniform2f(p.ort('anteil'), b.u, b.v);
+            gl.uniform1i(p.ort('t0'), 0);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, b.tex);
+            gl.bindVertexArray(eckVao);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            gl.readPixels(0, 0, FELD, FELD, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            p.besitzer = null;
+            const voll = (x, y) => { for (let j = Math.max(0, y - 1); j <= Math.min(FELD - 1, y + 1); j++) for (let i = Math.max(0, x - 1); i <= Math.min(FELD - 1, x + 1); i++) if (px[(j * FELD + i) * 4]) return true; return false; };
+            // Jedes Feld für sich: Größere Rechtecke hätten Ecken mitten auf fremden Kanten, und dort blieben bei gedrehten Ebenen Risse.
+            const ecken = [];
+            let flaeche = 0;
+            for (let y = 0; y < FELD; y++) for (let x = 0; x < FELD; x++) if (voll(x, y)) {
+                const a = x / FELD, c = (x + 1) / FELD, o = 1 - y / FELD, u = 1 - (y + 1) / FELD;
+                ecken.push(a, u, c, u, a, o, a, o, c, u, c, o);
+                flaeche++;
+            }
+            if (flaeche > FELD * FELD * 0.85 || !flaeche) return null;
+            const vao = gl.createVertexArray();
+            gl.bindVertexArray(vao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ecken), gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(0);
+            gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+            gl.bindVertexArray(null);
+            return t.felder = { vao, zahl: ecken.length / 2, flaeche: flaeche / FELD / FELD };
         }
 
         /** Zwischenbilder teilen sich alle Ebenen. Auf 64 Pixel gerundet, damit es wenige verschiedene Größen gibt. */
@@ -2548,6 +2615,33 @@ void main() { ${text} }`;
             if (rechnung._still === liste.length && rechnung._stand === stand) gemalt = stand;
         }
 
+        /** „blend“ legt nur ein verschobenes Bild auf den Bildschirm (Uhr, Knopf): Außerhalb davon ändert sich nichts. */
+        function kleinesBild(e) {
+            const p = e.passes?.[0] || {}, c = p.combos || {};
+            return effektName(e.file) === 'blend' && Number(c.TRANSFORMUV) === 1 && !Number(c.TRANSFORMREPEAT) && !(c.NUMBLENDTEXTURES > 1) && !Number(c.WRITEALPHA) && Boolean(p.textures?.[1]) && !p.textures?.[7];
+        }
+        /** Wo auf dem Bildschirm dieses Bild liegt → [x, y, Breite, Höhe] in Punkten, unten = 0, oder null */
+        function bildRechteck(d, e, breite, hoehe) {
+            const p = e.passes[0], w = p.constantshadervalues || {}, t = d.stufen[0].masken.find(m => m.textur === p.textures[1])?.t;
+            if (!t) return [0, 0, breite, hoehe];
+            const [b, h] = d.groesse, [vx, vy] = vektor(w.blendoffset, [0, 0]), mass = Math.abs(zahl(w.blendscale, 1)), winkel = zahl(w.blendangle, 0), c = Math.abs(Math.cos(winkel)), s = Math.abs(Math.sin(winkel));
+            const hx = t.b * mass / b / 2, hy = t.h * mass / h / 2, mx = (vx + t.b / 2) / b, my = (vy + t.h / 2) / h, rx = hx * c + hy * s, ry = hx * s + hy * c;
+            const x0 = Math.max(0, Math.floor((mx - rx) * breite) - 2), x1 = Math.min(breite, Math.ceil((mx + rx) * breite) + 2), y0 = Math.max(0, Math.floor((1 - my - ry) * hoehe) - 2), y1 = Math.min(hoehe, Math.ceil((1 - my + ry) * hoehe) + 2);
+            return x1 > x0 && y1 > y0 ? [x0, y0, x1 - x0, y1 - y0] : null;
+        }
+        /** Teil einer Ebene, den man auf dem Bildschirm sieht, in Punkten ihres Zwischenbilds */
+        function sichtbaresFeld(m, z) {
+            if (m[2] || m[5] || m[8] !== 1) return null;
+            const det = m[0] * m[4] - m[1] * m[3];
+            if (Math.abs(det) < 1e-9) return null;
+            let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+            for (const cx of [-1, 1]) for (const cy of [-1, 1]) {
+                const dx = cx - m[6], dy = cy - m[7], x = (m[4] * dx - m[3] * dy) / det + 0.5, y = 0.5 - (m[0] * dy - m[1] * dx) / det;
+                x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+            }
+            x0 = Math.max(0, Math.floor(x0 * z.b) - 3); y0 = Math.max(0, Math.floor(y0 * z.h) - 3); x1 = Math.min(z.b, Math.ceil(x1 * z.b) + 3); y1 = Math.min(z.h, Math.ceil(y1 * z.h) + 3);
+            return [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
+        }
         /** Ändert dieser Effekt gerade gar nichts? Ausgeblendet, oder mit Stärke 0 wie ein fertiges „Fade“ */
         function wirkungslos(e) {
             if (!e || !sichtbar(e.visible)) return true;
@@ -2588,7 +2682,16 @@ void main() { ${text} }`;
                     gl.viewport(0, 0, breite, hoehe);
                 }
                 d.t0.bilder[0].tex = z.tex;
-            } else if (d.gruppe) schirmKopieren(breite, hoehe);
+            } else if (d.gruppe) {
+                const teile = d.klein && !gefragt.has(d.o.id) && d.toenung.every(x => x === 1) ? d.o.effects.map(e => wirkungslos(e) ? null : bildRechteck(d, e, breite, hoehe)).filter(Boolean) : null;
+                schirmKopieren(breite, hoehe, schirm, teile);
+                if (teile) {
+                    gl.enable(gl.SCISSOR_TEST);
+                    for (const r of teile) { gl.scissor(...r); bildZeichnen(d, breite, hoehe); }
+                    gl.disable(gl.SCISSOR_TEST);
+                    return;
+                }
+            }
             bildZeichnen(d, breite, hoehe);
             if (gefragt.has(d.o.id) && abgebildet(d)) abbilden(d, breite, hoehe);
         }
@@ -2653,7 +2756,7 @@ void main() { ${text} }`;
             d.da = (a > 0 || quelle) && !d.text?.leer && !versteckt;
             d.toenung = d.text?.eigeneFarbe || d.gruppe ? [hell, hell, hell, a] : [r * hell, g * hell, b * hell, a];
             d.groesse = d.text ? [d.t0.b, d.t0.h] : vektor(o.size, [d.t0.b, d.t0.h]);
-            for (const s of d.stufen) for (const u of s.uniformen) if (!u.live) u.jetzt = u.wert();
+            for (const s of d.direkt ? [...d.stufen, d.direkt] : d.stufen) for (const u of s.uniformen) if (!u.live) u.jetzt = u.wert();
         }
         const FLACH = [0, 0, 0];
         const VOLLBILD = new Float32Array([2, 0, 0, 0, 2, 0, 0, 0, 1]);
@@ -2764,7 +2867,7 @@ void main() { ${text} }`;
         }
 
         function bildZeichnen(d, breite, hoehe, ziel = null) {
-            const { t0, m } = d, letzte = d.stufen.length - 1;
+            const { t0, m } = d, stufen = d.kurz && !ziel && (d.teil || 1) === 1 ? d.kurz : d.stufen, letzte = stufen.length - 1, kopie = d.kopie && stufen === d.stufen;
             let t = t0.bilder[0], aus = null, dreh = null;
             if (t0.gif) {
                 const g = t0.gif, jetzt = uhr % g.dauer, folge = folgen.get(d.o);
@@ -2776,13 +2879,18 @@ void main() { ${text} }`;
             let quelle = t.tex, platz = 0;
             const fbo = {}, anteil = (ziel ? [ziel.b / breite, ziel.h / hoehe] : d.anteil).map(x => x * (d.teil || 1));
             gl.bindVertexArray(eckVao);
-            d.stufen.forEach((s, nr) => {
-                const p = s.prog;
-                let z = null;
+            stufen.forEach((s, nr) => {
+                const p = s.prog, dicht = d.felder && !ziel && nr >= letzte - 1;
+                let z = null, schere = false;
                 if (nr < letzte) {
                     const teil = s.teiler || 1;
                     z = zwischenbild(s.ziel ? `f${s.ziel}` : platz, anteil[0] * breite / teil, anteil[1] * hoehe / teil);       // so groß, wie man es sieht
                     gl.disable(gl.BLEND);
+                    if (kopie && nr === letzte - 1 && !ziel && !s.ziel) {
+                        const feld = sichtbaresFeld(m, z);
+                        if (feld) { gl.enable(gl.SCISSOR_TEST); gl.scissor(...feld); schere = true; }
+                        if (d.felder) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+                    }
                 } else if (ziel) {
                     gl.bindFramebuffer(gl.FRAMEBUFFER, ziel.puffer);
                     gl.viewport(0, 0, ziel.b, ziel.h);
@@ -2839,7 +2947,12 @@ void main() { ${text} }`;
                     gl.bindVertexArray(d.figur.vao);
                     gl.drawElements(gl.TRIANGLES, d.figur.ecken, gl.UNSIGNED_SHORT, 0);
                     gl.bindVertexArray(eckVao);
+                } else if (dicht && (nr === letzte || kopie)) {
+                    gl.bindVertexArray(d.felder.vao);
+                    gl.drawArrays(gl.TRIANGLES, 0, d.felder.zahl);
+                    gl.bindVertexArray(eckVao);
                 } else gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                if (schere) gl.disable(gl.SCISSOR_TEST);
                 if (z && s.ziel) fbo[s.ziel] = { tex: z.tex, teil: s.teiler }; else if (z) { quelle = z.tex; platz ^= 1; }
             });
             if (ziel) { gl.bindFramebuffer(gl.FRAMEBUFFER, ausgabe); gl.viewport(0, 0, breite, hoehe); gl.enable(gl.BLEND); }

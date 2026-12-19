@@ -387,7 +387,8 @@ void main() {
         if (nl <= 0.0) continue;
         vec3 h = normalize(l + v);
         float nh = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0), q = nh * nh * (r2 - 1.0) + 1.0, k = (rau + 1.0) * (rau + 1.0) / 8.0;
-        vec3 f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+        float s5 = 1.0 - vh, s2 = s5 * s5;
+        vec3 f = f0 + (1.0 - f0) * (s2 * s2 * s5);
         float glanz = r2 / (3.14159265 * q * q) / (4.0 * (nv * (1.0 - k) + k) * (max(dot(n, l), 1e-3) * (1.0 - k) + k));
         vec3 licht = lichtFarbe[i].rgb * staerke * frei;
         summe += ((1.0 - f) * (1.0 - metall) * c.rgb / 3.14159265 + f * glanz) * licht * nl;
@@ -738,7 +739,7 @@ void main() {
 
         const schatten = { tex: null, puffer: null, n: 0, m: EINS(), an: false, punkt: 0 };
         function schattenZeichnen(sonne, modelle) {
-            const n = TOUCH || stufe > 1 ? 1024 : 2048;
+            const n = TOUCH || stufe > 2 ? 1024 : 2048;
             if (schatten.n !== n) {
                 if (schatten.tex) gl.deleteTexture(schatten.tex);
                 schatten.n = n;
@@ -777,7 +778,7 @@ void main() {
         // -------------------------------------------------- Eigenes Bild mit Tiefe
 
         let stufe = 0;                      // 0 = volle Schärfe. Kommt die Bildrate nicht mit, wird nur der 3D-Teil gröber.
-        const STUFEN = [[1, 4], [0.85, 2], [0.7, 2], [0.55, 0], [0.42, 0]], bildRaum = { b: 0, h: 0, art: -1 }, groessteProbe = gl.getParameter(gl.MAX_SAMPLES);
+        const STUFEN = [[1, 4], [1, 2], [0.85, 2], [0.7, 2], [0.55, 0], [0.42, 0]], bildRaum = { b: 0, h: 0, art: -1 }, groessteProbe = gl.getParameter(gl.MAX_SAMPLES);
         R.leichter = () => { if (stufe >= STUFEN.length - 1) return false; stufe++; return true; };
         R.stufe = () => stufe;
         function bildAnpassen(breite, hoehe) {
@@ -889,7 +890,7 @@ void main() {
             }
             licht = lichterSammeln();
             knochenHochladen();
-            const sonne = licht[0]?.sonne && licht[0].wirft && stufe < 4 && R.perspektive;
+            const sonne = licht[0]?.sonne && licht[0].wirft && stufe < 5 && R.perspektive;
             if (sonne && erste) schattenZeichnen(licht[0], modelle);
             const z = bildAnpassen(breite, hoehe);
             setzeAusgabe(z.puffer);
