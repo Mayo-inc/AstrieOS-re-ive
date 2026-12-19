@@ -181,8 +181,7 @@
                 l.o += 4;
                 const eltern = l.i32();
                 if (l.i32() !== 64 || eltern >= i) kaputt();
-                gerippe.push({ name, eltern, ruhe: matrix() });
-                l.nulltext();                                // Schwerkraft und Federn: rechnen wir nicht
+                gerippe.push({ name, eltern, ruhe: matrix(), feder: federLesen(l.nulltext()) });
             }
             if (knochen.some((k, i) => k >= zahl && gewicht[i])) kaputt();
             l.o = ende;
@@ -212,13 +211,12 @@
                     if (!f || !(f.fps > 0) || f.bilder < 1 || f.spuren !== zahl) break;
                     f.daten = [];
                     for (let k = 0; k < f.spuren; k++) {
-                        l.o += 4;
-                        const laenge = l.i32();
+                        const ohne = l.i32() & 1, laenge = l.i32();         // 1: Dieser Knochen gehört nicht zur Animation, andere Ebenen behalten ihn.
                         if (laenge % 36) kaputt();
                         // je Bild: Ort, Drehung, Größe → flach: x, y, Drehung, Größe x, Größe y
                         const b = l.bytes(laenge), v = new DataView(b.buffer, b.byteOffset, laenge), d = new Float32Array(laenge / 36 * 5);
                         for (let q = 0; q < laenge / 36; q++) { const z = s => v.getFloat32(q * 36 + s * 4, true); d.set([z(0), z(1), z(5), z(6) * Math.cos(z(4)), z(7) * Math.cos(z(3))], q * 5); }
-                        f.daten.push(d);
+                        f.daten.push(ohne || !laenge ? null : d);
                     }
                     filme.push(f);
                     ab = l.o;
@@ -226,6 +224,26 @@
                 }
             } catch { /* die Figur steht dann still */ }
             return { ort, uv, knochen, gewicht, ecken, gerippe, halter, filme };
+        }
+        /** Feder eines Knochens: JSON mit kurzen Namen → Werte oder null. `se` = Feder (zieht zurück), `re` = starr (bleibt, wo es ist), `r` = dreht, `t` = verschiebt. */
+        function federLesen(text) {
+            let j;
+            try { j = JSON.parse(text); } catch { return null; }
+            if (!j || !(j.se || j.re) || j.ik) return null;
+            const dreht = j.r === true && j.raz !== false, schiebt = j.t === true;
+            if (!dreht && !schiebt) return null;
+            const z = (w, sonst) => w != null && Number.isFinite(Number(w)) ? Number(w) : sonst, v = (w, sonst) => { const t = String(w ?? '').trim().split(/\s+/).map(Number); return t.length > 1 && t.slice(0, 3).every(Number.isFinite) ? t : sonst; };
+            const weich = Boolean(j.se), richtung = v(j.a, [1, 0]);
+            let spitze = v(j.tp, null)?.slice(0, 2);          // Schwerpunkt, vom Knochen aus
+            if (!spitze || Math.hypot(...spitze) < 1e-3) spitze = [richtung[0] * 100, richtung[1] * 100];
+            const lang = Math.hypot(...spitze) || 1, soll = z(j.s, 0);
+            if (soll > 0) spitze = spitze.map(x => x / lang * soll);
+            return {
+                dreht, schiebt, spitze, starr: [weich ? Math.max(0, z(j.rs, 200)) : 0, weich ? Math.max(0, z(j.ts, 200)) : 0], reibung: [Math.max(0, z(j.rf, 20)), Math.max(0, z(j.tf, 20))],
+                traege: [z(j.ri, 30), z(j.ti, 30)].map(t => Math.max(0, t) / (Math.max(0, t) + 10)), achsen: [j.tax !== false, j.tay !== false], weit: Math.max(0, z(j.tm, 100)),
+                schwer: j.ge ? v(j.gd, [0, -1]).slice(0, 2).map(x => x * z(j.m, 20)) : null,
+                grenze: j.la ? [v(j.lamin, [0, 0, -Math.PI])[2] ?? -Math.PI, v(j.lamax, [0, 0, Math.PI])[2] ?? Math.PI] : null, kraft: j.lt ? Math.max(0, z(j.ltmax, 100)) : Infinity
+            };
         }
         function ereignisse(bytes) {
             const aus = [];
@@ -1487,6 +1505,8 @@ void main() {
                 // Ruhelage als Ort, Drehung, Größe, damit sich Animationen mischen lassen
                 this.ruhe = f.gerippe.map(({ ruhe: m }) => [m[6], m[7], Math.atan2(m[1], m[0]), Math.hypot(m[0], m[1]), Math.hypot(m[3], m[4]) * Math.sign(m[0] * m[4] - m[1] * m[3] || 1)]);
                 this.welt = f.gerippe.map(() => new Float32Array(9));
+                this.federn = f.gerippe.map(k => k.feder && { x: 0, y: 0, w: 0, vx: 0, vy: 0, vw: 0, ziel: null, fest: false });
+                this.hand = new Map();          // Knochen, die ein Skript für dieses Bild gestellt hat
                 this.werte = new Float32Array(this.zahl * 6);
                 this.stellen();
             }
@@ -1520,16 +1540,19 @@ void main() {
                     e.frame = e.vor = neu;
                     if (laufzeit) for (const x of f.ereignisse || []) if (melden.some(([von, bis]) => x.frame > von && x.frame <= bis)) laufzeit.animEreignis(this.o, x);
                 }
-                return this.neu && this.stellen();
+                return (this.neu || this.wach) && this.stellen(dt);
             }
-            /** Aus den Animationen die Lage aller Knochen rechnen → true */
-            stellen() {
-                this.neu = false;
+            /** Aus den Animationen und Federn die Lage aller Knochen rechnen → true */
+            stellen(dt = 0) {
+                this.neu = this.hand.size > 0;          // Was ein Skript stellt, gilt nur für ein Bild.
+                this.wach = false;
                 const { gerippe } = this.f, an = (this.o.animationlayers || []).map(a => [a, a && this.ebene(a)]).filter(([a, e]) => e?.film && sichtbar(a.visible));
                 for (let k = 0; k < this.zahl; k++) {
                     const r = this.ruhe[k], t = r.slice();
                     for (const [a, e] of an) {
-                        const d = e.film.daten[k], letzte = d.length / 5 - 1, i = Math.min(letzte, Math.floor(e.frame)), j = Math.min(letzte, i + 1), z = Math.min(1, e.frame - i), menge = zahl(a.blend, 1), dazu = wert(a.additive) === true;
+                        const d = e.film.daten[k];
+                        if (!d) continue;
+                        const letzte = d.length / 5 - 1, i = Math.min(letzte, Math.floor(e.frame)), j = Math.min(letzte, i + 1), z = Math.min(1, e.frame - i), menge = zahl(a.blend, 1), dazu = wert(a.additive) === true;
                         for (let s = 0; s < 5; s++) {
                             const von = d[i * 5 + s];
                             let weg = d[j * 5 + s] - von;
@@ -1542,11 +1565,80 @@ void main() {
                     }
                     const c = Math.cos(t[2]), s = Math.sin(t[2]), m = [c * t[3], s * t[3], 0, -s * t[4], c * t[4], 0, t[0], t[1], 1], p = gerippe[k].eltern;
                     if (p < 0) this.welt[k].set(m); else mal(this.welt[p], m, this.welt[k]);
+                    if (this.hand.has(k)) this.welt[k].set(this.hand.get(k));
+                    if (this.federn[k]) this.schwingen(k, dt);
                     const v = mal(this.welt[k], this.zurueck[k], HILFE);
                     this.werte.set([v[0], v[3], v[6], v[1], v[4], v[7]], k * 6);
                 }
+                this.hand.clear();
                 return true;
             }
+            /** Federn und Schwerkraft: `welt[k]` ist, wo die Animation den Knochen hinhaben will. Er bleibt träge zurück und schwingt nach.
+             *  Wie stark die Trägheit wirkt, ist geschätzt. Steifheit und Reibung passen zu den Videos der Anleitung. */
+            schwingen(k, dt) {
+                const f = this.f.gerippe[k].feder, z = this.federn[k], m = this.welt[k], [sx, sy] = f.spitze;
+                const px = m[6], py = m[7], wo = Math.atan2(m[1], m[0]), rx = m[0] * sx + m[3] * sy, ry = m[1] * sx + m[4] * sy, lang = Math.hypot(rx, ry) || 1;
+                const alt = z.w + z.x + z.y;
+                if (z.ziel) {
+                    const dx = px - z.ziel[0], dy = py - z.ziel[1];
+                    let dw = wo - z.ziel[2];
+                    dw -= TAU * Math.round(dw / TAU);
+                    if (f.schiebt && !z.fest) { z.x -= dx * f.traege[1]; z.y -= dy * f.traege[1]; }
+                    if (f.dreht && !z.fest) {
+                        // Wandert der Knochen, bleibt seine Spitze zurück: Das dreht ihn auch.
+                        const c = Math.cos(z.w), s = Math.sin(z.w), ax = rx * c - ry * s, ay = rx * s + ry * c;
+                        z.w -= (dw + Math.max(-1, Math.min(1, (ax * dy - ay * dx) / (lang * lang)))) * f.traege[0];
+                    }
+                    // Hält ein Skript den Knochen fest, spannt sich die Feder trotzdem: Beim Loslassen schnellt er los, wie im Original.
+                    const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, frei = z.fest ? 0 : h;
+                    for (let i = 0; i < n; i++) {
+                        if (f.dreht) {
+                            const c = Math.cos(z.w), s = Math.sin(z.w), zug = f.schwer ? ((rx * c - ry * s) * f.schwer[1] - (rx * s + ry * c) * f.schwer[0]) / lang : 0;
+                            z.vw = (z.vw + Math.max(-f.kraft, Math.min(f.kraft, zug - Math.min(1e4, f.starr[0]) * z.w)) * h) / (1 + f.reibung[0] * h);
+                            z.w += z.vw * frei;
+                            if (f.grenze && (z.w < f.grenze[0] || z.w > f.grenze[1])) { z.w = Math.max(f.grenze[0], Math.min(f.grenze[1], z.w)); z.vw = 0; }
+                        }
+                        if (f.schiebt) {
+                            const weich = Math.min(1e4, f.starr[1]), [gx, gy] = f.schwer ? f.schwer : [0, 0];
+                            z.vx = (z.vx + (gx * lang - weich * z.x) * h) / (1 + f.reibung[1] * h);
+                            z.vy = (z.vy + (gy * lang - weich * z.y) * h) / (1 + f.reibung[1] * h);
+                            z.x += z.vx * frei; z.y += z.vy * frei;
+                        }
+                    }
+                }
+                if (f.schiebt) {
+                    if (!f.achsen[0] || !f.achsen[1]) {         // nur entlang der erlaubten Achse des Knochens
+                        const i = f.achsen[0] ? 0 : 3, l = Math.hypot(m[i], m[i + 1]) || 1, ax = m[i] / l, ay = m[i + 1] / l, an = f.achsen[0] || f.achsen[1] ? z.x * ax + z.y * ay : 0;
+                        z.x = ax * an; z.y = ay * an;
+                    }
+                    const weg = Math.hypot(z.x, z.y);
+                    if (weg > f.weit) { z.x *= f.weit / weg; z.y *= f.weit / weg; z.vx = z.vy = 0; }
+                }
+                z.ziel = [px, py, wo];
+                const schnell = Math.abs(z.vw) * lang + Math.hypot(z.vx, z.vy);
+                if (z.fest || schnell > 0.3 || Math.abs(z.w + z.x + z.y - alt) > 1e-4) this.wach = true; else z.vw = z.vx = z.vy = 0;
+                z.fest = false;
+                if (z.w) { const c = Math.cos(z.w), s = Math.sin(z.w); for (const i of [0, 3]) { const a = m[i], b = m[i + 1]; m[i] = a * c - b * s; m[i + 1] = a * s + b * c; } }
+                m[6] += z.x; m[7] += z.y;
+            }
+            /** Für Skripte: Name oder Nummer → Nummer, sonst -1 */
+            knochen(n) { const k = typeof n === 'number' ? n : this.f.gerippe.findIndex(x => x.name === String(n)); return this.f.gerippe[k] ? k : -1; }
+            /** Knochen an diese Stelle setzen (in der Ebene). Mit Feder schwingt er von dort zurück, sobald das Skript loslässt. */
+            hinstellen(k, m) {
+                const f = this.f.gerippe[k].feder, z = this.federn[k], ziel = z?.ziel;
+                if (!m.every(Number.isFinite)) return;
+                if (ziel) {
+                    if (f.schiebt) { z.x = m[6] - ziel[0]; z.y = m[7] - ziel[1]; }
+                    if (f.dreht) { z.w = Math.atan2(m[1], m[0]) - ziel[2]; z.w -= TAU * Math.round(z.w / TAU); }
+                    z.fest = true;
+                }
+                if (!ziel || !f.schiebt && Math.hypot(m[6] - this.welt[k][6], m[7] - this.welt[k][7]) > 1e-3) this.hand.set(k, Float32Array.from(m));
+                this.welt[k].set(m);
+                this.neu = true;
+            }
+            elternWelt(k) { const p = this.f.gerippe[k].eltern; return p < 0 ? [1, 0, 0, 0, 1, 0, 0, 0, 1] : this.welt[p]; }
+            stoss(k, [x, y], w) { const f = this.f.gerippe[k].feder, z = this.federn[k]; if (!z || ![x, y, w].every(Number.isFinite)) return; if (f.schiebt) { z.vx += x; z.vy += y; } if (f.dreht) z.vw += w; this.neu = true; }
+            beruhigen(k) { this.federn.forEach((z, i) => { if (z && (k == null || k === i)) Object.assign(z, { x: 0, y: 0, w: 0, vx: 0, vy: 0, vw: 0, ziel: null }); }); this.neu = true; }
             halt(name) { const h = this.f.halter.get(String(name)); return h && this.welt[h.knochen] ? mal(this.welt[h.knochen], h.m) : null; }
             weg() { gl.deleteVertexArray(this.vao); this.puffer.forEach(b => gl.deleteBuffer(b)); figuren.delete(this.o); }
         }

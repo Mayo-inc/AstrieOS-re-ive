@@ -230,7 +230,7 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Jede Änderung meldet `u.geaendert(o, art)`. Der Renderer rechnet nur diese Ebene neu (`teilweise()`), gleiche Werte melden nichts.
   - Ein Skript mit 60 Fehlern in Folge wird abgeschaltet. Brauchen alle zusammen mehr als 7 ms je Bild, rechnen sie seltener.
   - Geprüft mit 359 Skripten aus sieben echten Szenen: alle starten, 0,3 bis 1,2 ms je Bild.
-  - Platzhalter: einzelne Knochen stellen, Kamerafahrten, 3D, `openUserShortcut`.
+  - Platzhalter: Kamerafahrten, 3D, `openUserShortcut`.
 - **Knochen-Figuren** („Puppet Warp“, gebaut am 18.12.2026): `figurLesen()` liest `.mdl`, `Figur` mischt die Animations-Ebenen und der
   Vertex-Shader `KNOCHEN_V` biegt das Gitter. Effekte gelten im Bildraum, also vor dem Biegen.
   - Aufbau, selbst herausgefunden (Version `MDLV0023`): `MDLV` Gitter (80 Bytes je Punkt: Ort, Normale, Tangente, 4 Knochen, 4 Gewichte, Bildstelle), `MDLS`
@@ -250,7 +250,13 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
 - **DXT-Texturen am Handy** entpackt die Grafikkarte (`dxtEntpacken`), in JavaScript dauerte das bis zu einer Minute. Wichtig: `precision highp int`, sonst rechnen Handys mit 16 Bit
   und die Farben sind falsch. Am PC fällt das nicht auf.
 - **Texturen verkleinern** macht die Grafikkarte (`verkleinern`). `createImageBitmap` mit neuer Größe verliert in Firefox die Durchsichtigkeit.
-- **Noch nicht:** 3D, Federn und Schwerkraft an Knochen. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
+- **Federn und Schwerkraft an Knochen** (gebaut am 19.12.2026): `federLesen()` liest das JSON hinter jedem Knochen, `Figur.schwingen()` rechnet.
+  - Felder: `se` Feder, `re` starr, `r`/`t` Drehen/Verschieben, `rs`/`ts` Steifheit, `rf`/`tf` Reibung, `ri`/`ti` Trägheit, `ge` `gd` `m` Schwerkraft, `tp` Spitze, `la…` Winkelgrenzen, `lt…` Kraftgrenze, `tm` Weite, `tax`/`tay`/`raz` Achsen.
+  - Beschleunigung = −Steifheit · Weg − Reibung · Tempo. Am Gelee-Video der offiziellen Anleitung nachgemessen: 199 und 10, in der Datei stehen 200 und 10.
+  - **Geschätzt** sind Trägheit (`t / (t + 10)`) und Schwerkraft beim Verschieben. Der Umhang im Samurai-Beispiel schwingt damit etwas weiter als im Video (222 statt etwa 180–200).
+  - Skripte stellen Knochen mit `setBoneTransform` und Co., immer nur für ein Bild. Die Feder spannt sich dabei weiter und schnellt beim Loslassen zurück. Ruht alles, wird nichts gerechnet.
+  - Die Zahl vor jeder Animationsspur ist ein Schalter: Bei 1 gehört der Knochen nicht zu dieser Animation, sonst überschreibt eine Ebene die andere mit der Ruhelage.
+- **Noch nicht:** 3D, Seile und Gelenkketten (`ik`), Mischregeln zwischen Knochen. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
 

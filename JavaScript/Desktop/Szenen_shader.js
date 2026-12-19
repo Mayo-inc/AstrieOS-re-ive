@@ -55,6 +55,7 @@ vec3 BlendHardLight(vec3 a, vec3 b) { return ${MISCHUNG[13]}; }
 vec3 BlendMultiply(vec3 a, vec3 b) { return a * b; }
 vec3 BlendScreen(vec3 a, vec3 b) { return ${MISCHUNG[7]}; }
 vec3 BlendTransparency(vec3 a, vec3 b, float o) { return mix(a, b, o); }
+#define BlendOpacity(a, b, art, o) mix(a, art(a, b), o)
 vec3 ApplyBlending(int art, vec3 a, vec3 b, float o) {
     vec3 c = b;
     ${Object.entries(MISCHUNG).map(([nr, x]) => `if (art == ${nr}) c = ${x};`).join('\n    ')}

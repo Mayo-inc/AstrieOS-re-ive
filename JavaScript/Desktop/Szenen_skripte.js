@@ -166,6 +166,8 @@ window.SzenenSkripte = function (K, u) {
         decompose() { return { translation: this.translation(), rotation: this.extractEuler(), scale: new Vec3(this.right().length(), this.up().length(), this.forward().length()) }; }
     }
 
+    const raum = m => new Mat4([m[0], m[1], 0, 0, m[3], m[4], 0, 0, 0, 0, 1, 0, m[6], m[7], 0, 1]), flach = ({ m }) => new Mat3([m[0], m[1], 0, m[4], m[5], 0, m[12], m[13], 1]);
+
     const MODULE = {
         WEMath: { smoothStep: sanft, mix: (a, b, t) => a + (b - a) * t, deg2rad: Math.PI / 180, rad2deg: 180 / Math.PI },
         WEVector: { angleVector2: w => new Vec2(Math.cos(w), Math.sin(w)), vectorAngle2: v => Math.atan2(v.y, v.x) },
@@ -326,7 +328,7 @@ window.SzenenSkripte = function (K, u) {
 
         getAnimation(name) {
             const alle = eigenschaften.filter(e => e.o === this._o && e.anim);
-            return animSicht((name == null ? alle[0] : alle.find(e => e.anim.name === String(name)))?.anim) || null;
+            return animSicht((name == null ? alle[0] : alle.find(e => e.anim.name === String(name)) || alle.find(e => e.name === String(name)))?.anim) || null;       // ohne eigenen Namen heißt sie wie die Eigenschaft
         }
         getTransformMatrix() { const m = u.matrix(this._o); return new Mat4([m[0], m[1], 0, 0, m[3], m[4], 0, 0, 0, 0, 1, 0, m[6], m[7], 0, 1]); }
         rotateObjectSpace(w) { this.angles = this.angles.add(w); }
@@ -359,7 +361,7 @@ window.SzenenSkripte = function (K, u) {
         getTextureAnimation() { return u.bildfolge(this._o); }
         getVideoTexture() { return u.film(this._o); }
 
-        // Animationen der Knochen-Figuren. Einzelne Knochen lassen sich noch nicht stellen.
+        // Animationen der Knochen-Figuren
         getAnimationLayerCount() { return (this._o.animationlayers || []).length; }
         getAnimationLayer(n) {
             const l = this._o.animationlayers || [];
@@ -370,12 +372,23 @@ window.SzenenSkripte = function (K, u) {
         playSingleAnimation(a, o) { const e = this.createAnimationLayer(a, o); e.play(); return e; }
         destroyAnimationLayer(a) { const l = this._o.animationlayers || [], i = typeof a === 'number' ? a : l.findIndex(x => x?.name === a || figurEbenen.get(x) === a); if (i < 0 || !l[i]) return false; l.splice(i, 1); return true; }
         getBoneCount() { return u.figur(this._o)?.zahl || 0; }
-        getBoneIndex(n) { return u.figur(this._o)?.f.gerippe.findIndex(k => k.name === n) ?? -1; }
-        getBoneParentIndex(n) { return u.figur(this._o)?.f.gerippe[n]?.eltern ?? -1; }
-        getBoneTransform() { return new Mat4(); }
-        getLocalBoneTransform() { return new Mat4(); }
-        getLocalBoneAngles() { return new Vec3(0); }
-        getLocalBoneOrigin() { return new Vec3(0); }
+        getBoneIndex(n) { return u.figur(this._o)?.knochen(String(n)) ?? -1; }
+        getBoneParentIndex(n) { const f = u.figur(this._o); return f?.f.gerippe[f.knochen(n)]?.eltern ?? -1; }
+        /** fn(Figur, Nummer), wenn es den Knochen gibt */
+        _knochen(n, fn) { const f = u.figur(this._o), k = f ? f.knochen(n) : -1; return k < 0 ? null : fn(f, k); }
+        // Einzelne Knochen: „Transform“ gilt in der ganzen Szene, „Local“ vom Eltern-Knochen aus. Gestellt wird immer nur für ein Bild.
+        getBoneTransform(n) { return this._knochen(n, (f, k) => raum(new Mat3([...u.matrix(this._o)]).multiply(new Mat3([...f.welt[k]])).m)) || new Mat4(); }
+        setBoneTransform(n, m) { if (m?.m) this._knochen(n, (f, k) => f.hinstellen(k, new Mat3([...u.matrix(this._o)]).inverse().multiply(flach(m)).m)); }
+        getLocalBoneTransform(n) { return this._knochen(n, (f, k) => raum(new Mat3([...f.elternWelt(k)]).inverse().multiply(new Mat3([...f.welt[k]])).m)) || new Mat4(); }
+        setLocalBoneTransform(n, m) { if (m?.m) this._knochen(n, (f, k) => f.hinstellen(k, new Mat3([...f.elternWelt(k)]).multiply(flach(m)).m)); }
+        getLocalBoneAngles(n) { const m = this.getLocalBoneTransform(n).m; return new Vec3(0, 0, Math.atan2(m[1], m[0])); }
+        setLocalBoneAngles(n, w) { const t = this.getLocalBoneTransform(n).decompose(); this.setLocalBoneTransform(n, Mat4.compose(t.translation, new Vec3(0, 0, zahl(w?.z, 0)), t.scale)); }
+        getLocalBoneOrigin(n) { return this.getLocalBoneTransform(n).translation(); }
+        setLocalBoneOrigin(n, v) { if (v) this.setLocalBoneTransform(n, this.getLocalBoneTransform(n).translation(v)); }
+        applyBonePhysicsImpulse(n, weg, winkel) {
+            this._knochen(n, (f, k) => { const m = new Mat3([...u.matrix(this._o)]).inverse().m, x = zahl(weg?.x, 0), y = zahl(weg?.y, 0); f.stoss(k, [m[0] * x + m[3] * y, m[1] * x + m[4] * y], zahl(winkel?.z, 0)); });
+        }
+        resetBonePhysicsSimulation(n) { if (n == null) u.figur(this._o)?.beruhigen(); else this._knochen(n, (f, k) => f.beruhigen(k)); }
         getBlendShapeIndex() { return -1; }
         getBlendShapeWeight() { return 0; }
 
@@ -398,7 +411,7 @@ window.SzenenSkripte = function (K, u) {
         getCurrentPath() { return null; }
         toString() { return `[Ebene ${this.name}]`; }
     }
-    for (const n of ['setBoneTransform', 'setLocalBoneTransform', 'setLocalBoneAngles', 'setLocalBoneOrigin', 'applyBonePhysicsImpulse', 'resetBonePhysicsSimulation', 'setBlendShapeWeight', 'lookAtSmooth', 'lookAtYaw', 'lookAtYawSmooth', 'playPath', 'queuePath', 'skipPath', 'restartSequence'])
+    for (const n of ['setBlendShapeWeight', 'lookAtSmooth', 'lookAtYaw', 'lookAtYawSmooth', 'playPath', 'queuePath', 'skipPath', 'restartSequence'])
         Ebene.prototype[n] = () => {};
     for (const [name, art, was, sonst] of [
         ['origin', 3, 'lage', '0 0 0'], ['scale', 3, 'lage', '1 1 1'], ['angles', 3, 'lage', '0 0 0'], ['parallaxDepth', 2, 'lage', '1 1'], ['alignment', 't', 'lage', 'center'],
