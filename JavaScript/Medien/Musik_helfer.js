@@ -89,8 +89,9 @@
                 const a = await fetch(`${ADRESSE}/musik`, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout?.(this.stand === 'da' ? 5000 : 60000) });      // lang, weil der Browser beim ersten Mal nachfragt
                 const d = await a.json();
                 if (d?.astrie !== 'musik' || !Array.isArray(d.spieler)) throw new Error('kein Musik-Helfer');
-                // Unser eigener Ton taucht als Browser-Tab „AstrieOS“ ebenfalls auf.
-                liste = d.spieler.filter(x => typeof x?.id === 'string' && typeof x.name === 'string' && typeof x.titel === 'string' && !(BROWSER.test(x.name) && /^AstrieOS\b/.test(x.titel)))
+                // Unser eigener Ton taucht als Browser-Tab ebenfalls auf: „AstrieOS“ oder mit dem Titel, den wir den Medientasten nennen.
+                const eigenes = navigator.mediaSession?.metadata?.title;
+                liste = d.spieler.filter(x => typeof x?.id === 'string' && typeof x.name === 'string' && typeof x.titel === 'string' && !(BROWSER.test(x.name) && (/^AstrieOS\b/.test(x.titel) || x.titel === eigenes)))
                     .map(x => ({ id: x.id, name: x.name.slice(0, 60), titel: x.titel, kuenstler: String(x.kuenstler || ''), spielt: x.spielt === true, zeit: Number(x.zeit) || 0, dauer: Number(x.dauer) || 0 }));
                 this.alt = !(d.v >= 3);
                 this.stand = 'da';

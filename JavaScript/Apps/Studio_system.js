@@ -28,7 +28,6 @@
             { id: 'topbar', name: 'Topbar', icon: 'topbar', sel: '.Topbar-ui', flaeche: '.Topbar-content', messen: '.Topbar-content', schieben: true, deckkraft: true, modus: 'reive', ref: [14, 14, 560, 64], pflicht: true },
             { id: 'taskleiste', name: 'Taskleiste', icon: 'taskleiste', sel: '.Taskbar-ui', flaeche: '.Taskbar-content', messen: '.Taskbar-content', schieben: true, deckkraft: true, modus: 'reive', ref: [560, 1120, 800, 66], pflicht: true },
             { id: 'orbitleiste', name: 'Orbit-Leiste', icon: 'orbit', sel: '.Orbit-leiste', flaeche: '.Orbit-leiste', schieben: true, deckkraft: true, modus: 'orbit', ref: [700, 1120, 520, 66], pflicht: true },
-            { id: 'mediaplayer', name: 'Mediaplayer', icon: 'music', sel: '.Mediaplayer-placeholder', flaeche: '.Mediaplayer-placeholder', schieben: true, ref: [18, 110, 544, 420], startplatz: true },
             { id: 'mitteilungen', name: 'Mitteilungen', icon: 'bell', sel: '.Bn-stapel', flaeche: '.Bn-karte', schieben: true, ref: [1522, 18, 380, 120], startplatz: true },
             { id: 'startmenue', name: 'Startmenü', icon: 'app', sel: '.Mn', flaeche: '.Mn-glas' },
             { id: 'fenster', name: 'Fenster', icon: 'fenster', sel: '.Window-outline, .Window-content', flaeche: '.Window-content', ecken: '.Window-outline, .Window-content' },

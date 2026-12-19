@@ -1,0 +1,86 @@
+<template id="Musik-ui">
+    <main class="Mu" aria-label="Musik" tabindex="-1">
+        <nav class="Mu-nav" aria-label="Bibliothek">
+            <div class="Mu-orte" data-mu="orte"></div>
+            <button class="Mu-helfer" type="button" data-mu="helfer"></button>
+        </nav>
+        <div class="Mu-mitte" data-mu="mitte">
+            <div class="Mu-oben">
+                <input class="Mu-suche" type="search" data-mu="suche" aria-label="Musik suchen" placeholder="Titel, Künstler oder Album">
+                <label class="Mu-haupt Mu-dazu">Musik hinzufügen<input type="file" data-mu="datei" accept="audio/*,image/*,video/*,.opus,.ogg,.oga,.flac,.m4a,.weba,.osu,.osz,.lrc" multiple></label>
+            </div>
+            <section data-mu="weiter" hidden>
+                <h2>Weiterhören</h2>
+                <div class="Mu-kacheln" data-mu="weiterliste"></div>
+            </section>
+            <section>
+                <div class="Mu-kopf">
+                    <button class="Mu-wahl" type="button" data-mu="zurueck">Alle Alben</button>
+                    <h2 data-mu="ueberschrift"></h2>
+                    <button class="Mu-wahl" type="button" data-mu="alleabspielen">Alle abspielen</button>
+                    <button class="Mu-wahl" type="button" data-mu="umbenennen">Umbenennen</button>
+                    <button class="Mu-wahl" type="button" data-mu="listeweg">Liste löschen</button>
+                    <label class="Mu-sortieren" data-mu="sortieren">Sortieren
+                        <select data-mu="sorte">
+                            <option value="neu">Neu dazu</option>
+                            <option value="zuletzt">Zuletzt gehört</option>
+                            <option value="titel">Titel</option>
+                            <option value="kuenstler">Künstler</option>
+                            <option value="laenge">Länge</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="Mu-liste" data-mu="liste"></div>
+                <div class="Mu-leer" data-mu="leer" hidden></div>
+            </section>
+        </div>
+        <aside class="Mu-spieler" aria-label="Läuft gerade">
+            <div class="Mu-wolke" data-mu="wolke"></div>
+            <div class="Mu-innen">
+                <div class="Mu-cover Mu-ausgeliehen" data-mu="cover"></div>
+                <div class="Mu-titel">
+                    <div><b data-mu="titel"></b><span data-mu="kuenstler"></span></div>
+                    <button class="Mu-rund Mu-herz" type="button" data-mu="herz"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 7.500 2.800C19.500 15.400 12 20 12 20z"/></svg></button>
+                </div>
+                <div class="Mu-visualizer" data-mu="visualizer"></div>
+                <div class="Mu-reiter" role="group" aria-label="Ansicht">
+                    <button type="button" data-mu="reiterText" aria-pressed="true">Lyrics</button>
+                    <button type="button" data-mu="reiterFolge" aria-pressed="false">Als Nächstes</button>
+                </div>
+                <div class="Mu-text" data-mu="text"></div>
+                <div class="Mu-folge" data-mu="folge" hidden></div>
+            </div>
+        </aside>
+        <footer class="Mu-fuss" aria-label="Steuerung">
+            <div class="Mu-wolkenrahmen"><div class="Mu-wolke" data-mu="wolke2"></div></div>
+            <div class="Mu-tasten">
+                <button class="Mu-rund leer" type="button" data-mu="vorher" aria-label="Vorheriges Lied" title="Vorheriges Lied"><svg class="fest" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M18 6l-8 6 8 6zM5.500 6H8v12H5.500z"/></svg></button>
+                <button class="Mu-spiel" type="button" data-mu="spiel"></button>
+                <button class="Mu-rund leer" type="button" data-mu="nachher" aria-label="Nächstes Lied" title="Nächstes Lied"><svg class="fest" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 6l8 6-8 6zM16 6h2.500v12H16z"/></svg></button>
+            </div>
+            <button class="Mu-fusslied" type="button" data-mu="spielerAuf" aria-expanded="false"><b data-mu="fussTitel"></b><span data-mu="fussKuenstler"></span></button>
+            <div class="Mu-zeit">
+                <span data-mu="bei">0:00</span>
+                <input class="Mu-regler" type="range" data-mu="stelle" min="0" max="1" step="0.1" value="0" aria-label="Stelle im Lied">
+                <span data-mu="laenge">0:00</span>
+            </div>
+            <div class="Mu-rest">
+                <button class="Mu-rund" type="button" data-mu="zufall" aria-label="Zufällig" title="Zufällig"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h3l10 10h3M17 14l3 3-3 3M4 17h3l3-3M14 10l3-3h3M17 4l3 3-3 3"/></svg></button>
+                <button class="Mu-rund" type="button" data-mu="wieder"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 11V9a3 3 0 0 1 3-3h11M16 3l3 3-3 3M19 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/></svg><span class="Mu-eins" data-mu="eins" hidden>1</span></button>
+                <button class="Mu-rund" type="button" data-mu="regler" aria-expanded="false" aria-label="Einschlafen, Überblenden und Tempo" title="Einschlafen, Überblenden und Tempo"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5"/></svg></button>
+                <span class="Mu-schlafrest" data-mu="schlafrest"></span>
+                <input class="Mu-regler Mu-laut" type="range" data-mu="laut" min="0" max="100" aria-label="Lautstärke" title="Lautstärke">
+                <button class="Mu-wahl" type="button" data-mu="vollbild">Vollbild</button>
+            </div>
+            <section class="Mu-blatt" data-mu="blatt" aria-label="Einschlafen, Überblenden und Tempo" hidden>
+                <b>Musik ausschalten nach</b>
+                <div class="Mu-reihe" role="group" aria-label="Musik ausschalten nach" data-mu="schlafwahl"></div>
+                <label><b>Überblenden</b><input class="Mu-regler" type="range" data-mu="blende" min="0" max="12" step="1"><span data-mu="blendetext"></span></label>
+                <b>Tempo</b>
+                <div class="Mu-reihe" role="group" aria-label="Tempo" data-mu="tempowahl"></div>
+            </section>
+            <div class="Mu-meldung" data-mu="meldung" role="status" hidden><span data-mu="meldungstext"></span><button type="button" data-mu="rueckgaengig">Rückgängig</button></div>
+        </footer>
+        <div class="Mu-ablage" aria-hidden="true"><b>Loslassen zum Hinzufügen</b></div>
+    </main>
+</template>

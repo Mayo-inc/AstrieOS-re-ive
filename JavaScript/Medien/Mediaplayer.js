@@ -219,7 +219,7 @@ const Mediaplayer = {
             this.gameplayWindowIndex = 0;
             this.activeGameplaySliders.clear();
             document.querySelector('.Mediaplayer-gameplay')?.replaceChildren();
-            this.step(1);
+            this.step(1, null, true);
         });
         // Einstellungen → osu! → Standard-Skin gewechselt
         window.addEventListener('astrie-standard-skin', () => {
@@ -320,12 +320,12 @@ const Mediaplayer = {
                 }
             }
 
-            for (const file of files.filter(file => file.type.startsWith('audio/') || /\.(mp3|ogg|wav|m4a|aac|flac|opus)$/i.test(file.name))) {
+            for (const file of files.filter(file => file.type.startsWith('audio/') || /\.(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba)$/i.test(file.name))) {
                 if (beatmapAudioNames.has(file.name.toLowerCase())) continue;
                 await this.addTrack(file, { title: file.name.replace(/\.[^.]+$/, ''), artist: 'Lokale Datei', files: [...coverFiles, ...files.filter(f => /\.lrc$/i.test(f.name) && f.name.replace(/\.[^.]+$/, '').toLowerCase() === file.name.replace(/\.[^.]+$/, '').toLowerCase())] });       // Liedtext mit gleichem Namen (Lyrics.js)
                 added++;
             }
-            const containsAudio = files.some(file => file.type.startsWith('audio/') || /\.(mp3|ogg|wav|m4a|aac|flac|opus)$/i.test(file.name));
+            const containsAudio = files.some(file => file.type.startsWith('audio/') || /\.(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba)$/i.test(file.name));
             if (!containsAudio && !beatmaps.length && !archives.length) {
                 for (const file of files.filter(file => file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name))) {
                     await this.addTrack(file, { title: file.name.replace(/\.[^.]+$/, ''), artist: 'Lokales Video', type: 'video', files: [file] });
@@ -410,15 +410,18 @@ const Mediaplayer = {
     },
 
     async addTrack(file, details = {}) {
+        // Titel, Künstler, Album und Cover stehen oft in der Datei, auch bei Opus, Ogg, FLAC und M4A.
+        const angaben = details.beatmap || details.type === 'video' ? {} : await window.Lyrics?.dateiAngaben(file, { mitBild: true }) || {};
         const assets = details.files ? details.files.map(asset => ({ name: asset.name, type: asset.type || '', blob: asset })) : [];
         if (!assets.some(asset => /\.(png|jpe?g|webp|gif|apng)$/i.test(asset.name))) {
-            const embeddedCover = await this.extractEmbeddedCover(file);
+            const embeddedCover = angaben.bild ? { name: `embedded-cover.${angaben.bild.type.split('/')[1]}`, type: angaben.bild.type, blob: angaben.bild } : await this.extractEmbeddedCover(file);
             if (embeddedCover) assets.push(embeddedCover);
         }
         const track = {
             id: crypto.randomUUID(),
-            title: details.title || file.name,
-            artist: details.artist || 'Unbekannt',
+            title: angaben.titel?.slice(0, 300) || details.title || file.name,
+            artist: angaben.kuenstler?.slice(0, 300) || details.artist || 'Unbekannt',
+            album: angaben.album?.slice(0, 300) || '',
             type: details.beatmap ? 'osu' : (details.type || 'audio'),
             beatmap: details.beatmap || null,
             blob: file,
@@ -467,7 +470,11 @@ const Mediaplayer = {
         return null;
     },
 
+    /** Sieht man das Cover gerade? Im Panel (Handy, Big Screen) oder in der Musik-App, die es sich ausleiht. */
+    coverSichtbar() { return Boolean(document.querySelector('.Mediaplayer-placeholder.Open, .Mu-ausgeliehen .Mediaplayer-cover')); },
+
     renderPlaylist() {
+        window.dispatchEvent(new CustomEvent('astrie-musik', { detail: { art: 'bibliothek' } }));
         const list = document.querySelector('.Mediaplayer-box-scroll');
         if (!list) return;
         list.replaceChildren();
@@ -521,7 +528,8 @@ const Mediaplayer = {
         const rows = list ? [...list.querySelectorAll('.Mediaplayer-btn[data-track-id]')] : [];
         const matches = rows.length === this.tracks.length && rows.every((row, index) => row.dataset.trackId === this.tracks[index].id);
         if (!matches) return this.renderPlaylist();
-        rows.forEach((row, index) => row.setAttribute('aria-current', String(index === this.currentIndex)));
+        // Nur wo sich etwas ändert: Jedes Attribut weckt die Beobachter der Oberfläche.
+        rows.forEach((row, index) => { const ist = String(index === this.currentIndex); if (row.getAttribute('aria-current') !== ist) row.setAttribute('aria-current', ist); });
     },
 
     select(index, play = false, requestedCrossfadeSeconds = null) {
@@ -602,14 +610,14 @@ const Mediaplayer = {
 
     maybeAutoCrossfade() {
         if (this.autoCrossfadeTriggered || this.tracks.length < 2 || this.audio.paused) return;
-        if (!Nutzerspeicher.getSetting('crossfadeEnabled', false)) return;
+        if (!Nutzerspeicher.getSetting('crossfadeEnabled', false) || window.MusikExtras?.ohneUebergang()) return;
         const configured = Math.max(1, Math.min(15, Number(Nutzerspeicher.getSetting('crossfadeSeconds', 8)) || 8));
         const duration = this.audio.duration;
         if (!configured || !Number.isFinite(duration) || duration <= 0) return;
         const transition = Math.min(configured, duration * 0.4);
         if (duration - this.audio.currentTime > transition) return;
         this.autoCrossfadeTriggered = true;
-        this.step(1, transition);
+        this.step(1, transition, true);
     },
 
     applyBeatmap(track) {
@@ -701,7 +709,7 @@ const Mediaplayer = {
                 const storyboard = this.storyboard;
                 if (!storyboard || storyboard.token !== token) return false;
                 // Nur zeichnen, wenn man es sieht. Gleiche Zeit + gleiche Größe = kein neues Bild.
-                if (!document.hidden && document.querySelector('.Mediaplayer-placeholder.Open')) {
+                if (!document.hidden && this.coverSichtbar()) {
                     storyboard.bild.zeichnen(this.audio.currentTime * 1000);
                 }
                 return true;
@@ -2044,8 +2052,12 @@ const Mediaplayer = {
         [...this.fadingPlayers].forEach(player => this.stopFadeOutPlayer(player));
     },
 
-    step(direction, crossfadeSeconds = null) {
+    /** vonSelbst: Das Lied ist zu Ende, niemand hat gedrückt. Warteschlange, Wiederholen und Listen: Musik_extras.js */
+    step(direction, crossfadeSeconds = null, vonSelbst = false) {
         if (!this.tracks.length) return;
+        const wahl = window.MusikExtras?.naechster(direction, vonSelbst);
+        if (wahl === false) return;
+        if (Number.isInteger(wahl)) { this.select(wahl, true, crossfadeSeconds); return; }
         if (Nutzerspeicher.getSetting('mediaplayerShuffle', false) && direction > 0) {
             let index = this.currentIndex;
             if (this.tracks.length > 1) while (index === this.currentIndex) index = Math.floor(Math.random() * this.tracks.length);
@@ -2969,7 +2981,7 @@ const OsuPlaylistVorschau = {
     init() {
         document.addEventListener('pointerover', event => {
             if (event.pointerType === 'touch') return;
-            const row = event.target.closest?.('.Mediaplayer-box-scroll .Mediaplayer-btn[data-track-id]');
+            const row = event.target.closest?.('.Mediaplayer-box-scroll .Mediaplayer-btn[data-track-id], .Mu-zeile[data-track-id]');
             if (!row || row === this.row) return;
             const track = Mediaplayer.tracks.find(item => item.id === row.dataset.trackId);
             if (track?.type !== 'osu' || !track.beatmap) return this.hide();
@@ -2984,7 +2996,7 @@ const OsuPlaylistVorschau = {
             const to = event.relatedTarget;
             if (to && this.row.contains(to)) return;
             // Direkt auf die nächste Zeile: das übernimmt pointerover (ohne Verzögerung).
-            if (to?.closest?.('.Mediaplayer-box-scroll .Mediaplayer-btn[data-track-id]')) return;
+            if (to?.closest?.('.Mediaplayer-box-scroll .Mediaplayer-btn[data-track-id], .Mu-zeile[data-track-id]')) return;
             this.hide();
         });
         document.addEventListener('scroll', event => {

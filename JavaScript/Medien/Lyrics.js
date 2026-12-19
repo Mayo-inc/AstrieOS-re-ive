@@ -34,7 +34,15 @@
         const i = b.indexOf(0, ab);
         return i < 0 ? [b.length, b.length] : [i, i + 1];
     }
-    async function id3(blob, kopf) {
+    const bildBlob = (daten, typ) => daten?.length > 100 ? new Blob([daten.slice()], { type: /^image\/(png|jpe?g|webp|gif)$/i.test(typ) ? typ : daten[0] === 0x89 ? 'image/png' : 'image/jpeg' }) : null;
+    /** Bildblock aus FLAC. Ogg und Opus tragen denselben Block als Base64. */
+    function bildBlock(b) {
+        if (b.length < 40) return null;
+        const v = new DataView(b.buffer, b.byteOffset, b.length), typ = v.getUint32(4), o = 8 + typ + 4 + v.getUint32(8 + typ) + 16;
+        return o + 4 <= b.length ? bildBlob(b.subarray(o + 4, o + 4 + v.getUint32(o)), latin.decode(b.subarray(8, 8 + typ))) : null;
+    }
+    const vonBase64 = t => Uint8Array.from(atob(t.replace(/\s+/g, '')), z => z.charCodeAt(0));
+    async function id3(blob, kopf, mitBild) {
         const version = kopf[3], syncsafe = (b, o) => (b[o] & 127) << 21 | (b[o + 1] & 127) << 14 | (b[o + 2] & 127) << 7 | b[o + 3] & 127;
         // „Unsynchronisiert“: Ältere Programme schieben hinter jedes FF eine 00, die hier wieder weg muss.
         const ohneNullen = x => { const y = new Uint8Array(x.length); let n = 0; for (let i = 0; i < x.length; i++) { y[n++] = x[i]; if (x[i] === 0xFF && x[i + 1] === 0) i++; } return y.slice(0, n); };
@@ -56,6 +64,7 @@
             if (name === 'TIT2') aus.titel = text();
             else if (name === 'TPE1') aus.kuenstler = text();
             else if (name === 'TALB') aus.album = text();
+            else if (name === 'APIC' && mitBild && (!aus.bild || f[1 + f.indexOf(0, 1)] === 3)) { const typ = f.indexOf(0, 1), ab = typ < 1 ? f.length : id3Ende(f, typ + 2, f[0])[1]; aus.bild = bildBlob(f.subarray(ab), latin.decode(f.subarray(1, typ))) || aus.bild; }
             else if (name === 'USLT' && !aus.text) aus.text = id3Text(f.subarray(id3Ende(f, 4, f[0])[1]), f[0]).replace(/\0+$/, '');
             else if (name === 'TXXX' && !aus.text) { const [ende, ab] = id3Ende(f, 1, f[0]); if (/lyrics/i.test(id3Text(f.subarray(1, ende), f[0]))) aus.text = id3Text(f.subarray(ab), f[0]).replace(/\0+$/, ''); }
             else if (name === 'SYLT' && f[4] === 2 && f[5] === 1) {
@@ -76,11 +85,17 @@
         return aus;
     }
     /** Kommentare in FLAC und Ogg: NAME=Wert */
-    function vorbis(b, o) {
+    function vorbis(b, o, mitBild) {
         const v = new DataView(b.buffer, b.byteOffset, b.length), aus = {};
         o += 4 + v.getUint32(o, true);
         for (let i = v.getUint32(o, true), k = (o += 4, 0); k < Math.min(i, 400) && o + 4 < b.length; k++) {
             const n = v.getUint32(o, true);
+            const anfang = latin.decode(b.subarray(o + 4, o + 30)).toUpperCase();
+            if (/^(METADATA_BLOCK_PICTURE|COVERART)=/.test(anfang)) {
+                if (mitBild && !aus.bild) try { const roh = vonBase64(latin.decode(b.subarray(o + 4 + anfang.indexOf('=') + 1, o + 4 + n))); aus.bild = anfang[0] === 'M' ? bildBlock(roh) : bildBlob(roh, ''); } catch { /* kaputtes Bild: dann keins */ }
+                o += 4 + n;
+                continue;
+            }
             const [, name, wert] = utf8.decode(b.subarray(o + 4, o + 4 + Math.min(n, 400000))).match(/^([^=]{1,40})=([\s\S]*)$/) || [];
             o += 4 + n;
             const ziel = { TITLE: 'titel', ARTIST: 'kuenstler', ALBUM: 'album', LYRICS: 'text', UNSYNCEDLYRICS: 'text', SYNCEDLYRICS: 'text' }[name?.toUpperCase()];
@@ -88,20 +103,42 @@
         }
         return aus;
     }
-    async function flac(blob) {
+    async function flac(blob, mitBild) {
+        let aus = {}, bild = null;
         for (let o = 4, i = 0; i < 60 && o + 4 < blob.size; i++) {
             const k = new Uint8Array(await blob.slice(o, o + 4).arrayBuffer()), n = k[1] << 16 | k[2] << 8 | k[3];
-            if ((k[0] & 127) === 4) return vorbis(new Uint8Array(await blob.slice(o + 4, o + 4 + n).arrayBuffer()), 0);
+            const teil = async () => new Uint8Array(await blob.slice(o + 4, o + 4 + n).arrayBuffer());
+            if ((k[0] & 127) === 4) { aus = vorbis(await teil(), 0, mitBild); if (!mitBild) return aus; }
+            if ((k[0] & 127) === 6 && mitBild && !bild) bild = bildBlock(await teil());
             if (k[0] & 128) break;
             o += 4 + n;
         }
-        return {};
+        return bild ? { ...aus, bild } : aus;
     }
-    async function ogg(blob) {
-        const b = new Uint8Array(await blob.slice(0, 65536).arrayBuffer()), t = latin.decode(b), o = t.indexOf('OpusTags'), w = t.indexOf('\x03vorbis');
-        return o >= 0 ? vorbis(b, o + 8) : w >= 0 ? vorbis(b, w + 7) : {};
+    /** Ogg und Opus: Die Angaben sind das zweite Paket. Mit Cover geht es über viele Seiten, deren Köpfe mitten in den Daten stehen. */
+    async function ogg(blob, mitBild) {
+        let b = new Uint8Array(await blob.slice(0, 131072).arrayBuffer()), o = 0, paket = 0, laenge = 0;
+        const teile = [];
+        while (paket < 2 && laenge < 24e6) {
+            while (o + 65307 > b.length && b.length < blob.size) b = new Uint8Array(await blob.slice(0, Math.min(blob.size, b.length * 4)).arrayBuffer());       // so groß ist eine Seite höchstens
+            if (o + 27 > b.length || latin.decode(b.subarray(o, o + 4)) !== 'OggS') break;
+            const n = b[o + 26];
+            let p = o + 27 + n;
+            for (let i = 0; i < n && paket < 2; i++) {
+                const l = b[o + 27 + i];
+                if (paket === 1) { teile.push(b.subarray(p, p + l)); laenge += l; }
+                p += l;
+                if (l < 255) paket++;
+            }
+            if (paket < 2) o = p;
+        }
+        const alles = new Uint8Array(laenge);
+        let ab = 0;
+        for (const x of teile) { alles.set(x, ab); ab += x.length; }
+        const kopf = latin.decode(alles.subarray(0, 8));
+        return kopf === 'OpusTags' ? vorbis(alles, 8, mitBild) : kopf.startsWith('\x03vorbis') ? vorbis(alles, 7, mitBild) : {};
     }
-    async function m4a(blob) {
+    async function m4a(blob, mitBild) {
         let moov = null;
         for (let o = 0, i = 0; i < 40 && o + 8 < blob.size; i++) {
             const k = new DataView(await blob.slice(o, o + 16).arrayBuffer()), art = latin.decode(new Uint8Array(k.buffer, 4, 4));
@@ -116,19 +153,21 @@
         const in_ = (b, name) => { for (const [n, x] of kinder(b || new Uint8Array())) if (n === name) return x; return null; };
         const meta = in_(in_(moov, 'udta'), 'meta'), liste = meta && in_(meta.subarray(4), 'ilst'), aus = {};
         for (const [name, x] of kinder(liste || new Uint8Array())) {
+            if (name === 'covr') { const d = mitBild && in_(x, 'data'); if (d) aus.bild = bildBlob(d.subarray(8), d[3] === 14 ? 'image/png' : 'image/jpeg'); continue; }
             const ziel = { '©nam': 'titel', '©ART': 'kuenstler', '©alb': 'album', '©lyr': 'text' }[name], d = ziel && in_(x, 'data');
             if (d) aus[ziel] = utf8.decode(d.subarray(8)).trim();
         }
         return aus;
     }
-    async function dateiAngaben(blob) {
+    /** → { titel, kuenstler, album, text, zeilen, bild }. Das Cover nur, wenn es jemand braucht: { mitBild: true } */
+    async function dateiAngaben(blob, { mitBild = false } = {}) {
         if (!(blob instanceof Blob) || blob.size < 64) return {};
         try {
             const k = new Uint8Array(await blob.slice(0, 12).arrayBuffer()), t = latin.decode(k);
-            if (t.startsWith('ID3')) return await id3(blob, k);
-            if (t.startsWith('fLaC')) return await flac(blob);
-            if (t.startsWith('OggS')) return await ogg(blob);
-            if (t.slice(4, 8) === 'ftyp') return await m4a(blob);
+            if (t.startsWith('ID3')) return await id3(blob, k, mitBild);
+            if (t.startsWith('fLaC')) return await flac(blob, mitBild);
+            if (t.startsWith('OggS')) return await ogg(blob, mitBild);
+            if (t.slice(4, 8) === 'ftyp') return await m4a(blob, mitBild);
         } catch (fehler) { console.warn('[Lyrics] Angaben in der Datei:', fehler); }
         return {};
     }
@@ -163,7 +202,7 @@
 
     /** Dateiname → Titel und Künstler: „03 - Künstler - Titel.mp3“ */
     function ausNamen(name) {
-        const t = String(name || '').replace(/\.(mp3|ogg|wav|m4a|aac|flac|opus|mp4|webm|mkv|mov)$/i, '').replace(/_/g, ' ').replace(/^\s*\d{1,3}\s*[.)-]\s+/, '').trim(), p = t.split(/\s+[-–—]\s+/);
+        const t = String(name || '').replace(/\.(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba|mp4|webm|mkv|mov)$/i, '').replace(/_/g, ' ').replace(/^\s*\d{1,3}\s*[.)-]\s+/, '').trim(), p = t.split(/\s+[-–—]\s+/);
         return p.length > 1 ? { kuenstler: p[0], titel: p.slice(1).join(' - ') } : { titel: t };
     }
 
@@ -253,8 +292,8 @@
     const leer = art => ({ art, lied: null, zeilen: [], text: '', von: '', versatz: 0, i: -1, auswahl: [], hinweis: '' });
     const ORTE = ['unten', 'mitte', 'oben'], SCHRIFTEN = ['normal', 'rund', 'serifen', 'maschine'], KAESTEN = ['ohne', 'dunkel', 'glas'], BEWEGUNGEN = ['hoch', 'blende', 'ohne'];
     const wahl = (x, liste) => liste.includes(x) ? x : liste[0];
-    /** Am Handy füllt das Lyrics-Fenster den Bildschirm: Dort steht der Text schon, und die Zeile läge über den Knöpfen. */
-    const handyFenster = () => document.documentElement.classList.contains('touch') && Boolean(document.querySelector('.Ly')?.checkVisibility?.());
+    /** Die Musik-App zeigt den Text selbst, im Vollbild und wenn man gerade in ihrem Fenster ist. Am Handy füllt das Lyrics-Fenster den Bildschirm: Dort steht der Text schon, und die Zeile läge über den Knöpfen. */
+    const handyFenster = () => Boolean(document.querySelector('.Mu-voll')) || window.WindowManager?._activeId === 'musik' && Boolean(document.querySelector('.Mu [data-mu="text"]')?.checkVisibility?.()) || document.documentElement.classList.contains('touch') && Boolean(document.querySelector('.Ly')?.checkVisibility?.());
     let lauf = 0, uhr = 0, quelle = null, zuschauer = 0, inArbeit = null;
 
     const Lyrics = {
@@ -459,7 +498,7 @@
     schalterBinden();
 
     window.Lyrics = Lyrics;
-    for (const art of ['astrie-titel', 'astrie-session-started', 'focus']) window.addEventListener(art, () => Lyrics.takt());
+    for (const art of ['astrie-titel', 'astrie-session-started', 'focus', 'astrie-window-focused', 'astrie-window-minimized', 'astrie-window-closed']) window.addEventListener(art, () => Lyrics.takt());
     // Springen und Anhalten sofort zeigen. Das Audio-Element hängt nicht im Dokument, darum beim Player selbst anmelden, sobald es ihn gibt.
     let gehoert = null;
     window.setInterval(() => {

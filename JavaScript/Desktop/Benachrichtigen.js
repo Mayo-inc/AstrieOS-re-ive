@@ -273,7 +273,8 @@ const Benachrichtigungen = {
             letzterTrack = track.id;
             if (!this.einstellungen().jetztLaeuft) return;
             // Wer den Mediaplayer offen hat, sieht den Titel schon.
-            if (document.querySelector('.Mediaplayer-placeholder.Open')) return;
+            const musik = window.WindowManager?.windows?.musik;
+            if (document.querySelector('.Mediaplayer-placeholder.Open') || musik && !musik.minimized) return;
             this.jetztLaeuft(track);
         }, true);
     },

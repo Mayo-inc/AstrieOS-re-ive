@@ -201,10 +201,23 @@ AstrieRuntime
         templateUrl: '/ui/mediaplayer.html',
         templateId: 'mediaplayer-ui',
         styleUrl: '/ui/Ui_css/Musikplayer.css',
-        scriptUrls: ['/JavaScript/Medien/Mediaplayer.js'],
+        scriptUrls: ['/JavaScript/Medien/Mediaplayer.js', '/JavaScript/Medien/Musik_extras.js'],
         presentation: 'panel',
         rootSelector: '.Mediaplayer-placeholder',
         mount: () => window.Mediaplayer?.init?.()
+    })
+    // Musik-App am PC. Sie braucht das Panel oben als Motor, siehe openMusikplayerPanel.
+    .register({
+        id: 'musik',
+        title: 'Musik',
+        icon: '/Res/Bild/Icon/Topbar/music_note_2_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg',
+        templateUrl: '/ui/Musik.html',
+        templateId: 'Musik-ui',
+        styleUrl: '/ui/Ui_css/Musik.css',
+        scriptUrls: ['/JavaScript/Apps/Musik.js'],
+        width: 1240,
+        height: 780,
+        mount: ({ root, signal }) => window.Musik.mount(root, signal)
     });
 
 fetch('/ui/Gretter.html')
@@ -336,7 +349,18 @@ function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
 
-function openMusikplayerPanel({ toggle = false } = {}) {
+/** Am PC die Musik-App als Fenster, am Handy das Panel als ganze Seite. Beides benutzt denselben Player. */
+async function openMusikplayerPanel({ toggle = false } = {}) {
+    const fenster = window.WindowManager?.windows?.musik;
+    if (!document.documentElement.classList.contains('touch')) {
+        if (toggle && fenster && !fenster.minimized) { WindowManager.closeWindow('musik'); return null; }
+        const schonOffen = document.querySelector('.Mediaplayer-placeholder.Open');
+        const motor = await AstrieRuntime.open('musikplayer');
+        if (!schonOffen) motor?.classList.remove('Open');
+        if (document.querySelector('.Einstellungen-placeholder.Open')) window.placeholder_setting?.();       // liegen über den Fenstern
+        return motor && AstrieRuntime.open('musik');
+    }
+    if (fenster) WindowManager.closeWindow('musik');         // gibt das Cover zurück
     const panel = document.querySelector('.Mediaplayer-placeholder');
     const wasOpen = Boolean(panel?.classList.contains('Open'));
     const willOpen = toggle ? !wasOpen : true;
