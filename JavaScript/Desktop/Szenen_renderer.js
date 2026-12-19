@@ -237,7 +237,7 @@
         /** Die Szene im Paket: scene.json oder gifscene.json */
         const szeneLesen = paket => json(paket.get('scene.json') || paket.get('gifscene.json') || (() => { throw new Error('Im Paket fehlt die scene.json.'); })());
         const effektName = datei => String(datei || '').split('/').slice(-2)[0].replace(/_+$/, '');
-        const EFFEKTE = ['shake', 'opacity', 'pulse', 'scroll', 'waterwaves', 'waterflow', 'waterripple', 'foliagesway', 'twirl', 'tint', 'blend', 'clouds', 'reflection', 'godrays', 'blur', 'blurprecise'];
+        const EFFEKTE = ['shake', 'opacity', 'pulse', 'scroll', 'waterwaves', 'waterflow', 'waterripple', 'foliagesway', 'twirl', 'tint', 'blend', 'clouds', 'reflection', 'godrays', 'blur', 'blurprecise', 'blendgradient', 'lightshafts', 'cloudmotion', 'iris', 'depthparallax', 'wateroverlay'];
 
         /** Was schreibt das Skript eines Textes? → { art: 'zeit', … } | { art: 'titel', felder } | null (unbekannt). Nur nachsehen, nie ausführen. */
         function skriptArt(text) {
@@ -267,10 +267,12 @@
         'use strict';
         const { paketLesen, texturLesen, figurLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt } = K;
         const TAU = Math.PI * 2;
+        const TOUCH = matchMedia('(pointer: coarse)').matches;
         const leinwand = document.getElementById('szene');
         const gl = leinwand.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'low-power' });
         if (!gl) throw new Error('WebGL2 fehlt.');
         const s3tc = gl.getExtension('WEBGL_compressed_texture_s3tc');
+        const fein = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');        // Zwischenbilder mit Werten über 1
         const parallel = gl.getExtension('KHR_parallel_shader_compile');
         const MAX = gl.getParameter(gl.MAX_TEXTURE_SIZE);
         const EINHEITEN = Math.min(16, gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS));
@@ -410,16 +412,53 @@
             });
         }
 
+        /** Wassertropfen: Farbe und Deckkraft, und unter „…_normal“ die Wölbung, die das Bild dahinter bricht. Bögen haben 4 × 4 verschiedene Tropfen. */
+        const tropfenBilder = new Map();
+        function tropfen(name) {
+            const art = name.replace(/_normal.*$/, ''), woelbung = art !== name;
+            if (!tropfenBilder.has(art)) {
+                const bogen = /sheet/.test(art), teile = bogen ? 4 : 1, N = bogen ? 512 : 128, f = N / teile, hoch = new Float32Array(N * N);
+                let saat = 5;
+                const zufall = () => (saat = saat * 16807 % 2147483647) / 2147483647;
+                for (let ty = 0; ty < teile; ty++) for (let tx = 0; tx < teile; tx++) {
+                    // Ein Tropfen ist eine Kuppel aus ein paar Kreisen, unten etwas schwerer
+                    const kreise = bogen ? Array.from({ length: 1 + Math.floor(zufall() * 3) }, () => [0.5 + (zufall() - 0.5) * 0.26, 0.54 + (zufall() - 0.5) * 0.3, 0.15 + zufall() * 0.14]) : [[0.5, 0.5, /halo/.test(art) ? 0.42 : 0.34]];
+                    const schmal = /halo/.test(art) || bogen ? 1 : 1.5;
+                    for (let y = 0; y < f; y++) for (let x = 0; x < f; x++) {
+                        let h = 0;
+                        for (const [mx, my, r] of kreise) { const dx = ((x + 0.5) / f - mx) / r * schmal, dy = ((y + 0.5) / f - my) / r * (my > (y + 0.5) / f ? 0.86 : 1.06), q = 1 - dx * dx - dy * dy; if (q > 0) h = Math.max(h, Math.sqrt(q) * r) + Math.min(h, Math.sqrt(q) * r) * 0.2; }
+                        hoch[(ty * f + y) * N + tx * f + x] = h;
+                    }
+                }
+                tropfenBilder.set(art, { N, f, teile, hoch });
+            }
+            const { N, f, teile, hoch } = tropfenBilder.get(art), px = new Uint8Array(N * N * 4), an = (x, y) => hoch[Math.max(0, Math.min(N - 1, y)) * N + Math.max(0, Math.min(N - 1, x))];
+            for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+                const i = (y * N + x) * 4, h = an(x, y), dx = (an(x - 1, y) - an(x + 1, y)) * f / 2, dy = (an(x, y - 1) - an(x, y + 1)) * f / 2, l = Math.hypot(dx, dy, 1);
+                if (woelbung) px.set([255, dy / l * 127 + 128, 0, dx / l * 127 + 128], i);       // wie in den Paketen: x in Alpha, y in Grün
+                else { const glanz = Math.max(0, (-dx * 0.5 - dy * 0.75 + 0.45) / l) ** 14, v = Math.min(255, 246 + 120 * glanz - 26 * (1 - 1 / l)); px.set([v, v, v, Math.min(1, h * f / 2.5) * 255], i); }
+            }
+            const tex = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            filtern(false, false);
+            return { bilder: [{ tex, u: 1, v: 1 }], gif: teile > 1 ? { b: f, h: f, bilder: new Array(teile * teile), bogen: true } : null, b: f, h: f, tb: N, th: N };
+        }
+
         /** Selbst gemachte Standard-Texturen */
         function eigene(name) {
-            const n = /white|black|noflow/.test(name) ? 2 : /shaft|cloud/.test(name) ? 256 : 128;
+            const n = /white|black|noflow/.test(name) ? 2 : /shaft|cloud|koernig|gradient/.test(name) ? 256 : 128;
             const px = new Uint8Array(n * n * 4);
             const setzen = fn => { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) px.set(fn((x + 0.5) / n, (y + 0.5) / n).map(w => Math.max(0, Math.min(255, w * 255))), (y * n + x) * 4); };
             if (/white/.test(name)) setzen(() => [1, 1, 1, 1]);
             else if (/black/.test(name)) setzen(() => [0, 0, 0, 1]);
             else if (/noflow/.test(name)) setzen(() => [0.498, 0.498, 0, 1]);
+            else if (/koernig/.test(name)) { let saat = 23; setzen(() => { const v = (saat = saat * 16807 % 2147483647) / 2147483647; return [v, v, v, 1]; }); }        // jeder Punkt für sich: gestreckt werden daraus einzelne Strahlen
+            else if (/gradient/.test(name)) setzen(x => [0, 1, 2].map(k => 0.72 + 0.28 * Math.cos(TAU * (x * 1.1 + k / 3 + 0.08))).concat(1));        // schillernd, in Pastell
+            else if (/^tropfen\//.test(name)) return tropfen(name);
             else if (/cloud/.test(name)) wolken(setzen);
-            else if (/noise/.test(name)) {
+            else if (/noise|perlin/.test(name)) {
                 let saat = 7;
                 const zufall = () => (saat = saat * 16807 % 2147483647) / 2147483647;
                 const gitter = [4, 8, 16, 32].map(g => ({ g, w: Array.from({ length: g * g * 4 }, zufall) }));
@@ -724,7 +763,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
             8: 'min(a / max(1.0 - b, 1e-4), 1.0)', 9: 'min(a + b, 1.0)', 11: 'mix(2.0 * a * b, 1.0 - 2.0 * (1.0 - a) * (1.0 - b), step(0.5, a))', 13: 'mix(2.0 * a * b, 1.0 - 2.0 * (1.0 - a) * (1.0 - b), step(0.5, b))',
             12: 'mix(a - (1.0 - 2.0 * b) * a * (1.0 - a), a + (2.0 * b - 1.0) * (sqrt(max(a, 0.0)) - a), step(0.5, b))', 14: 'mix(max(1.0 - (1.0 - a) / max(2.0 * b, 1e-4), 0.0), min(a / max(2.0 - 2.0 * b, 1e-4), 1.0), step(0.5, b))',
             15: 'clamp(a + 2.0 * b - 1.0, 0.0, 1.0)', 16: 'mix(min(a, 2.0 * b), max(a, 2.0 * b - 1.0), step(0.5, b))', 17: 'step(1.0, a + b)',
-            18: 'abs(a - b)', 19: 'a + b - 2.0 * a * b', 20: 'max(a + b - 1.0, 0.0)', 24: '(a + b) * 0.5', 30: 'max(a.r, max(a.g, a.b)) * b'
+            18: 'abs(a - b)', 19: 'a + b - 2.0 * a * b', 20: 'max(a + b - 1.0, 0.0)', 24: '(a + b) * 0.5', 31: 'a + b', 30: 'max(a.r, max(a.g, a.b)) * b'
         };
         // Gleiche Werte heißen je nach Version anders: „ui_editor_properties_ripple_scale“ → „ripplescale“
         const schluesselKurz = k => k.replace(/^ui_editor_properties_/, '').replace(/_/g, '').toLowerCase();
@@ -739,12 +778,21 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                 ((u - 0.5) * 0.5 * teil(0.5 - (v ? x1 : x0)) + 0.5) * q, ((v - 0.5) * 0.5 * teil(0.5 - (u ? y1 : y0)) + 0.5) * q, q]);
         }
 
-        /** gruppe: zeigt kein eigenes Bild, sondern verändert das bisher Gezeichnete darunter (composelayer). */
-        function bauen(effekte, gruppe, premult, eigen = false) {
+        /** Vier Ecken eines Vierecks → Matrix (zeilenweise), die es auf das Einheitsquadrat zieht. Ecken: links oben, rechts oben, rechts unten, links unten. */
+        function viereck([x0, y0], [x1, y1], [x2, y2], [x3, y3]) {
+            const ax = x1 - x2, bx = x3 - x2, cx = x0 - x1 + x2 - x3, ay = y1 - y2, by = y3 - y2, cy = y0 - y1 + y2 - y3, n = ax * by - bx * ay || 1e-6;
+            const g = (cx * by - bx * cy) / n, h = (ax * cy - cx * ay) / n;
+            const m = [x1 - x0 + g * x1, x3 - x0 + h * x3, x0, y1 - y0 + g * y1, y3 - y0 + h * y3, y0, g, h, 1], [a, b, c, d, e, f, k, l, o] = m;
+            const det = a * (e * o - f * l) - b * (d * o - f * k) + c * (d * l - e * k) || 1e-6;       // umkehren
+            return [[e * o - f * l, c * l - b * o, b * f - c * e], [f * k - d * o, a * o - c * k, c * d - a * f], [d * l - e * k, b * k - a * l, a * e - b * d]].map(z => z.map(w => w / det));
+        }
+
+        /** gruppe: zeigt kein eigenes Bild, sondern verändert das bisher Gezeichnete darunter (composelayer). leer: fängt ohne Bild an. */
+        function bauen(effekte, gruppe, premult, eigen = false, leer = false) {
             let uniformen = [];          // { name, wert() }
             let samplers = [];           // { name, textur, kacheln }
             const stufen = [];           // jede außer der letzten zeichnet in ein Zwischenbild
-            let code = eigen ? 'vec4 e0(vec2 u) { vec2 p = (lageBild * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; vec4 c = texture(t0, p); c.rgb /= max(c.a, 1e-4); return c; }\n' : gruppe ? 'vec4 e0(vec2 u) { vec2 p = (lageBild * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; return vec4(texture(t0, clamp(p, 0.001, 0.999)).rgb, 1.0); }\n' : 'vec4 e0(vec2 u) { u = clamp(u, 0.0, 1.0); return texture(t0, bildAus.xy + vec2(u.x * bildAus.z + u.y * bildDreh.y, u.x * bildDreh.x + u.y * bildAus.w)); }\n';
+            let code = leer ? 'vec4 e0(vec2 u) { return vec4(0.0); }\n' : eigen ? 'vec4 e0(vec2 u) { vec2 p = (lageBild * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; vec4 c = texture(t0, p); c.rgb /= max(c.a, 1e-4); return c; }\n' : gruppe ? 'vec4 e0(vec2 u) { vec2 p = (lageBild * vec3(u.x - 0.5, 0.5 - u.y, 1.0)).xy * 0.5 + 0.5; return vec4(texture(t0, clamp(p, 0.001, 0.999)).rgb, 1.0); }\n' : 'vec4 e0(vec2 u) { u = clamp(u, 0.0, 1.0); return texture(t0, bildAus.xy + vec2(u.x * bildAus.z + u.y * bildDreh.y, u.x * bildDreh.x + u.y * bildAus.w)); }\n';
             let nr = 0, gesamt = 0, kosten = 1;       // kosten: so viele Texturzugriffe braucht ein Aufruf von e<nr> ungefähr
             const ausgelassen = [];
             /** Bisheriges als eigene Stufe abschließen. Zwischenbilder sind vormultipliziert, sonst bekämen Kanten dunkle Säume. */
@@ -806,6 +854,8 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                     } });
                     return name;
                 };
+                /** Wert, der je Bild einmal hier statt für jeden Punkt im Shader gerechnet wird. zeiger: ändert sich nur mit der Maus. */
+                const L = (n, fn, zeiger = false) => { const name = `w${uniformen.length}`; uniformen.push({ name, n, live: true, zeiger, wert: fn }); return name; };
                 let k = '';
                 if (art === 'shake') {
                     const fluss = T(1, 'util/noflow'), phase = T(2), m = T(3);
@@ -947,6 +997,87 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
     c.rgb = mix(a, ${MISCHEN[9]}, clamp(s.a, 0.0, 1.0));
     return c;`;
                 }
+                else if (art === 'blendgradient') {
+                    // Ein Bild blendet entlang einer Maske ein: erst die dunklen Stellen, zuletzt die hellen.
+                    const bild = T(1), verlauf = T(2, 'util/clouds_256'), m = T(3), breite = U('gradientscale', 0.05), weit = U('multiply', 1);
+                    const ort = combo.TRANSFORMUV ? `vec2 q = dreh(u - ${U('blendoffset', [0, 0])} / masse - 0.5, ${U('blendangle', 0)}) * masse / ${bild ? `${bild}g` : 'masse'} / max(${U('blendscale', 1)}, 1e-3) + 0.5;` : 'vec2 q = u;';
+                    k = `vec4 c = ${vorher}(u);
+    ${ort}
+    ${combo.TRANSFORMUV && combo.TRANSFORMREPEAT === 1 ? 'q = fract(q);' : ''}
+    float g = ${maske(verlauf, 'q')}, m = ${maske(m)};
+    float s = smoothstep(clamp(g - ${breite}, 0.0, 1.0), clamp(g + ${breite}, 0.0, 1.0) + 1e-4, ${weit} + 1e-4) * m;
+    ${combo.TRANSFORMUV && !combo.TRANSFORMREPEAT ? 's *= step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);' : ''}
+    vec4 x = ${bild ? `texture(${bild}, clamp(q, 0.0, 1.0) * ${bild}s)` : 'vec4(1.0)'};
+    ${combo.WRITEALPHA ? `float deck = mix(c.a, x.a, s); c.rgb = deck > 1e-4 ? mix(c.rgb * c.a, x.rgb * x.a, s) / deck : c.rgb; c.a = deck;` : `vec3 a = c.rgb, b = x.rgb; c.rgb = mix(a, ${MISCHEN[combo.BLENDMODE ?? 0] || 'b'}, s * x.a);`}
+    ${combo.EDGEGLOW ? `c.rgb = max(mix(c.rgb, ${U('edgecolor', [1, 0.75, 0])}, step(abs(g - ${weit}), ${breite} * 0.5) * step(0.01, ${weit}) * step(${weit}, 0.999) * m * ${U('edgebrightness', 1)}), 0.0);` : ''}
+    return c;`;
+                } else if (art === 'lightshafts') {
+                    // Strahlen in einem frei gezogenen Viereck. Zwei Lagen Körnung, quer fein und längs weit gestreckt, ziehen gegeneinander.
+                    const korn = namen[1] ? T(1) : T(-1, 'eigene/koernig'), farben = combo.RENDERING ? T(2, 'gradient/gradient_iridescent') : null, m = T(3), rund = combo.RAYMODE || 0;
+                    const ecken = [0, 1, 2].map(i => { const name = `w${uniformen.length}`; uniformen.push({ name, n: 3, wert: () => viereck(...[['point0', [0.677, 0.013]], ['point1', [0.76, 0.14]], ['point2', [0.467, 1.096]], ['point3', [0.164, 0.449]]].map(([x, sonst]) => vektor(konst[x], sonst)))[i] }); return name; });
+                    const weich = U('rayfeather', [0.05, 0.2]), innen = U('rayradius', 0.2), glatt = U('raysmoothness', 0.75), gross = U('rayscale', [0.5, 0.1]), tempo = U('rayspeed', 0.2);
+                    const rand = `smoothstep(0.50001, 0.5 - ${weich}.x, abs(q.x - 0.5)) * smoothstep(0.50001, 0.5 - ${weich}.y, abs(q.y - 0.5))`;
+                    k = `vec4 c = ${vorher}(u);
+    vec3 e = vec3(dot(${ecken[0]}, vec3(u, 1.0)), dot(${ecken[1]}, vec3(u, 1.0)), dot(${ecken[2]}, vec3(u, 1.0)));
+    if (e.z <= 0.0) return c;
+    vec2 q = e.xy / e.z, g = ${gross};
+    ${rund === 1 ? `vec2 d = q - 0.5; g.x *= 4.0;
+    q = vec2(atan(d.y, d.x) / TAU + 0.5, smoothstep(${innen}, 1.0, length(d) * 2.0));
+    float s = smoothstep(${U('rayzstartangle', 0)} - 1e-5, ${U('rayzstartangle', 0)} + ${weich}.x, q.x) * smoothstep(${U('rayzzendangle', 1)} + 1e-5, ${U('rayzzendangle', 1)} - ${weich}.x, q.x) * smoothstep(0.50001, 0.5 - ${weich}.y, abs(q.y - 0.5));`
+    : rund === 2 ? `vec2 d = ${['q', 'vec2(1.0 - q.x, q.y)', 'vec2(q.x, 1.0 - q.y)', '1.0 - q'][combo.RAYCORNER || 0]}; g.x *= 4.0;
+    q.x = atan(d.y, d.x) / TAU * 4.0;
+    q.y = smoothstep(${innen}, 1.0, max(d.x, d.y) + (texture(${korn}, vec2(q.x * 0.054 * ${U('noisescale', 1)}, 0.0)).r - 0.5) * ${U('noiseamount', 0.33)});
+    float s = ${rand};` : `float s = ${rand};`}
+    s *= (1.0 - q.y) * ${maske(m)};
+    if (s <= 0.0) return c;
+    float w = texture(${korn}, q * vec2(0.054, 0.0031) * g + zeit * ${tempo} * vec2(0.003, 0.00038)).r * texture(${korn}, q * vec2(0.073, 0.006) * g - zeit * ${tempo} * vec2(0.0047, 0.00074)).r;
+    s *= smoothstep((1.0 - ${glatt}) * 0.3, 0.3 + ${glatt} * 0.7, pow(w, ${U('colorwexponent', 1)}));
+    vec3 a = c.rgb, b = ${farben ? `texture(${farben}, vec2(clamp(q.y, 0.002, 0.998), 0.5)).rgb` : `mix(${U('colorastart', [1, 1, 1])}, ${U('colorend', [0.5, 0.8, 1])}, q.y)`} * ${U('colorwintensity', 1)};
+    ${leer ? 'return vec4(b, s);' : `c.rgb = mix(a, ${MISCHEN[combo.BLENDMODE ?? 31] || 'b'}, s); c.a = ${combo.WRITEALPHA ? 's' : 'max(c.a, s)'}; return c;`}`;
+                } else if (art === 'cloudmotion') {
+                    const m = T(1), rausch = T(2, 'util/perlin_256');
+                    k = `float r = texture(${rausch}, vec2(u.x * seiten * ${U('granularityhorizontal', 0.5)}, u.y) * ${U('granularity', 2)} + vec2(zeit * ${U('speed', 0.02)}, 0.0)).r * 2.0 - 1.0;
+    vec2 d = dreh(vec2(0.0, r), ${U('direction', TAU / 4)}) * ${U('amount', 0.1)} * ${maske(m)};
+    ${m ? `d *= ${maske(m, 'u + d')};` : ''}
+    return ${vorher}(u + d);`;
+                } else if (art === 'iris') {
+                    // Augen springen kurz von Punkt zu Punkt und ruhen dazwischen. Für alle Punkte gleich, darum hier gerechnet.
+                    const m = T(1);
+                    const weg = L(2, () => {
+                        const t = uhr * zahl(konst.speed, 1) + zahl(konst.phase, 0), n = Math.floor(t), [gx, gy] = vektor(konst.scale, [1, 1]), wackeln = zahl(konst.noiseamount, 0.5), ruhe = 1 - Math.max(0.01, zahl(konst.rough, 0.2));
+                        const ziel = i => [Math.sin(1.9 * i) + Math.sin(2.5 * i + 1), Math.sin(1.9 * i) + Math.sin(2.5 * i + 2)], von = ziel(n), nach = ziel(n + 1);
+                        let x = Math.max(0, Math.min(1, (0.5 - 0.5 * Math.cos((t - n) * Math.PI) - ruhe) / (1 - ruhe)));
+                        x = x * x * (3 - 2 * x);
+                        return [(von[0] + (nach[0] - von[0]) * x + Math.sin(t) * wackeln) * gx * 0.001, (von[1] + (nach[1] - von[1]) * x + Math.cos(t) * wackeln) * gy * 0.001];
+                    });
+                    k = `vec2 p = u + ${weg} * ${maske(m)}; vec4 c = ${vorher}(p);
+    ${combo.BACKGROUND && m ? `c.rgb = mix(${U('color', [1, 1, 1])}, c.rgb, ${maske(m, 'p')});` : ''}
+    return c;`;
+                } else if (art === 'wateroverlay') {
+                    // Sanftes Schwappen aus ein paar Sinuswellen. Zum Rand hin ruhig, damit nichts von außen hereinrutscht.
+                    const st = U('strength', 0.3);
+                    k = `vec2 q = vec2(u.x * seiten, u.y) * TAU * ${U('scale', 0.666)}; float t = zeit * ${U('animationspeed', 0.5)};
+    vec2 h = ${st} * 0.04 * vec2(1.0 / seiten, 1.0), w = vec2(0.5 * sin(q.y + t) + 0.28 * sin(2.3 * q.y - 1.4 * t) + 0.22 * sin(1.7 * q.x + 0.8 * t), 0.5 * sin(1.1 * q.x - 0.9 * t) + 0.26 * sin(2.7 * q.x + 1.2 * t) + 0.24 * sin(1.9 * q.y - 1.5 * t));
+    vec2 rand = smoothstep(vec2(0.0), 2.0 * h + 1e-4, u) * smoothstep(vec2(0.0), 2.0 * h + 1e-4, 1.0 - u);
+    return ${vorher}(u + w * h * rand * ${maske(T(1))});`;
+                } else if (art === 'depthparallax') {
+                    // Tiefe aus einer Graustufen-Karte: Wir gehen den Blick Schicht für Schicht entlang, bis wir auf etwas treffen.
+                    const karte = T(1), m = T(2);
+                    if (!karte) { ausgelassen.push(art); continue; }
+                    const blick = L(2, () => [0.5 + maus.x, 0.5 + maus.y], true), gross = U('scale', [1, 1]), persp = U('sens', 1), zoom = U('zoom', 1), N = (combo.QUALITY === 2 ? 40 : 20) * (TOUCH ? 0.6 : 1);      // am Handy gröber, das gleicht der letzte Schritt aus
+                    k = combo.QUALITY === 0 ? `return ${vorher}(u + (${maske(karte)} * 2.0 - 1.0) * (vec2(u.x, 1.0 - u.y) - vec2(${blick}.x, 1.0 - ${blick}.y)) * vec2(-0.08, 0.08) * ${gross} * ${maske(m)});`
+                    : `vec2 z = ${blick} - 0.5;
+    float vorn = step(0.0, ${persp}), st = clamp(abs(${persp}), 0.0, 1.0);
+    vec2 p = (u - 0.5) / max(0.1, mix(1.0, 1.0 + ${persp} * 0.2, vorn) * (0.5 + 0.5 * ${zoom})) + 0.5;
+    z *= 1.0 - 2.0 * vorn;                      // ab hier: wohin der Blick geht
+    p += z * ${U('center', 0.3)} * 0.1 * ${gross} * mix(-1.0, -${persp}, st) * vec2(1.0, -1.0);
+    vec2 d = mix(vec2(-z.x, z.y), (vec2(0.5 - u.x, u.y - 0.5) - z) * vec2(${persp}, -${persp}), st) * ${gross} * ${maske(m)} * ${(0.1 / N).toFixed(6)};
+    float hoch = 1.0, davor = 1.0, t = maske_${karte}(p);
+    for (int i = 0; i < ${N} && hoch > t; i++) { davor = t; p -= d; hoch -= ${(1 / N).toFixed(6)}; t = maske_${karte}(p); }
+    float nach = t - hoch, vor = davor - hoch - ${(1 / N).toFixed(6)};
+    p += d * clamp(nach / max(nach - vor, 1e-4), 0.0, 1.0);
+    return ${vorher}(p);`;
+                }
                 else if (art === 'blur' || art === 'blurprecise') {
                     // Die Maske macht den Radius kleiner, so bleibt Unmaskiertes scharf. „blur“ rechnet im Original in Viertelgröße.
                     const m = T(-1, maskeFinden());
@@ -971,7 +1102,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                 samplers.push(...neueTexturen);
                 nr++;
                 gesamt++;
-                kosten = kosten * rufe + neueTexturen.length + (art === 'godrays' ? 10 : 1);
+                kosten = kosten * rufe + neueTexturen.length + (art === 'godrays' || art === 'depthparallax' && combo.QUALITY !== 0 ? 10 : 1);
                 code += `vec4 e${nr}(vec2 u) {\n    ${k}\n}\n`;
             }
             stufen.push(fertigstellen(true));
@@ -992,11 +1123,11 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                 const gepackt = new Set(pakete.flatMap(p => p.teile));
                 samplers.splice(0, samplers.length, ...samplers.filter(s => !gepackt.has(s)), ...pakete);
                 // Ohne Zeit und ohne Musik kommt immer dasselbe heraus
-                const ruhig = !/\bzeit\b/.test(code) && !uniformen.some(u => u.live);
+                const ruhig = !/\bzeit\b/.test(code) && !uniformen.some(u => u.live && !u.zeiger), zeiger = uniformen.some(u => u.zeiger);
                 code = masken + code;
-                const kopf = `${gruppe && !stufen.length ? 'uniform mat3 lageBild;\n' : ''}` + uniformen.map(x => `uniform ${x.n === 1 ? 'float' : `vec${x.n}`} ${x.name};`).join('\n') + '\nuniform sampler2D t0;\n' + samplers.map(s => `uniform sampler2D ${s.name};\nuniform vec2 ${s.name}s;`).join('\n');
+                const kopf = `${gruppe && !stufen.length ? 'uniform mat3 lageBild;\n' : ''}` + uniformen.map(x => `uniform ${x.n === 1 ? 'float' : `vec${x.n}`} ${x.name};`).join('\n') + '\nuniform sampler2D t0;\n' + samplers.map(s => `uniform sampler2D ${s.name};\nuniform vec2 ${s.name}s;${code.includes(`${s.name}g`) ? ` uniform vec2 ${s.name}g;` : ''}`).join('\n');
                 const ende = letzte ? `farbe = e${nr}(uv0) * toenung;${premult ? ' farbe.rgb *= farbe.a;' : ''}` : `farbe = clamp(e${nr}(uv0), 0.0, 1.0); farbe.rgb *= farbe.a;`;
-                return { quelle: `${KOPF}${kopf}\n${code}void main() { ${ende} }`, uniformen, samplers, ruhig };
+                return { quelle: `${KOPF}${kopf}\n${code}void main() { ${ende} }`, uniformen, samplers, ruhig, zeiger };
             }
         }
 
@@ -1191,16 +1322,21 @@ void main() {
 
         const zufall = (a, b) => a + Math.random() * (b - a);
         const zufallV = (a, b, n = 3) => { const t = vektor(b, [0, 0, 0]), s = vektor(a, [0, 0, 0]); return Array.from({ length: n }, (_, i) => zufall(s[i], t[i])); };
-        const PARTIKEL_MAX = 1500;
-        const FELDER = 9;       // x, y, Größe, Drehung, r, g, b, a, Bild
+        const PARTIKEL_MAX = TOUCH ? 800 : 1500;
+        const FELDER = 10;      // x, y, Größe, Drehung, r, g, b, a, Bild, Länge
 
         class Partikel {
-            constructor(objekt, vorlage, tex, additiv) {
-                this.o = objekt; this.v = vorlage; this.tex = tex; this.additiv = additiv;
+            /** brechung: { normal, staerke, hell } für Tropfen, die das Bild dahinter verzerren */
+            constructor(objekt, vorlage, tex, additiv, brechung = null) {
+                this.o = objekt; this.v = vorlage; this.tex = tex; this.additiv = additiv; this.nebel = brechung?.normal ? null : brechung; this.brechung = brechung?.normal ? brechung : null;
+                this.kinder = [];
+                const spur = (vorlage.renderer || []).filter(Boolean);
+                this.spur = spur.length && spur.every(r => r.name === 'spritetrail') ? spur[0] : null;       // in Flugrichtung gestreckt
                 this.liste = [];
                 this.offen = 0;
                 const op = n => (vorlage.operator || []).find(x => x?.name === n);
                 this.op = { beweg: op('movement'), dreh: op('angularmovement'), blende: op('alphafade'), ort: op('oscillateposition'), alpha: op('oscillatealpha'), groesse: op('oscillatesize'), wirbel: op('turbulence'), gr: op('sizechange'), al: op('alphachange'), fa: op('colorchange') };
+                this.treiben = (vorlage.operator || []).filter(x => x?.name === 'remapvalue' && (x.output === 'velocity' || x.output === 'speed'));
                 this.daten = new Float32Array(PARTIKEL_MAX * FELDER);
                 this.vao = gl.createVertexArray();
                 this.puffer = gl.createBuffer();
@@ -1210,7 +1346,7 @@ void main() {
                 gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.puffer);
                 gl.bufferData(gl.ARRAY_BUFFER, this.daten.byteLength, gl.DYNAMIC_DRAW);
-                [[1, 4, 0], [2, 4, 16], [3, 1, 32]].forEach(([ort, n, ab]) => { gl.enableVertexAttribArray(ort); gl.vertexAttribPointer(ort, n, gl.FLOAT, false, FELDER * 4, ab); gl.vertexAttribDivisor(ort, 1); });
+                [[1, 4, 0], [2, 4, 16], [3, 2, 32]].forEach(([ort, n, ab]) => { gl.enableVertexAttribArray(ort); gl.vertexAttribPointer(ort, n, gl.FLOAT, false, FELDER * 4, ab); gl.vertexAttribDivisor(ort, 1); });
                 gl.bindVertexArray(null);
                 // Vorlauf: Die Szene soll nicht leer anfangen.
                 const vor = Math.min(20, zahl(vorlage.starttime, 0));
@@ -1234,6 +1370,7 @@ void main() {
                     wirbel: spanne(o.wirbel, ['speedmin', 'speedmax'], [0, 0]), blende: spanne(o.blende, ['fadeintime', 'fadeouttime'], [0.5, 0.5]),
                     emitter: menge > 0 ? (v.emitter || []).filter(Boolean).map(e => ({ e, rate: Math.min(zahl(e.rate, 5) * menge * Math.max(0, this.faktor('rate')), hoechstens / Math.max(0.1, dauer)) })) : [],
                     alpha: schwing(o.alpha, 0, 1), groesse: schwing(o.groesse, 0.8, 1.2), ort: o.ort && { ...schwing(o.ort, 0, 1), maske: vektor(o.ort.mask, [1, 1, 0]) },
+                    treiben: this.treiben.map(r => r.output === 'velocity' ? { a: vektor(r.outputrangemin, [0, 0, 0]), b: vektor(r.outputrangemax, [1, 1, 1]) } : { tempo: [zahl(r.outputrangemin, 0), zahl(r.outputrangemax, 1)] }),
                     gr: verlauf(o.gr, von), al: verlauf(o.al, von), fa: verlauf(o.fa, x => ({ a: vektor(x.startvalue, [1, 1, 1]), b: vektor(x.endvalue, [0, 0, 0]) }))
                 };
             }
@@ -1272,6 +1409,7 @@ void main() {
                 return p;
             }
             schritt(dt) {
+                for (const kind of this.kinder) kind.schritt(dt);
                 const k = this.werte(), liste = this.liste, [gx, gy] = k.schwer, f = k.bremse ? Math.exp(-k.bremse * dt) : 1;
                 let n = 0;
                 for (const p of liste) {
@@ -1283,7 +1421,17 @@ void main() {
                         const r = (Math.sin(p.x * 0.011 + p.alter * 0.7 + p.z) + Math.cos(p.y * 0.013 + p.z)) * Math.PI;
                         p.x += Math.cos(r) * v; p.y += Math.sin(r) * v;
                     }
-                    p.x += p.vx * dt; p.y += p.vy * dt;
+                    if (this.treiben.length) {
+                        // Tropfen an der Scheibe: mal laufen sie, mal bleiben sie hängen
+                        const n = tempo => Math.max(0, Math.min(1, 0.5 + 0.34 * Math.sin(p.alter * tempo + p.z) + 0.26 * Math.sin(p.alter * tempo * 2.3 + p.z * 3)));
+                        let vx = p.vx, vy = p.vy;
+                        for (const { a, b, tempo } of k.treiben) {
+                            if (tempo) { const q = Math.max(0, tempo[0] + (tempo[1] - tempo[0]) * n(1.7)) / Math.max(1e-3, Math.abs(tempo[1])); vx *= q; vy *= q; }
+                            else { vx = a[0] + (b[0] - a[0]) * n(0.7); vy = a[1] + (b[1] - a[1]) * n(1.1); }
+                        }
+                        p.sx = vx; p.sy = vy;
+                        p.x += vx * dt; p.y += vy * dt;
+                    } else { p.x += p.vx * dt; p.y += p.vy * dt; }
                     p.w += p.vw * dt;
                     liste[n++] = p;
                 }
@@ -1296,18 +1444,24 @@ void main() {
                     }
                 }
             }
+            weg() { gl.deleteVertexArray(this.vao); gl.deleteBuffer(this.puffer); this.kinder.forEach(k => k.weg()); }
             // Für Skripte
             play() { this.aus = false; }
             pause() { this.aus = true; }
             stop() { this.aus = true; this.liste.length = 0; }
             isPlaying() { return !this.aus; }
             emitParticles(n) { const { emitter, hoechstens } = this.werte(); for (let i = 0; emitter.length && i < n && this.liste.length < hoechstens; i++) this.liste.push(this.neu(emitter[i % emitter.length].e)); }
-            zeichnen(m) {
-                const d = this.daten, k = this.werte();
+            zeichnen(m, breite, hoehe) {
+                const d = this.daten, k = this.werte(), spur = this.spur, lang = spur && [zahl(spur.length, 0.05), zahl(spur.minlength, 0), zahl(spur.maxlength, 10)];
                 const zwischen = (x, a) => Math.max(0, Math.min(1, (a - x.ab) / Math.max(1e-4, x.bis - x.ab)));
                 const schwing = (x, p) => Math.sin(p.alter * (x.f0 + p.z2 * (x.f1 - x.f0)) + p.z);
+                // Was neben dem Bildschirm liegt, braucht niemand: Hochkant ist das der größte Teil der Szene.
+                const [m0, m1, , m3, m4, , m6, m7] = m, weit = (lang ? Math.max(1, lang[2]) : 1) * (k.groesse ? Math.max(1, k.groesse.hoch) : 1) * (k.gr ? Math.max(1, k.gr.a, k.gr.b) : 1);
+                const rx = (Math.abs(m0) + Math.abs(m3)) * weit, ry = (Math.abs(m1) + Math.abs(m4)) * weit, ortX = k.ort ? Math.abs(k.ort.hoch) : 0;
                 let i = 0;
                 for (const p of this.liste) {
+                    const g0 = p.g + ortX, sx = p.x * m0 + p.y * m3 + m6, sy = p.x * m1 + p.y * m4 + m7;
+                    if (sx > 1 + g0 * rx || sx < -1 - g0 * rx || sy > 1 + g0 * ry || sy < -1 - g0 * ry) continue;
                     const a = p.alter / p.leben;
                     let alpha = p.a, g = p.g, x = p.x, y = p.y, r = p.r, gr = p.gr, b = p.b;
                     if (k.blende) {
@@ -1321,40 +1475,72 @@ void main() {
                     if (k.al) alpha *= k.al.a + (k.al.b - k.al.a) * zwischen(k.al, a);
                     if (k.fa) { const t = zwischen(k.fa, a), s = k.fa.a, e = k.fa.b; r *= s[0] + (e[0] - s[0]) * t; gr *= s[1] + (e[1] - s[1]) * t; b *= s[2] + (e[2] - s[2]) * t; }
                     if (k.ort) { const s = schwing(k.ort, p) * k.ort.hoch; x += s * k.ort.maske[0]; y += s * k.ort.maske[1]; }
-                    d[i++] = x; d[i++] = y; d[i++] = g; d[i++] = p.w; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = p.bild;
+                    let w = p.w, l = 1;
+                    if (lang) {
+                        const vx = p.sx ?? p.vx, vy = p.sy ?? p.vy, v = Math.hypot(vx, vy);
+                        l = Math.max(0.1, lang[1], Math.min(lang[2], v * lang[0]));
+                        if (v > 1) w = Math.atan2(vy, vx) + Math.PI / 2;
+                    }
+                    d[i++] = x; d[i++] = y; d[i++] = g; d[i++] = w; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = p.bild; d[i++] = l;
                 }
-                if (!this.liste.length) return;
-                const pr = programm(PARTIKEL_V, PARTIKEL_F);
+                for (const kind of this.kinder) kind.zeichnen(m, breite, hoehe);
+                const zahlT = i / FELDER;
+                if (!zahlT) return;
+                const br = this.brechung, nebel = this.nebel, pr = programm(PARTIKEL_V, nebel ? NEBEL_F : br ? BRECHUNG_F : PARTIKEL_F);
+                // Tropfen teilen sich eine Kopie vom Bild dahinter. Andere Teilchen dazwischen fehlen darin, das fällt nicht auf.
+                if (br && !schirmGilt) { schirmKopieren(breite, hoehe); schirmGilt = true; }
+                // Nebel ist weich und seine Flächen liegen vielfach übereinander: klein sammeln, einmal darüberlegen
+                let klein = null;
+                if (nebel && fein) { klein = zwischenbild('nebel', breite / 4, hoehe / 4); gl.clearColor(0.5, 0.5, 0.5, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
                 gl.useProgram(pr.p);
                 gl.uniformMatrix3fv(pr.ort('lage'), false, m);
                 const t = this.tex.bilder[0];
                 gl.activeTexture(gl.TEXTURE0);
                 gl.bindTexture(gl.TEXTURE_2D, t.tex);
                 gl.uniform1i(pr.ort('t0'), 0);
+                if (nebel) gl.uniform1f(pr.ort('hell'), zahl(nebel.hell, 1));
+                if (br) {
+                    gl.activeTexture(gl.TEXTURE1);
+                    gl.bindTexture(gl.TEXTURE_2D, br.normal.bilder[0].tex);
+                    gl.activeTexture(gl.TEXTURE2);
+                    gl.bindTexture(gl.TEXTURE_2D, schirm.tex);
+                    gl.uniform1i(pr.ort('normal'), 1);
+                    gl.uniform1i(pr.ort('dahinter'), 2);
+                    gl.uniform4f(pr.ort('optik'), 1 / breite, 1 / hoehe, zahl(br.staerke, 0.05), zahl(br.hell, 1));
+                    gl.uniform1f(pr.ort('form'), hoehe / breite);
+                }
                 const gif = this.tex.gif;
                 // Bogen mit mehreren Bildern: gleich große Felder
                 gl.uniform4f(pr.ort('feld'), gif ? gif.b / this.tex.tb : t.u, gif ? gif.h / this.tex.th : t.v, gif ? gif.bilder.length : 1, gif ? Math.max(1, Math.round(this.tex.tb / gif.b)) : 1);
-                mischen(this.additiv);
+                if (nebel) { gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); } else mischen(this.additiv);
                 gl.bindVertexArray(this.vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.puffer);
-                gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW, 0, this.liste.length * FELDER);      // frischer Puffer: nicht auf die Grafikkarte warten
-                gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.liste.length);
+                gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW, 0, i);      // frischer Puffer: nicht auf die Grafikkarte warten
+                gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, zahlT);
+                if (klein) {
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, ausgabe);
+                    gl.viewport(0, 0, breite, hoehe);
+                    gl.blendFunc(gl.DST_COLOR, gl.SRC_COLOR);       // Ziel × 2 × Quelle: 0,5 ändert nichts
+                    ganzesBild(KOPIE, klein.tex, GESPIEGELT);
+                }
             }
         }
         const PARTIKEL_V = `#version 300 es
 layout(location = 0) in vec2 ecke;
 layout(location = 1) in vec4 ort;
 layout(location = 2) in vec4 farb;
-layout(location = 3) in float nummer;
+layout(location = 3) in vec2 nummer;      // Bild im Bogen, Länge der Spur
 uniform mat3 lage;
 uniform vec4 feld;
 out vec2 uv0;
 out vec4 f;
+out vec2 achse;
 void main() {
-    vec2 e = (ecke - 0.5) * ort.z;
+    vec2 e = (ecke - 0.5) * ort.z * vec2(1.0, nummer.y);
     float s = sin(ort.w), c = cos(ort.w);
     gl_Position = vec4((lage * vec3(ort.xy + vec2(e.x * c - e.y * s, e.x * s + e.y * c), 1.0)).xy, 0.0, 1.0);
-    float n = floor(nummer * feld.z);
+    achse = vec2(c, s);
+    float n = floor(nummer.x * feld.z);
     uv0 = (vec2(ecke.x, 1.0 - ecke.y) + vec2(mod(n, feld.w), floor(n / feld.w))) * feld.xy;
     f = farb;
 }`;
@@ -1365,6 +1551,35 @@ in vec4 f;
 uniform sampler2D t0;
 out vec4 farbe;
 void main() { farbe = texture(t0, uv0) * f; }`;
+
+        /** Hellt auf, was dahinter liegt. Gemischt wird mit Ziel × Quelle + Ziel × (1 − Deckkraft). */
+        const NEBEL_F = `#version 300 es
+precision highp float;
+in vec2 uv0;
+in vec4 f;
+uniform sampler2D t0;
+uniform float hell;
+out vec4 farbe;
+void main() { vec4 c = texture(t0, uv0) * f; farbe = vec4(c.rgb * c.a * hell, c.a); }`;
+        const BRECHUNG_F = `#version 300 es
+precision highp float;
+in vec2 uv0;
+in vec4 f;
+in vec2 achse;
+uniform sampler2D t0;
+uniform sampler2D normal;
+uniform sampler2D dahinter;
+uniform vec4 optik;        // Punktgröße, Stärke, Helligkeit
+uniform float form;
+out vec4 farbe;
+void main() {
+    vec4 c = texture(t0, uv0) * f;
+    if (c.a < 0.004) discard;
+    vec2 n = texture(normal, uv0).ag * 2.0 - 1.0;
+    n = vec2(n.x * achse.x + n.y * achse.y, n.x * achse.y - n.y * achse.x);       // mit dem Tropfen gedreht, y nach oben
+    vec3 b = texture(dahinter, clamp(gl_FragCoord.xy * optik.xy + n * optik.z * vec2(form, 1.0), 0.001, 0.999)).rgb;
+    farbe = vec4(b * c.rgb * optik.w, c.a);
+}`;
 
         // -------------------------------------------------- Szene
 
@@ -1430,13 +1645,29 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 if (typeof o.particle === 'string' && paket.has(o.particle)) {
                     const vorlage = json(paket.get(o.particle));
                     const mat = paket.has(vorlage.material) ? json(paket.get(vorlage.material)).passes?.[0] : null;
-                    if (Number(mat?.combos?.REFRACT)) return null;         // Tropfen, die nur das Bild dahinter verzerren: Ohne Brechung blieben weiße Kästchen
-                    return { o, kette, partikel: new Partikel(o, vorlage, await textur(mat?.textures?.[0] || 'particle/punkt', 512), mat?.blending === 'additive') };
+                    return { o, kette, partikel: await partikelBauen(o, vorlage, mat) };
                 }
+                if (o.shape && typeof o.image !== 'string' && o.effects?.length) return { o, kette, ...await formBauen(o) };
                 if (typeof o.image !== 'string' && o.text != null) return { o, kette, ...await textBauen(o) };
                 if (o.sound) { if (!toene.some(t => t.o === o)) tonBauen(o); } else if (typeof o.image === 'string') return { o, kette, ...await bildBauen(o) };
             } catch (fehler) { console.warn('[Szene]', o.name || o.id, fehler); }
             return null;
+        }
+        /** Partikel samt Kindern, die einfach mitlaufen. Kinder, die an einzelnen Teilchen hängen („eventfollow“ usw.), fehlen noch. */
+        async function partikelBauen(o, vorlage, mat, tiefe = 0) {
+            const bild = mat?.textures?.[0] || 'particle/punkt', werte = {};
+            for (const [k, v] of Object.entries(mat?.constantshadervalues || {})) werte[schluesselKurz(k)] = v;
+            // Nur hier sind es Tropfen: Dieselben Namen heißen ohne Brechung einfach „leuchtender Punkt“.
+            const bricht = Number(mat?.combos?.REFRACT), echt = n => bricht && !paket.has(`materials/${n}.tex`) && /drop|halo/.test(n) ? `tropfen/${n}` : n;
+            // Ohne Wölbung (Nebel) wird das Bild dahinter nur heller: Das geht beim Mischen, ohne es zu kopieren.
+            const brechung = bricht ? { normal: mat.textures?.[1] ? await textur(echt(mat.textures[1]), 512) : null, staerke: werte.refractamount ?? 0.05, hell: werte.overbright ?? 1 } : null;
+            const p = new Partikel(o, vorlage, await textur(echt(bild), 512), mat?.blending === 'additive', brechung);
+            if (tiefe < 2) for (const kind of vorlage.children || []) {
+                if (!kind?.name || kind.type && kind.type !== 'static' || !paket.has(kind.name)) continue;
+                const v = json(paket.get(kind.name));
+                p.kinder.push(await partikelBauen(o, v, paket.has(v.material) ? json(paket.get(v.material)).passes?.[0] : null, tiefe + 1));
+            }
+            return p;
         }
         function ketteVon(o) {
             const kette = [];
@@ -1517,7 +1748,7 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                     if (!art) return;
                     const d = dingVon(o);
                     if (!d) return;
-                    if (art === 'partikel') d.partikel && (d.partikel.gelesen = 0);
+                    if (art === 'partikel') d.partikel && [d.partikel, ...d.partikel.kinder].forEach(x => { x.gelesen = 0; });
                     else if (art === 'textneu' || art === 'neubau' || art === 'schalter') { if (art !== 'schalter' || d.schalter !== effektSchalter(o)) { d.schalter = effektSchalter(o); umbauen(d); } }
                     else { if (art === 'text' && d.text && !textMalen(d.text)) return; schmutzig.add(d); }
                 },
@@ -1543,7 +1774,7 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                     if (!d) return;
                     umsortiert();
                     if (d.text) gl.deleteTexture(d.t0.bilder[0].tex);
-                    else if (d.partikel) { gl.deleteVertexArray(d.partikel.vao); gl.deleteBuffer(d.partikel.puffer); } else texturAblegen(d);
+                    else if (d.partikel) d.partikel.weg(); else texturAblegen(d);
                 },
                 /** Uhr und Angaben einer Animations-Ebene, oder null ohne Figur */
                 figurEbene(o, a) { const f = figuren.get(o); if (!f) return null; const e = f.ebene(a); return e.film ? e : null; },
@@ -1616,6 +1847,15 @@ void main() { farbe = texture(t0, uv0) * f; }`;
             return { t0, stufen, schalter, gruppe, eigen, misch, figur, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => m.t.film)), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
         }
 
+        /** Fläche ohne Bild, die erst ein Effekt füllt (Lichtstrahlen). Ihre Größe steht nicht in der Szene: so hoch wie sie, das trifft die Vorschaubilder am besten. */
+        async function formBauen(o) {
+            const schalter = effektSchalter(o), s = bauen(o.effects.filter(e => e && sichtbar(e.visible)), false, false, false, true);
+            if (!s.zahl) return { schalter, stufen: null };
+            const stufen = s.stufen.map(x => ({ ...x, prog: programm(ECKEN, x.quelle) }));
+            await maskenLaden(stufen, 512);
+            return { t0: { ...await textur('util/black', 2), b: gross[1], h: gross[1] }, stufen, schalter, ruhig: stufen.every(x => x.ruhig), still: stufen.every(x => x.ruhig) };
+        }
+
         async function maskenLaden(stufen, ziel) {
             for (const x of stufen) {
                 x.masken = [];
@@ -1627,7 +1867,7 @@ void main() { farbe = texture(t0, uv0) * f; }`;
         async function umbauen(d) {
             const nr = d.umbau = (d.umbau || 0) + 1;
             try {
-                const neu = await (d.text ? textBauen(d.o) : bildBauen(d.o));
+                const neu = await (d.text ? textBauen(d.o) : d.o.image ? bildBauen(d.o) : formBauen(d.o));
                 for (const s of neu.stufen || []) await programmFertig(s.prog);
                 if (d.umbau !== nr) { if (d.text) gl.deleteTexture(neu.t0.bilder[0].tex); return; }
                 if (d.text) gl.deleteTexture(d.t0.bilder[0].tex);
@@ -1673,6 +1913,7 @@ void main() { farbe = texture(t0, uv0) * f; }`;
 
         /** Was bisher gezeichnet ist, als Textur für eine Ebenen-Gruppe */
         const schirm = { tex: null, u: 1, v: 1, b: 0, h: 0 };
+        let schirmGilt = false;     // `schirm` zeigt genau, was gerade auf der Leinwand ist
         const fertigBild = { tex: null, b: 0, h: 0, stand: 0, zahl: 0 };       // die unteren Ebenen, die sich nicht bewegen
         function schirmKopieren(b, h, z = schirm) {
             gl.activeTexture(gl.TEXTURE0);
@@ -1701,7 +1942,8 @@ void main() { farbe = texture(t0, uv0) * f; }`;
                 z = { tex: gl.createTexture(), puffer: gl.createFramebuffer(), b, h };
                 gl.activeTexture(gl.TEXTURE0);
                 gl.bindTexture(gl.TEXTURE_2D, z.tex);
-                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, b, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+                if (platz === 'nebel') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, b, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+                else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, b, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
                 einfach();
                 gl.bindFramebuffer(gl.FRAMEBUFFER, z.puffer);
                 gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, z.tex, 0);
@@ -1818,7 +2060,7 @@ void main() { ${text} }`;
             figurBewegt = false;
             const par = rechnung._par;
             for (const a of ['x', 'y']) { const weg = maus[`z${a}`] - maus[a]; maus[a] = Math.abs(weg) < 2e-4 ? maus[`z${a}`] : maus[a] + weg * Math.min(1, dt * 4); }
-            const bewegt = neu || par !== 0 && (maus.x !== mausBild.x || maus.y !== mausBild.y);
+            const bewegt = neu || (par !== 0 || rechnung._zeiger) && (maus.x !== mausBild.x || maus.y !== mausBild.y);
             mausBild.x = maus.x; mausBild.y = maus.y;
             if (bewegt) { fertigBild.stand = gemalt = 0; for (const d of rechnung._alle) lageRechnen(d, par); }
             else if (gemalt === stand && !ausgabe) return;       // nichts bewegt sich: Das Bild auf der Leinwand stimmt noch
@@ -1828,6 +2070,7 @@ void main() { ${text} }`;
             gl.enable(gl.BLEND);
             const liste = rechnung._dinge;
             let ab = 0;
+            schirmGilt = false;
             if (fertigBild.stand === stand && !ausgabe) {
                 gl.disable(gl.BLEND);
                 ganzesBild(KOPIE, fertigBild.tex, GESPIEGELT);
@@ -1862,7 +2105,8 @@ void main() { ${text} }`;
         /** Leere durchsichtige Bilder in Bildschirmgröße, je Verschachtelung eins */
         const gruppenBilder = [];
         function dingZeichnen(d, breite, hoehe, dt, tiefe = 0) {
-            if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(d.m); return; }
+            if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(d.m, breite, hoehe); return; }
+            schirmGilt = false;
             if (d.draussen) return;
             if (d.eigen) {
                 if (!d.kinder?.length || tiefe > 3) return;
@@ -1902,6 +2146,7 @@ void main() { ${text} }`;
             const gruppen = new Map(dinge.filter(d => d.eigen && d.stufen && !d.kaputt).map(d => [d.o, d]));
             for (const g of gruppen.values()) g.kinder = [];
             rechnung._alle = dinge.filter(d => d.da);
+            rechnung._zeiger = rechnung._alle.some(d => d.stufen?.some(x => x.zeiger));
             rechnung._dinge = rechnung._alle.filter(d => {
                 const g = gruppen.size && d.kette.slice(0, -1).reverse().map(o => gruppen.get(o)).find(Boolean);
                 if (g) g.kinder.push(d);
@@ -2062,6 +2307,7 @@ void main() { ${text} }`;
                     s.masken.forEach((x, i) => {
                         gl.uniform1i(p.ort(x.name), i + 1);
                         gl.uniform2f(p.ort(x.mass), x.t.bilder[0].u, x.t.bilder[0].v);
+                        if (p.ort(`${x.name}g`)) gl.uniform2f(p.ort(`${x.name}g`), x.t.b, x.t.h);
                     });
                     for (const u of s.uniformen) if (!u.live) gl[`uniform${u.n}fv`](p.ort(u.name), u.jetzt);
                 }
@@ -2069,7 +2315,7 @@ void main() { ${text} }`;
                 gl.uniformMatrix3fv(p.ort('lage'), false, z ? GESPIEGELT : m);
                 if (d.gruppe && !nr) gl.uniformMatrix3fv(p.ort('lageBild'), false, m);
                 if (aus && !nr) { gl.uniform4fv(p.ort('bildAus'), aus); gl.uniform2fv(p.ort('bildDreh'), dreh); }
-                for (const u of s.uniformen) if (u.live) gl.uniform1fv(p.ort(u.name), u.wert());
+                for (const u of s.uniformen) if (u.live) gl[`uniform${u.n}fv`](p.ort(u.name), u.wert());
                 gl.uniform1f(p.ort('zeit'), uhr);
                 s.masken.forEach((x, i) => {
                     gl.activeTexture(gl.TEXTURE1 + i);

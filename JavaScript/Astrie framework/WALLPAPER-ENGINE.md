@@ -190,7 +190,8 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
 - **Liest** `scene.pkg` und `gifscene.pkg`, Texturen als RGBA, DXT1/3/5, R8, RG8, PNG/JPG und animierte Bilder, auch LZ4-gepackt. Kann das
   Gerät kein DXT (viele Handys), wird es in JavaScript entpackt.
 - **Zeichnet** Bilder mit Eltern, Farbe und Deckkraft, einfache Partikel und die Effekte `shake`, `opacity`, `pulse`, `scroll`, `waterwaves`,
-  `waterflow`, `waterripple`, `foliagesway`, `twirl`, `tint`, `blend`, `clouds`, `reflection`, `godrays` (vereinfacht), `blur`, `blurprecise` (Stärke geschätzt), dazu das Leuchten der Szene (`bloom`). `shake` und `pulse`
+  `waterflow`, `waterripple`, `foliagesway`, `twirl`, `tint`, `blend`, `clouds`, `reflection`, `godrays` (vereinfacht), `blur`, `blurprecise` (Stärke geschätzt), `blendgradient`,
+  `lightshafts`, `cloudmotion`, `iris`, `depthparallax`, `wateroverlay`, dazu das Leuchten der Szene (`bloom`). `shake` und `pulse`
   reagieren auf Musik und passen sich an die Lautstärke des Lieds an.
 - **Ebenen-Gruppen** (`composelayer`) verändern das bisher gezeichnete Bild: Es wird dafür einmal in eine Textur kopiert.
 - **Ein Shader je Bild:** Alle Effekte eines Bildes werden zu einem Shader zusammengebaut, statt jeden in ein Zwischenbild zu zeichnen. Wichtig: Jeder Effekt darf den vorigen möglichst nur
@@ -207,7 +208,14 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
 - **Ausschnitt von selbst:** Passt die Szene nicht auf den Bildschirm (z. B. am Handy), sucht `ausschnittFinden()` das Vorschaubild in der
   Szene, denn das ist meist auf das Wichtige zugeschnitten. Richtige Treffer lagen bei 80–94 % Übereinstimmung, falsche bei 64 und 67 %, die
   Grenze ist 77 %. Der Wert landet im Regler „Ausschnitt“. Selbst gestellte Werte bleiben.
-- **Ohne Dateien aus Wallpaper Engine:** Rauschen, Blüten, Punkte und Lichtstrahlen entstehen im Code und sehen darum etwas anders aus.
+- **Ohne Dateien aus Wallpaper Engine:** Rauschen, Blüten, Punkte, Lichtstrahlen und Wassertropfen entstehen im Code und sehen darum etwas anders aus.
+- **Lichtstrahlen als eigenes Objekt** (`shape: "quad"` ohne Bild, `formBauen`): Ihre Größe steht nicht in der Szene. Wir nehmen die Höhe der Szene, das ist geschätzt.
+- **Tiefe** (`depthparallax`) folgt der Maus. Der Wert ist `zeiger: true`: Ohne Mausbewegung gilt die Ebene als ruhig. Am Handy geht die Suche in weniger Schritten.
+- **Regen mit Brechung** (`REFRACT`): Alle Tropfen teilen sich eine Kopie vom Bild dahinter (`schirmGilt`), jede weitere Kopie ist am Handy teuer. Normalentexturen
+  haben x in Alpha und y in Grün, Rot ist immer 255. Nebel ohne Normalentextur verzerrt nichts: Er wird in einem Viertel der Größe gesammelt und darübergelegt.
+- **Kinder von Partikeln** laufen mit. Solche, die an einzelnen Teilchen hängen (`eventfollow`, `eventspawn`), fehlen noch.
+- **Am Handy messen:** Bilder pro Sekunde täuschen, sobald es warm ist und drosselt. Immer alt und neu abwechseln. Was eine Ebene kostet, zeigt eine Serie von
+  20 Bildern mit einem `readPixels` am Ende. Nach jedem Bild warten taktet die Grafikkarte herunter und macht die Werte unbrauchbar.
 - **Texte** (`textBauen`): auf ein 2D-Canvas gemalt und danach wie jedes Bild behandelt, also auch mit Effekten. Schriften aus dem Paket gehen,
   „systemfont_…“ nimmt die Schrift vom Gerät. Die Größe wird am gespeicherten Kasten (`size`) geeicht, ohne ihn geschätzt (300 dpi).
 - **Uhr, Datum, Liedtitel:** schreibt das Skript der Szene. Läuft es nicht, sieht `skriptArt()` nach, welche Funktionen es benutzt, und wir
@@ -231,7 +239,7 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Additive Ebenen zählen als Unterschied zur Ruhelage. Andere Versionen nur, wenn alles zusammenpasst, sonst bleibt das flache Bild.
   - Bewegt sich nur die Lage, rechnet `verrueckt` nur Matrizen neu, nicht Farben und Effekte.
 - **Gruppen mit `copybackground: false`** zeigen nur ihre Kinder: Die landen erst in einem durchsichtigen Bild (`dingZeichnen`), dann kommen die Effekte.
-- **Noch nicht:** 3D, Federn und Schwerkraft an Knochen, eigene Effekt-Shader aus dem Workshop und Tropfen mit Lichtbrechung. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
+- **Noch nicht:** 3D, Federn und Schwerkraft an Knochen, eigene Effekt-Shader aus dem Workshop. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
 

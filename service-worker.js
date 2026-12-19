@@ -1,7 +1,7 @@
 importScripts('/version.js');
 
 // Dateien geändert, aber dieselbe Version? Zahl am Ende erhöhen – sonst behalten Browser die alten Dateien.
-const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v14`;
+const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v15`;
 // Laufzeit-Cache für Res/ (Schriften, Bilder, Sounds). HTML/JS bleiben bewusst draußen, damit nach einem
 // Update nie eine alte UI-Datei zur neuen App-Shell passt.
 // Eigener Präfix, damit er ein Versions-Update überlebt – veraltete Dateien frischt stale-while-revalidate auf.

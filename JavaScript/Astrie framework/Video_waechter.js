@@ -31,6 +31,7 @@ const AstrieVideoWaechter = {
 
     _zustaendig(video) {
         if (video.dataset.astrieVideo === 'frei') return false;
+        if (video === window.Mediaplayer?.audio) return false;       // spielt die Musik: soll auch bei Lautstärke 0 weiterlaufen
         return video.muted || video.volume === 0;
     },
 
