@@ -530,6 +530,8 @@ Sprache.paket('zh', {
  "Beteigeuze": "参宿四",
  "Bewahre sie gut auf – sie enthält auch Privates.": "请妥善保管——里面也有私密内容。",
  "Bewegliche Figuren mit Knochen": "骨骼动画角色",
+ "3D-Modelle, Licht und Kamera": "3D 模型、光照和镜头",
+ "Modelle mit eigenen Shadern fehlen noch": "使用自定义着色器的模型暂不支持",
  "Bewegt sich": "会动的",
  "Bewegtes Bild ohne Ton": "无声动图",
  "bewölkt": "多云",

@@ -530,6 +530,8 @@ Sprache.paket('tr', {
  "Beteigeuze": "Betelgeuse",
  "Bewahre sie gut auf – sie enthält auch Privates.": "İyi sakla – gizli şeyler de içeriyor.",
  "Bewegliche Figuren mit Knochen": "Kemiklerle hareket eden karakterler",
+ "3D-Modelle, Licht und Kamera": "3D modeller, ışık ve kamera",
+ "Modelle mit eigenen Shadern fehlen noch": "Kendi gölgelendiricisi olan modeller henüz çalışmıyor",
  "Bewegt sich": "Hareketli",
  "Bewegtes Bild ohne Ton": "Sessiz hareketli resim",
  "bewölkt": "bulutlu",

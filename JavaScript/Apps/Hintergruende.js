@@ -84,6 +84,7 @@
     /** Was eine Szene kann, aus SzenenRenderer.pruefen() */
     function ausSzene(u) {
         const geht = [['ja', u.partikel ? 'Ebenen und Partikel' : 'Ebenen']];
+        if (u.modelle) geht.push(['ja', '3D-Modelle, Licht und Kamera']);
         if (u.figuren) geht.push(['ja', 'Bewegliche Figuren mit Knochen']);
         if (u.texte) geht.push(['ja', 'Texte, Uhr und Datum']);
         if (u.skripte) geht.push(['ja', 'Skripte, abgeschottet']);

@@ -530,6 +530,8 @@ Sprache.paket('ko', {
  "Beteigeuze": "베텔게우스",
  "Bewahre sie gut auf – sie enthält auch Privates.": "잘 보관하세요 – 비공개 내용도 들어 있어요.",
  "Bewegliche Figuren mit Knochen": "뼈대로 움직이는 캐릭터",
+ "3D-Modelle, Licht und Kamera": "3D 모델, 조명 및 카메라",
+ "Modelle mit eigenen Shadern fehlen noch": "자체 셰이더를 쓰는 모델은 아직 지원되지 않습니다",
  "Bewegt sich": "움직임",
  "Bewegtes Bild ohne Ton": "소리 없는 움직이는 이미지",
  "bewölkt": "흐림",

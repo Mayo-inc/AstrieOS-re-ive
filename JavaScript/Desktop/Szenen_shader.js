@@ -712,6 +712,7 @@ vec3 blur3(vec2 u, vec2 d) { return blurN(u, d, 1.0).rgb; }
 precision highp float;
 in vec2 ecke;
 uniform mat3 lage;
+uniform vec3 tief;
 uniform vec2 masse_;
 out vec2 uv0;
 ${HILFEN}
@@ -730,7 +731,8 @@ void main() {
     ${t.a.starten.join('\n    ')}
     x_main();
     ${t.aus.join('\n    ')}`, k)).join('\n    ')}
-    gl_Position = vec4((lage * vec3(ecke - 0.5, 1.0)).xy, 0.0, 1.0);
+    vec3 wohin_ = lage * vec3(ecke - 0.5, 1.0);
+    gl_Position = vec4(wohin_.xy, dot(tief, vec3(ecke - 0.5, 1.0)), wohin_.z);
 }`;
     }
     function fragBauen(l, vorher, ende) {

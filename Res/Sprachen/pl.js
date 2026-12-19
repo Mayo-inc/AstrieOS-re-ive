@@ -530,6 +530,8 @@ Sprache.paket('pl', {
  "Beteigeuze": "Betelgeza",
  "Bewahre sie gut auf – sie enthält auch Privates.": "Przechowuj ją dobrze – zawiera też prywatne rzeczy.",
  "Bewegliche Figuren mit Knochen": "Postacie animowane szkieletem",
+ "3D-Modelle, Licht und Kamera": "Modele 3D, światło i kamera",
+ "Modelle mit eigenen Shadern fehlen noch": "Modele z własnymi shaderami jeszcze nie działają",
  "Bewegt sich": "Rusza się",
  "Bewegtes Bild ohne Ton": "Ruchomy obraz bez dźwięku",
  "bewölkt": "pochmurno",

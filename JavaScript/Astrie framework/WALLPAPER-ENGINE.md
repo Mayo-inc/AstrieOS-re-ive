@@ -230,7 +230,7 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Jede Änderung meldet `u.geaendert(o, art)`. Der Renderer rechnet nur diese Ebene neu (`teilweise()`), gleiche Werte melden nichts.
   - Ein Skript mit 60 Fehlern in Folge wird abgeschaltet. Brauchen alle zusammen mehr als 7 ms je Bild, rechnen sie seltener.
   - Geprüft mit 359 Skripten aus sieben echten Szenen: alle starten, 0,3 bis 1,2 ms je Bild.
-  - Platzhalter: Kamerafahrten, 3D, `openUserShortcut`.
+  - Platzhalter: `openUserShortcut`.
 - **Knochen-Figuren** („Puppet Warp“, gebaut am 18.12.2026): `figurLesen()` liest `.mdl`, `Figur` mischt die Animations-Ebenen und der
   Vertex-Shader `KNOCHEN_V` biegt das Gitter. Effekte gelten im Bildraum, also vor dem Biegen.
   - Aufbau, selbst herausgefunden (Version `MDLV0023`): `MDLV` Gitter (80 Bytes je Punkt: Ort, Normale, Tangente, 4 Knochen, 4 Gewichte, Bildstelle), `MDLS`
@@ -256,7 +256,18 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - **Geschätzt** sind Trägheit (`t / (t + 10)`) und Schwerkraft beim Verschieben. Der Umhang im Samurai-Beispiel schwingt damit etwas weiter als im Video (222 statt etwa 180–200).
   - Skripte stellen Knochen mit `setBoneTransform` und Co., immer nur für ein Bild. Die Feder spannt sich dabei weiter und schnellt beim Loslassen zurück. Ruht alles, wird nichts gerechnet.
   - Die Zahl vor jeder Animationsspur ist ein Schalter: Bei 1 gehört der Knochen nicht zu dieser Animation, sonst überschreibt eine Ebene die andere mit der Ruhelage.
-- **Noch nicht:** 3D, Seile und Gelenkketten (`ik`), Mischregeln zwischen Knochen. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
+- **3D** (`Szenen_3d.js`, gebaut am 19.12.2026): `SzenenRaum()` wird wie Übersetzer und Skripte als Text ins iframe geschrieben. Eigene WebGL2-Schicht statt Three.js: So teilen sich 3D, Effekte,
+  Texte und Skripte einen Kontext und dieselben Texturen.
+  - `modellLesen()` liest `.mdl` (geprüft mit `MDLV0004`, `0014`, `0023`, `0026`): Schalterfeld je Punkt (1 Ort, 2 Normale, 4 Tangente, 8 Bildstelle, `0x1800000` Knochen), dann Teile mit je einem Material.
+    Ab 0023 stehen je Teil Maße und das Schalterfeld noch einmal davor. Teile mit gleichem Material werden zusammengelegt.
+  - `general.orthogonalprojection: null` heißt: Die ganze Szene steht im Raum (`R.perspektive`). Sonst liegen Modelle zwischen flachen Bildern und bekommen dieselbe Kamera wie diese.
+  - Gezeichnet wird in ein eigenes Bild mit Tiefe und geglätteten Kanten, Farben vormultipliziert. Erst alles Feste, dann Durchsichtiges, Partikel und Bilder in ihrer Reihenfolge. Ganzflächige Ebenen unterbrechen das.
+  - Bilder und Texte im Raum benutzen dieselben Shader wie immer: Die 3×3-Matrix `lage` trägt die Perspektive in der dritten Zeile, `tief` liefert die Tiefe. In 2D-Szenen bleibt `tief` 0.
+  - Licht: Punktlichter und Sonne (scheint entlang ihrer x-Achse), eine Schattenkarte für die Sonne, `ambientcolor` von unten, `skylightcolor` von oben. Maske: Rot Metall, Grün Rauheit, Alpha Leuchten, unbenutzt = 255.
+  - Kamera: erste sichtbare Kamera, Fahrten aus `scripts/camera_paths_….json`, Skripte über `setCameraTransforms`. Kommt die Bildrate nicht mit, wird nur das 3D-Bild gröber (`STUFEN`).
+  - **Geschätzt** sind Laub im Wind, Comic-Abstufung ohne Verlaufs-Textur, Spiegelung (nur Himmel und Boden) und das Aussehen des Feuers.
+- **Noch nicht:** Modelle mit eigenen Shadern (die meisten Beispielprojekte von Wallpaper Engine), Schatten von Punktlichtern, Formänderungen (`MDMP`), Knochen von 3D-Modellen per Skript stellen,
+  Seile und Gelenkketten (`ik`), Mischregeln zwischen Knochen. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
 

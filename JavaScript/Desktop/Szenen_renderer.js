@@ -90,6 +90,7 @@
             throw new Error('In der Video-Textur fehlt das Video.');
         }
 
+        const mp4Da = (bytes, ab) => { for (let i = ab + 4; i < Math.min(bytes.length - 4, ab + 4096); i++) if (bytes[i] === 0x66 && bytes[i + 1] === 0x74 && bytes[i + 2] === 0x79 && bytes[i + 3] === 0x70) return true; return false; };
         /** .tex → { format, flags, breite, hoehe (Bild), bilder: [[{ b, h, daten() }…]], datei: steckt PNG/JPG darin?, gif } */
         function texturLesen(bytes) {
             const l = new Leser(bytes);
@@ -104,7 +105,8 @@
             if (version >= 3) datei = l.i32();
             if (version >= 4) film = l.i32();
             // Das Feld „film“ ist nicht immer gesetzt, das Zeichen 32 schon.
-            if (film || flags & 32) return { format, flags, breite, hoehe, bilder: [], gif: null, video: mp4Finden(bytes, l.o) };
+            const bedingt = version >= 4 && film === 1 && !(flags & 32) && !mp4Da(bytes, l.o);        // je Stufe steht eine Bedingung davor („nur bei Regler x“)
+            if (film && !bedingt || flags & 32) return { format, flags, breite, hoehe, bilder: [], gif: null, video: mp4Finden(bytes, l.o) };
             if (zahl < 1 || zahl > 1024) throw new Error('Textur ist beschädigt.');
             const bilder = [];
             for (let i = 0; i < zahl; i++) {
@@ -112,6 +114,7 @@
                 const n = l.i32();
                 if (n < 1 || n > 32) throw new Error('Textur ist beschädigt.');
                 for (let k = 0; k < n; k++) {
+                    if (bedingt) { l.o += 8; l.nulltext(); l.o += 4; }
                     const b = l.i32(), h = l.i32();
                     if (b < 1 || h < 1 || b > MAX_TEXTUR || h > MAX_TEXTUR) throw new Error('Textur ist beschädigt.');
                     let gepackt = 0, voll = 0;
@@ -281,7 +284,7 @@
 
     // ================================================================== Zeichnen (läuft nur im iframe)
 
-    function zeichner(K, skripte, shader) {
+    function zeichner(K, skripte, shader, raumBauer) {
         'use strict';
         const { paketLesen, texturLesen, figurLesen, szeneLesen, json, effektName, EFFEKTE, skriptArt } = K;
         const TAU = Math.PI * 2;
@@ -582,6 +585,7 @@ void main() {
                 const quer = Math.max(0, 1 - Math.abs(x - 0.5) / (0.08 + 0.4 * y));
                 return [1, 1, 1, quer ** 2 * Math.sin(Math.PI * Math.min(1, y * 1.02)) * (0.75 + 0.25 * Math.sin(x * 46))];
             });
+            else if (/fire|flame/.test(name)) setzen((x, y) => { const dx = (x - 0.5) * 2, dy = (y - 0.55) * 2, r = Math.hypot(dx * (dy < 0 ? 1.25 - dy * 0.5 : 1.1), dy * 1.05); return [1, 1, 1, 0.2 * Math.max(0, 1 - r) ** 1.4]; });       // Zunge, unten breiter. Viele übereinander ergeben das Feuer.
             else if (/flare|glow|star/.test(name)) setzen((x, y) => {
                 const dx = Math.abs(x - 0.5) * 2, dy = Math.abs(y - 0.5) * 2, r = Math.hypot(dx, dy);      // kleiner heller Kern mit zarten Strahlen
                 return [1, 1, 1, Math.min(1, Math.exp(-r * r * 90) + 0.22 * Math.exp(-r * 7) + 0.35 * Math.exp(-Math.min(dx, dy) * 60 - Math.max(dx, dy) * 6)) * Math.max(0, 1 - r)];
@@ -592,7 +596,7 @@ void main() {
             gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
             gl.generateMipmap(gl.TEXTURE_2D);
             filtern(false, true);
-            return { bilder: [{ tex, u: 1, v: 1 }], gif: null, b: n, h: n };
+            return { bilder: [{ tex, u: 1, v: 1 }], gif: null, b: n, h: n, feuer: /fire|flame/.test(name) };
         }
 
         let paket = null;
@@ -610,12 +614,13 @@ void main() {
                 if (t.video) return filmLaden(t);
                 const bilder = [];
                 for (const stufen of t.bilder) bilder.push(await hochladen(stufen, t, t.gif ? MAX : Math.max(ziel, breiten.get(schluessel) || 0)));
-                return { bilder, gif: t.gif, tb: t.bilder[0][0].b, th: t.bilder[0][0].h, b: t.gif?.b || t.breite, h: t.gif?.h || t.hoehe };
+                return { bilder, zweiKanaele: t.format === 8, gif: t.gif, tb: t.bilder[0][0].b, th: t.bilder[0][0].h, b: t.gif?.b || t.breite, h: t.gif?.h || t.hoehe };
             })());
             return texturen.get(schluessel);
         }
 
         const ebenenName = n => { const m = String(n).match(/^_rt_imageLayerComposite_(\d+)(?:_[ab])?$/); return m ? Number(m[1]) : null; };
+        const abgebildet = d => Boolean(d.zahl || d.gruppe || d.t0?.gif);        // ihr Bild ist nicht einfach die Textur
         const gefragt = new Set();              // Ebenen, deren fertiges Bild eine andere als Textur benutzt
         /** Das Bild einer anderen Ebene. Ohne Effekte ist es einfach ihre Textur, sonst zeichnet abbilden() es extra. */
         function ebenenTextur(id) {
@@ -625,7 +630,7 @@ void main() {
             const von = () => { if (wann !== stand || !d) { d = quelle(); wann = stand; } return d; };
             return {
                 lebt: true, gif: null,
-                get bilder() { const q = von(); return q?.abbild ? [q.abbild] : q?.t0?.bilder && !q.gruppe && !q.zahl ? q.t0.bilder : [leer]; },
+                get bilder() { const q = von(); return q?.abbild ? [q.abbild] : q?.t0?.bilder && !abgebildet(q) ? q.t0.bilder : [leer]; },
                 get b() { return von()?.groesse?.[0] || von()?.t0?.b || 1; }, get h() { return von()?.groesse?.[1] || von()?.t0?.h || 1; }
             };
         }
@@ -765,7 +770,7 @@ void main() {
             return px;
         }
         function schriftEichen(o, familie, rand) {
-            const geschaetzt = zahl(o.pointsize, 32) * 300 / 72, [b, h] = vektor(o.size, [0, 0]).map(x => x - 2 * rand);
+            const geschaetzt = zahl(o.pointsize, 32) * 300 / 72, [b, h] = vektor(o.size, [0, 0]).map((x, i) => x - 2 * rand[i]);
             const alt = String(wert(o.text) ?? '').trim();
             if (!(b > 0 && h > 0) || !alt || o.limitwidth) return geschaetzt;
             stift.font = `100px ${familie}`;
@@ -783,9 +788,9 @@ void main() {
             if (x.leer) return true;
             stift.font = `${x.px}px ${x.familie}`;
             const zeilen = umbrechen(text, o.limitwidth ? zahl(o.maxwidth, 0) : 0).slice(0, o.limitrows ? Math.max(1, zahl(o.maxrows, 1)) : 200);
-            const hoch = x.px * ZEILE, b = Math.max(1, ...zeilen.map(z => stift.measureText(z).width)) + 2 * x.rand + x.px * 0.1, h = zeilen.length * hoch + 2 * x.rand;
+            const hoch = x.px * ZEILE, b = Math.max(1, ...zeilen.map(z => stift.measureText(z).width)) + 2 * x.rand + x.px * 0.1, h = zeilen.length * hoch + 2 * x.randH;
             // So fein, wie man es sieht, aber nie größer als nötig
-            const f = Math.max(0.05, Math.min(pixelMass * Math.abs(vektor(o.scale, [1, 1])[0]), Math.min(4096, MAX) / b, Math.min(4096, MAX) / h));
+            const f = Math.max(0.05, Math.min(pixelMass * (raum?.perspektive ? 1.5 : Math.abs(vektor(o.scale, [1, 1])[0])), Math.min(4096, MAX) / b, Math.min(4096, MAX) / h));
             const c = stift.canvas;
             c.width = Math.max(1, Math.ceil(b * f));
             c.height = Math.max(1, Math.ceil(h * f));
@@ -798,7 +803,7 @@ void main() {
             const seite = x.waagerecht;
             stift.textAlign = seite < 0 ? 'left' : seite > 0 ? 'right' : 'center';
             const ort = seite < 0 ? x.rand + x.px * 0.05 : seite > 0 ? b - x.rand - x.px * 0.05 : b / 2;
-            zeilen.forEach((z, i) => stift.fillText(z.trimEnd(), ort, x.rand + (i + 0.5) * hoch));
+            zeilen.forEach((z, i) => stift.fillText(z.trimEnd(), ort, x.randH + (i + 0.5) * hoch));
             const bild = stift.getImageData(0, 0, c.width, c.height);
             // Ringsum weiß statt schwarz, sonst bekommen die Buchstaben dunkle Säume. Bunte Emojis bleiben, wie sie sind.
             if (!x.eigeneFarbe && !/\p{Extended_Pictographic}/u.test(text)) for (let i = 0; i < bild.data.length; i += 4) bild.data[i] = bild.data[i + 1] = bild.data[i + 2] = 255;
@@ -815,14 +820,14 @@ void main() {
             return true;
         }
         async function textBauen(o) {
-            const familie = await schrift(wert(o.font)), rand = Math.max(0, zahl(o.padding, 0)), schalter = effektSchalter(o);
+            const familie = await schrift(wert(o.font)), [rand, randH] = vektor(o.padding, [0, 0]).map(x => Math.max(0, x)), schalter = effektSchalter(o);
             const misch = { 2: 'mal', 7: 'schirm' }[zahl(o.colorBlendMode, 0)];
             const s = bauen((o.effects || []).filter(e => e && sichtbar(e.visible)), false, Boolean(misch), false, false, o);
             const stufen = s.stufen.map(x => ({ ...x, prog: programm(x.vert || ECKEN, x.quelle) }));
             await maskenLaden(stufen, zielBreite(o));
             const t0 = { bilder: [{ tex: gl.createTexture(), u: 1, v: 1 }], gif: null, b: 1, h: 1 };
             const text = {
-                o, t0, familie, rand, px: schriftGroesse(o, familie, rand), skript: laufzeit?.schreibtText(o) ? null : skriptArt(o.text), versatz: [0, 0],
+                o, t0, familie, rand, randH, px: schriftGroesse(o, familie, [rand, randH]), skript: laufzeit?.schreibtText(o) ? null : skriptArt(o.text), versatz: [0, 0],
                 waagerecht: { left: -1, right: 1 }[wert(o.horizontalalign)] || 0, senkrecht: { bottom: -1, top: 1 }[wert(o.verticalalign)] || 0
             };
             textMalen(text);
@@ -971,10 +976,11 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                 const art = effektName(e.file);
                 // So oft liest der Effekt den vorigen. Lohnt sich ein Zwischenbild?
                 const rufe = { waterflow: 3, reflection: 2, blur: 9, blurprecise: 9 }[art] || 1;
-                if (haengt) { if (!EFFEKTE.includes(art) && fremdAnhaengen(e)) { gesamt++; continue; } abhaengen(false); }
+                const selbst = EFFEKTE.includes(art) && !(art === 'blend' && blendSchwer(e));
+                if (haengt) { if (!selbst && fremdAnhaengen(e)) { gesamt++; continue; } abhaengen(false); }
                 if (nr && (rufe - 1) * (kosten - 1) > 8) abschliessen();
                 const p = e.passes?.[0] || {};
-                if (!EFFEKTE.includes(art)) { if (fremdBauen(e)) gesamt++; else ausgelassen.push(art); continue; }
+                if (!selbst) { if (fremdBauen(e)) gesamt++; else ausgelassen.push(art); continue; }
                 // Nachsehen statt abschreiben: Skripte ändern diese Werte beim Laufen.
                 const konst = {};
                 const uebernehmen = (quelle, vor = '', auch = true) => {
@@ -1381,6 +1387,8 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
             g_ModelViewProjectionMatrix: aufSchirm, g_EffectModelViewProjectionMatrix: aufSchirm, g_ModelMatrix: d => gross4(d.lokal), g_LayerModelMatrix: d => gross4(d.lokal), g_ModelMatrixInverse: d => umkehren4(gross4(d.lokal)),
             g_ModelViewProjectionMatrixInverse: d => umkehren4(aufSchirm(d)), g_EffectModelViewProjectionMatrixInverse: d => umkehren4(aufSchirm(d)), g_EffectModelMatrix: d => gross4(d.lokal), g_EffectTextureProjectionMatrix: () => EINS4, g_EffectTextureProjectionMatrixInverse: () => EINS4
         };
+        /** „blend“ verschoben, verkleinert oder mit mehreren Bildern: Das macht der Shader aus dem Paket der Szene. */
+        const blendSchwer = e => { const c = e.passes?.[0]?.combos || {}; return Boolean((c.TRANSFORMUV || c.NUMBLENDTEXTURES > 1) && fremde && paket?.has('shaders/effects/blend.frag')); };
         const passend = (w, n) => w.length === n ? w : Array.from({ length: n }, (_, i) => w[i] ?? 0);
         /** Uniform eines fremden Shaders: Angabe aus der Szene, sonst Vorgabe aus dem Shader, sonst ein eingebauter Wert */
         function fremdWert(x, angabe, quellen, teiler) {
@@ -1407,7 +1415,8 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
 in vec2 ecke;
 uniform mat3 lage;
 out vec2 uv0;
-void main() { uv0 = vec2(ecke.x, 1.0 - ecke.y); gl_Position = vec4((lage * vec3(ecke - 0.5, 1.0)).xy, 0.0, 1.0); }`;
+uniform vec3 tief;      // Tiefe im Raum, nur in 3D-Szenen
+void main() { uv0 = vec2(ecke.x, 1.0 - ecke.y); vec3 p = lage * vec3(ecke - 0.5, 1.0); gl_Position = vec4(p.xy, dot(tief, vec3(ecke - 0.5, 1.0)), p.z); }`;
         const PACKEN = `#version 300 es
 precision highp float;
 in vec2 uv0;
@@ -1458,7 +1467,7 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
         function ketteRechnen(kette) {
             let m = null;
             for (const o of kette) {
-                const halt = o.attachment != null && figuren.get(nachId.get(o.parent))?.halt(o.attachment);
+                const halt = o.attachment != null && figuren.get(nachId.get(o.parent))?.halt?.(o.attachment);
                 if (halt) m = mal(m, halt);
                 m = m ? mal(m, lokal(o)) : lokal(o);
             }
@@ -1475,6 +1484,7 @@ layout(location = 1) in vec2 stelle;
 layout(location = 2) in uvec4 wer;
 layout(location = 3) in vec4 wieviel;
 uniform mat3 lage;
+uniform vec3 tief;
 uniform vec2 figurMass;
 uniform vec3 knochen[${zahl * 2}];
 out vec2 uv0;
@@ -1483,33 +1493,12 @@ void main() {
     vec2 q = vec2(0.0);
     for (int i = 0; i < 4; i++) { int k = int(wer[i]) * 2; q += wieviel[i] * vec2(dot(knochen[k], p), dot(knochen[k + 1], p)); }
     uv0 = stelle;
-    gl_Position = vec4((lage * vec3(q / figurMass, 1.0)).xy, 0.0, 1.0);
+    vec3 w = lage * vec3(q / figurMass, 1.0);
+    gl_Position = vec4(w.xy, dot(tief, vec3(q / figurMass, 1.0)), w.z);
 }`;
-        class Figur {
-            constructor(o, f) {
-                Object.assign(this, { o, f, zahl: f.gerippe.length, ecken: f.ecken.length, ebenen: new Map(), neu: true });
-                this.vao = gl.createVertexArray();
-                gl.bindVertexArray(this.vao);
-                this.puffer = [];
-                const puffer = (art, daten) => { const b = gl.createBuffer(); gl.bindBuffer(art, b); gl.bufferData(art, daten, gl.STATIC_DRAW); this.puffer.push(b); };
-                puffer(gl.ARRAY_BUFFER, f.ort); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-                puffer(gl.ARRAY_BUFFER, f.uv); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
-                puffer(gl.ARRAY_BUFFER, f.knochen); gl.enableVertexAttribArray(2); gl.vertexAttribIPointer(2, 4, gl.UNSIGNED_SHORT, 0, 0);
-                puffer(gl.ARRAY_BUFFER, f.gewicht); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
-                puffer(gl.ELEMENT_ARRAY_BUFFER, f.ecken);
-                gl.bindVertexArray(null);
-                const umkehr = m => { const d = m[0] * m[4] - m[1] * m[3] || 1e-9; return [m[4] / d, -m[1] / d, 0, -m[3] / d, m[0] / d, 0, (m[3] * m[7] - m[4] * m[6]) / d, (m[1] * m[6] - m[0] * m[7]) / d, 1]; };
-                const welt = [];
-                for (const k of f.gerippe) welt.push(k.eltern < 0 ? k.ruhe : mal(welt[k.eltern], k.ruhe));
-                this.zurueck = welt.map(umkehr);
-                // Ruhelage als Ort, Drehung, Größe, damit sich Animationen mischen lassen
-                this.ruhe = f.gerippe.map(({ ruhe: m }) => [m[6], m[7], Math.atan2(m[1], m[0]), Math.hypot(m[0], m[1]), Math.hypot(m[3], m[4]) * Math.sign(m[0] * m[4] - m[1] * m[3] || 1)]);
-                this.welt = f.gerippe.map(() => new Float32Array(9));
-                this.federn = f.gerippe.map(k => k.feder && { x: 0, y: 0, w: 0, vx: 0, vy: 0, vw: 0, ziel: null, fest: false });
-                this.hand = new Map();          // Knochen, die ein Skript für dieses Bild gestellt hat
-                this.werte = new Float32Array(this.zahl * 6);
-                this.stellen();
-            }
+        /** Uhr der Animations-Ebenen. Flache Figuren und 3D-Modelle teilen sie sich, stellen() rechnet jede für sich. */
+        class Bewegt {
+            constructor(o, f) { Object.assign(this, { o, f, ebenen: new Map(), neu: true }); }
             /** Uhr einer Animations-Ebene aus der Szene */
             ebene(a) {
                 let e = this.ebenen.get(a);
@@ -1541,6 +1530,33 @@ void main() {
                     if (laufzeit) for (const x of f.ereignisse || []) if (melden.some(([von, bis]) => x.frame > von && x.frame <= bis)) laufzeit.animEreignis(this.o, x);
                 }
                 return (this.neu || this.wach) && this.stellen(dt);
+            }
+        }
+        class Figur extends Bewegt {
+            constructor(o, f) {
+                super(o, f);
+                Object.assign(this, { zahl: f.gerippe.length, ecken: f.ecken.length });
+                this.vao = gl.createVertexArray();
+                gl.bindVertexArray(this.vao);
+                this.puffer = [];
+                const puffer = (art, daten) => { const b = gl.createBuffer(); gl.bindBuffer(art, b); gl.bufferData(art, daten, gl.STATIC_DRAW); this.puffer.push(b); };
+                puffer(gl.ARRAY_BUFFER, f.ort); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+                puffer(gl.ARRAY_BUFFER, f.uv); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+                puffer(gl.ARRAY_BUFFER, f.knochen); gl.enableVertexAttribArray(2); gl.vertexAttribIPointer(2, 4, gl.UNSIGNED_SHORT, 0, 0);
+                puffer(gl.ARRAY_BUFFER, f.gewicht); gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 0, 0);
+                puffer(gl.ELEMENT_ARRAY_BUFFER, f.ecken);
+                gl.bindVertexArray(null);
+                const umkehr = m => { const d = m[0] * m[4] - m[1] * m[3] || 1e-9; return [m[4] / d, -m[1] / d, 0, -m[3] / d, m[0] / d, 0, (m[3] * m[7] - m[4] * m[6]) / d, (m[1] * m[6] - m[0] * m[7]) / d, 1]; };
+                const welt = [];
+                for (const k of f.gerippe) welt.push(k.eltern < 0 ? k.ruhe : mal(welt[k.eltern], k.ruhe));
+                this.zurueck = welt.map(umkehr);
+                // Ruhelage als Ort, Drehung, Größe, damit sich Animationen mischen lassen
+                this.ruhe = f.gerippe.map(({ ruhe: m }) => [m[6], m[7], Math.atan2(m[1], m[0]), Math.hypot(m[0], m[1]), Math.hypot(m[3], m[4]) * Math.sign(m[0] * m[4] - m[1] * m[3] || 1)]);
+                this.welt = f.gerippe.map(() => new Float32Array(9));
+                this.federn = f.gerippe.map(k => k.feder && { x: 0, y: 0, w: 0, vx: 0, vy: 0, vw: 0, ziel: null, fest: false });
+                this.hand = new Map();          // Knochen, die ein Skript für dieses Bild gestellt hat
+                this.werte = new Float32Array(this.zahl * 6);
+                this.stellen();
             }
             /** Aus den Animationen und Federn die Lage aller Knochen rechnen → true */
             stellen(dt = 0) {
@@ -1653,8 +1669,9 @@ void main() {
         /** Alle Figuren ein Stück weiter. Was an ihnen hängt, wandert mit. */
         function figurenSchritt(dt) {
             for (const f of figuren.values()) {
-                if (!f.schritt(dt)) continue;
                 const d = dingVon(f.o);
+                if (d?.netz && !d.da) continue;           // unsichtbares Modell
+                if (!f.schritt(dt)) continue;
                 if (d) d.rege = uhr;
                 figurBewegt = true;
                 for (const o of f.kinder ||= objekte.filter(x => x?.attachment != null && nachId.get(x.parent) === f.o)) vormerken(o, true, verrueckt);
@@ -1669,13 +1686,14 @@ void main() {
         const zufall = (a, b) => a + Math.random() * (b - a);
         const zufallV = (a, b, n = 3) => { const t = vektor(b, [0, 0, 0]), s = vektor(a, [0, 0, 0]); return Array.from({ length: n }, (_, i) => zufall(s[i], t[i])); };
         const PARTIKEL_MAX = TOUCH ? 800 : 1500;
-        const FELDER = 10;      // x, y, Größe, Drehung, r, g, b, a, Bild, Länge
+        const FELDER = 11;      // x, y, Größe, Drehung, r, g, b, a, Bild, Länge, z (nur im Raum)
 
         class Partikel {
             /** brechung: { normal, staerke, hell } für Tropfen, die das Bild dahinter verzerren */
             constructor(objekt, vorlage, tex, additiv, brechung = null) {
                 this.o = objekt; this.v = vorlage; this.tex = tex; this.additiv = additiv; this.nebel = brechung?.normal ? null : brechung; this.brechung = brechung?.normal ? brechung : null;
                 this.kinder = [];
+                this.feuer = tex.feuer;         // im Raum halb so viele, dafür kräftiger: liegt großflächig übereinander
                 const spur = (vorlage.renderer || []).filter(Boolean);
                 this.spur = spur.length && spur.every(r => r.name === 'spritetrail') ? spur[0] : null;       // in Flugrichtung gestreckt
                 this.liste = [];
@@ -1692,7 +1710,7 @@ void main() {
                 gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.puffer);
                 gl.bufferData(gl.ARRAY_BUFFER, this.daten.byteLength, gl.DYNAMIC_DRAW);
-                [[1, 4, 0], [2, 4, 16], [3, 2, 32]].forEach(([ort, n, ab]) => { gl.enableVertexAttribArray(ort); gl.vertexAttribPointer(ort, n, gl.FLOAT, false, FELDER * 4, ab); gl.vertexAttribDivisor(ort, 1); });
+                [[1, 4, 0], [2, 4, 16], [3, 3, 32]].forEach(([ort, n, ab]) => { gl.enableVertexAttribArray(ort); gl.vertexAttribPointer(ort, n, gl.FLOAT, false, FELDER * 4, ab); gl.vertexAttribDivisor(ort, 1); });
                 gl.bindVertexArray(null);
                 // Vorlauf: Die Szene soll nicht leer anfangen.
                 const vor = Math.min(20, zahl(vorlage.starttime, 0));
@@ -1714,7 +1732,7 @@ void main() {
                 return this.k = {
                     hoechstens, schwer: vektor(o.beweg?.gravity, [0, 0, 0]), bremse: zahl(o.beweg?.drag, 0),
                     wirbel: spanne(o.wirbel, ['speedmin', 'speedmax'], [0, 0]), blende: spanne(o.blende, ['fadeintime', 'fadeouttime'], [0.5, 0.5]),
-                    emitter: menge > 0 ? (v.emitter || []).filter(Boolean).map(e => ({ e, rate: Math.min(zahl(e.rate, 5) * menge * Math.max(0, this.faktor('rate')), hoechstens / Math.max(0.1, dauer)) })) : [],
+                    emitter: menge > 0 ? (v.emitter || []).filter(Boolean).map(e => ({ e, rate: Math.min(zahl(e.rate, 5) * (raum && this.feuer ? 0.5 : 1) * menge * Math.max(0, this.faktor('rate')), hoechstens / Math.max(0.1, dauer)) })) : [],
                     alpha: schwing(o.alpha, 0, 1), groesse: schwing(o.groesse, 0.8, 1.2), ort: o.ort && { ...schwing(o.ort, 0, 1), maske: vektor(o.ort.mask, [1, 1, 0]) },
                     treiben: this.treiben.map(r => r.output === 'velocity' ? { a: vektor(r.outputrangemin, [0, 0, 0]), b: vektor(r.outputrangemax, [1, 1, 1]) } : { tempo: [zahl(r.outputrangemin, 0), zahl(r.outputrangemax, 1)] }),
                     gr: verlauf(o.gr, von), al: verlauf(o.al, von), fa: verlauf(o.fa, x => ({ a: vektor(x.startvalue, [1, 1, 1]), b: vektor(x.endvalue, [0, 0, 0]) }))
@@ -1722,32 +1740,33 @@ void main() {
             }
             faktor(n) { return zahl(this.o.instanceoverride?.[n], 1); }
             neu(e) {
-                const p = { x: 0, y: 0, vx: 0, vy: 0, w: 0, vw: 0, g: 20, r: 1, gr: 1, b: 1, a: 1, alter: 0, leben: 1, z: Math.random() * TAU, z2: Math.random(), bild: Math.random() };
-                const [ox, oy] = vektor(e.origin, [0, 0, 0]);
+                const p = { x: 0, y: 0, h: 0, vh: 0, vx: 0, vy: 0, w: 0, vw: 0, g: 20, r: 1, gr: 1, b: 1, a: 1, alter: 0, leben: 1, z: Math.random() * TAU, z2: Math.random(), bild: Math.random() };
+                const [ox, oy, oh] = vektor(e.origin, [0, 0, 0]);
                 if (e.name === 'boxrandom') {
                     const m = vektor(e.distancemax, [0, 0, 0]);
-                    p.x = zufall(-m[0], m[0]); p.y = zufall(-m[1], m[1]);
+                    p.x = zufall(-m[0], m[0]); p.y = zufall(-m[1], m[1]); if (raum) p.h = zufall(-m[2], m[2]);
                 } else {
                     const r = vektor(e.directions, [1, 1, 0]), w = Math.random() * TAU, vz = vektor(e.sign, [0, 0, 0]);
                     const d = zufall(zahl(e.distancemin, 0), zahl(e.distancemax, 0));
                     p.x = Math.cos(w) * r[0] * d; p.y = Math.sin(w) * r[1] * d;
+                    if (raum) { const c = Math.random() * 2 - 1, s = Math.sqrt(1 - c * c); p.x *= s; p.y *= s; p.h = c * r[2] * d; }       // Kugel statt Kreis
                     if (vz[0]) p.x = Math.abs(p.x) * Math.sign(vz[0]);
                     if (vz[1]) p.y = Math.abs(p.y) * Math.sign(vz[1]);
                 }
-                p.x += ox; p.y += oy;
+                p.x += ox; p.y += oy; p.h += oh;
                 for (const i of this.v.initializer || []) {
                     if (!i) continue;
                     if (i.name === 'lifetimerandom') p.leben = zufall(zahl(i.min, 1), zahl(i.max, 1));
                     else if (i.name === 'sizerandom') p.g = zahl(i.min, 0) + Math.random() ** zahl(i.exponent, 1) * (zahl(i.max, 20) - zahl(i.min, 0));
-                    else if (i.name === 'velocityrandom') { const [x, y] = zufallV(i.min ?? '-32 -32 0', i.max ?? '32 32 0'); p.vx += x; p.vy += y; }
+                    else if (i.name === 'velocityrandom') { const [x, y, z] = zufallV(i.min ?? '-32 -32 0', i.max ?? '32 32 0'); p.vx += x; p.vy += y; p.vh += z; }
                     else if (i.name === 'colorrandom') { const t = Math.random(), a = vektor(i.min, [0, 0, 0]), b = vektor(i.max, [255, 255, 255]); [p.r, p.gr, p.b] = a.map((x, k) => (x + (b[k] - x) * t) / 255); }
                     else if (i.name === 'alpharandom') p.a = zufall(zahl(i.min, 0.05), zahl(i.max, 1));
                     else if (i.name === 'rotationrandom') p.w = zufall(vektor(i.min, [0, 0, 0])[2], vektor(i.max, [0, 0, TAU])[2]);
                     else if (i.name === 'angularvelocityrandom') p.vw = zufall(vektor(i.min, [0, 0, -5])[2], vektor(i.max, [0, 0, 5])[2]);
-                    else if (i.name === 'turbulentvelocityrandom') { const w = Math.random() * TAU, v = zufall(zahl(i.speedmin, 100), zahl(i.speedmax, 250)) * Math.min(1, zahl(i.scale, 1)); p.vx += Math.cos(w) * v; p.vy += Math.sin(w) * v; }
+                    else if (i.name === 'turbulentvelocityrandom') { const w = Math.random() * TAU, v = zufall(zahl(i.speedmin, 100), zahl(i.speedmax, 250)) * Math.min(1, zahl(i.scale, 1)); p.vx += Math.cos(w) * v; p.vy += Math.sin(w) * v; if (raum) p.vh += (Math.random() - 0.5) * v; }
                 }
                 const tempo = this.faktor('speed'), farbe = this.o.instanceoverride?.colorn;
-                p.vx *= tempo; p.vy *= tempo;
+                p.vx *= tempo; p.vy *= tempo; p.vh *= tempo;
                 p.leben = Math.max(0.05, p.leben * this.faktor('lifetime'));
                 p.g *= this.faktor('size');
                 p.a *= this.faktor('alpha');
@@ -1756,12 +1775,13 @@ void main() {
             }
             schritt(dt) {
                 for (const kind of this.kinder) kind.schritt(dt);
-                const k = this.werte(), liste = this.liste, [gx, gy] = k.schwer, f = k.bremse ? Math.exp(-k.bremse * dt) : 1;
+                const k = this.werte(), liste = this.liste, [gx, gy, gh] = k.schwer, f = k.bremse ? Math.exp(-k.bremse * dt) : 1;
                 let n = 0;
                 for (const p of liste) {
                     p.alter += dt;
                     if (p.alter >= p.leben) continue;
                     p.vx = (p.vx + gx * dt) * f; p.vy = (p.vy + gy * dt) * f;
+                    if (raum) { p.vh = (p.vh + gh * dt) * f; p.h += p.vh * dt; }
                     if (k.wirbel) {
                         const v = zufall(k.wirbel[0], k.wirbel[1]) * dt;
                         const r = (Math.sin(p.x * 0.011 + p.alter * 0.7 + p.z) + Math.cos(p.y * 0.013 + p.z)) * Math.PI;
@@ -1802,12 +1822,12 @@ void main() {
                 const zwischen = (x, a) => Math.max(0, Math.min(1, (a - x.ab) / Math.max(1e-4, x.bis - x.ab)));
                 const schwing = (x, p) => Math.sin(p.alter * (x.f0 + p.z2 * (x.f1 - x.f0)) + p.z);
                 // Was neben dem Bildschirm liegt, braucht niemand: Hochkant ist das der größte Teil der Szene.
-                const [m0, m1, , m3, m4, , m6, m7] = m, weit = (lang ? Math.max(1, lang[2]) : 1) * (k.groesse ? Math.max(1, k.groesse.hoch) : 1) * (k.gr ? Math.max(1, k.gr.a, k.gr.b) : 1);
+                const im = raum?.perspektive, [m0, m1, , m3, m4, , m6, m7] = im ? VOLLBILD : m, weit = (lang ? Math.max(1, lang[2]) : 1) * (k.groesse ? Math.max(1, k.groesse.hoch) : 1) * (k.gr ? Math.max(1, k.gr.a, k.gr.b) : 1);
                 const rx = (Math.abs(m0) + Math.abs(m3)) * weit, ry = (Math.abs(m1) + Math.abs(m4)) * weit, ortX = k.ort ? Math.abs(k.ort.hoch) : 0;
                 let i = 0;
                 for (const p of this.liste) {
                     const g0 = p.g + ortX, sx = p.x * m0 + p.y * m3 + m6, sy = p.x * m1 + p.y * m4 + m7;
-                    if (sx > 1 + g0 * rx || sx < -1 - g0 * rx || sy > 1 + g0 * ry || sy < -1 - g0 * ry) continue;
+                    if (!im && (sx > 1 + g0 * rx || sx < -1 - g0 * rx || sy > 1 + g0 * ry || sy < -1 - g0 * ry)) continue;
                     const a = p.alter / p.leben;
                     let alpha = p.a, g = p.g, x = p.x, y = p.y, r = p.r, gr = p.gr, b = p.b;
                     if (k.blende) {
@@ -1827,19 +1847,19 @@ void main() {
                         l = Math.max(0.1, lang[1], Math.min(lang[2], v * lang[0]));
                         if (v > 1) w = Math.atan2(vy, vx) + Math.PI / 2;
                     }
-                    d[i++] = x; d[i++] = y; d[i++] = g; d[i++] = w; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = p.bild; d[i++] = l;
+                    d[i++] = x; d[i++] = y; d[i++] = g; d[i++] = w; d[i++] = r; d[i++] = gr; d[i++] = b; d[i++] = alpha; d[i++] = p.bild; d[i++] = l; d[i++] = p.h;
                 }
                 for (const kind of this.kinder) kind.zeichnen(m, breite, hoehe);
                 const zahlT = i / FELDER;
                 if (!zahlT) return;
-                const br = this.brechung, nebel = this.nebel, pr = programm(PARTIKEL_V, nebel ? NEBEL_F : br ? BRECHUNG_F : PARTIKEL_F);
+                const br = !im && this.brechung, nebel = !im && this.nebel, pr = im ? raum.teilchen(this.o, PARTIKEL_F) : programm(PARTIKEL_V, nebel ? NEBEL_F : br ? BRECHUNG_F : PARTIKEL_F);
                 // Tropfen teilen sich eine Kopie vom Bild dahinter. Andere Teilchen dazwischen fehlen darin, das fällt nicht auf.
                 if (br && !schirmGilt) { schirmKopieren(breite, hoehe); schirmGilt = true; }
                 // Nebel ist weich und seine Flächen liegen vielfach übereinander: klein sammeln, einmal darüberlegen
                 let klein = null;
                 if (nebel && fein) { klein = zwischenbild('nebel', breite / 4, hoehe / 4); gl.clearColor(0.5, 0.5, 0.5, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
                 gl.useProgram(pr.p);
-                gl.uniformMatrix3fv(pr.ort('lage'), false, m);
+                if (!im) gl.uniformMatrix3fv(pr.ort('lage'), false, m);
                 const t = this.tex.bilder[0];
                 gl.activeTexture(gl.TEXTURE0);
                 gl.bindTexture(gl.TEXTURE_2D, t.tex);
@@ -1875,7 +1895,7 @@ void main() {
 layout(location = 0) in vec2 ecke;
 layout(location = 1) in vec4 ort;
 layout(location = 2) in vec4 farb;
-layout(location = 3) in vec2 nummer;      // Bild im Bogen, Länge der Spur
+layout(location = 3) in vec3 nummer;      // Bild im Bogen, Länge der Spur, Tiefe
 uniform mat3 lage;
 uniform vec4 feld;
 out vec2 uv0;
@@ -1939,6 +1959,7 @@ void main() {
         gl.bindVertexArray(null);
 
         let stand = 1;              // zählt hoch, wenn sich Werte ändern. Alles Zwischengespeicherte merkt sich, für welchen Stand es gilt.
+        let raum = null;            // 3D (Szenen_3d.js), nur wenn die Szene Modelle hat
         let szene = null, objekte = [], nachId = new Map(), laufzeit = null, dinge = [], gross = [1920, 1080], mitte = [960, 540], laeuft = 0;
         const ton = new Float32Array(32);
         const maus = { x: 0, y: 0, zx: 0, zy: 0 };
@@ -1960,6 +1981,13 @@ void main() {
                 mitte = vektor(erstes?.origin, [gross[0] / 2, gross[1] / 2]);
             }
             nachId = new Map(objekte.map(o => [o?.id, o]));
+            if (raumBauer && objekte.some(o => typeof o?.model === 'string')) {
+                raum = raumBauer().bauen({ gl, wert, zahl, vektor, sichtbar, json, textur, programm, programmFertig, ganzesBild, KOPIEREN: GENAU, GESPIEGELT, TOUCH, Bewegt, figuren, paket: () => paket, szene: () => szene, objekte: () => objekte, nachId: () => nachId, kette: ketteVon, uhr: () => uhr,
+                    kamera2d: () => rechnung._kamera, versatz2d: o => { const t = vektor(o.parallaxDepth, [1, 1]), p = rechnung._par; return [-maus.x * t[0] * p * gross[0], maus.y * t[1] * p * gross[1]]; } });
+                raum.weiss = await textur('util/white', 2);
+                raum.fahrtenLesen();
+                raumMass();
+            }
             if (skripte && /"(script|animation)":/.test(JSON.stringify(objekte))) laufzeit = skripte(K, umgebung());
             const pixel = Math.max(innerWidth / gross[0], innerHeight / gross[1]) * Math.min(2, devicePixelRatio || 1);
             pixelMass = pixel;
@@ -1974,7 +2002,7 @@ void main() {
             await Promise.all([1, 2, 3].map(async () => { while (naechstes < objekte.length) { const i = naechstes++; await einzeln(objekte[i], i); } }));
             for (const [i, d] of neu.entries()) if (d?.stufen) neu[i] = await stufenFertig(d);
             dinge = neu.filter(Boolean);
-            if (!dinge.some(d => d.partikel || d.stufen)) throw new Error('In dieser Szene kann nichts gezeichnet werden.');
+            if (!dinge.some(d => d.partikel || d.stufen || d.netz)) throw new Error('In dieser Szene kann nichts gezeichnet werden.');
             // Das entpackte Paket ist oft über 100 MB groß. Gebraucht wird es nur noch, wenn ein Regler Effekte an- und ausschaltet.
             const effektSkripte = new Set(objekte.flatMap(o => o?.effects || []).filter(e => e?.visible && typeof e.visible === 'object'));       // vor dem Start nachsehen: Skripte ersetzen diese Werte
             if (laufzeit) { objekte.forEach(o => { if (typeof o?.image === 'string') texturInfo(o); }); laufzeit.los(); }
@@ -1982,6 +2010,12 @@ void main() {
             // Auch Skripte schalten Effekte oder holen neue Ebenen aus dem Paket.
             const schaltet = objekte.some(o => (o?.effects || []).some(e => e?.visible && typeof e.visible === 'object' || effektSkripte.has(e)));
             if (!schaltet && !/createLayer|duplicateLayer|getEffect|\.font|pointsize|horizontalalign/.test(skriptText)) paket = null;
+        }
+        /** Im Raum gibt es keine feste Zeichenfläche: Was flach auf dem Bildschirm liegt, rechnet mit dessen Größe, so wie die Skripte. */
+        function raumMass() {
+            if (!raum?.perspektive) return;
+            gross[0] = Math.max(1, innerWidth); gross[1] = Math.max(1, innerHeight);
+            mitte[0] = gross[0] / 2; mitte[1] = gross[1] / 2;
         }
         /** Warten, bis die Shader eines Dings übersetzt sind. Mag die Grafikkarte einen fremden Effekt nicht, fehlt nur der, nicht das ganze Bild. */
         async function stufenFertig(d) {
@@ -2011,6 +2045,7 @@ void main() {
                 }
                 if (o.shape && typeof o.image !== 'string' && o.effects?.length) return { o, kette, ...await formBauen(o) };
                 if (typeof o.image !== 'string' && o.text != null) return { o, kette, ...await textBauen(o) };
+                if (typeof o.model === 'string') return raum ? { o, kette, ...await raum.modellBauen(o) } : null;
                 if (o.sound) { if (!toene.some(t => t.o === o)) tonBauen(o); } else if (typeof o.image === 'string') return { o, kette, ...await bildBauen(o) };
             } catch (fehler) { console.warn('[Szene]', o.name || o.id, fehler); }
             return null;
@@ -2104,6 +2139,7 @@ void main() {
                 get objekte() { return objekte; }, wert, vektor, einstellungen, gross, allgemein: szene.general ||= {}, matrix, groesseVon, umsortiert,
                 ablage: window.astrieAblage, ablageMerken: window.astrieAblageMerken, sprache: () => sprache,
                 geaendert(o, art) {
+                    if (o?.camera && raum?.perspektive) return;         // die Kamera im Raum liest ihre Werte in jedem Bild
                     if (!o || art === 'kamera') { stand++; return; }
                     if (art === 'lage') { vormerken(o, true, verrueckt); return; }
                     if (art === 'sicht') { vormerken(o, true); return; }
@@ -2141,7 +2177,8 @@ void main() {
                 },
                 /** Uhr und Angaben einer Animations-Ebene, oder null ohne Figur */
                 figurEbene(o, a) { const f = figuren.get(o); if (!f) return null; const e = f.ebene(a); return e.film ? e : null; },
-                figur: o => figuren.get(o),
+                figur: o => { const f = figuren.get(o); return f?.halt4 ? null : f; },      // Knochen von 3D-Modellen können Skripte noch nicht stellen
+                kameraLesen: () => raum?.perspektive ? raum.kameraLesen() : null, kameraSetzen: t => raum?.perspektive ? (raum.kameraSetzen(t), true) : false,
                 tonVon: o => toene.find(t => t.o === o),
                 partikelVon: o => dingVon(o)?.partikel,
                 bildfolge(o) {
@@ -2169,6 +2206,7 @@ void main() {
                 },
                 /** Liegt die Stelle der Szene auf dieser Ebene? → Stelle in der Ebene oder null */
                 weltZuLokal(o, x, y) {
+                    if (raum?.perspektive) return /fullscreenlayer/.test(o.image) ? [x - mitte[0], y - mitte[1]] : null;
                     const [b, h] = groesseVon(o), m = matrix(o), det = m[0] * m[4] - m[1] * m[3];
                     if (!(b > 0 && h > 0) || Math.abs(det) < 1e-12) return null;
                     const dx = x - m[6], dy = y - m[7], [vx, vy] = dingVon(o)?.text?.versatz || ausrichtung(o, b, h);
@@ -2188,7 +2226,7 @@ void main() {
         }
 
         let pixelMass = 1;
-        const zielBreite = o => vektor(o.size, [gross[0], gross[1]])[0] * Math.abs(vektor(o.scale, [1, 1, 1])[0]) * pixelMass;
+        const zielBreite = o => raum?.perspektive ? Math.max(256, vektor(o.size, [512, 512])[0]) : vektor(o.size, [gross[0], gross[1]])[0] * Math.abs(vektor(o.scale, [1, 1, 1])[0]) * pixelMass;
         function grundTextur(o) {
             const modell = paket.has(o.image) ? json(paket.get(o.image)) : {};
             const pass = paket.has(modell.material) ? json(paket.get(modell.material)).passes?.[0] || {} : {};
@@ -2207,7 +2245,7 @@ void main() {
             const stufen = s.stufen.map((x, i) => ({ ...x, prog: programm(figur && i === s.stufen.length - 1 ? KNOCHEN_V(figur.zahl) : x.vert || ECKEN, x.quelle) }));        // übersetzt, während die Texturen laden
             const t0 = gruppe ? { bilder: [eigen ? { tex: null, u: 1, v: 1 } : schirm], gif: null, b: gross[0], h: gross[1] } : await textur(name, ziel);
             await maskenLaden(stufen, ziel);
-            return { t0, stufen, schalter, gruppe, eigen, misch, figur, zahl: s.zahl, last: s.last, teil: s.teil, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
+            return { t0, stufen, schalter, gruppe, eigen, misch, figur, pruefeTiefe: pass.depthtest === 'enabled' || !pass.shader && /depthtest/.test(modell.material || ''), zahl: s.zahl, last: s.last, teil: s.teil, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
         }
 
         /** Fläche ohne Bild, die erst ein Effekt füllt (Lichtstrahlen). Ihre Größe steht nicht in der Szene: so hoch wie sie, das trifft die Vorschaubilder am besten. */
@@ -2371,7 +2409,7 @@ void main() { ${text} }`;
         function groesseAnpassen() {
             const f = Math.min(2, devicePixelRatio || 1);
             const b = Math.max(1, Math.round(innerWidth * f)), h = Math.max(1, Math.round(innerHeight * f));
-            if (leinwand.width !== b || leinwand.height !== h) { leinwand.width = b; leinwand.height = h; stand++; zwischenbilderWeg(); }
+            if (leinwand.width !== b || leinwand.height !== h) { leinwand.width = b; leinwand.height = h; stand++; zwischenbilderWeg(); raumMass(); }
         }
 
         let uhr = 0, zuletzt = 0;
@@ -2412,6 +2450,8 @@ void main() { ${text} }`;
             if (++tempo.schlecht < 2) return;
             // Größte Ersparnis zuerst: geschätzte Last × Fläche
             const flaeche = d => d.last * (d.teil || 1) ** 2 * Math.min(1, d.anteil[0]) * Math.min(1, d.anteil[1]);
+            const bremst = (rechnung._alle || []).reduce((s, d) => s + (d.last && d.anteil && !d.draussen ? flaeche(d) : 0), 0);
+            if (raum && (raum.perspektive || bremst < 60) && raum.leichter()) { tempo.schlecht = fps < wunschFps * 0.6 ? 1 : 0; return; }
             const d = (rechnung._alle || []).filter(d => d.last && d.anteil && !d.draussen && (d.teil || 1) > 0.35).sort((a, b) => flaeche(b) - flaeche(a))[0];
             if (!d || flaeche(d) < 10) return;
             d.teil = d.teil > 0.7 ? 0.7 : d.teil > 0.5 ? 0.5 : 0.35;
@@ -2424,7 +2464,8 @@ void main() { ${text} }`;
         const rechnung = {};                    // für den jetzigen Stand ausgerechnet. Nicht in `szene` ablegen: Die wird als JSON durchsucht.
         let gemalt = 0;                         // Stand, für den die ganze (stille) Szene schon auf der Leinwand ist
         function malen(breite, hoehe, ganz, dt) {
-            const neu = rechnung._stand !== stand;
+            raum?.bild(dt, breite / hoehe);
+            const neu = rechnung._stand !== stand, tief = raum?.perspektive;
             if (neu) {
                 // Szene füllt den Bildschirm. Was übersteht, verschiebt der Regler „Ausschnitt“.
                 const verh = [breite / gross[0], hoehe / gross[1]];
@@ -2450,7 +2491,7 @@ void main() { ${text} }`;
             figurBewegt = false;
             const par = rechnung._par;
             for (const a of ['x', 'y']) { const weg = maus[`z${a}`] - maus[a]; maus[a] = Math.abs(weg) < 2e-4 ? maus[`z${a}`] : maus[a] + weg * Math.min(1, dt * 4); }
-            const bewegt = neu || (par !== 0 || rechnung._zeiger) && (maus.x !== mausBild.x || maus.y !== mausBild.y);
+            const bewegt = neu || tief || (par !== 0 || rechnung._zeiger) && (maus.x !== mausBild.x || maus.y !== mausBild.y);
             mausBild.x = maus.x; mausBild.y = maus.y;
             if (bewegt) { fertigBild.stand = gemalt = 0; for (const d of rechnung._alle) lageRechnen(d, par); for (const d of rechnung._quellen) lageRechnen(d, par); }
             else if (gemalt === stand && !ausgabe) return;       // nichts bewegt sich: Das Bild auf der Leinwand stimmt noch
@@ -2471,6 +2512,8 @@ void main() { ${text} }`;
                 gl.clear(gl.COLOR_BUFFER_BIT);
             }
             for (const d of rechnung._quellen) abbilden(d, breite, hoehe);
+            let erste = true;
+            const imRaum = d => raum && d && !d.gruppe && !d.eigen && (tief || d.netz);
             for (let i = ab; i <= liste.length; i++) {
                 // Lohnt sich ab zwei Durchgängen. Bewegt sich gerade die Maus, gälte das Bild nur für diesen Moment.
                 if (i === rechnung._still && i > ab && i < liste.length && !bewegt && !ausgabe && liste.slice(0, i).reduce((n, d) => n + (d.draussen ? 0 : d.stufen.length), 0) > 1) {
@@ -2480,6 +2523,15 @@ void main() { ${text} }`;
                 }
                 const d = liste[i];
                 if (!d) break;
+                if (imRaum(d)) {
+                    let bis = i + 1;
+                    while (imRaum(liste[bis])) bis++;
+                    const ziel = ausgabe;
+                    try { raum.zeichnen(liste.slice(i, bis), breite, hoehe, ziel, erste, (x, b, h) => { try { dingZeichnen(x, b, h, dt); } catch (fehler) { console.warn('[Szene]', x.o.name || x.o.id, fehler); x.kaputt = true; stand++; } }, p => { ausgabe = p; }); } finally { ausgabe = ziel; }
+                    erste = schirmGilt = false;
+                    i = bis - 1;
+                    continue;
+                }
                 try { dingZeichnen(d, breite, hoehe, dt); } catch (fehler) {          // ein kaputtes Ding soll nicht den Rest der Szene mitnehmen
                     console.warn('[Szene]', d.o.name || d.o.id, fehler);
                     d.kaputt = true;
@@ -2493,10 +2545,17 @@ void main() { ${text} }`;
             if (rechnung._still === liste.length && rechnung._stand === stand) gemalt = stand;
         }
 
+        /** Ändert dieser Effekt gerade gar nichts? Ausgeblendet, oder mit Stärke 0 wie ein fertiges „Fade“ */
+        function wirkungslos(e) {
+            if (!e || !sichtbar(e.visible)) return true;
+            const w = e.passes?.[0]?.constantshadervalues || {}, c = e.passes?.[0]?.combos || {}, art = effektName(e.file);
+            return art === 'tint' && w.alpha != null && zahl(w.alpha, 1) === 0 || art === 'blend' && !(c.NUMBLENDTEXTURES > 1) && !c.WRITEALPHA && w.multiply != null && zahl(w.multiply, 1) === 0;
+        }
         /** Leere durchsichtige Bilder in Bildschirmgröße, je Verschachtelung eins */
         const gruppenBilder = [];
         function dingZeichnen(d, breite, hoehe, dt, tiefe = 0) {
             if (d.partikel) { d.partikel.schritt(dt); d.partikel.zeichnen(d.m, breite, hoehe); return; }
+            if (d.gruppe && !d.eigen && !gefragt.has(d.o.id) && d.o.effects?.every(wirkungslos)) return;        // spart das Kopieren des ganzen Bilds
             schirmGilt = false;
             if (d.draussen) return;
             if (d.eigen) {
@@ -2528,7 +2587,7 @@ void main() { ${text} }`;
                 d.t0.bilder[0].tex = z.tex;
             } else if (d.gruppe) schirmKopieren(breite, hoehe);
             bildZeichnen(d, breite, hoehe);
-            if (gefragt.has(d.o.id) && (d.zahl || d.gruppe)) abbilden(d, breite, hoehe);
+            if (gefragt.has(d.o.id) && abgebildet(d)) abbilden(d, breite, hoehe);
         }
 
         /** Bis zu welcher Ebene bewegt sich gerade nichts? Was ein Skript eben geändert hat, zählt zwei Sekunden lang als bewegt. */
@@ -2538,7 +2597,8 @@ void main() { ${text} }`;
             const gruppen = new Map(dinge.filter(d => d.eigen && d.stufen && !d.kaputt).map(d => [d.o, d]));
             for (const g of gruppen.values()) g.kinder = [];
             rechnung._alle = dinge.filter(d => d.da);
-            rechnung._quellen = gefragt.size ? dinge.filter(d => !d.da && d.groesse && gefragt.has(d.o.id) && (d.zahl || d.gruppe)) : [];
+            rechnung._quellen = gefragt.size ? dinge.filter(d => !d.da && d.groesse && gefragt.has(d.o.id) && abgebildet(d)) : [];
+            for (const d of rechnung._alle) if (d.t0 && d.tiefePruefen === undefined) d.tiefePruefen = d.text ? true : d.pruefeTiefe !== false;
             rechnung._zeiger = rechnung._alle.some(d => d.stufen?.some(x => x.zeiger));
             rechnung._dinge = rechnung._alle.filter(d => {
                 const g = gruppen.size && d.kette.slice(0, -1).reverse().map(o => gruppen.get(o)).find(Boolean);
@@ -2549,7 +2609,7 @@ void main() { ${text} }`;
         function stillRechnen() {
             stillZeit = uhr;
             const steht = d => !d.kinder?.some(k => !steht(k)) && (d.ruhig || d.still && folgen.has(d.o)) && !(d.rege != null && Math.abs(uhr - d.rege) < 2);
-            const erstes = rechnung._dinge.findIndex(d => !steht(d)), n = erstes < 0 ? rechnung._dinge.length : erstes;
+            const erstes = raum?.perspektive ? 0 : rechnung._dinge.findIndex(d => !steht(d)), n = erstes < 0 ? rechnung._dinge.length : erstes;
             if (n !== rechnung._still) fertigBild.stand = 0;
             rechnung._still = n;
         }
@@ -2580,9 +2640,9 @@ void main() { ${text} }`;
         /** Was sich nur mit den Reglern ändert */
         function werteLesen(d) {
             const o = d.o;
-            d.da = !d.kaputt && Boolean(d.partikel || d.stufen) && d.kette.every(x => sichtbar(x.visible));
+            d.da = !d.kaputt && Boolean(d.partikel || d.stufen || d.netz) && d.kette.every(x => sichtbar(x.visible));
             const quelle = gefragt.has(o.id) && Boolean(d.stufen) && !d.kaputt, versteckt = quelle && !d.da;       // unsichtbar, aber eine andere Ebene zeigt ihr Bild
-            if (!d.da && !quelle) return;
+            if (!d.da && !quelle || d.netz) return;
             d.lokal = ketteRechnen(d.kette);
             d.tiefe = vektor(o.parallaxDepth, [1, 1]);
             if (d.partikel) return;
@@ -2592,8 +2652,26 @@ void main() { ${text} }`;
             d.groesse = d.text ? [d.t0.b, d.t0.h] : vektor(o.size, [d.t0.b, d.t0.h]);
             for (const s of d.stufen) for (const u of s.uniformen) if (!u.live) u.jetzt = u.wert();
         }
+        const FLACH = [0, 0, 0];
         const VOLLBILD = new Float32Array([2, 0, 0, 0, 2, 0, 0, 0, 1]);
+        /** Lage einer flachen Ebene im Raum, mit Perspektive */
+        function raumLage(d) {
+            if (d.partikel) return;
+            const [b, h] = d.groesse, e = raum.ebene(d.o, b, h, d.text?.versatz || ausrichtung(d.o, b, h)), m = d.m = e.m;
+            d.tief = e.tief;
+            let hinten = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+            for (const [x, y] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+                const w = m[2] * x + m[5] * y + m[8];
+                if (w <= 1e-4) { hinten++; continue; }
+                const px = (m[0] * x + m[3] * y + m[6]) / w, py = (m[1] * x + m[4] * y + m[7]) / w;
+                x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+            }
+            d.draussen = hinten === 4 || !hinten && (x0 > 1 || x1 < -1 || y0 > 1 || y1 < -1);
+            d.anteil = hinten ? [1, 1] : [Math.min(1.5, (x1 - x0) / 2), Math.min(1.5, (y1 - y0) / 2)];
+        }
         function lageRechnen(d, par) {
+            if (d.netz) return;
+            if (raum?.perspektive && !d.gruppe) { raumLage(d); return; }
             let m = rechnung._kamera;
             if (par) {
                 verschoben[6] = -maus.x * d.tiefe[0] * par * gross[0];
@@ -2733,6 +2811,7 @@ void main() { ${text} }`;
                 }
                 // Eine Gruppe liest in der ersten Stufe den Bildschirm dort, wo sie liegt – das Zwischenbild selbst füllt sie ganz aus.
                 gl.uniformMatrix3fv(p.ort('lage'), false, z || ziel ? GESPIEGELT : m);
+                if (raum) gl.uniform3fv(p.ort('tief'), z || ziel || !d.tief ? FLACH : d.tief);
                 if (d.gruppe && !nr) gl.uniformMatrix3fv(p.ort('lageBild'), false, m);
                 if (aus && !nr) { gl.uniform4fv(p.ort('bildAus'), aus); gl.uniform2fv(p.ort('bildDreh'), dreh); }
                 for (const u of s.uniformen) if (u.live) setzen(p, u, u.wert(d));
@@ -2745,6 +2824,7 @@ void main() { ${text} }`;
                 });
                 gl.activeTexture(gl.TEXTURE0);
                 gl.bindTexture(gl.TEXTURE_2D, quelle);
+                if (raum && (z || ziel)) gl.disable(gl.DEPTH_TEST); else if (raum?.perspektive && ausgabe && !d.gruppe) { if (d.tiefePruefen === false) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST); }
                 if (!z && !ziel) {
                     if (d.misch === 'mal') gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
                     else if (d.misch === 'schirm') gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
@@ -2842,7 +2922,7 @@ void main() { ${text} }`;
             const pkg = dateien.find(d => PAKETE.includes(d.pfad.toLowerCase()));
             if (pkg) return { paket: K.paketLesen(new Uint8Array(await pkg.blob.arrayBuffer())), datei: pkg.pfad, lose: null };
             if (!dateien.some(d => /^(gif)?scene\.json$/.test(d.pfad))) return null;
-            const noetig = dateien.filter(d => /\.(json|tex|vert|frag|h|ttf|otf|woff2?|mp3|ogg|wav|flac|m4a)$/i.test(d.pfad));
+            const noetig = dateien.filter(d => /\.(json|tex|mdl|vert|frag|h|ttf|otf|woff2?|mp3|ogg|wav|flac|m4a)$/i.test(d.pfad));
             const paket = new Map();
             for (const d of noetig) paket.set(d.pfad, new Uint8Array(await d.blob.arrayBuffer()));
             return { paket, datei: '', lose: noetig.map(d => d.pfad) };
@@ -2853,7 +2933,12 @@ void main() { ${text} }`;
             const szene = K.szeneLesen(paket);
             const fehlt = new Set();
             const { width, height } = szene.general?.orthogonalprojection || {};
-            let bilder = 0, partikel = 0, wichtig = 0, texte = 0, toene = 0, figuren = 0;
+            let bilder = 0, partikel = 0, wichtig = 0, texte = 0, toene = 0, figuren = 0, modelle = 0;
+            const raum = window.SzenenRaum?.(), netze = new Map();
+            const netzGeht = pfad => { if (!netze.has(pfad)) { let gut = false; try { const m = raum?.modellLesen(paket.get(pfad));
+                        gut = Boolean(m);
+                        // Modelle mit eigenem Shader sehen ohne ihn falsch aus.
+                        for (const t of m?.teile || []) { const s = paket.has(t.material) && K.json(paket.get(t.material)).passes?.[0]?.shader; if (s && !/^(generic|foliage|genericimage|unlit)\d?$/.test(s)) { gut = false; fehlt.add('Eigene 3D-Effekte'); } } } catch { /* geht nicht */ } netze.set(pfad, gut); } return netze.get(pfad); };
             const sicht = w => { while (w && typeof w === 'object') w = w.value; return w !== false; };
             const fremde = window.SzenenShader?.(), bekannt = new Map();
             /** Können wir diesen Effekt? Fremde werden probeweise übersetzt. */
@@ -2878,14 +2963,14 @@ void main() { ${text} }`;
                     if (modell.solidlayer && b >= Number(width) * 0.9 && h >= Number(height) * 0.9 && sicht(o.visible) && (o.effects || []).some(e => sicht(e?.visible) && !kann(e))) wichtig = Infinity;
                 }
                 else if (o.text != null) texte++;
-                else if (o.model) { fehlt.add('3D-Modelle'); wichtig++; }
+                else if (o.model) { if (netzGeht(o.model)) modelle++; else { if (!fehlt.has('Eigene 3D-Effekte')) fehlt.add('3D-Modelle'); wichtig++; } }
                 for (const e of o.effects || []) { const n = K.effektName(e?.file); if (!kann(e)) fehlt.add(n || 'Workshop-Effekt'); }
                 if ((o.animationlayers || []).length && paket.has(o.image)) try { K.figurLesen(paket.get(K.json(paket.get(o.image)).puppet)); figuren++; } catch { fehlt.add('Bewegliche Figuren mit Knochen'); }
             }
             const roh = JSON.stringify(szene.objects || []);
             return {
                 breite: Math.round(Number(width)) || 0, hoehe: Math.round(Number(height)) || 0, texte, toene, figuren, skripte: (roh.match(/"script":/g) || []).length, musik: /"AUDIOPROCESSING":[1-3]|registerAudioBuffers/.test(roh),
-                bilder, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder > 0 && wichtig <= bilder / 4
+                bilder, modelle, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder + modelle > 0 && wichtig <= (bilder + modelle) / 4
             };
         },
 
@@ -2897,7 +2982,7 @@ void main() { ${text} }`;
 
         /** suchen: Pfad des Vorschaubilds, wenn der Ausschnitt noch von selbst gewählt werden soll */
         quelltext({ datei, lose }, suchen = '') {
-            const skript = `window.astrieSzene = ${JSON.stringify({ datei, lose, suchen })};\nconst K = (${kern})();\nwindow.astrieBereit = (async () => (${zeichner})(K, ${window.SzenenSkripte || 'null'}, ${window.SzenenShader || 'null'})())();\nwindow.astrieBereit.catch(() => {});`;
+            const skript = `window.astrieSzene = ${JSON.stringify({ datei, lose, suchen })};\nconst K = (${kern})();\nwindow.astrieBereit = (async () => (${zeichner})(K, ${window.SzenenSkripte || 'null'}, ${window.SzenenShader || 'null'}, ${window.SzenenRaum || 'null'})())();\nwindow.astrieBereit.catch(() => {});`;
             return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style></head><body><canvas id="szene"></canvas><script>${skript.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script></body></html>`;
         }
     };

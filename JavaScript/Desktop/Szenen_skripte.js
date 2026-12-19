@@ -480,7 +480,8 @@ window.SzenenSkripte = function (K, u) {
             play() { if (!z.laeuft && (z.frame >= n || !z.frame)) hin(0); z.laeuft = true; }, pause() { z.laeuft = false; }, stop() { z.laeuft = false; hin(0); }, isPlaying: () => z.laeuft,
             getFrame: () => z.frame, setFrame: hin, addEndedCallback(fn) { if (typeof fn === 'function') z.enden.push(() => sicher(null, fn)); },
             setBlendParameter: () => false, getBlendParameter: () => 0, resetBlendParameter: () => false, resetBlendParameters: () => false,
-            requestTarget: () => false, getTarget: () => '', getState: () => '', getAvailableTargetRequests: () => [], getAnimation: () => null
+            requestTarget: () => false, getTarget: () => '', getState: () => '', getAvailableTargetRequests: () => [],
+            getAnimation(name) { const l = eigenschaften.filter(e => e.ziel === a && e.anim); return animSicht((name == null ? l[0] : l.find(e => e.anim.name === String(name)) || l.find(e => e.name === String(name)))?.anim) || null; }
         };
         if (!echt) z.schritt = dt => { if (!z.laeuft) return; z.frame += dt * 30 * s.rate; if (z.frame >= 60 || z.frame < 0) { z.frame = (z.frame % 60 + 60) % 60; z.enden.splice(0).forEach(fn => fn()); } };
         if (!echt) figurUhren.add(z);
@@ -546,8 +547,9 @@ window.SzenenSkripte = function (K, u) {
         getAnimation: name => animSicht(animationen.find(a => name == null || a.name === String(name))) || null,
         getActiveCamera: () => ebene(u.objekte.find(o => o?.camera)),
         setActiveCamera: () => false,
-        getCameraTransforms() { const k = u.objekte.find(o => o?.camera), m = k ? vektor(k.origin, [0, 0, 0]) : [0, 0, 0]; return { eye: new Vec3(m[0], m[1], 1), center: new Vec3(m[0], m[1], 0), up: new Vec3(0, 1, 0), zoom: zahl(wert(k?.zoom), 1) }; },
+        getCameraTransforms() { const r = u.kameraLesen?.(); if (r) return { eye: new Vec3(...r.eye), center: new Vec3(...r.center), up: new Vec3(...r.up), zoom: 1, fov: r.fov }; const k = u.objekte.find(o => o?.camera), m = k ? vektor(k.origin, [0, 0, 0]) : [0, 0, 0]; return { eye: new Vec3(m[0], m[1], 1), center: new Vec3(m[0], m[1], 0), up: new Vec3(0, 1, 0), zoom: zahl(wert(k?.zoom), 1) }; },
         setCameraTransforms(t) {
+            if (u.kameraSetzen?.(t)) return true;
             const k = u.objekte.find(o => o?.camera);
             if (!k) return false;
             if (t?.eye) setzen(k, k, 'origin', 3, t.eye, 'kamera');
@@ -610,7 +612,7 @@ window.SzenenSkripte = function (K, u) {
         get canvasSize() { return new Vec2(u.gross[0], u.gross[1]); },
         get userProperties() { return reglerSicht(); },
         get timeOfDay() { const d = new Date(); return (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds() + d.getMilliseconds() / 1000) / 86400; },
-        get frametime() { return bildzeit; },
+        get frametime() { return bildzeit || 1 / 60; },        // nie 0: Skripte teilen dadurch
         get runtime() { return laufzeit; }
     };
     /** Regler, wie Skripte sie kennen: Farben als Vec3, ohne unsere eigenen */
@@ -758,7 +760,7 @@ window.SzenenSkripte = function (K, u) {
         if (!p.js) return;
         const fn = uebersetzen(p.js, `${p.o.name || p.o.id}/${p.name}`);
         if (!fn) return;
-        const layer = ebene(p.o), basis = p.e ? effekt(p.o, p.e) : layer;
+        const layer = ebene(p.o), basis = p.e ? effekt(p.o, p.e) : (p.o.animationlayers || []).includes(p.ziel) ? figurEbene(p.ziel, p.o) : layer;
         // thisObject.getAnimation() ohne Namen meint die Kurve dieser Eigenschaft
         const objekt = p.anim ? new Proxy(basis, { get: (z, k) => k === 'getAnimation' ? n => n == null ? animSicht(p.anim) : z.getAnimation(n) : Reflect.get(z, k, z), set: (z, k, w) => Reflect.set(z, k, w, z) }) : basis;
         const teile = { ...UMGEBUNG, thisLayer: layer, thisObject: objekt, createScriptProperties: skriptRegler(p.werte) };

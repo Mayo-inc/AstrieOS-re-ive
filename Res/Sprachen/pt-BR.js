@@ -530,6 +530,8 @@ Sprache.paket('pt-BR', {
  "Beteigeuze": "Betelgeuse",
  "Bewahre sie gut auf – sie enthält auch Privates.": "Guarde bem – ele também contém coisas privadas.",
  "Bewegliche Figuren mit Knochen": "Personagens animados com ossos",
+ "3D-Modelle, Licht und Kamera": "Modelos 3D, luz e câmera",
+ "Modelle mit eigenen Shadern fehlen noch": "Modelos com shaders próprios ainda não funcionam",
  "Bewegt sich": "Se move",
  "Bewegtes Bild ohne Ton": "Imagem animada sem som",
  "bewölkt": "nublado",
