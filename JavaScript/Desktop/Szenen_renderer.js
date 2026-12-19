@@ -3195,9 +3195,11 @@ void main() { ${text} }`;
                 for (const e of o.effects || []) { const n = K.effektName(e?.file); if (!kann(e)) fehlt.add(n || 'Workshop-Effekt'); }
                 if ((o.animationlayers || []).length && paket.has(o.image)) try { K.figurLesen(paket.get(K.json(paket.get(o.image)).puppet)); figuren++; } catch { fehlt.add('Bewegliche Figuren mit Knochen'); }
             }
-            const roh = JSON.stringify(szene.objects || []);
+            const roh = JSON.stringify(szene.objects || []), text = new TextDecoder();
             return {
-                breite: Math.round(Number(width)) || 0, hoehe: Math.round(Number(height)) || 0, texte, toene, figuren, skripte: (roh.match(/"script":/g) || []).length, musik: /"AUDIOPROCESSING":[1-3]|registerAudioBuffers/.test(roh),
+                breite: Math.round(Number(width)) || 0, hoehe: Math.round(Number(height)) || 0, texte, toene, figuren, skripte: (roh.match(/"script":/g) || []).length, // Jedes Wallpaper hat den Regler „Farbschema“, aber nur wenige Szenen benutzen ihn.
+                farbschema: [...paket].some(([pfad, b]) => pfad !== 'project.json' && pfad.endsWith('.json') && text.decode(b).includes('schemecolor')),
+                musik: /"AUDIOPROCESSING":[1-3]|registerAudioBuffers/.test(roh),
                 bilder, modelle, partikel, hochkant: Number(height) > Number(width), fehlt: [...fehlt], geht: bilder + modelle > 0 ? wichtig <= (bilder + modelle) / 4 : partikel > 0 && !wichtig
             };
         },

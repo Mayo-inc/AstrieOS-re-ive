@@ -110,7 +110,7 @@
         if (!urteil.geht) return urteil.fehlt.slice(0, 4).map(x => T(x)).join(', ') || T('keine Bilder');
         const dateien = alle.filter(d => inhalt.lose ? inhalt.lose.includes(d.pfad) : d.pfad === inhalt.datei);
         w.groesse = dateien.reduce((s, d) => s + d.blob.size, 0);
-        w.web = { einstieg: '', szene: { datei: inhalt.datei, lose: inhalt.lose }, dateien, eigenschaften: [...R.regler(urteil.hochkant), ...window.WebWallpaper.eigenschaften(daten.general).filter(e => e.name !== 'schemecolor')] };
+        w.web = { einstieg: '', szene: { datei: inhalt.datei, lose: inhalt.lose }, dateien, eigenschaften: [...R.regler(urteil.hochkant), ...window.WebWallpaper.eigenschaften(daten.general).filter(e => e.name !== 'schemecolor' || urteil.farbschema)] };
         w.status = 'bereit';
         w.grund = urteil.fehlt.length ? T('Läuft mit unserem Renderer. Noch ohne: {1}.', urteil.fehlt.slice(0, 5).map(x => T(x)).join(', ')) : T('Läuft mit unserem eigenen Renderer.');
         return '';

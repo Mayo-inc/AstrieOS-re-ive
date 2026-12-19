@@ -290,6 +290,8 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Sie starten gleichmäßig im Raum verteilt. Ballten sie sich in der Mitte, war das Bild überstrahlt.
   - Liegen leuchtende Teilchen mehr als fünffach übereinander (`kleinAb`), werden sie in halber Größe gesammelt: 22 → 33 FPS, im Bild kein sichtbarer Unterschied.
   - Der Vorlauf zählt bis 120 Sekunden (`starttime`), für alle Partikel. Bildbögen laufen über die Lebenszeit, außer `animationmode` ist `randomframe`.
+  - Am Galaxy S10+ (Helium) laufen beide Stile mit 60 FPS.
+  - Den Regler `schemecolor` bekommt eine Szene nur, wenn eine ihrer Dateien ihn nennt (`farbschema` in `pruefen()`). Ohne ihn waren diese Szenen weiß.
   - **Nicht:** Shader, die das Bild dahinter lesen (`_rt_…`). Spur, Bogen und 3D-Szenen sind übersetzt geprüft, aber mangels echter Beispiele nicht im Bild.
 - **Schatten von Punktlichtern** (gebaut am 19.12.2026): Würfelkarte mit 512 Punkten je Seite (Handy 384), `punktSchatten()` und `karteZeichnen()`. Kostet bei Mario Party 1,5 ms GPU-Zeit je Bild.
   - Nur ein Licht hat eine Karte und behält sie, sonst springt der Schatten beim Schwenken. Erneuert wird jedes zweite Bild, Laub wirft keinen Schatten, auf der gröbsten Stufe fällt er weg.
