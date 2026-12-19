@@ -318,6 +318,7 @@ uniform vec3 nebelFarbe;
 uniform highp sampler2DShadow schatten;
 uniform mat4 schattenM;
 uniform float schattenPunkt;
+uniform bool schattenAn;
 float imLicht(vec3 n) {
     vec4 s = schattenM * vec4(p0 + n * schattenPunkt * 2.0, 1.0);
     vec3 q = s.xyz * 0.5 + 0.5;
@@ -325,6 +326,23 @@ float imLicht(vec3 n) {
     float e = 1.0 / float(textureSize(schatten, 0).x), a = 0.0;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) a += texture(schatten, vec3(q.xy + vec2(x, y) * e * 1.25, q.z - 0.0006));
     return a / 9.0;
+}
+#endif
+#ifdef PUNKTSCHATTEN
+uniform highp samplerCubeShadow punktKarte;
+uniform int punktNr;        // zu welchem Licht sie gehört, -1 = keins
+uniform vec4 punktOrt;      // Ort beim Zeichnen der Karte, Reichweite
+float punktWert(vec3 r) {
+    vec3 a = abs(r);
+    float m = max(a.x, max(a.y, a.z)), f = punktOrt.w, n = f * 0.04, z = ((f + n) / (f - n) - 2.0 * f * n / ((f - n) * max(m, 1e-4))) * 0.5 + 0.5;
+    return texture(punktKarte, vec4(r, min(z - 0.0012, 1.0)));
+}
+float imPunktlicht(vec3 n) {
+    vec3 r = p0 - punktOrt.xyz;
+    float e = length(r) * 2.0 / PUNKT_N;
+    r += n * e * 2.0;
+    vec3 x = vec3(r.z, 0.4 * r.x, -r.x) * (e / max(length(r), 1e-4));        // quer zum Licht, für einen weicheren Rand
+    return (punktWert(r + x) + punktWert(r - x)) * 0.5;
 }
 #endif
 out vec4 farbe;
@@ -376,9 +394,15 @@ void main() {
         float staerke = 1.0, frei = 1.0;
         if (lichtOrt[i].w > 0.0) { l -= p0; float d = length(l); l /= max(d, 1e-5); staerke = pow(max(1.0 - d / lichtOrt[i].w, 0.0), lichtFarbe[i].w); if (staerke <= 0.0) continue; }
 #ifdef SCHATTEN
-        else if (i == 0) frei = imLicht(normalize(n0));
+        else if (i == 0 && schattenAn) frei = imLicht(normalize(n0));
 #endif
         float nl = dot(n, l);
+#ifndef STUFEN
+        if (nl <= 0.0) continue;
+#endif
+#ifdef PUNKTSCHATTEN
+        if (i == punktNr && staerke > 0.01) frei = imPunktlicht(normalize(n0));
+#endif
 #ifdef STUFEN
         nl = STUFEN_WERT(min(max(nl, 0.0), frei));
         frei = 1.0;
@@ -539,7 +563,8 @@ void main() {
             // Die ersten Fassungen von „generic“ teilen das Licht nicht durch π.
             const werte = [`#define TEILER ${/^generic2?$/.test(shader) ? '1.0' : '3.14159265'}`, s.woelbung && `#define WOELBUNG_XY ${s.woelbung.zweiKanaele ? 'roh.rg' : 'roh.ag'}`, `#define STUFEN_WERT(x) ${s.verlauf ? 'texture(verlauf, vec2(clamp(x, 0.01, 0.99), 0.5)).r' : '(0.55 * smoothstep(0.02, 0.12, x) + 0.45 * smoothstep(0.42, 0.55, x))'}`].filter(Boolean);
             const kopf = d => `#version 300 es\n${d.map(x => `#define ${x}`).join('\n')}\n${werte.join('\n')}\n`;
-            s.prog = [false, true].map(mit => licht || !mit ? h.programm(kopf(mit ? [...def, 'SCHATTEN'] : def) + VERT, kopf(mit ? [...def, 'SCHATTEN'] : def) + FRAG) : null);
+            const karten = licht ? [h.objekte().some(o => o?.light && o.castshadow === true && /directional/.test(o.light)) && 'SCHATTEN', h.objekte().some(wirftPunkt) && 'PUNKTSCHATTEN', `PUNKT_N ${PUNKT_N}.0`].filter(Boolean) : [];
+            s.prog = [false, true].map(mit => !mit || karten.length > 1 ? h.programm(kopf(mit ? [...def, ...karten] : def) + VERT, kopf(mit ? [...def, ...karten] : def) + FRAG) : null);
             s.prog[1] ||= s.prog[0];
             const kurz = def.filter(x => ['KNOCHEN', 'STELLE', 'LAUB', 'AUSSTANZEN'].includes(x)).concat('NUR_TIEFE');
             s.wurf = s.wirft ? h.programm(kopf(kurz) + VERT, kopf(kurz) + FRAG) : null;
@@ -774,8 +799,12 @@ void main() {
             if (!R.perspektive) return;
             const k = jetzt.k = kameraRechnen(dt), blick = blickM(k.eye, k.center, k.up);
             // Hochkant bliebe von einer breit gebauten Szene nur ein schmaler Streifen: den Blick weiter öffnen.
-            const grad = verh < 1 ? Math.min(110, Math.atan(Math.tan(Math.min(170, k.fov) * Math.PI / 360) / verh ** 0.8) * 360 / Math.PI) : k.fov;
-            mal4(weitwinkel(grad, verh, Math.max(0.02, zahl(allgemein.nearz, 0.1)), Math.min(50000, zahl(allgemein.farz, 10000))), blick, jetzt.sicht);
+            const grad = verh < 1 ? Math.min(110, Math.atan(Math.tan(Math.min(170, k.fov) * Math.PI / 360) / verh ** 0.65) * 360 / Math.PI) : k.fov;
+            const bild = weitwinkel(grad, verh, Math.max(0.02, zahl(allgemein.nearz, 0.1)), Math.min(50000, zahl(allgemein.farz, 10000)));
+            // Nur nach oben: Der Himmel geht meistens weiter, der Boden hört oft auf.
+            if (verh < 1) bild[9] = 1 - 1.04 * Math.tan(Math.min(170, k.fov) * Math.PI / 360) / Math.tan(grad * Math.PI / 360);
+            if (bild[9] < 0) bild[9] = 0;
+            mal4(bild, blick, jetzt.sicht);
             Object.assign(jetzt, { auge: k.eye, rechts: [blick[0], blick[4], blick[8]], oben: [blick[1], blick[5], blick[9]], vor: [-blick[2], -blick[6], -blick[10]], fov: k.fov });
         };
         /** Flache Ebene im Raum → 3×3-Matrix für die Shader der Bilder und die Tiefe dazu */
@@ -839,6 +868,58 @@ void main() {
                 if (Math.abs(cx) > 1 + rr / r || Math.abs(cy) > 1 + rr / r) continue;
                 for (const t of d.netz.teile) if (t.stoff.wurf) teilZeichnen(d, t, t.stoff.wurf, w, schatten.m, null);
             }
+        }
+
+        // -------------------------------------------------- Schatten von Punktlichtern (Feuer, Lampen)
+
+        /* Ein Punktlicht leuchtet in alle Richtungen, also sechs Karten als Würfel. Das kostet, darum hat nur das wichtigste Licht eine, und Laub wirft darin keinen Schatten. */
+        const PUNKT_N = TOUCH ? 384 : 512, wirftPunkt = o => Boolean(o?.light) && o.castshadow === true && !/directional/.test(o.light), punkt = { tex: null, puffer: null, o: null, ort: [0, 0, 0], weit: 1, nr: -1, wann: -9 };
+        const SEITEN = [[[1, 0, 0], [0, -1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [0, 0, 1]], [[0, -1, 0], [0, 0, -1]], [[0, 0, 1], [0, -1, 0]], [[0, 0, -1], [0, -1, 0]]];
+        function punktKarte() {
+            if (punkt.tex) return;
+            punkt.tex = gl.createTexture();
+            punkt.puffer = gl.createFramebuffer();
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_CUBE_MAP, punkt.tex);
+            gl.texStorage2D(gl.TEXTURE_CUBE_MAP, 1, gl.DEPTH_COMPONENT24, PUNKT_N, PUNKT_N);
+            for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_CUBE_MAP, a, b);
+            gl.bindTexture(gl.TEXTURE_CUBE_MAP, null);
+        }
+        /** Welches Licht bekommt Schatten? Wer ihn hat, behält ihn, sonst springt er beim Schwenken. → gibt es einen? */
+        function punktSchatten(modelle) {
+            punkt.nr = -1;
+            if (!R.perspektive || stufe > 4) return false;
+            const da = licht.filter(l => wirftPunkt(l.o)), l = da.find(l => l.o === punkt.o) || da[0];
+            if (!l) return false;
+            punktKarte();
+            punkt.nr = licht.indexOf(l);
+            // Jedes zweite Bild reicht. Die Karte merkt sich, wo das Licht dabei war.
+            if (punkt.o === l.o && bildNr - punkt.wann < 2) return true;
+            Object.assign(punkt, { o: l.o, ort: l.ort, weit: l.weit, wann: bildNr });
+            karteZeichnen(punkt, modelle);
+            return true;
+        }
+        function karteZeichnen(k, modelle) {
+            const wirft = t => t.stoff.wurf && !t.stoff.laub;
+            const nah = modelle.flatMap(d => {
+                if (d.o.castshadow === false || !d.netz.teile.some(wirft)) return [];
+                const w = welt4(d.o), [x, y, z, r] = kugel(d, w);
+                return Math.hypot(x - k.ort[0], y - k.ort[1], z - k.ort[2]) < k.weit + r ? [{ d, w }] : [];
+            });
+            const blick = weitwinkel(90, 1, k.weit * 0.04, k.weit);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, k.puffer);
+            gl.viewport(0, 0, PUNKT_N, PUNKT_N);
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthMask(true);
+            gl.depthFunc(gl.LEQUAL);
+            gl.disable(gl.BLEND);
+            gl.disable(gl.CULL_FACE);
+            SEITEN.forEach(([vor, oben], i) => {
+                const m = mal4(blick, blickM(k.ort, k.ort.map((x, a) => x + vor[a]), oben));
+                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, k.tex, 0);
+                gl.clear(gl.DEPTH_BUFFER_BIT);
+                for (const { d, w } of nah) if (imBild(d, w, m)) for (const t of d.netz.teile) if (wirft(t)) teilZeichnen(d, t, t.stoff.wurf, w, m, null);
+            });
         }
 
         // -------------------------------------------------- Eigenes Bild mit Tiefe
@@ -948,8 +1029,8 @@ void main() {
             const [x, y, z] = d.netz.mitte, g = Math.max(Math.hypot(w[0], w[1], w[2]), Math.hypot(w[4], w[5], w[6]), Math.hypot(w[8], w[9], w[10]));
             return [w[0] * x + w[4] * y + w[8] * z + w[12], w[1] * x + w[5] * y + w[9] * z + w[13], w[2] * x + w[6] * y + w[10] * z + w[14], d.netz.radius * g * (d.figur ? 1.8 : 1.05)];
         }
-        function imBild(d, w) {
-            const [x, y, z, r] = kugel(d, w), m = jetzt.sicht;
+        function imBild(d, w, m = jetzt.sicht) {
+            const [x, y, z, r] = kugel(d, w);
             for (const [i, v] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1]]) {
                 const a = m[3] + v * m[i], b = m[7] + v * m[4 + i], c = m[11] + v * m[8 + i];
                 if (a * x + b * y + c * z + m[15] + v * m[12 + i] < -r * Math.hypot(a, b, c)) return false;
@@ -958,7 +1039,7 @@ void main() {
         }
 
         const NULL4 = [0, 0, 0, 0];
-        let licht = [], weiss = null;
+        let licht = [], weiss = null, punktAn = false;
         function binden(platz, t) {
             gl.activeTexture(gl.TEXTURE0 + platz);
             gl.bindTexture(gl.TEXTURE_2D, t?.tex || weiss.bilder[0].tex);
@@ -969,7 +1050,7 @@ void main() {
             if (p.raumNr === bildNr && p.raumSicht === sicht) return;
             p.raumNr = bildNr; p.raumSicht = sicht;
             gl.uniformMatrix4fv(p.ort('sicht'), false, sicht);
-            for (const [n, i] of [['bild', 0], ['woelbung', 1], ['maske', 2], ['verlauf', 3], ['knochen', 4], ['schatten', 5]]) if (p.ort(n)) gl.uniform1i(p.ort(n), i);
+            for (const [n, i] of [['bild', 0], ['woelbung', 1], ['maske', 2], ['verlauf', 3], ['knochen', 4], ['schatten', 9], ['punktKarte', 10]]) if (p.ort(n)) gl.uniform1i(p.ort(n), i);
             gl.uniform3fv(p.ort('auge'), jetzt.auge);
             gl.uniform1f(p.ort('flach'), R.perspektive ? 0 : 1);
             gl.uniform3f(p.ort('blickrichtung'), 0, 0, 1);
@@ -980,6 +1061,11 @@ void main() {
             if (p.ort('nebel')) {
                 gl.uniform4f(p.ort('nebel'), zahl(allgemein.fogdistancestart, 0), zahl(allgemein.fogdistanceend, 100), zahl(allgemein.fogdistancestartdensity, 0), zahl(allgemein.fogdistanceenddensity, 1));
                 gl.uniform3fv(p.ort('nebelFarbe'), vektor(allgemein.fogdistancecolor, [0, 0, 0]));
+            }
+            if (p.ort('schattenAn')) gl.uniform1i(p.ort('schattenAn'), schatten.an ? 1 : 0);
+            if (p.ort('punktNr')) {
+                gl.uniform1i(p.ort('punktNr'), punkt.nr);
+                gl.uniform4f(p.ort('punktOrt'), ...punkt.ort, punkt.weit);
             }
             if (p.ort('schattenM')) { gl.uniformMatrix4fv(p.ort('schattenM'), false, schatten.m); gl.uniform1f(p.ort('schattenPunkt'), schatten.punkt); }
         }
@@ -1027,7 +1113,10 @@ void main() {
             licht = lichterSammeln();
             knochenHochladen();
             const sonne = licht[0]?.sonne && licht[0].wirft && stufe < 5 && R.perspektive;
+            schatten.an = Boolean(sonne);
             if (sonne && erste) schattenZeichnen(licht[0], modelle);
+            if (erste) punktAn = punktSchatten(modelle);
+            const karten = sonne || punktAn ? 1 : 0;
             if (erste && R.perspektive && modelle.some(d => d.netz.teile.some(t => t.stoff.eigen?.spiegelt))) spiegeln(modelle, breite, hoehe);
             const z = bildAnpassen(breite, hoehe);
             setzeAusgabe(z.puffer);
@@ -1038,8 +1127,9 @@ void main() {
             gl.clear(erste || z.leer ? gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT : gl.COLOR_BUFFER_BIT);
             z.leer = false;
             gl.depthFunc(gl.LEQUAL);
-            gl.activeTexture(gl.TEXTURE5);
+            gl.activeTexture(gl.TEXTURE9);
             gl.bindTexture(gl.TEXTURE_2D, sonne ? schatten.tex : null);
+            if (punkt.tex) { gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_CUBE_MAP, punkt.tex); }
             const teile = [], spaet = [];
             for (const d of liste) {
                 if (!d.netz) { spaet.push({ d }); continue; }
@@ -1059,7 +1149,7 @@ void main() {
                 const stanzt = t.stoff.art === 'alphatocoverage';
                 if (stanzt && z.art) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
                 gl.depthMask(t.stoff.tiefeSchreiben);
-                teilZeichnen(d, t, t.stoff.prog[sonne ? 1 : 0], w, jetzt.sicht, true);
+                teilZeichnen(d, t, t.stoff.prog[karten], w, jetzt.sicht, true);
                 if (stanzt && z.art) gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
             }
             gl.enable(gl.BLEND);
@@ -1067,7 +1157,7 @@ void main() {
                 if (d.netz) {
                     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
                     gl.depthMask(t.stoff.tiefeSchreiben && t.stoff.art === 'translucent');
-                    teilZeichnen(d, t, t.stoff.prog[sonne ? 1 : 0], w, jetzt.sicht, true);
+                    teilZeichnen(d, t, t.stoff.prog[karten], w, jetzt.sicht, true);
                     continue;
                 }
                 gl.disable(gl.CULL_FACE);

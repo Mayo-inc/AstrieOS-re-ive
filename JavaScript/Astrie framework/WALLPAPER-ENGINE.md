@@ -272,7 +272,7 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Gezeichnet wird in ein eigenes Bild mit Tiefe und geglätteten Kanten, Farben vormultipliziert. Erst alles Feste, dann Durchsichtiges, Partikel und Bilder in ihrer Reihenfolge. Ganzflächige Ebenen unterbrechen das.
   - Bilder und Texte im Raum benutzen dieselben Shader wie immer: Die 3×3-Matrix `lage` trägt die Perspektive in der dritten Zeile, `tief` liefert die Tiefe. In 2D-Szenen bleibt `tief` 0.
   - Licht: Punktlichter und Sonne (scheint entlang ihrer x-Achse), eine Schattenkarte für die Sonne, `ambientcolor` von unten, `skylightcolor` von oben. Maske: Rot Metall, Grün Rauheit, Alpha Leuchten, unbenutzt = 255.
-  - Hochkant wird der Blickwinkel weiter (`R.bild`). Flaches auf dem Bildschirm rechnet mit mindestens 720 Punkten an der kurzen Seite (`raumMass`), Skripte und Maus bekommen dieselben Maße (`schirmFaktor`).
+  - Hochkant wird der Blickwinkel weiter (`R.bild`), aber nur nach oben: Der Himmel geht meistens weiter, der Boden hört oft auf. Flaches auf dem Bildschirm rechnet mit mindestens 720 Punkten an der kurzen Seite (`raumMass`), Skripte und Maus bekommen dieselben Maße (`schirmFaktor`).
   - Kamera: erste sichtbare Kamera, Fahrten aus `scripts/camera_paths_….json`, Skripte über `setCameraTransforms`. Kommt die Bildrate nicht mit, wird nur das 3D-Bild gröber (`STUFEN`).
   - **Geschätzt** sind Laub im Wind, Comic-Abstufung ohne Verlaufs-Textur, Spiegelung (nur Himmel und Boden) und das Aussehen des Feuers.
 - **Eigene Shader** (gebaut am 19.12.2026), geprüft mit den 16 Beispielprojekten von Wallpaper Engine gegen ihre Vorschaubilder:
@@ -284,7 +284,11 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - `_rt_Reflection`: `spiegeln()` zeichnet die Modelle an y = 0 gespiegelt in halber Größe, nur wenn ein Material es liest. Bilder und Partikel fehlen darin.
   - Reihenfolge (`ordnen`): erst alles ohne Tiefe in Szenen-Reihenfolge (Himmel), dann Festes von vorne nach hinten, dann Durchsichtiges von hinten nach vorne.
   - Ältere Projekte: Die Szene heißt, wie `project.json` es sagt (`szeneName`). Bildgrößen stehen in der Modelldatei, Kamerafahrten unter `camera.paths` in Sekunden, und JSON darf Kommentare enthalten.
-- **Noch nicht:** eigene Partikel-Shader und der eingebaute Shader `flag` (beides meldet der Import), Schatten von Punktlichtern, Formänderungen (`MDMP`), Knochen von 3D-Modellen per Skript stellen,
+- **Schatten von Punktlichtern** (gebaut am 19.12.2026): Würfelkarte mit 512 Punkten je Seite (Handy 384), `punktSchatten()` und `karteZeichnen()`. Kostet bei Mario Party 1,5 ms GPU-Zeit je Bild.
+  - Nur ein Licht hat eine Karte und behält sie, sonst springt der Schatten beim Schwenken. Erneuert wird jedes zweite Bild, Laub wirft keinen Schatten, auf der gröbsten Stufe fällt er weg.
+  - Mit zwei Lichtern und vier Proben kostete es über 30 ms, und die Szene wurde deshalb unschärfer. Im Shader erst nachsehen, wenn das Licht die Stelle überhaupt trifft.
+  - Kosten so vergleichen: gleiche Kamera, gleicher Moment, abwechselnd mit und ohne. Einzelne Läufe schwanken durch die Kamerafahrt zu stark.
+- **Noch nicht:** eigene Partikel-Shader und der eingebaute Shader `flag` (beides meldet der Import), Schatten von mehr als einem Punktlicht, Formänderungen (`MDMP`), Knochen von 3D-Modellen per Skript stellen,
   Seile und Gelenkketten (`ik`), Mischregeln zwischen Knochen. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
