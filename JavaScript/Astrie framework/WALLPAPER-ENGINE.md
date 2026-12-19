@@ -239,7 +239,18 @@ Leistungsstufen, Touch, Big Screen, Regler und Sicherung ohne Extra-Code.
   - Additive Ebenen zählen als Unterschied zur Ruhelage. Andere Versionen nur, wenn alles zusammenpasst, sonst bleibt das flache Bild.
   - Bewegt sich nur die Lage, rechnet `verrueckt` nur Matrizen neu, nicht Farben und Effekte.
 - **Gruppen mit `copybackground: false`** zeigen nur ihre Kinder: Die landen erst in einem durchsichtigen Bild (`dingZeichnen`), dann kommen die Effekte.
-- **Noch nicht:** 3D, Federn und Schwerkraft an Knochen, eigene Effekt-Shader aus dem Workshop. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
+- **Effekte aus dem Workshop** (`Szenen_shader.js`): Ihre Shader liegen im Paket der Szene. Wir übersetzen sie beim Laden in WebGL2: Zeichen lesen, `#if` auswerten,
+  Baum bauen, Typen bestimmen, Umwandlungen einsetzen. Suchen und Ersetzen reicht nicht, denn sie mischen GLSL und HLSL und mogeln bei Typen. Nichts davon kommt ins Projekt.
+  - Die Kopfdateien (`common.h`, `common_blending.h` …) fehlen im Paket. Unter `KOPF` stehen eigene Fassungen. Fehlt dort ein Name, fällt nur dieser Effekt weg.
+  - Mehrere Durchgänge, Zwischenbilder (`fbos`, `bind`), das Bild anderer Ebenen (`_rt_imageLayerComposite_…`, `abbilden()`), Album-Cover und Musik-Spektren gehen.
+  - Effekte, die nur an der eigenen Stelle lesen (Farbkorrektur, Vignette), kommen zusammen in einen Durchgang (`punktweise`, `verbinden`).
+  - Geht nicht: `command`-Durchgänge (Bilder tauschen), `_rt_FullFrameBuffer` (zeigt Weiß), mehr als etwa 15 Verlaufsfarben.
+- **Schwere Ebenen** (`leichter()`): Der Übersetzer schätzt Befehle × Schleifendurchläufe (`gewicht`). Ab `SCHWER` rechnet die Ebene in ein eigenes Zwischenbild. Kommt die Bildrate
+  nicht mit, wird nur die teuerste Ebene kleiner (100 → 70 → 50 → 35 %). Text und Figuren bleiben scharf. Erst danach greift `STUFEN` in `Web_wallpaper.js`.
+- **DXT-Texturen am Handy** entpackt die Grafikkarte (`dxtEntpacken`), in JavaScript dauerte das bis zu einer Minute. Wichtig: `precision highp int`, sonst rechnen Handys mit 16 Bit
+  und die Farben sind falsch. Am PC fällt das nicht auf.
+- **Texturen verkleinern** macht die Grafikkarte (`verkleinern`). `createImageBitmap` mit neuer Größe verliert in Firefox die Durchsichtigkeit.
+- **Noch nicht:** 3D, Federn und Schwerkraft an Knochen. `SzenenRenderer.pruefen()` entscheidet beim Import, ob die Szene live läuft oder das Vorschaubild bekommt.
 
 Einen neuen Effekt einbauen: Namen in `EFFEKTE` eintragen und in `bauen()` seinen GLSL-Text ergänzen.
 

@@ -75,7 +75,7 @@
             return !s || /^ui_/i.test(s) ? NAMEN[name] || name : s;
         };
         const aus = [];
-        for (const [name, p] of Object.entries(roh).slice(0, 300)) {
+        for (const [name, p] of Object.entries(roh).slice(0, 2000)) {
             if (!p || typeof p !== 'object' || name.length > 100 || name === '__proto__') continue;
             const art = String(p.type || '').toLowerCase();
             const e = { name, art, text: lesbar(p.text, name), wert: null, ordnung: zahl(p.order, zahl(p.index, 0)) };
