@@ -49,6 +49,7 @@ const Fensterleiste = {
             this.hidePreview(true);
             this.place();
         });
+        window.addEventListener('astrie-touch', () => this.place());
         // Die Topbar ändert ihre Breite (Uhr, Nutzername) – dann neu ausrichten.
         const topbar = document.querySelector('.Topbar-content');
         if (topbar && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.place()).observe(topbar);
@@ -58,6 +59,8 @@ const Fensterleiste = {
     // Mittig oben – außer die Topbar (oben links) ist im Weg: dann rechts daneben,
     // und wenn auch dort kein Platz ist, unter die Topbar.
     place() {
+        // Am Handy ist sie unsichtbar. Messen würde bei jeder App, die auf- oder zugeht, alles neu ausrechnen lassen.
+        if (document.documentElement.classList.contains('touch')) return;
         const width = this.root.offsetWidth;
         const topbar = document.querySelector('.Topbar-content')?.getBoundingClientRect();
         const gap = 12;

@@ -93,7 +93,8 @@
                 this.geplant = false;
                 const liste = [...this.wartend];
                 this.wartend.clear();
-                liste.forEach(element => this.pruefen(element));
+                // Erst alle messen, dann ändern: Abwechselnd rechnet der Browser nach jedem Text alles neu.
+                liste.map(element => [element, this.messen(element)]).forEach(([element, weite]) => this.pruefen(element, weite));
             });
         },
 
@@ -101,7 +102,15 @@
             return REGELN.find(r => el.matches(r.sel));
         },
 
-        pruefen(el) {
+        /** Wie viel passt nicht hinein? null = gerade versteckt */
+        messen(el) {
+            if (!el.isConnected || !this.regel(el)) return null;
+            const sichtbar = el.clientWidth;
+            return sichtbar ? (this._innen(el) || el).scrollWidth - sichtbar : null;
+        },
+        _innen: el => el.firstElementChild?.classList.contains('Lauftext-innen') && el.childNodes.length === 1 ? el.firstElementChild : null,
+
+        pruefen(el, weite = this.messen(el)) {
             if (!el.isConnected) return;
             const regel = this.regel(el);
             if (!regel) return this._auspacken(el);
@@ -109,11 +118,8 @@
                 this.beobachtet.add(el);
                 this.resize.observe(el);
             }
-            const innen = el.firstElementChild?.classList.contains('Lauftext-innen') && el.childNodes.length === 1 ? el.firstElementChild : null;
-            const sichtbar = el.clientWidth;
-            if (!sichtbar) return; // versteckt – ResizeObserver meldet sich, sobald es sichtbar wird
-            const voll = innen ? innen.scrollWidth : el.scrollWidth;
-            const weite = voll - sichtbar;
+            const innen = this._innen(el);
+            if (weite === null) return; // versteckt – ResizeObserver meldet sich, sobald es sichtbar wird
             if (weite <= 3 || this.reduziert()) return this._auspacken(el);
 
             let span = innen;

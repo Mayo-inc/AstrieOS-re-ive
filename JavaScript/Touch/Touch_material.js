@@ -112,7 +112,7 @@
             // Video-Hintergrund nur abspielen, solange man ihn sieht (Akku)
             if (offen) this.hgVideo?.pause();
             else if (this.hgVideo?.src && document.documentElement.classList.contains('touch-hg')) this.hgVideo.play().catch(() => {});
-            if (!offen) this._heimAnimieren();
+            if (!offen && !T().heimWarDa) this._heimAnimieren();
         },
 
         /** Zurück-Taste: erst ein offenes Blatt schließen. */
@@ -185,10 +185,9 @@
         },
 
         /** App öffnen: wächst aus dem angetippten Symbol (oder aus der Mitte) heraus. */
-        _oeffnenAnimieren(von) {
+        _oeffnenAnimieren(von, vorher = T()._oben()) {
             const a = this._anim();
             if (!a) return;
-            const vorher = T()._oben();
             const start = performance.now();
             const warten = () => {
                 const oben = T()._oben();
@@ -198,15 +197,19 @@
                     if (performance.now() - start < 1500) requestAnimationFrame(warten);
                     return;
                 }
-                const r = ziel.getBoundingClientRect();
-                const ox = von ? von.left + von.width / 2 - r.left : r.width / 2;
-                const oy = von ? von.top + von.height / 2 - r.top : r.height / 2;
+                // In den Einstellungen kommen Titel und Zeilen schon einzeln herein (_seiteAnimieren). Beides zusammen ruckelt am Handy doppelt so viel.
+                if (ziel.matches('.Einstellungen-placeholder')) return;
+                const teile = T().appTeile(oben), r = ziel.getBoundingClientRect();
+                const ox = von ? von.left + von.width / 2 : r.left + r.width / 2;
+                const oy = von ? von.top + von.height / 2 : r.top + r.height / 2;
                 const klein = von ? Math.max(0.12, von.width / Math.max(1, r.width)) : 0.9;
-                ziel.animate([
-                    { transform: `scale(${klein})`, opacity: 0, borderRadius: '32px', transformOrigin: `${ox}px ${oy}px` },
+                // Nur transform und opacity: Das bewegt die Grafikkarte allein. Schon transform-origin dazwischen, und jedes Bild rechnet die Seite.
+                const starts = teile.map(teil => { const g = teil.getBoundingClientRect(); return `translate(${(ox - g.left - g.width / 2) * (1 - klein)}px, ${(oy - g.top - g.height / 2) * (1 - klein)}px) scale(${klein})`; });
+                teile.forEach((teil, i) => teil.animate([
+                    { transform: starts[i], opacity: 0 },
                     { opacity: 1, offset: 0.35 },
-                    { transform: 'none', opacity: 1, borderRadius: '0px', transformOrigin: `${ox}px ${oy}px` }
-                ], { duration: 340 * a.faktor, easing: a.kurve });
+                    { transform: 'translate(0px, 0px) scale(1)', opacity: 1 }
+                ], { duration: 340 * a.faktor, easing: a.kurve }));
             };
             requestAnimationFrame(warten);
         },
@@ -472,6 +475,7 @@
             ton('default-select');
             // Wie am Handy: immer nur eine App vorn, die anderen laufen im Hintergrund weiter
             if (T().appOffen()) T().heim();
+            const vorher = T()._oben();         // vor dem Start: Die Einstellungen sind sofort offen
             try {
                 const r = app.los?.();
                 r?.catch?.(fehler => console.error('[Touch] App startet nicht:', fehler));
@@ -481,7 +485,15 @@
             // Mod-Apps öffnen kein Fenster (die Mod reagiert selbst) – nichts merken, nichts animieren
             if (app.modApp) return;
             window.Menue?.zuletztMerken?.({ id: app.id, name: app.name }, 'app');
-            this._oeffnenAnimieren(startRect);
+            this._oeffnenAnimieren(startRect, vorher);
+        },
+
+        /** Symbole nur neu bauen, wenn sich etwas geändert hat. Sonst malt das Handy sie nach jeder App neu. */
+        _symboleSetzen(raster, apps) {
+            const stand = JSON.stringify(apps.map(app => ({ ...app, info: '' })));
+            if (raster._stand === stand && raster.children.length === apps.length) return;
+            raster._stand = stand;
+            raster.replaceChildren(...apps.map(app => this._appIcon(app)));
         },
 
         _appIcon(app, klasse = 'Tm-ic') {
@@ -489,7 +501,7 @@
             b.type = 'button';
             const rund = this._symbolFuer(app, el('span', 'Tm-ic-bild'));
             b.append(rund, el('span', 'Tm-ic-name', KURZ[app.id] || app.name));
-            b.addEventListener('click', () => this._appStarten(app, b.querySelector('.Tm-ic-bild') || b));
+            b.addEventListener('click', () => this._appStarten(this._apps().find(x => x.id === app.id) || app, b.querySelector('.Tm-ic-bild') || b));
             return b;
         },
 
@@ -498,7 +510,7 @@
             window.Studio?._handyZeichnen?.();
             // App-Raster
             const apps = this._apps();
-            this.raster.replaceChildren(...START.map(id => apps.find(app => app.id === id)).filter(Boolean).map(app => this._appIcon(app)));
+            this._symboleSetzen(this.raster, START.map(id => apps.find(app => app.id === id)).filter(Boolean));
 
             // Fortschritte
             const snap = window.UserStatus?.snapshot?.();

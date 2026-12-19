@@ -1316,6 +1316,7 @@ const Osu = {
         this.fx.licht = null;
         const canvas = document.createElement('canvas');
         canvas.className = 'Osu-kiai-layer';
+        canvas.style.setProperty('--mh-z', document.querySelector('.Mediaplayer-placeholder')?.style.getPropertyValue('--mh-z') || '');        // Ebene des großen Players am Handy (Touch_musik.js)
         canvas.setAttribute('aria-hidden', 'true');
         document.body.append(canvas);
         this.fx.canvas = canvas;
@@ -1339,6 +1340,7 @@ const Osu = {
     _lichtAnlegen(canvas) {
         const el = document.createElement('div');
         el.className = 'Osu-kiai-licht';
+        el.style.setProperty('--mh-z', document.querySelector('.Mediaplayer-placeholder')?.style.getPropertyValue('--mh-z') || '');
         el.setAttribute('aria-hidden', 'true');
         const teil = name => {
             const span = document.createElement('span');

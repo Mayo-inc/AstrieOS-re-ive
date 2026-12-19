@@ -221,7 +221,7 @@ html.tv-osu-spielt .Mediaplayer-placeholder.Open {
     position: fixed; inset: 0; top: 0; left: 0; bottom: 0; z-index: 470000; display: grid; place-items: center;
     width: 100vw; height: 100vh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #000; backdrop-filter: none; transform: none; overflow: hidden;
 }
-html.tv-osu-spielt .Mediaplayer-placeholder.Open > :not(.Mediaplayer-cover) { display: none !important; }
+html.tv-osu-spielt .Mediaplayer-placeholder > :not(.Mediaplayer-cover) { display: none !important; }
 html.tv-osu-spielt .Mediaplayer-placeholder.Open > .Mediaplayer-cover { width: min(100vw, calc(100vh * 16 / 9)); border-radius: 0; }
 .Tv-osu-cursor {
     position: fixed; left: calc(-22 * var(--u)); top: calc(-22 * var(--u)); z-index: 9700000; width: calc(44 * var(--u)); height: calc(44 * var(--u)); pointer-events: none;

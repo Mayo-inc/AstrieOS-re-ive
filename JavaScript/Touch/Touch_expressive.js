@@ -227,11 +227,11 @@
             while (this.seiten.children.length < anzahl) this.seiten.append(el('div', 'Tm-raster'));
             while (this.seiten.children.length > anzahl) this.seiten.lastElementChild.remove();
             for (let i = 1; i < anzahl; i++) {
-                this.seiten.children[i].replaceChildren(...rest.slice((i - 1) * PRO_SEITE, i * PRO_SEITE).map(app => this._appIcon(app)));
+                this._symboleSetzen(this.seiten.children[i], rest.slice((i - 1) * PRO_SEITE, i * PRO_SEITE));
             }
             this.punkte.hidden = anzahl < 2;
-            if (this.punkte.children.length !== anzahl) this.punkte.replaceChildren(...Array.from({ length: anzahl }, () => el('i')));
-            this._punkteZeigen();
+            // Messen nur, wenn sich die Zahl der Seiten ändert. Sonst hält die scroll-Meldung die Punkte aktuell.
+            if (this.punkte.children.length !== anzahl) { this.punkte.replaceChildren(...Array.from({ length: anzahl }, () => el('i'))); this._punkteZeigen(); }
         },
 
         _punkteZeigen() {

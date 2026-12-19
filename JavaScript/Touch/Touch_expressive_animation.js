@@ -1,7 +1,7 @@
 /* Animationen für das Touch-Design „Expressive“ (Touch_expressive.js) – Federn nach Material 3 Expressive.
  *
  *   Startseite          Teile federn nacheinander herein, App-Symbole wachsen aus einem Kreis in ihre Form
- *   App auf / zu        wächst aus dem Symbol, beim Schließen schrumpft sie als Keks dorthin zurück
+ *   App auf / zu        wächst aus dem Symbol, beim Schließen schrumpft sie dorthin zurück
  *   Schnelleinstellungen, Alle Apps, Einstellungen   Inhalt kommt gestaffelt, Regler füllen sich
  *   Schalter-Kacheln    Form und Farbe gehen weich ineinander über
  *   Lied- und Zahlenwechsel   Titel schiebt sich herein, Zahl hüpft
@@ -248,19 +248,44 @@
                 { duration: 620 * a.faktor, easing: 'cubic-bezier(.3, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' }));
         },
 
-        /** App schließen: sie schrumpft als Keks zu ihrem Symbol (oder nach unten in die Mitte). */
+        /** App schließen: sie schrumpft zu ihrem Symbol (oder nach unten in die Mitte), dahinter steht schon die Startseite.
+         *  Ohne startViewTransition: Das rechnet am Anfang und am Ende die Gestaltung der ganzen Oberfläche neu, am Handy je 50 bis 80 ms. */
         appSchliessen(tun) {
+            const a = this._anim();
+            const oben = T()._oben();
+            const app = oben?.win?.outline || oben?.el;
+            if (!a || !app || document.hidden || this._laeuft) return false;
             const symbol = [...this.root.querySelectorAll('.Te-seiten .Tm-ic-bild')].find(b => b.dataset.app === this._letzteApp);
             const r = symbol?.getBoundingClientRect();
-            const da = r && r.left >= 0 && r.right <= window.innerWidth;
+            const da = r && r.width && r.left >= 0 && r.right <= window.innerWidth;
+            const g = app.getBoundingClientRect(), klein = da ? Math.max(0.1, r.width / g.width) : 0.3;
             const x = da ? r.left + r.width / 2 : window.innerWidth / 2;
             const y = da ? r.top + r.height / 2 : window.innerHeight * 0.8;
-            const weit = Math.hypot(window.innerWidth, window.innerHeight);
-            return this._uebergang('te-zu', tun, (root, a) => root.animate([
-                { clipPath: keks(x, y, weit), opacity: 1 },
-                { opacity: 1, offset: 0.7 },
-                { clipPath: keks(x, y, 26), opacity: 0 }
-            ], { duration: 360 * a.faktor, easing: 'cubic-bezier(.3, 0, .1, 1)', fill: 'forwards', pseudoElement: '::view-transition-old(root)' }));
+            // Rahmen und Inhalt schrumpfen zum selben Punkt, jeder von seiner eigenen Mitte aus gerechnet
+            const teile = T().appTeile(oben), enden = teile.map(teil => {
+                const e = teil.getBoundingClientRect(), cx = e.left + e.width / 2, cy = e.top + e.height / 2;
+                return `translate(${x + (cx - g.left - g.width / 2) * klein - cx}px, ${y + (cy - g.top - g.height / 2) * klein - cy}px) scale(${klein})`;
+            });
+            this._laeuft = true;
+            // Liegen noch andere Apps darunter, gehen sie gleich mit weg (Heimbalken)
+            const andere = [...T().offeneFenster().flatMap(win => T().appTeile({ win })), ...T().offeneOverlays()].filter(el => !teile.includes(el));
+            andere.forEach(el => { el.style.visibility = 'hidden'; });
+            document.documentElement.classList.remove('touch-app-offen');
+            const wege = teile.map((teil, i) => teil.animate([
+                { transform: 'translate(0px, 0px) scale(1)', opacity: 1 },
+                { opacity: 1, offset: 0.55 },
+                { transform: enden[i], opacity: 0 }
+            ], { duration: 280 * a.faktor, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' }));
+            wege[0].finished.catch(() => {}).then(() => {
+                this._laeuft = false;
+                // Wurde inzwischen etwas anderes geöffnet, bleibt das offen.
+                const jetzt = T()._oben();
+                if ((jetzt?.win?.outline || jetzt?.el) === app) T().ohneAuftritt(tun);
+                document.documentElement.classList.toggle('touch-app-offen', T().appOffen());
+                andere.forEach(el => el.style.removeProperty('visibility'));
+                window.setTimeout(() => wege.forEach(weg => weg.cancel()), 260);         // Player und Einstellungen gleiten beim Zugehen noch selbst weg
+            });
+            return true;
         }
     });
 })();

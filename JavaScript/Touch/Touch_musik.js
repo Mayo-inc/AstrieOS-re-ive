@@ -65,7 +65,7 @@
             window.addEventListener('astrie-touch', () => this._blatt(false));
             for (const art of ['play', 'pause']) window.Mediaplayer.audio.addEventListener(art, auffrischen);
             // Zugeklappt braucht niemand die Ebene über den Fenstern
-            new MutationObserver(() => { if (this.offen()) this.zeigen(); else { this._blatt(false); window.setTimeout(() => { if (!this.offen()) document.documentElement.style.removeProperty('--mh-z'); }, 260); window.Lyrics?.takt(); } }).observe(P, { attributes: true, attributeFilter: ['class'] });
+            new MutationObserver(() => { if (this.offen()) this.zeigen(); else { this._blatt(false); window.setTimeout(() => { if (!this.offen()) this._ebene(''); }, 260); window.Lyrics?.takt(); } }).observe(P, { attributes: true, attributeFilter: ['class'] });
             this._reiter(true);
             this._wischen(P);
             return true;
@@ -91,7 +91,7 @@
             // Dahinter liegt die Bibliothek oder die Startseite. Die Startseite ist sonst ausgeblendet, solange eine App offen ist.
             const startseite = an => { if (!window.Touch.offeneFenster().length) document.documentElement.classList.toggle('touch-app-offen', !an); };
             window.Touch.wischen(P, {
-                ...folgen(P, () => startseite(true), () => { P.classList.remove('Open'); window.Touch._pruefen(); }, () => { if (this.offen()) startseite(false); }),
+                ...folgen(P, () => startseite(true), () => { P.classList.remove('Open'); window.Touch.ohneAuftritt(() => window.Touch._pruefen()); }, () => { if (this.offen()) startseite(false); }),
                 abbrechen: e => !this.offen() || !t.blatt.hidden || P.scrollTop > 0 || !e.target.closest(oben) || e.target.closest(nicht)
             });
             window.Touch.wischen(t.blatt, { ...folgen(t.blatt, null, () => this._blatt(false)), abbrechen: e => t.blatt.scrollTop > 0 || e.target.closest('input') });
@@ -104,6 +104,10 @@
             return true;
         },
 
+        /** Ebene des Players und der Kiai-Effekte darüber. Nie an <html> setzen: Dann rechnet der Browser die Gestaltung der ganzen Oberfläche neu (am Handy 60 ms). */
+        _ebene(z) {
+            for (const n of [panel(), ...document.querySelectorAll('.Osu-kiai-layer, .Osu-kiai-licht')]) if (n && n.style.getPropertyValue('--mh-z') !== z) { if (z) n.style.setProperty('--mh-z', z); else n.style.removeProperty('--mh-z'); }
+        },
         offen() { return touch() && Boolean(panel()?.classList.contains('Open')); },
         _lied() { const mp = window.Mediaplayer; return mp?.tracks[mp.currentIndex]; },
 
@@ -113,7 +117,7 @@
             // Über der Bibliothek, aber nur so hoch wie nötig: Mitteilungen und Popups bleiben darüber.
             const fenster = Object.values(window.WindowManager?.windows || {}).filter(w => !w.minimized && w.id !== 'lyrics').map(w => Number(w.outline.style.zIndex) || 0);
             const z = Math.max(45000, ...fenster.map(n => n + 1));
-            document.documentElement.style.setProperty('--mh-z', String(z));
+            this._ebene(String(z));
             // Die Leiste mit dem ← setzt Touch.js bei seiner nächsten Prüfung davor. Gleich anstoßen, sonst rutscht alles einmal nach unten.
             if (!P.querySelector(':scope > .Touch-appleiste')) window.Touch?._pruefen?.();
             const leiste = P.querySelector(':scope > .Touch-appleiste');

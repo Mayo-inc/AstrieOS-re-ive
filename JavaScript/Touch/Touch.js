@@ -338,6 +338,26 @@ const Touch = {
         return this.offeneFenster().length > 0 || this.offeneOverlays().length > 0;
     },
 
+    /** Der Finger liegt auf ← oder dem Heimbalken: Die Startseite schon hinter der App malen lassen. Sonst passiert das mitten in der Bewegung (am Handy bis 90 ms). */
+    vorwaermen() {
+        if (!this.appOffen() || this.geteilt) return;
+        const oben = this._oben(), orbit = window.Orbit;
+        // Hier führt ← nur in der App zurück
+        if (oben.el?.matches('.Einstellungen-placeholder') && orbit?.osSeiteAktiv && orbit.osSeiteAktiv !== 'uebersicht') return;
+        if (oben.el?.matches('.On') && orbit?.ncAnsicht && orbit.ncAnsicht !== 'uebersicht') return;
+        const root = document.documentElement, ende = new AbortController();
+        root.classList.remove('touch-app-offen');
+        // Doch nicht geschlossen: wieder ausblenden. Schließt gerade eine, macht das Design es am Ende selbst.
+        const los = () => { ende.abort(); window.setTimeout(() => { if (!this._designs[this.design]?._laeuft) root.classList.toggle('touch-app-offen', this.appOffen()); }, 120); };
+        for (const art of ['pointerup', 'pointercancel']) window.addEventListener(art, los, { signal: ende.signal, capture: true });
+    },
+
+    /** Die Startseite war schon zu sehen: Sie muss nicht noch einmal auftreten. */
+    ohneAuftritt(tun) {
+        this.heimWarDa = true;
+        try { tun(); } finally { this.heimWarDa = false; }
+    },
+
     /** Wie heim(), aber das Design darf zeigen, wie die App verschwindet (Heimbalken). */
     heimMitAnimation() {
         const tun = () => this.heim();
@@ -353,13 +373,16 @@ const Touch = {
         this._pruefen();
     },
 
+    /** Was sich beim Öffnen und Schließen bewegt: Bei Fenstern liegen Rahmen und Inhalt nebeneinander. */
+    appTeile(oben) {
+        return oben?.win ? [oben.win.outline, oben.win.content] : oben?.el ? [oben.el] : [];
+    },
+
     /** Was liegt ganz oben? Fenster und Overlays nach z-index. */
     _oben() {
-        const z = el => Number(getComputedStyle(el).zIndex) || 0;
-        const kandidaten = [
-            ...this.offeneFenster().map(win => ({ win, z: z(win.outline) })),
-            ...this.offeneOverlays().map(el => ({ el, z: z(el) }))
-        ];
+        const kandidaten = [...this.offeneFenster().map(win => ({ win })), ...this.offeneOverlays().map(el => ({ el }))];
+        // Nur vergleichen, wenn es etwas zu vergleichen gibt: getComputedStyle rechnet mitten im Öffnen alles aus.
+        if (kandidaten.length > 1) kandidaten.forEach(k => { k.z = Number(k.win?.outline.style.zIndex) || Number(getComputedStyle(k.win?.outline || k.el).zIndex) || 0; });
         return kandidaten.sort((a, b) => b.z - a.z)[0] || null;
     },
 
@@ -434,7 +457,7 @@ const Touch = {
             if (win) wm.focusWindow(win.id);
             this.zurueckInApp(true);
         });
-        b.addEventListener('pointerdown', event => event.stopPropagation());
+        b.addEventListener('pointerdown', event => { event.stopPropagation(); this.vorwaermen(); });
         return b;
     },
 
@@ -493,6 +516,7 @@ const Touch = {
             },
             beiTipp: () => this.heimMitAnimation()
         });
+        balken.addEventListener('pointerdown', () => this.vorwaermen());
         balken.addEventListener('keydown', event => {
             if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.heim(); }
         });

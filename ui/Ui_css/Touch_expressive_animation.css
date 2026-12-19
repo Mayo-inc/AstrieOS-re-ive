@@ -8,8 +8,7 @@
 :root.touch-expressive.anim-ruhig { transition: none; }
 
 /* ------------------------------------------------------------------ Ganzer Bildschirm (Klassen setzt _uebergang) */
-html:is(.te-schema, .te-zu)::view-transition-old(root), html:is(.te-schema, .te-zu)::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-html.te-zu::view-transition-old(root) { z-index: 1; }
+html.te-schema::view-transition-old(root), html.te-schema::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* ------------------------------------------------------------------ Listen in Apps: Zeilen kommen nacheinander
  * Läuft, sobald eine Zeile neu da ist. translate und scale sind frei, transform gehört dem Antippen. */

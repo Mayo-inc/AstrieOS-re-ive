@@ -347,11 +347,14 @@
                 markieren();
             }
             /** Nur die Zeilen bauen, die man sieht, dazu ein paar davor und danach. So bleibt auch eine Bibliothek mit tausenden Liedern flüssig. */
+            let gemessen = false;
             function zeilenBauen() {
                 const feld = t('liste'), m = t('mitte'), n = gezeigt.length;
                 if (!n) return;
-                const oben = feld.getBoundingClientRect().top - m.getBoundingClientRect().top;
-                const von = Math.max(0, Math.min(n - 1, Math.floor(-oben / ZEILE) - 6)), bis = Math.min(n, Math.ceil((m.clientHeight - oben) / ZEILE) + 6);
+                // Beim ersten Mal nicht messen: Das Fenster ist gerade erst da, und ganz oben steht es sowieso.
+                const erst = !gemessen, oben = erst ? 0 : feld.getBoundingClientRect().top - m.getBoundingClientRect().top;
+                gemessen = true;
+                const von = Math.max(0, Math.min(n - 1, Math.floor(-oben / ZEILE) - 6)), bis = Math.min(n, Math.ceil(((erst ? window.innerHeight : m.clientHeight) - oben) / ZEILE) + 6);
                 // Die Zeile mit dem Fokus bleibt stehen, sonst verliert die Tastatur ihren Platz.
                 const fokus = feld.contains(document.activeElement) ? document.activeElement.closest('.Mu-zeile') : null;
                 for (const [i, z] of gebaut) if ((i < von || i >= bis) && z !== fokus) { z.remove(); gebaut.delete(i); }
