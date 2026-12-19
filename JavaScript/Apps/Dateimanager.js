@@ -261,7 +261,7 @@ const Dateinmanager = {
         const extension = entry.name.split('.').pop()?.toLocaleLowerCase('en') || '';
         const mime = entry.mime || '';
         if (extension === 'osz' || extension === 'osu') return 'osu';
-        if (mime.startsWith('audio/') || /^(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba)$/.test(extension)) return 'audio';
+        if (mime.startsWith('audio/') || /^(mp3|ogg|oga|ogx|wav|m4a|m4b|aac|flac|opus|weba)$/.test(extension)) return 'audio';
         if (mime.startsWith('video/') || /^(mp4|webm|mov|m4v|ogv|avi|mkv)$/.test(extension)) return 'video';
         if (mime.startsWith('image/') || /^(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/.test(extension)) return 'image';
         if (extension === 'pdf' || mime === 'application/pdf') return 'pdf';

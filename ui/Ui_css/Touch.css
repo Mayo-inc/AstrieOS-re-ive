@@ -23,7 +23,7 @@ html.touch body .Early-access > div:nth-child(3) { display: none; } /* „Client
 /* ------------------------------------------------------------------ Kiai-Time: Sternfontänen und Blitz über der Startseite
  * (40000) und über dem Mediaplayer, aber unter anderen Apps und den Schnelleinstellungen. */
 html.touch :is(.Osu-kiai-layer, .Osu-kiai-licht) { z-index: 44000; }
-html.touch:has(.Mediaplayer-placeholder.Open) :is(.Osu-kiai-layer, .Osu-kiai-licht) { z-index: 46000; }
+html.touch:has(.Mediaplayer-placeholder.Open) :is(.Osu-kiai-layer, .Osu-kiai-licht) { z-index: calc(var(--mh-z, 45000) + 1); }
 
 /* ------------------------------------------------------------------ Visualizer „Auf dem Desktop“ = auf der Startseite
  * Touch.js hängt ihn in die Startseite des Designs, hinter den Inhalt. */
@@ -112,7 +112,7 @@ html.touch body:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-
 
 /* ------------------------------------------------------------------ Mediaplayer als ganze Seite */
 html.touch .Mediaplayer-placeholder {
-    inset: 0 0 22px 0 !important; width: auto !important; max-height: none !important; z-index: 45000;
+    inset: 0 0 22px 0 !important; width: auto !important; max-height: none !important; z-index: var(--mh-z, 45000);
     border: 0; border-radius: 0; padding: 14px 14px 20px; background: #141118; transform: translateY(100%);
 }
 html.touch .Mediaplayer-placeholder.Open { transform: none; }

@@ -183,7 +183,7 @@ const Mediaplayer = {
         if (!root || root.dataset.playerControlsBound) return;
         root.dataset.playerControlsBound = 'true';
         root.querySelector('[data-player-upload]')?.addEventListener('change', event => this.importFiles([...event.target.files]));
-        root.querySelector('[data-player-previous]')?.addEventListener('click', () => this.step(-1));
+        root.querySelector('[data-player-previous]')?.addEventListener('click', () => (window.MusikExtras ? window.MusikExtras.zurueck() : this.step(-1)));
         root.querySelector('[data-player-next]')?.addEventListener('click', () => this.step(1));
         root.querySelector('[data-player-toggle]')?.addEventListener('click', () => this.togglePlayback());
         root.querySelector('[data-player-shuffle]')?.addEventListener('click', event => {
@@ -259,6 +259,9 @@ const Mediaplayer = {
         window.addEventListener('focus', () => this.setBackgroundDuck(document.hidden));
     },
 
+    /** Nach der Endung zuerst: .ogx (Ogg mit Opus darin) meldet der Browser als Video oder gar nicht. */
+    istTon(file) { return file.type.startsWith('audio/') || /\.(mp3|ogg|oga|ogx|wav|m4a|m4b|aac|flac|opus|weba)$/i.test(file.name); },
+
     async importFiles(files, optionen = {}) {
         const input = document.querySelector('[data-player-upload]');
         if (input) input.value = '';
@@ -278,7 +281,7 @@ const Mediaplayer = {
             const beatmaps = files.filter(file => file.name.toLowerCase().endsWith('.osu'));
             const archives = files.filter(file => file.name.toLowerCase().endsWith('.osz'));
             const beatmapAudioNames = new Set();
-            const coverFiles = files.filter(file => file.type.startsWith('image/') || file.type.startsWith('video/') || /\.(png|jpe?g|webp|gif|apng|mp4|webm|mov)$/i.test(file.name));
+            const coverFiles = files.filter(file => !this.istTon(file)).filter(file => file.type.startsWith('image/') || file.type.startsWith('video/') || /\.(png|jpe?g|webp|gif|apng|mp4|webm|mov)$/i.test(file.name));
 
             for (const mapFile of beatmaps) {
                 try {
@@ -320,12 +323,12 @@ const Mediaplayer = {
                 }
             }
 
-            for (const file of files.filter(file => file.type.startsWith('audio/') || /\.(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba)$/i.test(file.name))) {
+            for (const file of files.filter(file => this.istTon(file))) {
                 if (beatmapAudioNames.has(file.name.toLowerCase())) continue;
                 await this.addTrack(file, { title: file.name.replace(/\.[^.]+$/, ''), artist: 'Lokale Datei', files: [...coverFiles, ...files.filter(f => /\.lrc$/i.test(f.name) && f.name.replace(/\.[^.]+$/, '').toLowerCase() === file.name.replace(/\.[^.]+$/, '').toLowerCase())] });       // Liedtext mit gleichem Namen (Lyrics.js)
                 added++;
             }
-            const containsAudio = files.some(file => file.type.startsWith('audio/') || /\.(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba)$/i.test(file.name));
+            const containsAudio = files.some(file => this.istTon(file));
             if (!containsAudio && !beatmaps.length && !archives.length) {
                 for (const file of files.filter(file => file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name))) {
                     await this.addTrack(file, { title: file.name.replace(/\.[^.]+$/, ''), artist: 'Lokales Video', type: 'video', files: [file] });
@@ -410,6 +413,7 @@ const Mediaplayer = {
     },
 
     async addTrack(file, details = {}) {
+        if (/\.(og[gax]|opus)$/i.test(file.name || '') && !file.type.startsWith('audio/')) file = new File([file], file.name, { type: 'audio/ogg', lastModified: file.lastModified });
         // Titel, Künstler, Album und Cover stehen oft in der Datei, auch bei Opus, Ogg, FLAC und M4A.
         const angaben = details.beatmap || details.type === 'video' ? {} : await window.Lyrics?.dateiAngaben(file, { mitBild: true }) || {};
         const assets = details.files ? details.files.map(asset => ({ name: asset.name, type: asset.type || '', blob: asset })) : [];

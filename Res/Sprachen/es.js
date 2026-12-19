@@ -2881,6 +2881,7 @@ Sprache.paket('es', {
  "Platz": "Posición",
  "Platz & Größe": "Posición y tamaño",
  "Platzierung:": "Ubicación:",
+ "Player öffnen": "Abrir reproductor",
  "Playlist löschen": "Borrar lista",
  "Plejaden": "Pléyades",
  "Polarstern": "Estrella Polar",

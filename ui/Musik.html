@@ -7,7 +7,7 @@
         <div class="Mu-mitte" data-mu="mitte">
             <div class="Mu-oben">
                 <input class="Mu-suche" type="search" data-mu="suche" aria-label="Musik suchen" placeholder="Titel, Künstler oder Album">
-                <label class="Mu-haupt Mu-dazu">Musik hinzufügen<input type="file" data-mu="datei" accept="audio/*,image/*,video/*,.opus,.ogg,.oga,.flac,.m4a,.weba,.osu,.osz,.lrc" multiple></label>
+                <label class="Mu-haupt Mu-dazu"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Musik hinzufügen</span><input type="file" data-mu="datei" accept="audio/*,image/*,video/*,.opus,.ogg,.oga,.ogx,.flac,.m4a,.weba,.osu,.osz,.lrc" multiple></label>
             </div>
             <section data-mu="weiter" hidden>
                 <h2>Weiterhören</h2>
@@ -20,7 +20,7 @@
                     <button class="Mu-wahl" type="button" data-mu="alleabspielen">Alle abspielen</button>
                     <button class="Mu-wahl" type="button" data-mu="umbenennen">Umbenennen</button>
                     <button class="Mu-wahl" type="button" data-mu="listeweg">Liste löschen</button>
-                    <label class="Mu-sortieren" data-mu="sortieren">Sortieren
+                    <label class="Mu-sortieren" data-mu="sortieren"><span>Sortieren</span>
                         <select data-mu="sorte">
                             <option value="neu">Neu dazu</option>
                             <option value="zuletzt">Zuletzt gehört</option>
@@ -79,8 +79,12 @@
                 <b>Tempo</b>
                 <div class="Mu-reihe" role="group" aria-label="Tempo" data-mu="tempowahl"></div>
             </section>
-            <div class="Mu-meldung" data-mu="meldung" role="status" hidden><span data-mu="meldungstext"></span><button type="button" data-mu="rueckgaengig">Rückgängig</button></div>
         </footer>
+        <div class="Mu-mini" data-mu="mini" hidden>
+            <button class="Mu-mini-auf" type="button" data-mu="miniAuf" aria-label="Player öffnen"><span data-mu="miniBild"></span><span class="Mu-namen"><b data-mu="miniTitel" translate="no"></b><span data-mu="miniZeile" translate="no"></span></span></button>
+            <button class="Mu-spiel" type="button" data-mu="miniSpiel"></button>
+        </div>
+        <div class="Mu-meldung" data-mu="meldung" role="status" hidden><span data-mu="meldungstext"></span><button type="button" data-mu="rueckgaengig">Rückgängig</button></div>
         <div class="Mu-ablage" aria-hidden="true"><b>Loslassen zum Hinzufügen</b></div>
     </main>
 </template>

@@ -389,6 +389,9 @@ const Touch = {
             orbit._ncAnsicht?.('uebersicht');
             return true;
         }
+        // Musik: erst Menü, Blatt oder Album zu, dann der große Player, dann die App
+        if (oben.el?.matches('.Mediaplayer-placeholder') && window.TouchMusik?.zurueck()) return true;
+        if (oben.win?.id === 'musik' && window.Musik?.offen?.zurueck()) return true;
         if (this._designs[this.design]?.appZurueck?.(oben)) return true;
         this.appSchliessen(animiert);
         return true;

@@ -2881,6 +2881,7 @@ Sprache.paket('ko', {
  "Platz": "위치",
  "Platz & Größe": "위치 및 크기",
  "Platzierung:": "위치:",
+ "Player öffnen": "플레이어 열기",
  "Playlist löschen": "재생목록 삭제",
  "Plejaden": "플레이아데스",
  "Polarstern": "북극성",

@@ -2881,6 +2881,7 @@ Sprache.paket('ja', {
  "Platz": "位置",
  "Platz & Größe": "位置とサイズ",
  "Platzierung:": "配置：",
+ "Player öffnen": "プレーヤーを開く",
  "Playlist löschen": "プレイリストを削除",
  "Plejaden": "すばる",
  "Polarstern": "北極星",

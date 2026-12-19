@@ -298,9 +298,9 @@
             this.pp.addEventListener('click', event => { event.stopPropagation(); this._abspielenPause(); });
             knoepfe.append(zurueck, this.pp, vor);
             this.laeuft.append(kopf, this.welle, knoepfe);
-            this.laeuft.addEventListener('click', () => this._appStarten(this._app('mediaplayer'), this.cover));
+            this.laeuft.addEventListener('click', () => this._appStarten({ ...this._app('mediaplayer'), los: () => window.openMusikSpieler?.() }, this.cover));
             this.laeuft.addEventListener('keydown', event => {
-                if (event.target === this.laeuft && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); this._appStarten(this._app('mediaplayer'), this.cover); }
+                if (event.target === this.laeuft && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); this._appStarten({ ...this._app('mediaplayer'), los: () => window.openMusikSpieler?.() }, this.cover); }
             });
 
             // Zwei Widgets

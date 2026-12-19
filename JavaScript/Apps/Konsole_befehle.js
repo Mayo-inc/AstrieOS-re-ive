@@ -68,7 +68,7 @@
     const typKlasse = name => {
         const e = String(name).split('.').pop().toLowerCase();
         if (/^(osz|osu|osk)$/.test(e)) return 'k-gelb';
-        if (/^(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba)$/.test(e)) return 'k-rosa';
+        if (/^(mp3|ogg|oga|ogx|wav|m4a|m4b|aac|flac|opus|weba)$/.test(e)) return 'k-rosa';
         if (/^(mp4|webm|mov|m4v|ogv|avi|mkv)$/.test(e)) return 'k-rosa';
         if (/^(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/.test(e)) return 'k-blau';
         if (/^(lua|js|mjs|ts|java|cs|json|html?|css|py|sh|c|cc|cxx|cpp|h|hpp|rs|go)$/.test(e)) return 'k-gruen';

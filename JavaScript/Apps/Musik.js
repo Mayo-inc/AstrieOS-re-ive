@@ -12,7 +12,7 @@
     const ZEICHEN = {
         spiel: 'M8 5v14l11-7z', pause: 'M7 5h4v14H7zM13 5h4v14h-4z', vor: 'M6 6l8 6-8 6zM16 6h2.5v12H16z', zurueck: 'M18 6l-8 6 8 6zM5.500 6H8v12H5.500z',
         herz: 'M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 7.500 2.800C19.500 15.400 12 20 12 20z', rein: 'M4 6h11M4 11h11M4 16h6M17 12v8M13 16h8', mehr: 'M5 12h.01M12 12h.01M19 12h.01',
-        weg: 'M6 6l12 12M18 6L6 18', regler: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', ab: 'M6 9l6 6 6-6', plus: 'M12 5v14M5 12h14', hin: 'M15 6l-6 6 6 6'
+        weg: 'M6 6l12 12M18 6L6 18', regler: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', ab: 'M6 9l6 6 6-6', liste: 'M4 6h16M4 12h16M4 18h10', plus: 'M12 5v14M5 12h14', hin: 'M15 6l-6 6 6 6'
     };
     const FEST = new Set(['spiel', 'pause', 'vor', 'zurueck']);
     function zeichen(name, gr = 22) {
@@ -87,22 +87,50 @@
         return { mitte };
     }
 
+    // ================================================================== Einschlafen, Überblenden, Tempo
+
+    /** t('schlafwahl' | 'tempowahl' | 'blende' | 'blendetext') liefert die Elemente → Funktion zum Auffrischen */
+    function reglerBlatt(t, signal) {
+        const X = window.MusikExtras, p = window.Mediaplayer;
+        const pille = (feld, name, ist, fn) => { const k = el('button', 'Mu-wahl', name); k.type = 'button'; k.setAttribute('aria-pressed', String(ist)); k.addEventListener('click', () => { const nr = [...feld.children].indexOf(k); fn(); zeigen(); feld.children[nr]?.focus(); }); return k; };
+        function zeigen() {
+            const N = window.Nutzerspeicher, rest = X.schlafRest(), ist = X.schlafArt, tempo = X.tempo, s = t('schlafwahl'), m = t('tempowahl');
+            s.replaceChildren(...[[0, T('Aus')], [15, T('{1} Min.', '15')], [30, T('{1} Min.', '30')], [60, T('{1} Min.', '60')], ['ende', T('Liedende')]].map(([wert, name]) => pille(s, name, ist === wert && (wert !== 0 || !rest), () => X.schlaf(wert))));
+            m.replaceChildren(...[0.75, 1, 1.25, 1.5].map(v => pille(m, `${v.toLocaleString(document.documentElement.lang || 'de')}×`, Math.abs(tempo - v) < 0.01, () => { X.tempo = v; })));
+            const sek = N.getSetting('crossfadeEnabled', false) ? Math.max(1, Math.min(12, Number(N.getSetting('crossfadeSeconds', 8)) || 8)) : 0;
+            t('blende').value = String(sek);
+            t('blende').style.setProperty('--p', `${sek / 12 * 100}%`);
+            t('blendetext').textContent = sek ? T('{1} Sek.', String(sek)) : T('Aus');
+        }
+        t('blende').addEventListener('input', () => {
+            const v = Number(t('blende').value), N = window.Nutzerspeicher;
+            N.setSetting('crossfadeEnabled', v > 0);
+            if (v) N.setSetting('crossfadeSeconds', v); else { p.cancelCrossfade(); p.stopFadeOutPlayers(); p.updateVolume(); }
+            zeigen();
+        }, { signal });
+        return zeigen;
+    }
+
     // ================================================================== Fenster
 
     const Musik = {
         offen: null,
+        // Bausteine für den großen Player am Handy (Touch/Touch_musik.js)
+        teile: { T, el, fremd, knopf, zeichen, dauer, ton, cover, textfeld, reglerBlatt },
 
         mount(root, signal) {
+            const touch = document.documentElement.classList.contains('touch');
             const p = window.Mediaplayer, X = window.MusikExtras, w = root.querySelector('.Mu'), teile = Object.fromEntries([...w.querySelectorAll('[data-mu]')].map(n => [n.dataset.mu, n])), t = n => teile[n];
             const an = (ziel, art, fn, o = {}) => ziel.addEventListener(art, fn, { signal, ...o });
             const lied = id => p.tracks.find(x => x.id === id), jetzt = () => p.tracks[p.currentIndex];
             let ansicht = { art: 'alle' }, meldungUhr = 0, zurueckNehmen = null, menue = null, ziehtRegler = false, voll = null, sichtbareIds = [], gezeigt = [];
-            const gebaut = new Map(), ZEILE = 71;          // Höhe einer Zeile samt Abstand, siehe .Mu-zeile
-            this.offen = { w, vollbild: () => vollbild() };
+            const gebaut = new Map(), ZEILE = touch ? 80 : 71;          // Höhe einer Zeile samt Abstand, siehe .Mu-zeile
+            w.classList.toggle('touch', touch);
+            this.offen = { w, vollbild: () => vollbild(), zurueck: () => zurueckInApp() };
 
             // -------------------------------------------------- Cover und Visualizer ausleihen
             const panel = document.querySelector('.Mediaplayer-placeholder');
-            const geliehen = [['.Mediaplayer-cover', 'cover'], ['.Mediaplayer-visualizer', 'visualizer']].map(([wahl, ziel]) => {
+            const geliehen = (touch ? [] : [['.Mediaplayer-cover', 'cover'], ['.Mediaplayer-visualizer', 'visualizer']]).map(([wahl, ziel]) => {
                 const n = document.querySelector(wahl);
                 if (!n) return () => {};
                 const platz = document.createComment(wahl);
@@ -227,9 +255,10 @@
             function zeile(x, reihe, klein = false) {
                 const z = el('div', `Mu-zeile${klein ? ' klein' : ''}`), los = el('button', 'Mu-los'), namen = el('span', 'Mu-namen'), hinter = el('span', 'Mu-verlauf');
                 z.dataset.trackId = x.id;
+                z.dataset.form = ['keks', 'klee', 'sonne', 'blume'][ton(x.id) % 4];          // nur „Expressive“ schneidet die Cover in Formen
                 hinter.setAttribute('aria-hidden', 'true');
                 los.type = 'button';
-                const unter = [x.artist || T('Unbekannt'), x.album, x.type === 'osu' ? 'osu!' : ''].filter(Boolean).join(' · ');
+                const unter = [x.artist || T('Unbekannt'), touch ? dauer(x.dauer) : x.album, x.type === 'osu' ? 'osu!' : ''].filter(Boolean).join(' · ');
                 namen.append(fremd(el('b', '', x.title)), fremd(el('span', '', unter)));
                 los.append(cover(x, 'Mu-bild', hinter), namen);
                 los.setAttribute('aria-label', T('{1} von {2} abspielen', x.title, x.artist || T('Unbekannt')));
@@ -328,7 +357,7 @@
                 for (const [i, z] of gebaut) if ((i < von || i >= bis) && z !== fokus) { z.remove(); gebaut.delete(i); }
                 const neu = [];
                 for (let i = von; i < bis; i++) if (!gebaut.has(i)) { const z = grosseZeile(gezeigt[i], sichtbareIds); z.style.top = `${i * ZEILE}px`; gebaut.set(i, z); neu.push([i, z]); }
-                feld.style.height = `${n * ZEILE - 7}px`;
+                feld.style.height = `${n * ZEILE - (touch ? 8 : 7)}px`;
                 // In der richtigen Reihenfolge einhängen, damit Tab von oben nach unten geht.
                 for (const [i, z] of neu) { let danach = i + 1; while (danach < bis && !gebaut.get(danach)?.isConnected) danach++; feld.insertBefore(z, gebaut.get(danach)?.isConnected ? gebaut.get(danach) : null); }
                 if (neu.length) markieren();
@@ -357,14 +386,42 @@
                 t('regler').classList.toggle('aktiv', Boolean(aktiv));
                 t('schlafrest').textContent = rest ? T('Noch {1} Min.', String(rest)) : X.schlafArt === 'ende' ? T('Nach diesem Lied') : '';
                 voll?.zeigen(x, f);
+                miniZeigen(x, f);
                 markieren();
                 zeit();
                 const weich = x && !f ? await X.bild(x, 'weich') : '';
                 if (jetzt() !== x && !f) return;
-                for (const n of [t('wolke'), t('wolke2'), voll?.wolke]) if (n) { n.style.backgroundImage = weich ? `url("${weich}")` : ''; n.style.setProperty('--ton', ton(f?.titel || x?.album || x?.title || '')); n.classList.toggle('da', Boolean(weich)); }
+                for (const n of touch ? [t('mini')] : [t('wolke'), t('wolke2'), voll?.wolke]) if (n) { n.style.backgroundImage = weich ? `url("${weich}")` : ''; n.style.setProperty('--ton', ton(f?.titel || x?.album || x?.title || '')); n.classList.toggle('da', Boolean(weich)); }
             }
+            // -------------------------------------------------- Kleiner Player am Handy
+            let miniBild = null;
+            function miniZeile() {
+                const L = window.Lyrics, f = anderes(), x = jetzt(), zeile = L?.an && L.stand.art === 'zeilen' ? L.stand.zeilen[L.stand.i]?.text : '';
+                const text = zeile || (f ? [f.kuenstler, f.programm].filter(Boolean).join(' · ') : x?.artist || '');
+                if (t('miniZeile').textContent !== text) t('miniZeile').textContent = text;
+            }
+            function miniZeigen(x, f) {
+                if (!touch) return;
+                t('mini').hidden = !x && !f;
+                t('miniTitel').textContent = f?.titel || x?.title || '';
+                const was = f ? 'fern' : x?.id || '';
+                if (miniBild !== was) { miniBild = was; const c = x && !f ? cover(x, 'Mu-bild') : el('span', 'Mu-bild'); c.dataset.form = ['keks', 'klee', 'sonne', 'blume'][ton(was) % 4]; t('miniBild').replaceChildren(c); }
+                const k = t('miniSpiel');
+                k.replaceChildren(zeichen(p.audio.paused ? 'spiel' : 'pause', 28));
+                k.setAttribute('aria-label', p.audio.paused ? T('Abspielen') : T('Pause'));
+                t('mini').classList.toggle('spielt', !p.audio.paused);
+                miniZeile();
+            }
+            function zurueckInApp() {
+                if (menue) { menueZu(); return true; }
+                if (t('suche').value) { t('suche').value = ''; bibliothek(); return true; }
+                if (ansicht.art !== 'alle') { zeigen({ art: ansicht.art === 'album' ? 'alben' : 'alle' }); return true; }
+                return false;
+            }
+
             function zeit() {
                 const a = p.audio, d = Number.isFinite(a.duration) ? a.duration : 0;
+                if (touch) { t('mini').style.setProperty('--p', `${d ? a.currentTime / d * 100 : 0}%`); return; }
                 for (const [regler, jetztN, ganz] of [[t('stelle'), t('bei'), t('laenge')], voll ? [voll.stelle, voll.bei, voll.laenge] : []]) {
                     if (!regler) continue;
                     if (!ziehtRegler) { regler.max = String(d || 1); regler.value = String(a.currentTime); }
@@ -474,7 +531,7 @@
             }
 
             // -------------------------------------------------- Verbinden
-            const textAnsicht = textfeld(t('text'), signal, () => T('Gerade läuft nichts'));
+            const textAnsicht = touch ? { mitte() {} } : textfeld(t('text'), signal, () => T('Gerade läuft nichts'));
             an(t('suche'), 'input', bibliothek);
             an(t('suche'), 'keydown', e => { if (e.key === 'Escape' && t('suche').value) { e.stopPropagation(); t('suche').value = ''; bibliothek(); } });
             an(t('datei'), 'change', e => { const dateien = [...e.target.files]; e.target.value = ''; p.importFiles(dateien); });
@@ -502,26 +559,9 @@
             an(t('laut'), 'input', () => { window.Nutzerspeicher.setSetting('playerVolume', Number(t('laut').value)); p.updateVolume(); lautZeigen(); });
 
             // Blatt: Einschlafen, Überblenden, Tempo
-            const pille = (feld, name, ist, fn) => { const k = el('button', 'Mu-wahl', name); k.type = 'button'; k.setAttribute('aria-pressed', String(ist)); k.addEventListener('click', () => { const nr = [...feld.children].indexOf(k); fn(); blattZeigen(); feld.children[nr]?.focus(); }); return k; };
-            function blattZeigen() {
-                const N = window.Nutzerspeicher, rest = X.schlafRest(), ist = X.schlafArt, tempo = X.tempo;
-                const s = t('schlafwahl'), m = t('tempowahl');
-                s.replaceChildren(); m.replaceChildren();
-                s.append(...[[0, T('Aus')], [15, T('{1} Min.', '15')], [30, T('{1} Min.', '30')], [60, T('{1} Min.', '60')], ['ende', T('Liedende')]].map(([wert, name]) => pille(s, name, ist === wert && (wert !== 0 || !rest), () => X.schlaf(wert))));
-                m.append(...[0.75, 1, 1.25, 1.5].map(v => pille(m, `${v.toLocaleString(document.documentElement.lang || 'de')}×`, Math.abs(tempo - v) < 0.01, () => { X.tempo = v; })));
-                const sek = N.getSetting('crossfadeEnabled', false) ? Math.max(1, Math.min(12, Number(N.getSetting('crossfadeSeconds', 8)) || 8)) : 0;
-                t('blende').value = String(sek);
-                t('blende').style.setProperty('--p', `${sek / 12 * 100}%`);
-                t('blendetext').textContent = sek ? T('{1} Sek.', String(sek)) : T('Aus');
-            }
+            const blattZeigen = reglerBlatt(t, signal);
             const blattAuf = auf => { t('blatt').hidden = !auf; t('regler').setAttribute('aria-expanded', String(auf)); if (auf) blattZeigen(); };
             an(t('regler'), 'click', () => blattAuf(t('blatt').hidden));
-            an(t('blende'), 'input', () => {
-                const v = Number(t('blende').value), N = window.Nutzerspeicher;
-                N.setSetting('crossfadeEnabled', v > 0);
-                if (v) N.setSetting('crossfadeSeconds', v); else { p.cancelCrossfade(); p.stopFadeOutPlayers(); p.updateVolume(); }
-                blattZeigen();
-            });
 
             an(w, 'pointerdown', e => {
                 if (menue && !menue.contains(e.target) && !menue._von.contains(e.target)) menueZu();
@@ -566,7 +606,11 @@
             for (const art of ['play', 'pause', 'loadedmetadata', 'durationchange', 'ratechange']) an(p.audio, art, spieler);
             for (const art of ['timeupdate', 'seeked']) an(p.audio, art, zeit);
             an(window, 'astrie-musikhelfer', () => { helferKarte(); spieler(); });
-            an(window, 'astrie-lyrics', e => { if (!e.detail?.zeile) spieler(); });
+            an(window, 'astrie-lyrics', e => { if (!e.detail?.zeile) spieler(); else if (touch) miniZeile(); });
+            an(t('miniAuf'), 'click', () => window.openMusikSpieler?.());
+            an(t('miniSpiel'), 'click', () => p.togglePlayback());
+            // Von PC auf Touch gewechselt oder zurück: Der Aufbau ist ein anderer, also neu öffnen.
+            an(window, 'astrie-touch', e => { if (Boolean(e.detail?.aktiv) !== touch) window.WindowManager?.closeWindow('musik'); });
             an(window, 'astrie-account-changed', () => zeigen({ art: 'alle' }));
             signal.addEventListener('abort', window.Lyrics.zuschauen(), { once: true });
 

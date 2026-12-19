@@ -41,7 +41,7 @@
     };
     const mp = () => window.Mediaplayer || null;
     const VIDEO_ENDUNG = /\.(mp4|webm|mov|m4v|ogv)$/i;
-    const DATEI_TYPEN = 'audio/*,video/*,image/*,.mp3,.ogg,.wav,.m4a,.aac,.flac,.opus,.mp4,.webm,.mov,.m4v,.ogv,.osz,.osu,.osb';
+    const DATEI_TYPEN = 'audio/*,video/*,image/*,.mp3,.ogg,.oga,.ogx,.wav,.m4a,.aac,.flac,.opus,.mp4,.webm,.mov,.m4v,.ogv,.osz,.osu,.osb';
     const hatDateien = event => [...(event.dataTransfer?.types || [])].includes('Files');
     const dateiName = asset => (asset?.name || '').toLowerCase().split('/').pop();
 

@@ -201,7 +201,7 @@ AstrieRuntime
         templateUrl: '/ui/mediaplayer.html',
         templateId: 'mediaplayer-ui',
         styleUrl: '/ui/Ui_css/Musikplayer.css',
-        scriptUrls: ['/JavaScript/Medien/Mediaplayer.js', '/JavaScript/Medien/Musik_extras.js'],
+        scriptUrls: ['/JavaScript/Medien/Mediaplayer.js', '/JavaScript/Medien/Musik_extras.js', '/JavaScript/Apps/Musik.js', '/JavaScript/Touch/Touch_musik.js'],
         presentation: 'panel',
         rootSelector: '.Mediaplayer-placeholder',
         mount: () => window.Mediaplayer?.init?.()
@@ -349,23 +349,27 @@ function openwindow_trophy() {
     return AstrieRuntime.open('erfolgen');
 }
 
-/** Am PC die Musik-App als Fenster, am Handy das Panel als ganze Seite. Beides benutzt denselben Player. */
+/** Die Musik-App als Fenster, am Handy als ganze Seite. Das Panel dahinter ist der Motor, am Handy zugleich der große Player. */
 async function openMusikplayerPanel({ toggle = false } = {}) {
-    const fenster = window.WindowManager?.windows?.musik;
-    if (!document.documentElement.classList.contains('touch')) {
-        if (toggle && fenster && !fenster.minimized) { WindowManager.closeWindow('musik'); return null; }
-        const schonOffen = document.querySelector('.Mediaplayer-placeholder.Open');
-        const motor = await AstrieRuntime.open('musikplayer');
-        if (!schonOffen) motor?.classList.remove('Open');
-        if (document.querySelector('.Einstellungen-placeholder.Open')) window.placeholder_setting?.();       // liegen über den Fenstern
-        return motor && AstrieRuntime.open('musik');
-    }
-    if (fenster) WindowManager.closeWindow('musik');         // gibt das Cover zurück
-    const panel = document.querySelector('.Mediaplayer-placeholder');
-    const wasOpen = Boolean(panel?.classList.contains('Open'));
-    const willOpen = toggle ? !wasOpen : true;
-    if (wasOpen !== willOpen && typeof Sound !== 'undefined') Sound.play(willOpen ? 'menu-open' : 'menu-close');
-    return AstrieRuntime.open('musikplayer', { toggle });
+    const fenster = window.WindowManager?.windows?.musik, touch = document.documentElement.classList.contains('touch');
+    if (toggle && !touch && fenster && !fenster.minimized) { WindowManager.closeWindow('musik'); return null; }
+    const schonOffen = document.querySelector('.Mediaplayer-placeholder.Open');
+    const motor = await AstrieRuntime.open('musikplayer');
+    if (!schonOffen || touch) motor?.classList.remove('Open');
+    if (!touch && document.querySelector('.Einstellungen-placeholder.Open')) window.placeholder_setting?.();       // liegen über den Fenstern
+    return motor && AstrieRuntime.open('musik');
+}
+
+/** Am Handy direkt der große Player: von der Musik-Karte der Startseite und vom kleinen Player. Ohne Lied die Bibliothek. */
+async function openMusikSpieler() {
+    const mp = window.Mediaplayer;
+    if (!document.documentElement.classList.contains('touch') || mp?.bound && !mp.tracks.length) return openMusikplayerPanel();
+    await AstrieRuntime.loadStyle('/ui/Ui_css/Musik.css').catch(() => {});          // sonst steht der Player beim ersten Mal kurz ohne Gestaltung da
+    const panel = await AstrieRuntime.open('musikplayer');
+    await window.Mediaplayer?.libraryReady;          // erst danach steht fest, ob es überhaupt Lieder gibt
+    if (panel && !window.Mediaplayer?.tracks.length) return openMusikplayerPanel();
+    window.TouchMusik?.zeigen();
+    return panel;
 }
 
 /**

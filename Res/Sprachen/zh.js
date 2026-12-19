@@ -2881,6 +2881,7 @@ Sprache.paket('zh', {
  "Platz": "位置",
  "Platz & Größe": "位置和大小",
  "Platzierung:": "位置：",
+ "Player öffnen": "打开播放器",
  "Playlist löschen": "删除播放列表",
  "Plejaden": "昴星团",
  "Polarstern": "北极星",

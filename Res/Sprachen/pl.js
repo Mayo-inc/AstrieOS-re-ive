@@ -2881,6 +2881,7 @@ Sprache.paket('pl', {
  "Platz": "Pozycja",
  "Platz & Größe": "Pozycja i rozmiar",
  "Platzierung:": "Położenie:",
+ "Player öffnen": "Otwórz odtwarzacz",
  "Playlist löschen": "Usuń playlistę",
  "Plejaden": "Plejady",
  "Polarstern": "Gwiazda Polarna",

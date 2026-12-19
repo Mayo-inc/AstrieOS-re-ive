@@ -2881,6 +2881,7 @@ Sprache.paket('tr', {
  "Platz": "Konum",
  "Platz & Größe": "Konum ve boyut",
  "Platzierung:": "Konum:",
+ "Player öffnen": "Oynatıcıyı aç",
  "Playlist löschen": "Çalma listesini sil",
  "Plejaden": "Ülker",
  "Polarstern": "Kutup Yıldızı",

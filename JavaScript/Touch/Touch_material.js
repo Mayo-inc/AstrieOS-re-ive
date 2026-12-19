@@ -271,7 +271,7 @@
                 this._abspielenPause();
             });
             this.pille.append(this.cover, ptext, this.pp);
-            this.pille.addEventListener('click', () => this._appStarten(this._app('mediaplayer'), this.cover));
+            this.pille.addEventListener('click', () => this._appStarten({ ...this._app('mediaplayer'), los: () => window.openMusikSpieler?.() }, this.cover));
 
             // Zwei Kacheln
             const kacheln = el('div', 'Tm-kacheln');

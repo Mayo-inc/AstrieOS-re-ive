@@ -2881,6 +2881,7 @@ Sprache.paket('en', {
  "Platz": "Position",
  "Platz & Größe": "Position & size",
  "Platzierung:": "Placement:",
+ "Player öffnen": "Open player",
  "Playlist löschen": "Delete playlist",
  "Plejaden": "Pleiades",
  "Polarstern": "Polaris",

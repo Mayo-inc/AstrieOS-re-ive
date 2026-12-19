@@ -2881,6 +2881,7 @@ Sprache.paket('it', {
  "Platz": "Posizione",
  "Platz & Größe": "Posizione e dimensione",
  "Platzierung:": "Posizione:",
+ "Player öffnen": "Apri lettore",
  "Playlist löschen": "Elimina playlist",
  "Plejaden": "Pleiadi",
  "Polarstern": "Stella Polare",

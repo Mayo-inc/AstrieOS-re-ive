@@ -2881,6 +2881,7 @@ Sprache.paket('nl', {
  "Platz": "Plek",
  "Platz & Größe": "Plek & grootte",
  "Platzierung:": "Plaatsing:",
+ "Player öffnen": "Speler openen",
  "Playlist löschen": "Afspeellijst wissen",
  "Plejaden": "Plejaden",
  "Polarstern": "Poolster",

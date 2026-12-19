@@ -202,7 +202,7 @@
 
     /** Dateiname → Titel und Künstler: „03 - Künstler - Titel.mp3“ */
     function ausNamen(name) {
-        const t = String(name || '').replace(/\.(mp3|ogg|oga|wav|m4a|aac|flac|opus|weba|mp4|webm|mkv|mov)$/i, '').replace(/_/g, ' ').replace(/^\s*\d{1,3}\s*[.)-]\s+/, '').trim(), p = t.split(/\s+[-–—]\s+/);
+        const t = String(name || '').replace(/\.(mp3|ogg|oga|ogx|wav|m4a|m4b|aac|flac|opus|weba|mp4|webm|mkv|mov)$/i, '').replace(/_/g, ' ').replace(/^\s*\d{1,3}\s*[.)-]\s+/, '').trim(), p = t.split(/\s+[-–—]\s+/);
         return p.length > 1 ? { kuenstler: p[0], titel: p.slice(1).join(' - ') } : { titel: t };
     }
 
@@ -293,7 +293,7 @@
     const ORTE = ['unten', 'mitte', 'oben'], SCHRIFTEN = ['normal', 'rund', 'serifen', 'maschine'], KAESTEN = ['ohne', 'dunkel', 'glas'], BEWEGUNGEN = ['hoch', 'blende', 'ohne'];
     const wahl = (x, liste) => liste.includes(x) ? x : liste[0];
     /** Die Musik-App zeigt den Text selbst, im Vollbild und wenn man gerade in ihrem Fenster ist. Am Handy füllt das Lyrics-Fenster den Bildschirm: Dort steht der Text schon, und die Zeile läge über den Knöpfen. */
-    const handyFenster = () => Boolean(document.querySelector('.Mu-voll')) || window.WindowManager?._activeId === 'musik' && Boolean(document.querySelector('.Mu [data-mu="text"]')?.checkVisibility?.()) || document.documentElement.classList.contains('touch') && Boolean(document.querySelector('.Ly')?.checkVisibility?.());
+    const handyFenster = () => Boolean(document.querySelector('.Mu-voll')) || window.WindowManager?._activeId === 'musik' && Boolean(document.querySelector('.Mu [data-mu="text"]')?.checkVisibility?.()) || document.documentElement.classList.contains('touch') && Boolean(document.querySelector('.Ly')?.checkVisibility?.() || document.querySelector('.Mh.Open, .Mu.touch')?.checkVisibility?.());
     let lauf = 0, uhr = 0, quelle = null, zuschauer = 0, inArbeit = null;
 
     const Lyrics = {

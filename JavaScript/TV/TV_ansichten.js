@@ -479,7 +479,7 @@ TVAnsichten.ANSICHTEN.mediaplayer = {
 
     P_HOCHLADEN: 'M11 16V7.85l-2.6 2.6L7 9l5-5 5 5-1.4 1.45-2.6-2.6V16zm-5 4q-.825 0-1.412-.587T4 18v-3h2v3h12v-3h2v3q0 .825-.587 1.413T18 20z',
     P_MEHR: 'M6 14q-.825 0-1.412-.587T4 12t.588-1.412T6 10t1.413.588T8 12t-.587 1.413T6 14m6 0q-.825 0-1.412-.587T10 12t.588-1.412T12 10t1.413.588T14 12t-.587 1.413T12 14m6 0q-.825 0-1.412-.587T16 12t.588-1.412T18 10t1.413.588T20 12t-.587 1.413T18 14',
-    TYPEN: 'audio/*,video/*,image/*,.mp3,.ogg,.wav,.m4a,.aac,.flac,.opus,.mp4,.webm,.mov,.m4v,.ogv,.osz,.osu,.osb',
+    TYPEN: 'audio/*,video/*,image/*,.mp3,.ogg,.oga,.ogx,.wav,.m4a,.aac,.flac,.opus,.mp4,.webm,.mov,.m4v,.ogv,.osz,.osu,.osb',
 
     async hochladen(ctx) {
         const dateien = await this._dateienWaehlen(this.ANSICHTEN.mediaplayer.TYPEN, 'Musik hinzufügen');

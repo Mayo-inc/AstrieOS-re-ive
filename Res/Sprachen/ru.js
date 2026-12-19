@@ -2881,6 +2881,7 @@ Sprache.paket('ru', {
  "Platz": "Место",
  "Platz & Größe": "Место и размер",
  "Platzierung:": "Размещение:",
+ "Player öffnen": "Открыть плеер",
  "Playlist löschen": "Удалить плейлист",
  "Plejaden": "Плеяды",
  "Polarstern": "Полярная звезда",
