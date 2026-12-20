@@ -318,7 +318,16 @@ Wer `bild` benutzt, zeigt den Beatmap-Hintergrund selbst. Das osu!-Extra „Wall
 `laenge` ist die Schlaglänge in ms, `seit` wie viele ms der Schlag schon her ist, `erster` der erste Schlag im Takt. `genau` ist wahr, wenn eine
 osu!-Beatmap läuft. Sonst ist der Takt aus dem Bass geschätzt. Bei Pause kommt einmal `spielt: false`.
 
-In C# gibt es `Astrie.Wallpaper` noch nicht, dafür muss die .NET-Laufzeit neu gebaut werden.
+In C# heißen die Befehle `Astrie.Wallpaper.Setzen`, `Entfernen`, `Regler`, `Einstellungen`, `Info`, `Liste`, `Waehlen` und `Naechstes`:
+
+```csharp
+var w = await Astrie.Wallpaper.Setzen("planet", new { tempo = 60 });
+Astrie.Log(w["name"].Text("?"), w["art"].Text("?"));
+await Astrie.Wallpaper.Regler(new { tempo = 90, farbe = "#ff8ec7" });
+Astrie.On("wallpaper", daten => Astrie.Log($"Jetzt: {daten["name"].Text("?")}"));
+```
+
+Ältere C#-Vorlagen brauchen dafür die neue `lib/Astrie.Sdk.dll` aus `Res/Mods/hallo-cs/lib`.
 
 ## Klangkasten
 

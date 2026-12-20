@@ -790,7 +790,7 @@ end
 
 local handler, timer = {}, {}
 astrie = {
-  apiVersion = 4,
+  apiVersion = 5,
   mod = B.mod(),
   log = function(...) B.log('info', text(...)) end,
   warn = function(...) B.log('warn', text(...)) end,

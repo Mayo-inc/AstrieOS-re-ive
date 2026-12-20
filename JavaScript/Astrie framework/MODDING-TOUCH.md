@@ -256,8 +256,8 @@ Astrie.on("touch", daten -> Astrie.log("Design: " + daten.text("design", "aus"))
 await Desktop.Verknuepfung("hallo", "Hallo", "icon.png");
 Astrie.On("desktop.verknuepfung", async daten => await Astrie.Toast("Hallo vom Handy!", "info"));
 Astrie.On("touch", daten => Astrie.Log($"Design: {daten["design"].Text()}"));
-// Astrie.TouchInfo() steht im SDK-Quelltext (Werkzeuge/AstrieDotNet/Astrie.Sdk) und kommt mit dem nächsten
-// Build von Werkzeuge/AstrieDotNet/bauen.sh. Das Ereignis oben funktioniert schon jetzt.
+var touch = await Astrie.TouchInfo();
+Astrie.Log($"Touch aktiv: {touch["aktiv"].Wahr()}");
 ```
 
 ### C++

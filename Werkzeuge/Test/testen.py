@@ -10,6 +10,7 @@ import http.server
 import json
 import os
 import queue
+import re
 import shutil
 import signal
 import subprocess
@@ -67,6 +68,36 @@ class OhneCsp(Handler):
         super().do_GET()
 
 
+def sdk_abgleich():
+    """Jede Funktion aus der API-Tabelle im Kern muss es in allen fünf Sprachen geben, mit derselben API-Version."""
+    def lesen(pfad):
+        return (astrie_server.WURZEL / pfad).read_text(encoding='utf-8')
+    kern = lesen('JavaScript/Astrie framework/Mod_kern.js')
+    api = kern[kern.index('    API: {'):]
+    methoden = re.findall(r"^        '([\w.]+)': \{", api, re.M)
+    version = re.search(r'API_VERSION: (\d+)', kern)[1]
+    worker = lesen('JavaScript/Astrie framework/Mod_worker.js')
+    js, lua = worker.split('const PRELUDE', 1)
+    quellen = {
+        'JavaScript': (js, r'apiVersion: (\d+)'),
+        'Lua': (lua, r'apiVersion = (\d+)'),
+        'Java': (lesen('Res/Mods/hallo-java/src/main/java/astrie/Astrie.java'), r'API_VERSION = (\d+)'),
+        'C#': (lesen('Werkzeuge/AstrieDotNet/Astrie.Sdk/Astrie.cs'), r'ApiVersion = (\d+)'),
+        'C++': (lesen('Res/Mods/hallo-cpp/sdk/astrie.hpp'), r'API_VERSION = (\d+)'),
+    }
+    ergebnis = []
+    for sprache, (text, muster) in quellen.items():
+        # Java und C# rufen über das astrie-Objekt auf, dort heißt taste.kuerzel „tastenkuerzel“
+        fehlt = [m for m in methoden if not re.search(rf"""['"]{re.escape(m)}['"]""", text)
+                 and not (m == 'taste.kuerzel' and '"tastenkuerzel"' in text)]
+        hat = re.search(muster, text)[1]
+        fehler = [f'fehlt: {", ".join(fehlt)}'] if fehlt else []
+        if hat != version:
+            fehler.append(f'API-Version {hat} statt {version}')
+        ergebnis.append({'name': f'{sprache}: alle {len(methoden)} Funktionen', 'fehler': '\n'.join(fehler) or None})
+    return ergebnis
+
+
 def server(klasse):
     s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), klasse)
     s.handle_error = lambda *_: None             # Browser bricht beim Beenden Verbindungen ab
@@ -119,9 +150,11 @@ def main():
         ergebnisse = list(pool.map(lambda a: lauf(*a), aufgaben))
 
     schlecht = 0
-    for i, b in enumerate(gefunden):
-        print(f'\n{Path(b).name}')
-        for e in ergebnisse[2 * i] + ergebnisse[2 * i + 1]:
+    gruppen = [('SDKs', sdk_abgleich())]
+    gruppen += [(Path(b).name, ergebnisse[2 * i] + ergebnisse[2 * i + 1]) for i, b in enumerate(gefunden)]
+    for titel, liste in gruppen:
+        print(f'\n{titel}')
+        for e in liste:
             print(f"  {'✕' if e['fehler'] else '✓'} {e['name']}")
             if e['fehler']:
                 schlecht += 1

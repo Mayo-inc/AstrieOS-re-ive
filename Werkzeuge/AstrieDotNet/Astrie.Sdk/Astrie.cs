@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace AstrieOS;
 
 /// <summary>
-/// Zugang zu AstrieOS für C#-Mods (API 3). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
+/// Zugang zu AstrieOS für C#-Mods (API 5). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
 /// Fehlt eine Erlaubnis oder ist ein Limit erreicht, wirft der Aufruf eine <see cref="AstrieFehler"/>.
 /// </summary>
 /// <example>
@@ -20,7 +20,7 @@ namespace AstrieOS;
 public static class Astrie
 {
     /// <summary>Version der AstrieOS-Mod-API, gegen die dieses SDK gebaut ist.</summary>
-    public const int ApiVersion = 3;
+    public const int ApiVersion = 5;
 
     internal static readonly JsonSerializerOptions JsonOptionen = new(JsonSerializerDefaults.Web);
 
@@ -51,7 +51,7 @@ public static class Astrie
 
     /// <summary>
     /// Ereignis abonnieren: "start", "stopp", "kiai", "fenster.geoeffnet", "fenster.geschlossen",
-    /// "fenster.fokus", "fenster.minimiert", "inaktiv", "hintergrund", "konto". Siehe MODDING.md.
+    /// "fenster.fokus", "fenster.minimiert", "inaktiv", "hintergrund", "wallpaper", "konto". Siehe MODDING.md.
     /// </summary>
     public static void On(string name, Func<Wert, Task> handler)
     {
@@ -206,6 +206,45 @@ public static class Astrie
         public static Task Setzen(string pfad) => Rufen("hintergrund.setzen", pfad);
     }
 
+    /// <summary>
+    /// Lebendige Hintergründe (ab API 5), siehe MODDING.md → Wallpaper. Eigene Wallpaper brauchen die Erlaubnis
+    /// „hintergrund“, die Galerie des Nutzers die Erlaubnis „wallpaper“.
+    /// Wechsel: <c>Astrie.On("wallpaper", daten => …)</c> mit daten["art"], daten["name"], daten["eigenes"].
+    /// </summary>
+    public static class Wallpaper
+    {
+        /// <summary>
+        /// Erlaubnis „hintergrund“: Ordner mit project.json oder Videodatei aus dem Paket zeigen, nur solange die Mod läuft.
+        /// werte = Startwerte der Regler, z. B. <c>new { tempo = 60 }</c>. Ergebnis: { name, art } mit art "web", "szene",
+        /// "video" oder "bild"; leer, wenn inzwischen ein anderes gesetzt wurde. Max. 2 / 5 s.
+        /// </summary>
+        public static Task<Wert> Setzen(string pfad, object? werte = null) => Rufen("wallpaper.setzen", pfad, werte);
+
+        /// <summary>Eigenes Wallpaper wegnehmen, der vorige Hintergrund kommt zurück.</summary>
+        public static Task Entfernen() => Rufen("wallpaper.entfernen");
+
+        /// <summary>
+        /// Erlaubnis „hintergrund“: Regler des eigenen Wallpapers, z. B. <c>new { tempo = 90, farbe = "#ff8ec7" }</c>.
+        /// Ergebnis: wie viele übernommen wurden. Max. 40 / 2 s.
+        /// </summary>
+        public static async Task<int> Regler(object werte) => (int)(await Rufen("wallpaper.regler", werte)).Zahl(0);
+
+        /// <summary>Erlaubnis „hintergrund“: Zahnrad-Fenster des eigenen Wallpapers öffnen. false = es ist schon ein Fenster offen.</summary>
+        public static async Task<bool> Einstellungen() => (await Rufen("wallpaper.einstellungen")).Wahr();
+
+        /// <summary>{ art, name, eigenes, live, pausiert, fps }. Fremde Namen nur mit der Erlaubnis „wallpaper“.</summary>
+        public static Task<Wert> Info() => Rufen("wallpaper.info");
+
+        /// <summary>Erlaubnis „wallpaper“: Galerie des Nutzers als Liste von { id, name, art, aktiv } (ohne Dateien).</summary>
+        public static Task<Wert> Liste() => Rufen("wallpaper.liste");
+
+        /// <summary>Erlaubnis „wallpaper“: Wallpaper aus der Galerie zeigen. Ergebnis: { id, name }. Max. 4 / 10 s.</summary>
+        public static Task<Wert> Waehlen(string id) => Rufen("wallpaper.waehlen", id);
+
+        /// <summary>Erlaubnis „wallpaper“: nächstes oder zufälliges Wallpaper der Galerie. { id, name }, leer ohne Galerie. Max. 4 / 10 s.</summary>
+        public static Task<Wert> Naechstes(bool zufall = false) => Rufen("wallpaper.naechstes", zufall);
+    }
+
     public static class Effekt
     {
         /// <summary>Erlaubnis „blitzlicht“: Farbe wie "#ff0000", 80–1500 ms.</summary>
@@ -232,18 +271,6 @@ public static class Astrie
         public static async Task<string> Lesen(string id) => (await Rufen("dateien.lesen", id)).Text() ?? "";
     }
 
-    /// <summary>
-    /// Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod. Beispiel:
-    /// <c>Widget.Zeigen(new { titel = "Zähler", zahl = 42, einheit = "Besuche", fortschritt = 0.4,
-    /// zeilen = new[] { new { text = "Heute", wert = "3" } }, knoepfe = new[] { new { id = "reset", text = "Zurücksetzen" } } })</c>.
-    /// Klicks auf Knöpfe: <c>Astrie.On("widget.knopf", daten => …)</c> mit daten["knopf"].
-    /// </summary>
-    /// <summary>
-    /// Erlaubnis „audio“: ein eigenes Instrument im Klangkasten – eine Ton-Datei aus dem Paket
-    /// (<c>new { id = "synth", name = "Synth", datei = "synth.wav" }</c>) oder eine Synthesizer-Welle
-    /// (<c>new { id = "saege", name = "Säge", welle = new { form = "saege", frequenz = 220, dauer = 0.3 } }</c>).
-    /// Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
-    /// </summary>
     /// <summary>Tastenkürzel mit Alt (z. B. "Alt+K"); kommt als Ereignis „tastenkuerzel“ mit { kombi }. Höchstens 4.</summary>
     public static Task Tastenkuerzel(string kombi) => Rufen("tastenkuerzel", kombi);
 
@@ -253,6 +280,12 @@ public static class Astrie
         public static Task Vibrieren(params int[] muster) => Rufen("geraet.vibrieren", muster);
     }
 
+    /// <summary>
+    /// Erlaubnis „audio“: ein eigenes Instrument im Klangkasten – eine Ton-Datei aus dem Paket
+    /// (<c>new { id = "synth", name = "Synth", datei = "synth.wav" }</c>) oder eine Synthesizer-Welle
+    /// (<c>new { id = "saege", name = "Säge", welle = new { form = "saege", frequenz = 220, dauer = 0.3 } }</c>).
+    /// Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
+    /// </summary>
     public static class Klang
     {
         public static Task Instrument(object daten) => Rufen("klang.instrument", daten);
@@ -261,6 +294,12 @@ public static class Astrie
         public static Task Entfernen(string? id = null) => Rufen("klang.entfernen", id);
     }
 
+    /// <summary>
+    /// Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod. Beispiel:
+    /// <c>Widget.Zeigen(new { titel = "Zähler", zahl = 42, einheit = "Besuche", fortschritt = 0.4,
+    /// zeilen = new[] { new { text = "Heute", wert = "3" } }, knoepfe = new[] { new { id = "reset", text = "Zurücksetzen" } } })</c>.
+    /// Klicks auf Knöpfe: <c>Astrie.On("widget.knopf", daten => …)</c> mit daten["knopf"].
+    /// </summary>
     public static class Widget
     {
         public static Task Zeigen(object inhalt, string schluessel = "haupt") => Rufen("widget.zeigen", inhalt, schluessel);

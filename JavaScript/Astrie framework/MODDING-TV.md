@@ -207,8 +207,8 @@ Astrie.On("tv", async daten => {
     if (daten["aktiv"].Wahr()) await Astrie.Toast("Willkommen auf dem Sofa!", "success");
 });
 Astrie.On("controller.taste", daten => Astrie.Log($"Taste {daten["taste"].Text()}"));
-// Astrie.TvInfo() steht im SDK-Quelltext (Werkzeuge/AstrieDotNet/Astrie.Sdk) und kommt mit dem nächsten
-// Build von Werkzeuge/AstrieDotNet/bauen.sh. Die Ereignisse oben funktionieren schon jetzt.
+var tv = await Astrie.TvInfo();
+Astrie.Log($"Big Screen aktiv: {tv["aktiv"].Wahr()}");
 ```
 
 ### C++

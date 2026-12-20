@@ -6,7 +6,7 @@
     <members>
         <member name="T:AstrieOS.Astrie">
             <summary>
-            Zugang zu AstrieOS für C#-Mods (API 3). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
+            Zugang zu AstrieOS für C#-Mods (API 5). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
             Fehlt eine Erlaubnis oder ist ein Limit erreicht, wirft der Aufruf eine <see cref="T:AstrieOS.AstrieFehler"/>.
             </summary>
             <example>
@@ -32,7 +32,7 @@
         <member name="M:AstrieOS.Astrie.On(System.String,System.Func{AstrieOS.Wert,System.Threading.Tasks.Task})">
             <summary>
             Ereignis abonnieren: "start", "stopp", "kiai", "fenster.geoeffnet", "fenster.geschlossen",
-            "fenster.fokus", "fenster.minimiert", "inaktiv", "hintergrund", "konto". Siehe MODDING.md.
+            "fenster.fokus", "fenster.minimiert", "inaktiv", "hintergrund", "wallpaper", "konto". Siehe MODDING.md.
             </summary>
         </member>
         <member name="M:AstrieOS.Astrie.Warten(System.Int32)">
@@ -74,6 +74,44 @@
         <member name="T:AstrieOS.Astrie.Hintergrund">
             <summary>Erlaubnis „hintergrund“: Bild aus dem Paket, nur solange die Mod läuft.</summary>
         </member>
+        <member name="T:AstrieOS.Astrie.Wallpaper">
+            <summary>
+            Lebendige Hintergründe (ab API 5), siehe MODDING.md → Wallpaper. Eigene Wallpaper brauchen die Erlaubnis
+            „hintergrund“, die Galerie des Nutzers die Erlaubnis „wallpaper“.
+            Wechsel: <c>Astrie.On("wallpaper", daten => …)</c> mit daten["art"], daten["name"], daten["eigenes"].
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Setzen(System.String,System.Object)">
+            <summary>
+            Erlaubnis „hintergrund“: Ordner mit project.json oder Videodatei aus dem Paket zeigen, nur solange die Mod läuft.
+            werte = Startwerte der Regler, z. B. <c>new { tempo = 60 }</c>. Ergebnis: { name, art } mit art "web", "szene",
+            "video" oder "bild"; leer, wenn inzwischen ein anderes gesetzt wurde. Max. 2 / 5 s.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Entfernen">
+            <summary>Eigenes Wallpaper wegnehmen, der vorige Hintergrund kommt zurück.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Regler(System.Object)">
+            <summary>
+            Erlaubnis „hintergrund“: Regler des eigenen Wallpapers, z. B. <c>new { tempo = 90, farbe = "#ff8ec7" }</c>.
+            Ergebnis: wie viele übernommen wurden. Max. 40 / 2 s.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Einstellungen">
+            <summary>Erlaubnis „hintergrund“: Zahnrad-Fenster des eigenen Wallpapers öffnen. false = es ist schon ein Fenster offen.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Info">
+            <summary>{ art, name, eigenes, live, pausiert, fps }. Fremde Namen nur mit der Erlaubnis „wallpaper“.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Liste">
+            <summary>Erlaubnis „wallpaper“: Galerie des Nutzers als Liste von { id, name, art, aktiv } (ohne Dateien).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Waehlen(System.String)">
+            <summary>Erlaubnis „wallpaper“: Wallpaper aus der Galerie zeigen. Ergebnis: { id, name }. Max. 4 / 10 s.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Naechstes(System.Boolean)">
+            <summary>Erlaubnis „wallpaper“: nächstes oder zufälliges Wallpaper der Galerie. { id, name }, leer ohne Galerie. Max. 4 / 10 s.</summary>
+        </member>
         <member name="M:AstrieOS.Astrie.Effekt.Blitz(System.String,System.Int32)">
             <summary>Erlaubnis „blitzlicht“: Farbe wie "#ff0000", 80–1500 ms.</summary>
         </member>
@@ -93,25 +131,29 @@
             <summary>Textdateien bis 1 MB.</summary>
         </member>
         <member name="M:AstrieOS.Astrie.Tastenkuerzel(System.String)">
-            <summary>
-            Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod. Beispiel:
-            <c>Widget.Zeigen(new { titel = "Zähler", zahl = 42, einheit = "Besuche", fortschritt = 0.4,
-            zeilen = new[] { new { text = "Heute", wert = "3" } }, knoepfe = new[] { new { id = "reset", text = "Zurücksetzen" } } })</c>.
-            Klicks auf Knöpfe: <c>Astrie.On("widget.knopf", daten => …)</c> mit daten["knopf"].
-            </summary>
+            <summary>Tastenkürzel mit Alt (z. B. "Alt+K"); kommt als Ereignis „tastenkuerzel“ mit { kombi }. Höchstens 4.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Geraet.Vibrieren(System.Int32[])">
+            <summary>Handy vibrieren lassen: Dauer in ms oder Muster an, aus, an … (höchstens 8 Teile à 1 s).</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Klang">
             <summary>
             Erlaubnis „audio“: ein eigenes Instrument im Klangkasten – eine Ton-Datei aus dem Paket
             (<c>new { id = "synth", name = "Synth", datei = "synth.wav" }</c>) oder eine Synthesizer-Welle
             (<c>new { id = "saege", name = "Säge", welle = new { form = "saege", frequenz = 220, dauer = 0.3 } }</c>).
             Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
             </summary>
-            <summary>Tastenkürzel mit Alt (z. B. "Alt+K"); kommt als Ereignis „tastenkuerzel“ mit { kombi }. Höchstens 4.</summary>
-        </member>
-        <member name="M:AstrieOS.Astrie.Geraet.Vibrieren(System.Int32[])">
-            <summary>Handy vibrieren lassen: Dauer in ms oder Muster an, aus, an … (höchstens 8 Teile à 1 s).</summary>
         </member>
         <member name="M:AstrieOS.Astrie.Klang.Entfernen(System.String)">
             <summary>Ohne id: alle Instrumente dieser Mod entfernen.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Widget">
+            <summary>
+            Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod. Beispiel:
+            <c>Widget.Zeigen(new { titel = "Zähler", zahl = 42, einheit = "Besuche", fortschritt = 0.4,
+            zeilen = new[] { new { text = "Heute", wert = "3" } }, knoepfe = new[] { new { id = "reset", text = "Zurücksetzen" } } })</c>.
+            Klicks auf Knöpfe: <c>Astrie.On("widget.knopf", daten => …)</c> mit daten["knopf"].
+            </summary>
         </member>
         <member name="M:AstrieOS.Astrie.Widget.Entfernen(System.String)">
             <summary>Ohne Schlüssel: alle Widgets dieser Mod entfernen.</summary>
