@@ -376,7 +376,7 @@
             const span = document.getElementById('Orbit-schalter');
             if (!span) return;
             const orbit = this.modus() === 'orbit';
-            span.textContent = orbit ? 'Orbit [in-dev]' : 'Re-ive! (klassisch)';
+            span.textContent = { orbit: 'Orbit [in-dev]', expressive: 'Expressive' }[this.modus()] || 'Re-ive! (klassisch)';
             span.closest('.Placeholder-btn')?.setAttribute('aria-checked', String(orbit));
         },
 

@@ -1,0 +1,393 @@
+/* Expressive: Apps in hellen, weichen Flächen (Mockup „Helle Apps“, Stil „Weich“). Gilt nur am PC mit dem Desktop-Manager
+ * Expressive (JavaScript/Expressive/Expressive.js setzt body.is-expressive, dunkel: zusätzlich .xd-dunkel).
+ * Konsole und Astrie Code bleiben dunkel. Die Apps selbst sind unverändert: Hier werden nur ihre Farb-Variablen auf die
+ * Expressive-Töne gelegt. --app-w ist das „Weiß“ der Apps (Schrift, Linien, zarte Flächen), sonst überall #fff. */
+body.is-expressive {
+    --xd-schema: light; --xd-symbol: brightness(0) invert(.14); --xd-symbol-p: none; --xd-fehler: #ba1a1a; --xd-onfehler: #fff; --xd-fehlerc: #ffdad6; --xd-onfehlerc: #410002; --xd-fehler-leise: #73332e; --xd-fehler-tief: #93000a;
+    --xd-ok: #1b6c36; --xd-okc: #c4eed0; --xd-onokc: #10502a; --xd-gruen: #3f9b5c; --xd-warnc: #ffdea6; --xd-onwarnc: #5f3f00; --xd-warnung: #7d5100; --xd-trophae: #7d5700; --xd-info: #2f6296;
+}
+body.is-expressive.xd-dunkel {
+    --xd-schema: dark; --xd-symbol: none; --xd-symbol-p: brightness(0) invert(.14); --xd-fehler: #ffb4ab; --xd-onfehler: #690005; --xd-fehlerc: #93000a; --xd-onfehlerc: #ffdad6; --xd-fehler-leise: #ffb4ab; --xd-fehler-tief: #ffdad6;
+    --xd-ok: #8fd9a8; --xd-okc: #1e5130; --xd-onokc: #c4eed0; --xd-gruen: #5fc480; --xd-warnc: #5c4300; --xd-onwarnc: #ffdea6; --xd-warnung: #f5bf48; --xd-trophae: #f0c34a; --xd-info: #a3c9ff;
+}
+
+/* ------------------------------------------------------------------ Wie am Handy (Touch_material_apps.css), nur die Farben */
+html body.is-expressive :is(.Window-content:where(:not([data-window-id="konsole"], [data-window-id="code"])), .Einstellungen-placeholder, .On, .Changelogmd_overlay, .Popup-overlay, .Popup, .Br) { --material-you-surface: var(--xd-s); --material-you-surface-variant: var(--xd-s3); --material-you-primary: var(--xd-p); --material-you-on-primary: var(--xd-onp); --material-you-primary-container: var(--xd-pc); --material-you-secondary: var(--xd-p); --material-you-accent: var(--xd-p); --material-you-outline: var(--xd-t2); --material-you-dark: var(--xd-s); --material-you-dark-text: var(--xd-t); --material-you-light: var(--xd-p); --material-you-light-text: var(--xd-onp); --astrie-akzent: var(--xd-p); --orbit-akzent: var(--xd-p); --orbit-auf-akzent: var(--xd-onp); --orbit-rand: color-mix(in srgb, var(--xd-t2) 18%, transparent); --orbit-leise: var(--xd-t2); --br-akzent: var(--xd-p); --br-auf-akzent: var(--xd-onp); --br-flaeche: var(--xd-s); --br-leiste: var(--xd-s2); --br-hoch: var(--xd-s3); --br-hover: var(--xd-s3); --br-rand: color-mix(in srgb, var(--xd-t2) 20%, transparent); --br-text: var(--xd-t); --br-leise: var(--xd-t2); --br-sehr-leise: color-mix(in srgb, var(--xd-t2) 75%, transparent); --modb-akzent: var(--xd-p); --app-w: var(--xd-t); color-scheme: var(--xd-schema); }
+html body.is-expressive :is(.Window-content:where(:not([data-window-id="konsole"], [data-window-id="code"])), .Einstellungen-placeholder, .On, .Changelogmd_overlay) img[src*="FFFFFF"] { filter: var(--xd-symbol); }
+html body.is-expressive :is(.Window-content:where(:not([data-window-id="konsole"], [data-window-id="code"])), .Einstellungen-placeholder, .On, .Changelogmd_overlay) :is(input[type="search"], input[type="text"], select) { color: var(--xd-t); background-color: var(--xd-s3); }
+html body.is-expressive :is(.Window-content:where(:not([data-window-id="konsole"], [data-window-id="code"])), .Einstellungen-placeholder, .On) input::placeholder { color: var(--xd-t2); }
+html body.is-expressive :is(.Window-content:where(:not([data-window-id="konsole"], [data-window-id="code"])), .Einstellungen-placeholder, .On) input[type="range"] { accent-color: var(--xd-p); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content { background: var(--xd-s) !important; color: var(--xd-t); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-kopf { background: var(--xd-s); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-suche { background: var(--xd-s3); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-suche input { color: var(--xd-t); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-suche input::placeholder { color: var(--xd-t2); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-titel p { color: var(--xd-t2); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-gruppe-titel { color: var(--xd-p); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder :is(.Einstellungen-links, .osu-skin-overview, .Einstellungen-hintergrund-display, .Einstellungen-ui-platform-display, .Settings-update-card, .Os-zuletzt, .Os-held), html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-scroll > .Os-seite > .Placeholder-btn { background: var(--xd-s2); color: var(--xd-t); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-btn { border-top-color: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-btn:is(:hover, :active) { background: var(--xd-s3); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-text small { color: var(--xd-t2); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-wert { background: var(--xd-s3); color: var(--xd-onpc); }
+html body.is-expressive:not(.Einstellungen-alt) [data-os-art="regler"] > .Os-wert { background: none; color: var(--xd-t2); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-pfeil { color: var(--xd-t2); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-schalter { background: var(--xd-s3); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-schalter::after { background: var(--xd-t2); }
+html body.is-expressive:not(.Einstellungen-alt) [data-os-an="true"] > .Os-schalter { border-color: var(--xd-p); background: var(--xd-p); }
+html body.is-expressive:not(.Einstellungen-alt) [data-os-an="true"] > .Os-schalter::after { background: var(--xd-onp); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] select { background: var(--xd-s3); color: var(--xd-t); color-scheme: var(--xd-schema); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn { background: transparent; color: var(--xd-t); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn[aria-pressed="true"] { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-chips-titel small, html body.is-expressive:not(.Einstellungen-alt) .Os-held-text small { color: var(--xd-t2); }
+html body.is-expressive :is(.Einstellungen-placeholder, .Aw) { --osd-a: var(--xd-p); --osd-ona: var(--xd-onp); --osd-t: var(--xd-t); --osd-t2: var(--xd-t2); --osd-f1: var(--xd-s2); --osd-f2: var(--xd-s3); --osd-f3: var(--xd-s3); --osd-r: color-mix(in srgb, var(--xd-t2) 18%, transparent); --osd-k1: var(--xd-pc); --osd-onk1: var(--xd-onpc); --osd-wahl: var(--xd-pc); --osd-onwahl: var(--xd-onpc); --osd-offen: var(--xd-s3); --osd-menue: var(--xd-s); --osd-menue-schatten: 0 -6px 40px rgb(0 0 0 / .22); --osd-schleier: rgb(0 0 0 / .4); --osd-regler-griff: var(--xd-p); --osd-regler-luecke: var(--xd-s2); --osd-regler-leer: var(--xd-s3); --osd-unten: 24px; }
+html body.is-expressive .Osd-karte h3 { color: var(--xd-p); }
+html body.is-expressive .Osd-schalter { background: var(--xd-s3); }
+html body.is-expressive .Osd-schalter::after { background: var(--xd-t2); }
+html body.is-expressive .Osd-schalter[aria-checked="true"] { border-color: var(--xd-p); background: var(--xd-p); }
+html body.is-expressive .Osd-schalter[aria-checked="true"]::after { background: var(--xd-onp); }
+html body.is-expressive .Einstellungen-placeholder .Os-schnell-knopf { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .Einstellungen-placeholder .Os-schnell-knopf[aria-pressed="true"] { background: var(--xd-p); color: var(--xd-onp); }
+html body.is-expressive .Einstellungen-placeholder .Os-schnell-knopf[aria-pressed="true"] img { filter: var(--xd-symbol-p); }
+html body.is-expressive .Einstellungen-placeholder .Os-kachel { background: var(--xd-s2); color: var(--xd-t); }
+html body.is-expressive .Einstellungen-placeholder .Os-kachel:is(:hover, :active) { background: var(--xd-s3); }
+html body.is-expressive .Einstellungen-placeholder .Os-blase img { filter: var(--xd-symbol-p); }
+html body.is-expressive .Einstellungen-placeholder .Os-kachel small { color: var(--xd-t2); }
+html body.is-expressive .Einstellungen-placeholder .Os-zuletzt-knopf { border-top-color: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .Einstellungen-placeholder .Os-zuletzt-knopf :is(small, em) { color: var(--xd-t2); }
+html body.is-expressive .Einstellungen-placeholder .osu-skin-overview-preview { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .Einstellungen-placeholder .osu-skin-overview-preview-leer { color: var(--xd-t2); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .osu-skin-overview .Placeholder-btn { background: var(--xd-s3); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .osu-skin-overview .Placeholder-btn[aria-pressed="true"] { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Einstellungen-placeholder .osu-skin-overview-scroll { background: none; }
+html body.is-expressive .Einstellungen-placeholder .osu-skin-overview-scroll > p { color: var(--xd-t2); }
+html body.is-expressive .Einstellungen-placeholder .Materialyou-live-interval-heading output { color: var(--xd-p); }
+html body.is-expressive .Einstellungen-placeholder .Materialyou-live-interval-entry { color: var(--xd-t2); }
+html body.is-expressive .Einstellungen-placeholder .Materialyou-live-interval-entry input[type="number"] { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-ui-platform-display { background: var(--xd-s2); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-ui-platform-display .Placeholder-f-btn { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .Achievement-window-container { background: var(--xd-s); }
+html body.is-expressive .Erfolgen-placeholder { color: var(--xd-t); }
+html body.is-expressive .Achievement-profile { background: var(--xd-s2); }
+html body.is-expressive .Achievement-avatar { border-color: var(--xd-s2); background: var(--xd-s3); }
+html body.is-expressive .Achievement-profile-identity > p:last-child, html body.is-expressive .Achievement-collection-header p { color: var(--xd-t2); }
+html body.is-expressive .Achievement-summary { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Achievement-summary-top > span, html body.is-expressive .Achievement-summary > p { color: color-mix(in srgb, var(--xd-onpc) 80%, transparent); }
+html body.is-expressive .Achievement-summary > p strong { color: var(--xd-onpc); }
+html body.is-expressive .Achievement-progress-track { background: color-mix(in srgb, var(--xd-p) 18%, transparent); }
+html body.is-expressive .Achievement-progress-track > span { background: var(--xd-p) !important; }
+html body.is-expressive .Achievement-stat { background: var(--xd-s3); }
+html body.is-expressive .Achievement-stat p { color: var(--xd-t2); }
+html body.is-expressive .Achievement-collection { background: var(--xd-s2); }
+html body.is-expressive .Achievement-filters { background: transparent; }
+html body.is-expressive .Achievement-filters button { color: var(--xd-t); }
+html body.is-expressive .Achievement-filters button[aria-pressed="true"] { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Achievement-card { background: var(--xd-s); }
+html body.is-expressive .Achievement-card.is-locked :is(h3, .Achievement-description) { color: var(--xd-t2); }
+html body.is-expressive .Achievement-card.is-unlocked { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive :is(.Achievement-category, .Achievement-card.is-unlocked .Achievement-state) { color: var(--xd-p); }
+html body.is-expressive .Achievement-state, html body.is-expressive .Achievement-description, html body.is-expressive .Achievement-card-progress p { color: var(--xd-t2); }
+html body.is-expressive .Achievement-card.is-unlocked .Achievement-description { color: color-mix(in srgb, var(--xd-onpc) 80%, transparent); }
+html body.is-expressive .Datein-window-container { background: var(--xd-s); }
+html body.is-expressive .Datein-placeholder { color: var(--xd-t); }
+html body.is-expressive .Datein-addresse { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Datein-account { color: color-mix(in srgb, var(--xd-onpc) 75%, transparent); }
+html body.is-expressive .Datein-root { background: color-mix(in srgb, var(--xd-s) 60%, transparent); }
+html body.is-expressive :is(.D-suche, .Datein-sort) { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .Datein-btn { background: var(--xd-s3); color: var(--xd-onpc); }
+html body.is-expressive .Datein-create { background: var(--xd-p); }
+html body.is-expressive .Datein-create img { filter: var(--xd-symbol-p) !important; }
+html body.is-expressive .Datein-list { background: var(--xd-s2); }
+html body.is-expressive .Datein-row:is(:hover, :active) { background: var(--xd-s3); }
+html body.is-expressive .Datein-item-icon { background: var(--xd-s3); }
+html body.is-expressive .Datein-item-icon.is-folder { background: var(--xd-pc); }
+html body.is-expressive :is(.Datein-item-meta, .Datein-footer, .Datein-empty, .Datein-separator, .Datein-crumb:disabled) { color: var(--xd-t2); }
+html body.is-expressive .Datein-action { background: transparent; color: var(--xd-t2); }
+html body.is-expressive .Datein-action:is(:hover, :active) { background: var(--xd-s3); }
+html body.is-expressive .Datein-crumb { color: var(--xd-onpc); }
+html body.is-expressive .Datein-trash { background: var(--xd-s3); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-suche input { background: none; }
+html body.is-expressive .Einstellungen-placeholder .Settings-debug-switch { background: var(--xd-s3); }
+html body.is-expressive .Einstellungen-placeholder [aria-pressed="true"] > .Settings-debug-switch { background: var(--xd-p); }
+html body.is-expressive .Br-tableiste { background: var(--xd-s); }
+html body.is-expressive .Br-tab { color: var(--xd-t2); }
+html body.is-expressive .Br-tab.is-aktiv { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Br-leiste { background: var(--xd-s); }
+html body.is-expressive .Br-adresse { background: var(--xd-s3); }
+html body.is-expressive .Br-ladebalken { background: transparent; }
+html body.is-expressive .Br-suche { background: var(--xd-s3); }
+html body.is-expressive .Br-kachel-icon { background: var(--xd-s3); }
+html body.is-expressive .Br-kachel-osu .Br-kachel-icon { background: linear-gradient(135deg, #ff66aa, #b5458c); }
+html body.is-expressive .Br-kachel-osu .Br-kachel-icon :is(img, svg) { filter: none !important; }
+html body.is-expressive :is(.Modl, .Modb) { background: var(--xd-s); color: var(--xd-t); --modb-akzent: var(--xd-p); }
+html body.is-expressive .Modb-knopf { background: var(--xd-p); color: var(--xd-onp); }
+html body.is-expressive .Modb-knopf:disabled { background: var(--xd-s3); color: var(--xd-t2); }
+html body.is-expressive :is(.Modb-knopf-leise, .Modl-loeschen) { background: var(--xd-s3); color: var(--xd-onpc); }
+html body.is-expressive .Modb-suche { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .Modb-suche::placeholder { color: var(--xd-t2); }
+html body.is-expressive .Modb-suche:focus { background: var(--xd-s3); }
+html body.is-expressive .Modb-plattformen { background: transparent; }
+html body.is-expressive .Modb-plattformen button { color: var(--xd-t); }
+html body.is-expressive .Modb-plattformen button[aria-checked="true"] { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Modb-tag { background: transparent; color: var(--xd-t); }
+html body.is-expressive .Modb-tag[aria-pressed="true"] { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive :is(.Modb-hilfe, .Modl-leer) { background: var(--xd-s2); }
+html body.is-expressive .Modb-hilfe code { background: var(--xd-s3); }
+html body.is-expressive :is(.Modb-status, .Modb-meta, .Modb-erlaubnisse, .Modb-hinweis, .Modl-hinweis, .Modl-zahl, .Modl-info small) { color: var(--xd-t2); }
+html body.is-expressive .Modb-karte { background: var(--xd-s2); }
+html body.is-expressive .Modb-cover { color: #fff; }
+html body.is-expressive .Modb-plattform { background: var(--xd-s); color: var(--xd-t); }
+html body.is-expressive .Modb-beschreibung { color: var(--xd-t); }
+html body.is-expressive .Modb-chip { background: var(--xd-s3); color: var(--xd-t2); }
+html body.is-expressive .Modl-zeile { background: var(--xd-s2); }
+html body.is-expressive .Modl-cover { background: var(--xd-s3); }
+html body.is-expressive .Modl-status { color: var(--xd-t2); }
+html body.is-expressive .Modl-zeile[data-zustand="fehler"] .Modl-status { color: var(--xd-fehler); }
+html body.is-expressive .Modl-schalter { background: var(--xd-s3); }
+html body.is-expressive .Modl-schalter > span { background: var(--xd-t2); }
+html body.is-expressive .Modl-schalter[aria-checked="true"] { border-color: var(--xd-p); background: var(--xd-p); }
+html body.is-expressive .Modl-schalter[aria-checked="true"] > span { background: var(--xd-onp); }
+html body.is-expressive .Modl-pfeil { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .On { color: var(--xd-t); }
+html body.is-expressive .On.Open { background: var(--xd-s); }
+html body.is-expressive .On-fenster { background: var(--xd-s); }
+html body.is-expressive .On-avatar { background: var(--xd-s); }
+html body.is-expressive .On-status { border-color: var(--xd-s); background: var(--xd-gruen); }
+html body.is-expressive .On-pille { background: var(--xd-s); color: var(--xd-t); }
+html body.is-expressive .On-pille.leise { background: var(--xd-s3); }
+html body.is-expressive .On-pille.haupt { background: var(--xd-p); color: var(--xd-onp); }
+html body.is-expressive .On-chip { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .On-chip.akzent { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .On-dot { background: var(--xd-gruen); }
+html body.is-expressive .On-reiter { border-bottom-color: var(--xd-s3); }
+html body.is-expressive .On-reiter button { color: var(--xd-t2); }
+html body.is-expressive .On-reiter button.an { color: var(--xd-p); }
+html body.is-expressive .On-reiter button.an::after { background: var(--xd-p); }
+html body.is-expressive .On-zahl { background: var(--xd-s3); color: var(--xd-t2); }
+html body.is-expressive .On-karte { background: var(--xd-s2); }
+html body.is-expressive .On-karte h4 { color: var(--xd-p); }
+html body.is-expressive .On-karte h4 button { color: var(--xd-p); }
+html body.is-expressive .On-zk { background: var(--xd-s3); }
+html body.is-expressive .On-zk.hell { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive :is(.On-woche-titel, .On-woche div) { color: var(--xd-t2); }
+html body.is-expressive .On-woche i { background: var(--xd-s3); }
+html body.is-expressive .On-woche .heute { color: var(--xd-t); }
+html body.is-expressive .On-woche .heute i { background: var(--xd-p); }
+html body.is-expressive .On-rz { border-top-color: var(--xd-s3); }
+html body.is-expressive .On-ico { background: var(--xd-pc); color: var(--xd-p); }
+html body.is-expressive .On-ring .spur { stroke: var(--xd-s3); }
+html body.is-expressive .On-ring .wert { stroke: var(--xd-p); }
+html body.is-expressive :is(.On-erf-kopf strong, .On-leg b) { color: var(--xd-t); }
+html body.is-expressive .On-erf em { color: var(--xd-t2); }
+html body.is-expressive .On .On-planet { color: var(--xd-t2); }
+html body.is-expressive .On-planet.an { color: var(--xd-t); }
+html body.is-expressive .On-balken i.frei { background: var(--xd-s3); }
+html body.is-expressive .On-ok { color: var(--xd-ok); }
+html body.is-expressive .On-gefahr { background: var(--xd-fehlerc); color: var(--xd-onfehlerc); }
+html body.is-expressive .On-gefahr .t span { color: var(--xd-fehler-leise); }
+html body.is-expressive .On-halten { border-color: var(--xd-fehler); color: var(--xd-fehler); }
+html body.is-expressive .On-halten::before { background: var(--xd-fehler); }
+html body.is-expressive .On-halten.haelt { color: var(--xd-onfehler); }
+html body.is-expressive :is(.On-label, .On-vs-titel) { color: var(--xd-p); }
+html body.is-expressive .On-eingabe { background: var(--xd-s3); }
+html body.is-expressive .On-eingabe input { color: var(--xd-t); }
+html body.is-expressive .On-eingabe input::placeholder { color: var(--xd-t2); }
+html body.is-expressive .On-auge { color: var(--xd-t2); }
+html body.is-expressive .On-farbe.eigene { border-color: var(--xd-t2); color: var(--xd-t2); }
+html body.is-expressive .On-segment { background: transparent; }
+html body.is-expressive .On-segment button { color: var(--xd-t); }
+html body.is-expressive .On-segment button.an { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .On-staerke i { background: var(--xd-s3); }
+html body.is-expressive .On-leiste-vs { background: var(--xd-s2); }
+html body.is-expressive .On-mini { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .On-fuss { background: var(--xd-s3); }
+html body.is-expressive .Changelogmd_overlay { background: var(--xd-s); color: var(--xd-t); }
+html body.is-expressive .Changelogmd_content { background: var(--xd-s); }
+html body.is-expressive .Changelogmd_topbar { background: var(--xd-s3); }
+html body.is-expressive :is(.Changelogmd_backwards, .Changelogmd_forwards) { color: var(--xd-t2); }
+html body.is-expressive :is(.Changelogmd_backwards, .Changelogmd_forwards):is(:hover, :active) { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Changelogmd_h_titelbilder { background: var(--xd-s3); }
+html body.is-expressive .Changelog_release-tag { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Changelog_release-date { color: var(--xd-t2); }
+html body.is-expressive .Changelogmd-main-content :is(h3, h4) { color: var(--xd-p); }
+html body.is-expressive .Changelogmd-main-content code { background: var(--xd-s3); }
+html body.is-expressive .popup-system { --popup-ink: var(--xd-t); --popup-muted: var(--xd-t2); --popup-accent: var(--xd-p); --popup-panel: var(--xd-s2); }
+html body.is-expressive .popup-backdrop { background: rgb(0 0 0 / .32); }
+html body.is-expressive .popup-dialog { background: var(--xd-s3); }
+html body.is-expressive .popup-mark { background: var(--xd-pc); color: var(--xd-p); }
+html body.is-expressive .popup-input { background: var(--xd-s3); }
+html body.is-expressive .popup-choice { background: var(--xd-s2); }
+html body.is-expressive .popup-choice:is(:hover, :active) { background: var(--xd-pc); }
+html body.is-expressive .popup-action { background: transparent; color: var(--xd-p); }
+html body.is-expressive .popup-action-primary { background: var(--xd-p); color: var(--xd-onp); }
+html body.is-expressive :is(.popup-action-danger, .popup-action-hold) { background: var(--xd-fehler); color: var(--xd-onfehler); }
+html body.is-expressive .popup-action-hold::before { background: var(--xd-fehler-tief); }
+html body.is-expressive .Sg { color: var(--xd-t); }
+html body.is-expressive .Sg.Open { background: rgb(0 0 0 / .32); }
+html body.is-expressive .Sg-box { background: var(--xd-s3); }
+html body.is-expressive :is(.Sg-titel span, .Sg-teil-text small, .Sg-summe, .Sg-leise, .Sg-hinweis p, .Sg-fd, .Sg-teil em, .Sg-ergebnis p, .St-t small, .St-info, .St-tipp, .St-leise, .St-abdruck, .St-name small) { color: var(--xd-t2); }
+html body.is-expressive :is(.Sg-summe b, .St-info b, .Sg-nicht summary) { color: var(--xd-t); }
+html body.is-expressive .Sg-zu { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .Sg-knopf { background: transparent; color: var(--xd-p); }
+html body.is-expressive .Sg-knopf.haupt { background: var(--xd-p); color: var(--xd-onp); }
+html body.is-expressive .Sg-knopf.halten::before { background: color-mix(in srgb, var(--xd-onp) 30%, transparent); }
+html body.is-expressive :is(.Sg-liste, .Sg-nicht, .Sg-preset, .St-pruef, .St-vorschau, .St-karte) { background: var(--xd-s2); }
+html body.is-expressive .Sg-preset.an { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Sg-teil { border-top-color: color-mix(in srgb, var(--xd-t2) 15%, transparent); }
+html body.is-expressive .Sg-teil input { accent-color: var(--xd-p); }
+html body.is-expressive .Sg-fuss { border-top-color: color-mix(in srgb, var(--xd-t2) 18%, transparent); }
+html body.is-expressive :is(.Sg-balken, .Sg-platz-balken) { background: var(--xd-s3); }
+html body.is-expressive :is(.Sg-balken i, .Sg-platz-balken i) { background: var(--xd-p); }
+html body.is-expressive :is(.Sg-ergebnis b, .St-ok) { color: var(--xd-ok); }
+html body.is-expressive .Sg-ergebnis.fehler b { color: var(--xd-fehler); }
+html body.is-expressive .Sg-warnung { background: var(--xd-warnc); color: var(--xd-onwarnc); }
+html body.is-expressive :is(.St-name input, .St-linkfeld) { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive .St-schild { background: var(--xd-warnc); color: var(--xd-onwarnc); }
+html body.is-expressive .St-ck.ok .St-ico { background: var(--xd-okc); color: var(--xd-onokc); }
+html body.is-expressive .St-haken { color: var(--xd-ok); }
+html body.is-expressive .St-ck.achtung { background: color-mix(in srgb, var(--xd-warnc) 45%, transparent); }
+html body.is-expressive .St-ck.achtung :is(.St-ico) { background: var(--xd-warnc); color: var(--xd-onwarnc); }
+html body.is-expressive .St-ck.achtung .St-haken { color: var(--xd-warnung); }
+html body.is-expressive .St-ck.heikel { background: color-mix(in srgb, var(--xd-fehlerc) 45%, transparent); }
+html body.is-expressive .St-ck:is(.heikel, .nein, .schutz) .St-ico { background: var(--xd-fehlerc); color: var(--xd-onfehlerc); }
+html body.is-expressive :is(.St-ck.nein b, .St-t small.rot) { color: var(--xd-fehler); }
+html body.is-expressive .St-wahl { border-color: color-mix(in srgb, var(--xd-t2) 45%, transparent); }
+html body.is-expressive .St-wahl button { border-left-color: color-mix(in srgb, var(--xd-t2) 30%, transparent); color: var(--xd-t2); }
+html body.is-expressive .St-wahl button.an { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .St-vorschauleiste { background: var(--xd-t); color: var(--xd-s); }
+html body.is-expressive .St-vorschauleiste span { color: color-mix(in srgb, var(--xd-s) 75%, transparent); }
+html body.is-expressive .St-vorschauleiste button { border-color: color-mix(in srgb, var(--xd-s) 40%, transparent); color: var(--xd-s); }
+html body.is-expressive .St-vorschauleiste button.haupt { background: var(--xd-p); color: var(--xd-onp); }
+html body.is-expressive { --zm-a: var(--xd-p); --zm-ona: var(--xd-onp); --zm-t: var(--xd-t); --zm-t2: var(--xd-t2); --zm-f1: var(--xd-s2); --zm-f2: var(--xd-s3); --zm-rand: color-mix(in srgb, var(--xd-t2) 22%, transparent); --zm-gruen: var(--xd-ok); --zm-gelb: var(--xd-warnung); --zm-gelbf: color-mix(in srgb, var(--xd-warnc) 60%, transparent); --zm-rot: var(--xd-fehler); --zm-pille: color-mix(in srgb, var(--xd-s3) 92%, transparent); --zm-pop: var(--xd-s3); }
+html body.is-expressive :is(.Zm-badge, .Zm-wahl-ico, .Zm-nr) { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Zm-schritt.fertig .Zm-nr { background: var(--xd-okc); color: var(--xd-onokc); }
+html body.is-expressive .Zm-okkreis { background: var(--xd-okc); color: var(--xd-onokc); }
+html body.is-expressive .Zm-wahl { background: var(--xd-s2); }
+html body.is-expressive .Zm-code { background: var(--xd-s3); }
+html body.is-expressive .Zm-av { color: var(--xd-t); }
+html body.is-expressive .Zm-av i { background: var(--xd-fehler); color: var(--xd-onfehler); }
+html body.is-expressive .Zm-banner.offline { background: var(--xd-warnc); color: var(--xd-onwarnc); }
+html body.is-expressive .Zm-banner.kaboom { background: var(--xd-t); color: var(--xd-s); }
+html body.is-expressive .Zm-neustart, html body.is-expressive .Zm-person.wartet { background: var(--xd-warnc); color: var(--xd-onwarnc); }
+html body.is-expressive .Zm-blatt-kopf { color: var(--xd-t); }
+html body.is-expressive .Zm-blatt-kopf svg { color: var(--xd-warnung); }
+html body.is-expressive .popup-toast { background: var(--xd-t); color: var(--xd-s); }
+html body.is-expressive :is(.popup-toast-title) { color: var(--xd-s); }
+html body.is-expressive :is(.popup-toast-message, .popup-toast-close) { color: color-mix(in srgb, var(--xd-s) 75%, transparent); }
+html body.is-expressive .Br-adresse input { background: transparent !important; }
+html body.is-expressive .popup-dialog .popup-mark { background: var(--xd-pc); color: var(--xd-p); }
+html body.is-expressive .popup-dialog[data-type="success"] .popup-mark { background: var(--xd-okc); color: var(--xd-onokc); }
+html body.is-expressive .popup-dialog[data-type="warning"] .popup-mark { background: var(--xd-warnc); color: var(--xd-onwarnc); }
+html body.is-expressive .popup-dialog[data-type="error"] .popup-mark { background: var(--xd-fehlerc); color: var(--xd-fehler); }
+html body.is-expressive .Einstellungen-placeholder .Os-blase { background: var(--xd-p); }
+html body.is-expressive .Einstellungen-placeholder .Os-blase { background: var(--xd-p) !important; }
+html body.is-expressive .Info-kopf { background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--xd-p) 22%, transparent), transparent 70%), var(--xd-s2); color: var(--xd-t); }
+html body.is-expressive .Info-kopf-text span { color: var(--xd-p); }
+html body.is-expressive .Info-kopf-text small { color: var(--xd-t2); }
+html body.is-expressive .Info-kopieren { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Info-kopieren img { filter: var(--xd-symbol); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile:is(:hover, :active) { background: none; }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-wert { color: var(--xd-t2); }
+html body.is-expressive .Rb { --rb-akzent: var(--xd-p); --rb-akzent-text: var(--xd-onp); --rb-gold: var(--xd-trophae); background: var(--xd-s); color: var(--xd-t); }
+html body.is-expressive .Rb-karte { background: var(--xd-s2); }
+html body.is-expressive .Rb :is(.Rb-leise, .Rb-karte small, .Rb-zahl > span, .Rb-saeule, .Rb-zeile em, .Rb-zeile-text span, .Rb-min, .Rb-leer, .Rb-pfeil) { color: var(--xd-t2); }
+html body.is-expressive .Rb .Rb-gross { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Rb .Rb-gross small, html body.is-expressive .Rb .Rb-gross > span { color: color-mix(in srgb, var(--xd-onpc) 78%, transparent); }
+html body.is-expressive .Rb .Rb-gross .Rb-pille:not(.an) { background: color-mix(in srgb, var(--xd-onpc) 10%, transparent); color: var(--xd-onpc); }
+html body.is-expressive .Rb .Rb-saeule i { background: var(--xd-p); }
+html body.is-expressive .Rb .Rb-saeule.leer i { background: var(--xd-s3); }
+html body.is-expressive .Rb .Rb-saeule.top i { background: var(--xd-te2); }
+html body.is-expressive .Rb .Rb-saeule.top { color: var(--xd-t); }
+html body.is-expressive .Rb .Rb-zeile { border-top-color: color-mix(in srgb, var(--xd-t2) 16%, transparent); }
+html body.is-expressive .Rb .Rb-story { --rb-akzent: #e0a0ff; --rb-akzent-text: #2a1340; --rb-gold: #ffd479; color: #fff; }
+html body.is-expressive .Sw { --sw-akzent: var(--xd-p); --sw-akzent-text: var(--xd-onp); }
+html body.is-expressive :is(.Kk, .Mw, .Rb, .Sw) :focus-visible { outline-color: var(--xd-p); }
+
+/* ------------------------------------------------------------------ Nur am PC */
+html body.is-expressive .Window-content:where(:not([data-window-id="konsole"], [data-window-id="code"])) { background: var(--xd-s); color: var(--xd-t); scrollbar-color: color-mix(in srgb, var(--xd-t) 30%, transparent) transparent; }
+
+/* Einstellungen: Seitenleiste, Kopf, Regler */
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content { border: 0; border-radius: 36px; box-shadow: 0 24px 70px rgb(0 0 0 / .3); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-kopf { border-bottom-color: transparent; background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-kopf span { color: var(--xd-onpc); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder > .Placeholder-close:not(:hover) { background: transparent; }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder > .Placeholder-close:hover img { filter: none; }
+html body.is-expressive:not(.Einstellungen-alt) .Os-nav-knopf { border-radius: 22px; color: var(--xd-t); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-nav-knopf:hover { background: var(--xd-s3); color: var(--xd-t); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-nav:not(.Os-sucht) .Os-nav-knopf.an { background: var(--xd-p); color: var(--xd-onp); box-shadow: none; }
+html body.is-expressive:not(.Einstellungen-alt) .Os-nav:not(.Os-sucht) .Os-nav-knopf.an img { filter: var(--xd-symbol-p); }
+html body.is-expressive:not(.Einstellungen-alt) .Os-nav:not(.Os-sucht) .Os-nav-knopf.an :is(small, em) { color: inherit; }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder { --osd-regler-griff: var(--xd-p); --osd-regler-luecke: var(--xd-s2); --osd-regler-leer: var(--xd-pc); }
+html body.is-expressive:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-links { border-color: transparent; border-radius: 20px; }
+
+/* Dateien, Erfolge, Browser: Karten und Knöpfe so rund wie der Desktop */
+html body.is-expressive :is(.Datein-addresse, .Datein-list, .Achievement-collection, .Achievement-profile) { border-color: transparent; border-radius: 20px; }
+html body.is-expressive :is(.Datein-btn, .D-suche, .Datein-sort) { border-color: transparent; border-radius: 22px; }
+html body.is-expressive .Datein-create { color: var(--xd-onp); }
+html body.is-expressive .Datein-btn:hover { background: var(--xd-pc); }
+html body.is-expressive .Datein-create:hover { background: color-mix(in srgb, var(--xd-p) 88%, var(--xd-t)); }
+html body.is-expressive .Datein-status.is-error { color: var(--xd-fehler); }
+html body.is-expressive .Datein-action.is-danger:hover { background: var(--xd-fehlerc); color: var(--xd-onfehlerc); }
+
+html body.is-expressive .Datein-action { border-radius: 50%; }
+html body.is-expressive .Br-suche input { background: transparent; }
+html body.is-expressive .Br-hinweis { color: var(--xd-t2); }
+html body.is-expressive .Achievement-card.is-locked { opacity: 1; }
+html body.is-expressive :is(.Modl-hinweis, .Modb-status, .Modb-meta, .Modb-erlaubnisse, .Modb-hinweis) { opacity: 1; }
+html body.is-expressive .Info-kopf-text small { color: var(--xd-t); }
+html body.is-expressive .Settings-debug-note { opacity: .8; }
+
+/* Musik */
+html body.is-expressive :is(.Mu, .Mh) { --mu-f: var(--xd-s); --mu-k: var(--xd-s2); --mu-k2: var(--xd-s3); --mu-m: var(--xd-pc); --mu-t: var(--xd-t); --mu-t2: var(--xd-t2); --mu-t3: var(--xd-t2); --mu-a: var(--xd-p); --mu-auf: var(--xd-onp); --mu-d: var(--xd-s);
+    --mu-n: var(--xd-p); --mu-aufn: var(--xd-onp); --mu-herz: var(--xd-te2); --mu-gefahr: var(--xd-fehler); --mu-inv: var(--xd-t); --mu-aufinv: var(--xd-s); }
+/* Cover-Farben bleiben, nur hell überzogen (Vollbild .Mu-voll bleibt dunkel) */
+html body.is-expressive .Mu .Mu-wolke::after { background: linear-gradient(color-mix(in srgb, var(--xd-s) 74%, transparent), color-mix(in srgb, var(--xd-s) 88%, transparent)); }
+html body.is-expressive .Mu .Mu-reiter { background: color-mix(in srgb, var(--xd-t) 10%, transparent); }
+html body.is-expressive .Mu .Mu-kacheltext { color: #fff; }
+/* Lyrics */
+html body.is-expressive .Ly { --ly-t: var(--xd-t); --ly-t2: var(--xd-t2); --ly-k: var(--xd-s3); --ly-k2: var(--xd-pc); --ly-a: var(--xd-p); --ly-auf-a: var(--xd-onp); --ly-f: var(--xd-s); --ly-blatt: var(--xd-s2); }
+/* Hintergründe, Wallhaven, Wallpaper-Regler */
+html body.is-expressive :is(.Hg, .Wh) { --hg-1: var(--xd-s2); --hg-2: var(--xd-s2); --hg-k: var(--xd-s3); --hg-k2: var(--xd-pc); --hg-t: var(--xd-t); --hg-t2: var(--xd-t2); --hg-a: var(--xd-p); --hg-auf-a: var(--xd-onp); --hg-rand: var(--xd-t2); }
+html body.is-expressive :is(.Hg, .Wh) .Hg-pille[aria-pressed="true"] { background: var(--xd-p); color: var(--xd-onp); }
+html body.is-expressive .Wr { --wr-p: var(--xd-p); --wr-auf-p: var(--xd-onp); --wr-t: var(--xd-t); --wr-t2: var(--xd-t2); --wr-karte: var(--xd-s2); --wr-feld: var(--xd-s3); --wr-liste: var(--xd-s2); }
+/* Tastenkürzel */
+html body.is-expressive .Kz-wurzel {
+    --kz-akzent: var(--xd-p); --kz-auf-akzent: var(--xd-onp); --kz-karte: var(--xd-s2); --kz-flaeche: var(--xd-s3); --kz-linie: var(--xd-s3); --kz-text: var(--xd-t); --kz-leise: var(--xd-t2);
+    --kz-ok: var(--xd-onokc); --kz-ok-grund: var(--xd-okc); --kz-warn: var(--xd-onwarnc); --kz-warn-grund: var(--xd-warnc); --kz-fehler: var(--xd-onfehlerc); --kz-fehler-grund: var(--xd-fehlerc);
+    --kz-taste: var(--xd-s3); --kz-taste-rand: color-mix(in srgb, var(--xd-t) 25%, var(--xd-s3)); --kz-zone: var(--xd-t2); --kz-rec: var(--xd-fehler);
+}
+html body.is-expressive .Kz-vorlage.an { background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Kz-vorlage.an small { color: inherit; }
+/* Klangkasten, Werkstatt, Rückblick, Sternwarte */
+html body.is-expressive :is(.Kk, .Mw, .Rb, .Sw) { background: var(--xd-s); color: var(--xd-t); }
+html body.is-expressive .Mw { --gold: var(--xd-trophae); --lila: var(--xd-p); --tuerkis: var(--xd-info); }
+html body.is-expressive .Mw-block.wenn { border-color: transparent; background: var(--xd-warnc); color: var(--xd-onwarnc); }
+html body.is-expressive .Mw-block.dann { border-color: transparent; background: var(--xd-pc); color: var(--xd-onpc); }
+html body.is-expressive .Mw-block.und { border-color: transparent; background: color-mix(in srgb, var(--xd-info) 22%, var(--xd-s)); color: var(--xd-t); }
+html body.is-expressive .Mw-palette h3 { color: var(--xd-t2); }
+html body.is-expressive :is(.Mw-knoten, .Mw-pop, .Mw-menue-karte) { background: var(--xd-s2); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+html body.is-expressive .Mw-knoten-kurz { color: var(--xd-t2); }
+html body.is-expressive .Mw-port { border-color: var(--xd-s2); }
+html body.is-expressive .Mw-pille { background: var(--xd-s3); }
+html body.is-expressive .Mw-pille:hover { background: var(--xd-pc); }
+html body.is-expressive :is(.Mw-pille.an, .Mw-wahl button.an, .Mw-speichern) { background: var(--xd-p); color: var(--xd-onp); }
+html body.is-expressive .Mw-eingabe { background: var(--xd-s3); color-scheme: var(--xd-schema); }
+html body.is-expressive .Mw-rechte .ok { color: var(--xd-ok); }
+html body.is-expressive :is(.Mw-rechte .aus, .Mw-editor-hinweis.fehler, .Mw-menue-eintrag.gefahr b) { color: var(--xd-fehler); }
+html body.is-expressive .Mw-mini { --app-w: #fff; --gold: #ffd479; color: #fff; }
+html body.is-expressive :is(.Kk-zahl, .Kk-name small) { color: var(--xd-t2); }
+html body.is-expressive :is(.Kk-zahl.jetzt, .Kk-name.kiai) { color: var(--xd-trophae); }
+html body.is-expressive .Kk-mikro:not(.nimmt) { border-color: color-mix(in srgb, var(--xd-trophae) 45%, transparent); background: var(--xd-warnc); color: var(--xd-onwarnc); }
+html body.is-expressive .Sw-objekt i { color: var(--xd-t) !important; }
+/* Sternwarte: Der Himmel bleibt Nacht, alles darüber behält seine helle Schrift */
+html body.is-expressive .Sw-himmel { --app-w: #fff; --sw-akzent: #e0a0ff; --sw-akzent-text: #2a1340; color: #fff; }
+html body.is-expressive .Sw-ort-box { background: var(--xd-s2); color: var(--xd-t); --app-w: var(--xd-t); --sw-akzent: var(--xd-p); --sw-akzent-text: var(--xd-onp); }
+html body.is-expressive .Rb-story { --app-w: #fff; }
+/* Astrie Studio */
+html body.is-expressive .As {
+    --as-p: var(--xd-p); --as-onp: var(--xd-onp); --as-pc: var(--xd-pc); --as-onpc: var(--xd-onpc); --as-s: var(--xd-s); --as-s1: var(--xd-s2); --as-s2: var(--xd-s3); --as-s3: var(--xd-s3);
+    --as-s4: color-mix(in srgb, var(--xd-s3) 85%, var(--xd-t)); --as-t: var(--xd-t); --as-t2: var(--xd-t2); --as-t3: var(--xd-t2); --as-ol: color-mix(in srgb, var(--xd-t2) 38%, transparent);
+    --as-tert: var(--xd-te2); --as-ontert: var(--xd-s); --as-leinwand: var(--xd-s); --as-linie: color-mix(in srgb, var(--xd-t) 8%, transparent); --as-tertc: var(--xd-te); --as-warnc: var(--xd-te);
+    --as-err: var(--xd-fehler); --as-errc: var(--xd-fehler-tief); --as-ok: var(--xd-ok); --as-okc: var(--xd-okc);
+}
+/* Vorschaubilder zeigen den Desktop, nicht die App */
+html body.is-expressive :is(.Osd-mini, .Os-mini) { --app-w: #fff; }

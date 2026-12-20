@@ -11,7 +11,7 @@
     height: 100%;
     min-height: 0;
     overflow: hidden;
-    color: #fff;
+    color: var(--app-w, #fff);
     font-family: Google-sans, "Google Sans", system-ui, sans-serif;
     background: rgb(22 16 31 / .86);
     outline: none;
@@ -23,8 +23,8 @@
 .Mw [hidden] { display: none !important; }
 
 /* ---------------------------------------------------------------- Palette */
-.Mw-palette { min-height: 0; overflow: auto; padding: 18px 14px; border-right: 1px solid #ffffff12; scrollbar-width: thin; }
-.Mw-palette h3 { margin: 14px 6px 8px; color: #fff8; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.Mw-palette { min-height: 0; overflow: auto; padding: 18px 14px; border-right: 1px solid color-mix(in srgb, var(--app-w, #fff) 7.1%, transparent); scrollbar-width: thin; }
+.Mw-palette h3 { margin: 14px 6px 8px; color: color-mix(in srgb, var(--app-w, #fff) 53.3%, transparent); font-size: 11px; font-weight: 700; letter-spacing: .12em; }
 .Mw-palette h3:first-child { margin-top: 0; }
 .Mw-block {
     display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px; padding: 9px 12px;
@@ -43,7 +43,7 @@
 .Mw-flaeche { position: relative; min-width: 0; min-height: 0; }
 .Mw-scroll {
     position: absolute; inset: 0; overflow: auto; scrollbar-width: thin;
-    background: radial-gradient(#ffffff12 1px, transparent 1.5px) 0 0 / 22px 22px;
+    background: radial-gradient(color-mix(in srgb, var(--app-w, #fff) 7.1%, transparent) 1px, transparent 1.5px) 0 0 / 22px 22px;
 }
 .Mw-blatt { position: relative; min-width: 100%; min-height: 100%; padding-bottom: 70px; }
 .Mw-linien { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -59,17 +59,17 @@
 }
 
 .Mw-knoten {
-    position: absolute; z-index: 1; width: 232px; padding: 14px; border: 1px solid #ffffff1f; border-radius: 16px;
+    position: absolute; z-index: 1; width: 232px; padding: 14px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 12.2%, transparent); border-radius: 16px;
     background: #221932; box-shadow: 0 10px 30px #0006; cursor: grab; touch-action: none; user-select: none;
     transition: box-shadow .2s, outline-color .2s;
     outline: 2px solid transparent; outline-offset: 2px;
 }
 .Mw-knoten.zieht { z-index: 4; cursor: grabbing; box-shadow: 0 18px 40px #000a; }
-.Mw-knoten.gewaehlt { outline-color: #ffffff55; }
+.Mw-knoten.gewaehlt { outline-color: color-mix(in srgb, var(--app-w, #fff) 33.3%, transparent); }
 .Mw-knoten.ziel { outline-color: var(--lila); }
 .Mw-knoten small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
 .Mw-knoten b { display: block; margin: 4px 0 8px; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
-.Mw-knoten-kurz { margin: 0; color: #fff8; font-size: 12.5px; }
+.Mw-knoten-kurz { margin: 0; color: color-mix(in srgb, var(--app-w, #fff) 53.3%, transparent); font-size: 12.5px; }
 .Mw-knoten.w { border-top: 4px solid var(--gold); } .Mw-knoten.w small { color: var(--gold); }
 .Mw-knoten.d { border-top: 4px solid var(--lila); } .Mw-knoten.d small { color: var(--lila); }
 .Mw-knoten.u { border-top: 4px solid var(--tuerkis); } .Mw-knoten.u small { color: var(--tuerkis); }
@@ -80,20 +80,20 @@
 
 .Mw-feld {
     display: flex; justify-content: space-between; gap: 10px; width: 100%; margin-top: 6px; padding: 7px 10px;
-    border: 0; border-radius: 10px; background: #ffffff0d; color: #fffb; font-size: 12.5px; text-align: left;
+    border: 0; border-radius: 10px; background: color-mix(in srgb, var(--app-w, #fff) 5.1%, transparent); color: color-mix(in srgb, var(--app-w, #fff) 73.3%, transparent); font-size: 12.5px; text-align: left;
     transition: background .15s;
 }
-.Mw-feld:hover { background: #ffffff1a; }
-.Mw-feld span:last-child { min-width: 0; overflow: hidden; color: #fff; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.Mw-feld:hover { background: color-mix(in srgb, var(--app-w, #fff) 10.2%, transparent); }
+.Mw-feld span:last-child { min-width: 0; overflow: hidden; color: var(--app-w, #fff); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .Mw-weg {
     position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%;
-    background: #ffffff10; color: #fff9; font-size: 11px; opacity: 0; transition: opacity .15s, background .15s;
+    background: color-mix(in srgb, var(--app-w, #fff) 6.3%, transparent); color: color-mix(in srgb, var(--app-w, #fff) 60%, transparent); font-size: 11px; opacity: 0; transition: opacity .15s, background .15s;
 }
 .Mw-knoten:hover .Mw-weg, .Mw-knoten.gewaehlt .Mw-weg, .Mw-weg:focus-visible { opacity: 1; }
 .Mw-weg:hover { background: #ff8a9a; color: #2a0b12; }
 .Mw-port {
     position: absolute; top: min(50%, 62px); width: 14px; height: 14px; margin-top: -7px; border: 2px solid #221932;
-    border-radius: 50%; background: #ffffff55;
+    border-radius: 50%; background: color-mix(in srgb, var(--app-w, #fff) 33.3%, transparent);
 }
 .Mw-port.ein { left: -8px; pointer-events: none; }
 .Mw-port.aus { right: -8px; cursor: crosshair; transition: transform .15s; }
@@ -103,47 +103,47 @@
 .Mw-knoten.u .Mw-port { background: var(--tuerkis); }
 .Mw-knoten.d .Mw-port.ein { background: var(--lila); }
 
-.Mw-leer { position: absolute; inset: 40% 30px auto; margin: 0; color: #fff8; font-size: 14px; text-align: center; pointer-events: none; }
+.Mw-leer { position: absolute; inset: 40% 30px auto; margin: 0; color: color-mix(in srgb, var(--app-w, #fff) 53.3%, transparent); font-size: 14px; text-align: center; pointer-events: none; }
 .Mw-werkzeug { position: absolute; left: 16px; bottom: 16px; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; }
 .Mw-pille {
     display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border: 0; border-radius: 99px;
-    background: #2b2236; box-shadow: 0 0 0 1px #ffffff14 inset; font-size: 13px; font-weight: 600; transition: background .15s;
+    background: #2b2236; box-shadow: 0 0 0 1px color-mix(in srgb, var(--app-w, #fff) 7.8%, transparent) inset; font-size: 13px; font-weight: 600; transition: background .15s;
 }
 .Mw-pille:hover { background: #382d45; }
 .Mw-pille svg { width: 14px; height: 14px; fill: currentColor; }
 .Mw-pille.an { background: var(--lila); color: #2a1340; box-shadow: none; }
 .Mw-pille.an svg path { d: path("M7 5.5h3.7v13H7zm6.3 0H17v13h-3.7z"); }
-.Mw-pille.leise { color: #fffb; }
+.Mw-pille.leise { color: color-mix(in srgb, var(--app-w, #fff) 73.3%, transparent); }
 .Mw-pille:disabled { opacity: .45; cursor: default; }
 
 /* Feld-Editor (Popover auf der Fläche, Blatt am Handy) */
 .Mw-pop {
-    position: absolute; z-index: 6; width: 280px; padding: 12px; border: 1px solid #ffffff1f; border-radius: 16px;
+    position: absolute; z-index: 6; width: 280px; padding: 12px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 12.2%, transparent); border-radius: 16px;
     background: #2a2038; box-shadow: 0 18px 44px #000b;
 }
 .Mw-editor { display: grid; gap: 8px; }
 .Mw-editor + .Mw-editor { margin-top: 12px; }
-.Mw-editor-name { color: #fff9; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.Mw-editor-name { color: color-mix(in srgb, var(--app-w, #fff) 60%, transparent); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .Mw-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
 .Mw-wahl button {
-    padding: 7px 12px; border: 0; border-radius: 99px; background: #ffffff12; font-size: 13px; transition: background .15s;
+    padding: 7px 12px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--app-w, #fff) 7.1%, transparent); font-size: 13px; transition: background .15s;
 }
-.Mw-wahl button:hover { background: #ffffff22; }
+.Mw-wahl button:hover { background: color-mix(in srgb, var(--app-w, #fff) 13.3%, transparent); }
 .Mw-wahl button[style]::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; background: var(--f); vertical-align: -1px; }
 .Mw-wahl button.an { background: var(--lila); color: #2a1340; font-weight: 700; }
 .Mw-eingabe {
-    width: 100%; padding: 9px 12px; border: 1px solid #ffffff22; border-radius: 10px; background: #0003; font-size: 14px;
+    width: 100%; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 13.3%, transparent); border-radius: 10px; background: #0003; font-size: 14px;
     color-scheme: dark;
 }
 .Mw-eingabe:focus { border-color: var(--lila); outline: none; }
 .Mw-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.Mw-chip { padding: 4px 8px; border: 0; border-radius: 8px; background: #ffffff10; color: #fffc; font: 600 11.5px/1.2 ui-monospace, monospace !important; }
-.Mw-chip:hover { background: #ffffff20; }
-.Mw-editor-hinweis { margin: 0; color: #fff9; font-size: 12px; }
+.Mw-chip { padding: 4px 8px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--app-w, #fff) 6.3%, transparent); color: color-mix(in srgb, var(--app-w, #fff) 80%, transparent); font: 600 11.5px/1.2 ui-monospace, monospace !important; }
+.Mw-chip:hover { background: color-mix(in srgb, var(--app-w, #fff) 12.5%, transparent); }
+.Mw-editor-hinweis { margin: 0; color: color-mix(in srgb, var(--app-w, #fff) 60%, transparent); font-size: 12px; }
 .Mw-editor-hinweis.fehler { color: #ff8a9a; }
 
 /* ---------------------------------------------------------------- Vorschau */
-.Mw-vorschau { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 18px; border-left: 1px solid #ffffff12; scrollbar-width: thin; }
+.Mw-vorschau { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; padding: 18px; border-left: 1px solid color-mix(in srgb, var(--app-w, #fff) 7.1%, transparent); scrollbar-width: thin; }
 .Mw-vorschau h3 { margin: 0; font-size: 14px; }
 .Mw-mini {
     position: relative; flex: none; height: 170px; border-radius: 14px; overflow: hidden;
@@ -165,15 +165,15 @@
 .Mw-mini-avatar { position: absolute; left: 10px; bottom: 6px; font-size: 26px; transform-origin: 70% 80%; }
 .Mw-mini-avatar.winkt { animation: Mw-winken .9s ease-in-out; }
 @keyframes Mw-winken { 20%, 60% { rotate: 18deg; } 40%, 80% { rotate: -12deg; } }
-.Mw-karte { border: 1px solid #ffffff14; border-radius: 18px; background: #ffffff0a; }
-.Mw-rechte { padding: 12px 14px; font-size: 12.5px; color: #fffb; }
+.Mw-karte { border: 1px solid color-mix(in srgb, var(--app-w, #fff) 7.8%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--app-w, #fff) 3.9%, transparent); }
+.Mw-rechte { padding: 12px 14px; font-size: 12.5px; color: color-mix(in srgb, var(--app-w, #fff) 73.3%, transparent); }
 .Mw-rechte div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; }
 .Mw-rechte .ok { color: #6fe0b0; font-weight: 700; }
 .Mw-rechte .aus { color: #ff8a9a; font-weight: 700; }
-.Mw-info { padding: 12px 14px; color: #fffb; font-size: 12.5px; line-height: 1.45; }
-.Mw-info b { color: #fff; }
-.Mw-info button { padding: 0; border: 0; background: none; color: #fffb; text-decoration: underline dotted #fff8; text-underline-offset: 3px; }
-.Mw-info button:hover { color: #fff; }
+.Mw-info { padding: 12px 14px; color: color-mix(in srgb, var(--app-w, #fff) 73.3%, transparent); font-size: 12.5px; line-height: 1.45; }
+.Mw-info b { color: var(--app-w, #fff); }
+.Mw-info button { padding: 0; border: 0; background: none; color: color-mix(in srgb, var(--app-w, #fff) 73.3%, transparent); text-decoration: underline dotted color-mix(in srgb, var(--app-w, #fff) 53.3%, transparent); text-underline-offset: 3px; }
+.Mw-info button:hover { color: var(--app-w, #fff); }
 .Mw-speichern {
     flex: none; margin-top: auto; padding: 14px; border: 0; border-radius: 14px; background: var(--lila); color: #2a1340;
     font-size: 15px; font-weight: 800; transition: filter .15s;
@@ -187,23 +187,23 @@
 /* ---------------------------------------------------------------- Menü */
 .Mw-menue { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px; background: #0008; }
 .Mw-menue-karte {
-    width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 18px; border: 1px solid #ffffff1f; border-radius: 22px;
+    width: min(420px, 100%); max-height: 100%; overflow: auto; padding: 18px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 12.2%, transparent); border-radius: 22px;
     background: #211a2e; box-shadow: 0 24px 60px #000a;
 }
 .Mw-menue-karte.breit { width: min(640px, 100%); }
 .Mw-menue-karte h3 { margin: 2px 4px 12px; font-size: 18px; }
 .Mw-menue-liste { display: grid; gap: 6px; }
 .Mw-menue-eintrag {
-    display: grid; gap: 2px; padding: 11px 14px; border: 0; border-radius: 14px; background: #ffffff0b; text-align: left;
+    display: grid; gap: 2px; padding: 11px 14px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--app-w, #fff) 4.3%, transparent); text-align: left;
     transition: background .15s;
 }
-.Mw-menue-eintrag:hover, .Mw-menue-eintrag:focus-visible { background: #ffffff18; }
+.Mw-menue-eintrag:hover, .Mw-menue-eintrag:focus-visible { background: color-mix(in srgb, var(--app-w, #fff) 9.4%, transparent); }
 .Mw-menue-eintrag b { font-size: 14px; }
-.Mw-menue-eintrag span { color: #fffa; font-size: 12px; }
+.Mw-menue-eintrag span { color: color-mix(in srgb, var(--app-w, #fff) 66.7%, transparent); font-size: 12px; }
 .Mw-menue-eintrag.gefahr b { color: #ff8a9a; }
 .Mw-menue-eintrag:disabled { opacity: .45; cursor: default; }
-.Mw-menue-hinweis { margin: 8px 4px 0; color: #fff9; font-size: 12px; }
-.Mw-menue-zu { width: 100%; margin-top: 12px; padding: 10px; border: 0; border-radius: 14px; background: #ffffff10; font-weight: 600; }
+.Mw-menue-hinweis { margin: 8px 4px 0; color: color-mix(in srgb, var(--app-w, #fff) 60%, transparent); font-size: 12px; }
+.Mw-menue-zu { width: 100%; margin-top: 12px; padding: 10px; border: 0; border-radius: 14px; background: color-mix(in srgb, var(--app-w, #fff) 6.3%, transparent); font-weight: 600; }
 .Mw-code {
     max-height: 46vh; margin: 0 0 6px; padding: 12px 14px; overflow: auto; border-radius: 12px; background: #0005;
     color: #e8e0f4; font: 12px/1.5 ui-monospace, "JetBrains Mono", monospace; white-space: pre; tab-size: 2;
@@ -216,8 +216,8 @@
  * Farben als Variablen: dunkel für schmale Fenster am Desktop, am Handy legt Touch_material_apps.css sie auf die Töne
  * des Touch-Designs (--tm-*, Sticker: --ts-*), auch für Hell/Dunkel und die Kontofarbe. */
 .Mw.handy {
-    --grund: #151218; --text: #fff; --leise: #fff9; --karte: #221d29; --rand: transparent; --schatten: none;
-    --akzent: var(--lila); --auf-akzent: #2a1340; --tonal: #ffffff14;
+    --grund: #151218; --text: #fff; --leise: color-mix(in srgb, var(--app-w, #fff) 60%, transparent); --karte: #221d29; --rand: transparent; --schatten: none;
+    --akzent: var(--lila); --auf-akzent: #2a1340; --tonal: color-mix(in srgb, var(--app-w, #fff) 7.8%, transparent);
     display: flex; flex-direction: column; background: var(--grund); color: var(--text);
 }
 .Mw.handy > .Mw-palette, .Mw.handy > .Mw-flaeche, .Mw.handy > .Mw-vorschau { display: none; }

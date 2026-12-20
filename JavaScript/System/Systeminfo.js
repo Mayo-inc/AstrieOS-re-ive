@@ -23,7 +23,7 @@ const AstrieInfo = {
         const t = window.Touch;
         if (t?.aktiv) return `Touch · ${t.DESIGNS?.[t.design]?.name || t.design}`;
         if (document.documentElement.classList.contains('tv-modus') || document.body.classList.contains('tv-modus')) return 'TV-Modus (großer Bildschirm)';
-        return window.Orbit?.aktiv ? 'Desktop · Orbit' : 'Desktop · Re-ive! (klassisch)';
+        return { orbit: 'Desktop · Orbit', expressive: 'Desktop · Expressive' }[window.Orbit?.modus?.()] || 'Desktop · Re-ive! (klassisch)';
     },
 
     render() {

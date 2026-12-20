@@ -12,18 +12,18 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content {
     overflow: hidden; border: 1px solid color-mix(in srgb, var(--orbit-akzent) 30%, transparent); border-radius: 26px;
     background: color-mix(in srgb, rgb(22 16 31 / 0.97) 94%, var(--orbit-akzent));
     box-shadow: 0 40px 100px rgb(0 0 0 / 0.55), 0 0 60px color-mix(in srgb, var(--orbit-akzent) 12%, transparent);
-    font-family: Google-sans, system-ui, sans-serif; color: #fff;
+    font-family: Google-sans, system-ui, sans-serif; color: var(--app-w, #fff);
     transform: translateY(12px) scale(.985); transition: transform .28s cubic-bezier(.2, .9, .3, 1);
 }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder.Open > .PLaceholder-content { transform: none; }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder :is(.Placeholder-header, .Placeholder-dashboard, .Einstellungen-linie, .Einstellungen-header, .Os-alt-titel, .Os-versteckt, .Os-leer-links) { display: none !important; }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder > .Placeholder-close {
-    top: 22px; right: calc((100vw - min(1250px, 100vw - 32px)) / 2 + 12px); z-index: 2; padding: 8px; border-radius: 12px; background: rgb(255 255 255 / 0.06);
+    top: 22px; right: calc((100vw - min(1250px, 100vw - 32px)) / 2 + 12px); z-index: 2; padding: 8px; border-radius: 12px; background: color-mix(in srgb, var(--app-w, #fff) 6%, transparent);
 }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder > .Placeholder-close:hover { background: #c83b50; }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder > .Placeholder-close img { width: 20px; height: 20px; }
 
-body:not(.Einstellungen-alt) .Os-kopf { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-bottom: 1px solid var(--orbit-rand); background: rgb(255 255 255 / 0.03); font-size: 15px; }
+body:not(.Einstellungen-alt) .Os-kopf { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 18px; border-bottom: 1px solid var(--orbit-rand); background: color-mix(in srgb, var(--app-w, #fff) 3%, transparent); font-size: 15px; }
 body:not(.Einstellungen-alt) .Os-kopf img { width: 20px; height: 20px; }
 body:not(.Einstellungen-alt) .Os-kopf span { color: var(--orbit-leise); font-size: 13px; }
 
@@ -32,26 +32,26 @@ body:not(.Einstellungen-alt) .Os-nav { display: flex; flex-direction: column; ga
 body:not(.Einstellungen-alt) .Os-suche { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; padding: 0 12px; height: 40px; border: 1px solid var(--orbit-rand); border-radius: 13px; background: rgb(0 0 0 / 0.25); }
 body:not(.Einstellungen-alt) .Os-suche:focus-within { border-color: var(--orbit-akzent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--orbit-akzent) 22%, transparent); }
 body:not(.Einstellungen-alt) .Os-suche img { width: 17px; height: 17px; opacity: .6; }
-body:not(.Einstellungen-alt) .Os-suche input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 13.5px; }
-body:not(.Einstellungen-alt) .Os-suche input::placeholder { color: rgb(255 255 255 / 0.45); }
-body:not(.Einstellungen-alt) .Os-nav-knopf { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border: 0; border-radius: 13px; background: none; color: rgb(255 255 255 / 0.78); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+body:not(.Einstellungen-alt) .Os-suche input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--app-w, #fff); font: inherit; font-size: 13.5px; }
+body:not(.Einstellungen-alt) .Os-suche input::placeholder { color: color-mix(in srgb, var(--app-w, #fff) 45%, transparent); }
+body:not(.Einstellungen-alt) .Os-nav-knopf { display: flex; align-items: center; gap: 12px; height: 42px; padding: 0 12px; border: 0; border-radius: 13px; background: none; color: color-mix(in srgb, var(--app-w, #fff) 78%, transparent); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 body:not(.Einstellungen-alt) .Os-nav-knopf img { width: 20px; height: 20px; opacity: .8; }
 body:not(.Einstellungen-alt) .Os-nav-knopf span { flex: 1; }
-body:not(.Einstellungen-alt) .Os-nav-knopf small { padding: 2px 7px; border-radius: 99px; background: rgb(255 255 255 / 0.08); color: var(--orbit-leise); font-size: 10.5px; }
+body:not(.Einstellungen-alt) .Os-nav-knopf small { padding: 2px 7px; border-radius: 99px; background: color-mix(in srgb, var(--app-w, #fff) 8%, transparent); color: var(--orbit-leise); font-size: 10.5px; }
 body:not(.Einstellungen-alt) .Os-nav-knopf em { font-style: normal; color: var(--orbit-leise); font-size: 12px; }
-body:not(.Einstellungen-alt) .Os-nav-knopf:hover { background: rgb(255 255 255 / 0.06); color: #fff; }
+body:not(.Einstellungen-alt) .Os-nav-knopf:hover { background: color-mix(in srgb, var(--app-w, #fff) 6%, transparent); color: var(--app-w, #fff); }
 body:not(.Einstellungen-alt) .Os-nav-knopf:focus-visible { outline: 2px solid var(--orbit-akzent); outline-offset: 1px; }
-body:not(.Einstellungen-alt) .Os-nav-knopf.an { background: color-mix(in srgb, var(--orbit-akzent) 22%, transparent); color: #fff; font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-akzent) 45%, transparent); }
+body:not(.Einstellungen-alt) .Os-nav-knopf.an { background: color-mix(in srgb, var(--orbit-akzent) 22%, transparent); color: var(--app-w, #fff); font-weight: 700; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-akzent) 45%, transparent); }
 body:not(.Einstellungen-alt) .Os-nav-knopf.an img { opacity: 1; }
-body:not(.Einstellungen-alt) .Os-nav.Os-sucht .Os-nav-knopf.an { background: none; box-shadow: none; font-weight: 400; color: rgb(255 255 255 / 0.78); }
+body:not(.Einstellungen-alt) .Os-nav.Os-sucht .Os-nav-knopf.an { background: none; box-shadow: none; font-weight: 400; color: color-mix(in srgb, var(--app-w, #fff) 78%, transparent); }
 body:not(.Einstellungen-alt) .Os-nav hr { width: 100%; height: 1px; margin: 8px 0; border: 0; background: var(--orbit-rand); }
-body:not(.Einstellungen-alt) .Os-tipp { display: grid; gap: 6px; margin-top: auto; padding: 12px 13px; border: 1px solid color-mix(in srgb, var(--orbit-akzent) 30%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--orbit-akzent) 10%, transparent); font-size: 12px; line-height: 1.5; color: rgb(255 255 255 / 0.75); }
-body:not(.Einstellungen-alt) .Os-tipp b { color: #fff; font-size: 12.5px; }
-body:not(.Einstellungen-alt) .Os-tipp kbd { padding: 1px 6px; border-radius: 5px; background: rgb(255 255 255 / 0.12); font-family: inherit; font-size: 11px; color: #fff; }
+body:not(.Einstellungen-alt) .Os-tipp { display: grid; gap: 6px; margin-top: auto; padding: 12px 13px; border: 1px solid color-mix(in srgb, var(--orbit-akzent) 30%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--orbit-akzent) 10%, transparent); font-size: 12px; line-height: 1.5; color: color-mix(in srgb, var(--app-w, #fff) 75%, transparent); }
+body:not(.Einstellungen-alt) .Os-tipp b { color: var(--app-w, #fff); font-size: 12.5px; }
+body:not(.Einstellungen-alt) .Os-tipp kbd { padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--app-w, #fff) 12%, transparent); font-family: inherit; font-size: 11px; color: var(--app-w, #fff); }
 
 /* Inhalt */
-body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-scroll { grid-column: 2; grid-row: 2; height: auto; min-height: 0; margin: 0; padding: 26px 34px 48px; overflow-y: auto; border: 0; border-radius: 0; background: none; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
-body:not(.Einstellungen-alt) .Os-nav { scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-scroll { grid-column: 2; grid-row: 2; height: auto; min-height: 0; margin: 0; padding: 26px 34px 48px; overflow-y: auto; border: 0; border-radius: 0; background: none; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--app-w, #fff) 18%, transparent) transparent; }
+body:not(.Einstellungen-alt) .Os-nav { scrollbar-color: color-mix(in srgb, var(--app-w, #fff) 18%, transparent) transparent; }
 /* Solange die Einstellungen offen sind, liegt das Wasserzeichen dahinter (das in-dev-Schild an der Leiste bleibt) */
 body.is-orbit:has(.Einstellungen-placeholder.Open:not(.Of-im-fenster)) .Early-access { z-index: 4999999; }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-btn.Materialyou-live-interval { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 8px; }
@@ -66,29 +66,29 @@ body:not(.Einstellungen-alt) .Os-sucht .Os-titel { margin: 18px 0 8px; }
 body:not(.Einstellungen-alt) .Os-sucht .Os-titel h2 { font-size: 18px; }
 body:not(.Einstellungen-alt) .Os-sucht .Os-titel p { display: none; }
 body:not(.Einstellungen-alt) .Os-weg, body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips.Os-weg { display: none !important; }
-body:not(.Einstellungen-alt) .Os-gruppe-titel { margin: 22px 4px 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: rgb(255 255 255 / 0.5); }
+body:not(.Einstellungen-alt) .Os-gruppe-titel { margin: 22px 4px 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: color-mix(in srgb, var(--app-w, #fff) 50%, transparent); }
 
 /* Karten mit Zeilen */
-body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-links { display: flex; flex-direction: column; gap: 0; margin: 0 0 12px; overflow: hidden; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 18px; background: rgb(255 255 255 / 0.035); }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-links { display: flex; flex-direction: column; gap: 0; margin: 0 0 12px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 7%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--app-w, #fff) 3.5%, transparent); }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-btn {
     display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; margin: 0; padding: 11px 18px; box-sizing: border-box;
-    border: 0; border-top: 1px solid rgb(255 255 255 / 0.06); border-radius: 0; background: none; color: #fff; white-space: normal; font-family: inherit;
+    border: 0; border-top: 1px solid color-mix(in srgb, var(--app-w, #fff) 6%, transparent); border-radius: 0; background: none; color: var(--app-w, #fff); white-space: normal; font-family: inherit;
 }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-links > .Placeholder-btn:first-child,
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-links > .Os-versteckt:first-child + .Placeholder-btn { border-top: 0; }
-body:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-btn:hover { background: rgb(255 255 255 / 0.04); color: #fff; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-btn:hover { background: color-mix(in srgb, var(--app-w, #fff) 4%, transparent); color: var(--app-w, #fff); }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-btn:focus-visible { outline: 2px solid var(--orbit-akzent); outline-offset: -2px; }
-body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-scroll > .Os-seite > .Placeholder-btn { margin-bottom: 12px; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 18px; background: rgb(255 255 255 / 0.035); }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder .Einstellungen-scroll > .Os-seite > .Placeholder-btn { margin-bottom: 12px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 7%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--app-w, #fff) 3.5%, transparent); }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art]:not([data-os-art="eigen"]):not([data-os-art="auswahl"]) > :is(p, .Placeholder-icon) { display: none; }
 body:not(.Einstellungen-alt) .Os-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 body:not(.Einstellungen-alt) .Os-text b { font-size: 14.5px; font-weight: 600; }
 body:not(.Einstellungen-alt) .Os-text small { font-size: 12px; color: var(--orbit-leise); line-height: 1.35; }
 
-body:not(.Einstellungen-alt) .Os-schalter { display: block; flex: none; position: relative; width: 46px; height: 26px; border-radius: 99px; background: rgb(255 255 255 / 0.16); transition: background-color .2s; }
+body:not(.Einstellungen-alt) .Os-schalter { display: block; flex: none; position: relative; width: 46px; height: 26px; border-radius: 99px; background: color-mix(in srgb, var(--app-w, #fff) 16%, transparent); transition: background-color .2s; }
 body:not(.Einstellungen-alt) .Os-schalter::after { content: ""; position: absolute; left: 4px; top: 4px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .22s cubic-bezier(.3, 1.4, .5, 1); box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
 body:not(.Einstellungen-alt) [data-os-an="true"] > .Os-schalter { background: var(--orbit-akzent); }
 body:not(.Einstellungen-alt) [data-os-an="true"] > .Os-schalter::after { transform: translateX(20px); background: var(--orbit-auf-akzent); }
-body:not(.Einstellungen-alt) .Os-wert { display: inline-flex; align-items: center; flex: none; gap: 6px; padding: 6px 12px; border-radius: 99px; background: rgb(255 255 255 / 0.08); font-size: 12.5px; color: rgb(255 255 255 / 0.85); white-space: nowrap; }
+body:not(.Einstellungen-alt) .Os-wert { display: inline-flex; align-items: center; flex: none; gap: 6px; padding: 6px 12px; border-radius: 99px; background: color-mix(in srgb, var(--app-w, #fff) 8%, transparent); font-size: 12.5px; color: color-mix(in srgb, var(--app-w, #fff) 85%, transparent); white-space: nowrap; }
 body:not(.Einstellungen-alt) [data-os-art="wahl"] > .Os-wert::after { content: "›"; font-size: 16px; line-height: 1; color: var(--orbit-leise); }
 body:not(.Einstellungen-alt) [data-os-art="regler"] > .Os-wert { min-width: 52px; justify-content: center; background: none; padding: 0; color: var(--orbit-leise); font-variant-numeric: tabular-nums; }
 body:not(.Einstellungen-alt) .Os-pfeil { display: block; flex: none; font-size: 20px; color: var(--orbit-leise); }
@@ -100,7 +100,7 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="regler"] i
 body:not(.Einstellungen-alt) .Einstellungen-placeholder input[type="range"] {
     --osd-griff: var(--osd-regler-griff, color-mix(in srgb, var(--osd-a) 55%, #fff));
     --osd-luecke: var(--osd-regler-luecke, color-mix(in srgb, #211a29 94%, var(--osd-a)));
-    --osd-spur: linear-gradient(90deg, var(--osd-a) 0 calc(var(--osd-p, .5) * 100%), var(--osd-regler-leer, color-mix(in srgb, var(--osd-a) 22%, rgb(255 255 255 / 0.07))) 0);
+    --osd-spur: linear-gradient(90deg, var(--osd-a) 0 calc(var(--osd-p, .5) * 100%), var(--osd-regler-leer, color-mix(in srgb, var(--osd-a) 22%, color-mix(in srgb, var(--app-w, #fff) 7%, transparent))) 0);
     --osd-stopp: radial-gradient(circle at calc(100% - 7px) 50%, var(--osd-a) 0 2px, transparent 2.6px);
     height: 32px; margin: 0; padding: 0; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; accent-color: var(--osd-a);
 }
@@ -123,36 +123,36 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder input[type="range"]:focu
 body:not(.Einstellungen-alt) .Einstellungen-placeholder input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--osd-luecke), 0 0 0 7px color-mix(in srgb, var(--osd-a) 55%, transparent); }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder input[type="range"]:disabled { cursor: default; filter: grayscale(1); }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Materialyou-live-interval { flex-wrap: wrap; }
-body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] select { margin-left: auto; padding: 7px 10px; border: 1px solid var(--orbit-rand); border-radius: 10px; background: rgb(0 0 0 / 0.3); color: #fff; font: inherit; font-size: 13px; color-scheme: dark; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] select { margin-left: auto; padding: 7px 10px; border: 1px solid var(--orbit-rand); border-radius: 10px; background: rgb(0 0 0 / 0.3); color: var(--app-w, #fff); font: inherit; font-size: 13px; color-scheme: dark; }
 
 /* Auswahl als Chips */
 body:not(.Einstellungen-alt) .Os-chips-titel { display: flex; flex-direction: column; gap: 2px; margin: 14px 4px 8px; }
 body:not(.Einstellungen-alt) .Os-chips-titel b { font-size: 14.5px; font-weight: 600; }
 body:not(.Einstellungen-alt) .Os-chips-titel small { font-size: 12px; color: var(--orbit-leise); }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips { display: flex !important; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; background: none; }
-body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn { width: auto; margin: 0; padding: 8px 14px; gap: 8px; border: 1px solid var(--orbit-rand); border-radius: 99px; background: rgb(255 255 255 / 0.05); color: rgb(255 255 255 / 0.8); font-size: 13px; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn { width: auto; margin: 0; padding: 8px 14px; gap: 8px; border: 1px solid var(--orbit-rand); border-radius: 99px; background: color-mix(in srgb, var(--app-w, #fff) 5%, transparent); color: color-mix(in srgb, var(--app-w, #fff) 80%, transparent); font-size: 13px; }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn p { margin: 0; }
-body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn:hover { background: color-mix(in srgb, var(--app-w, #fff) 10%, transparent); color: var(--app-w, #fff); }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Placeholder-f-btn[aria-pressed="true"] { border-color: transparent; background: var(--orbit-akzent); color: var(--orbit-auf-akzent); font-weight: 700; }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Os-chips .Palette-preview { flex: 0 0 26px; width: 26px; height: 14px; border-radius: 99px; }
 
 /* Andere Blöcke angleichen */
-body:not(.Einstellungen-alt) .Einstellungen-placeholder :is(.osu-skin-overview, .Einstellungen-hintergrund-display, .Einstellungen-ui-platform-display, .Settings-update-card) { margin: 0 0 12px; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 18px; background: rgb(255 255 255 / 0.035); }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder :is(.osu-skin-overview, .Einstellungen-hintergrund-display, .Einstellungen-ui-platform-display, .Settings-update-card) { margin: 0 0 12px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 7%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--app-w, #fff) 3.5%, transparent); }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Placeholder-d-btn { border-radius: 14px; }
 
 /* Material-You-Vorschau oben in „Display“ */
-body:not(.Einstellungen-alt) .Os-held { display: flex; gap: 22px; align-items: center; margin-bottom: 8px; padding: 16px; border: 1px solid rgb(255 255 255 / 0.08); border-radius: 22px; background: rgb(255 255 255 / 0.04); }
+body:not(.Einstellungen-alt) .Os-held { display: flex; gap: 22px; align-items: center; margin-bottom: 8px; padding: 16px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 8%, transparent); border-radius: 22px; background: color-mix(in srgb, var(--app-w, #fff) 4%, transparent); }
 body:not(.Einstellungen-alt) .Os-vorschau { position: relative; flex: none; width: 300px; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 16px; background: linear-gradient(135deg, #3a2460, #160f22); }
 body:not(.Einstellungen-alt) .Os-vorschau img { width: 100%; height: 100%; object-fit: cover; display: block; }
 body:not(.Einstellungen-alt) .Os-mini-fenster { position: absolute; left: 6%; top: 9%; width: 42%; height: 46%; border: 1px solid color-mix(in srgb, var(--orbit-akzent) 70%, transparent); border-radius: 7px; background: rgb(24 18 34 / 0.85); box-shadow: 0 6px 18px rgb(0 0 0 / 0.4); }
 body:not(.Einstellungen-alt) .Os-mini-fenster::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18%; border-radius: 6px 6px 0 0; background: color-mix(in srgb, var(--orbit-akzent) 45%, transparent); }
-body:not(.Einstellungen-alt) .Os-mini-leiste { position: absolute; left: 50%; bottom: 6%; width: 56%; height: 10%; transform: translateX(-50%); border-radius: 99px; background: rgb(22 17 32 / 0.75); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15); }
+body:not(.Einstellungen-alt) .Os-mini-leiste { position: absolute; left: 50%; bottom: 6%; width: 56%; height: 10%; transform: translateX(-50%); border-radius: 99px; background: rgb(22 17 32 / 0.75); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-w, #fff) 15%, transparent); }
 body:not(.Einstellungen-alt) .Os-mini-leiste::before { content: ""; position: absolute; left: 4%; top: 18%; height: 64%; aspect-ratio: 1; border-radius: 50%; background: var(--orbit-akzent); box-shadow: 0 0 8px var(--orbit-akzent); }
 body:not(.Einstellungen-alt) .Os-held-text { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 body:not(.Einstellungen-alt) .Os-held-text b { font-size: 17px; }
 body:not(.Einstellungen-alt) .Os-held-text small { color: var(--orbit-leise); font-size: 12.5px; line-height: 1.45; }
 body:not(.Einstellungen-alt) .Os-farben { display: flex; gap: 10px; }
-body:not(.Einstellungen-alt) .Os-farben i { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15); }
+body:not(.Einstellungen-alt) .Os-farben i { width: 38px; height: 38px; border-radius: 50%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-w, #fff) 15%, transparent); }
 body:not(.Einstellungen-alt) .Os-farben i:first-child { box-shadow: 0 0 0 3px rgb(22 16 31), 0 0 0 5px #fff; }
 body:not(.Einstellungen-alt) .Os-farben.aus { filter: grayscale(1) opacity(.45); }
 
@@ -183,28 +183,28 @@ body:not(.is-orbit) .Os-tipp { display: none; }
 
 /* ------------------------------------------------------------------ Übersicht: Schnellschalter, Werte-Kacheln, zuletzt geändert */
 body:not(.Einstellungen-alt) .Os-schnell { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 18px; }
-.Os-schnell-knopf { display: flex; align-items: center; gap: 10px; padding: 13px 15px; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 16px; background: rgb(255 255 255 / 0.05); color: rgb(255 255 255 / 0.85); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color .15s, box-shadow .15s; }
+.Os-schnell-knopf { display: flex; align-items: center; gap: 10px; padding: 13px 15px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 7%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--app-w, #fff) 5%, transparent); color: color-mix(in srgb, var(--app-w, #fff) 85%, transparent); font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background-color .15s, box-shadow .15s; }
 .Os-schnell-knopf img { width: 20px; height: 20px; }
-.Os-schnell-knopf:hover { background: rgb(255 255 255 / 0.09); color: #fff; }
-.Os-schnell-knopf[aria-pressed="true"] { background: color-mix(in srgb, var(--orbit-akzent) 24%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-akzent) 60%, transparent); color: #fff; }
+.Os-schnell-knopf:hover { background: color-mix(in srgb, var(--app-w, #fff) 9%, transparent); color: var(--app-w, #fff); }
+.Os-schnell-knopf[aria-pressed="true"] { background: color-mix(in srgb, var(--orbit-akzent) 24%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-akzent) 60%, transparent); color: var(--app-w, #fff); }
 .Os-schnell-knopf:disabled { opacity: .45; cursor: default; }
 body:not(.Einstellungen-alt) .Os-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 12px; }
-.Os-kachel { display: flex; flex-direction: column; gap: 9px; min-height: 124px; padding: 16px; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 18px; background: rgb(255 255 255 / 0.035); color: #fff; font: inherit; text-align: left; cursor: pointer; transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, border-color .15s; }
-.Os-kachel:hover { transform: translateY(-2px); background: rgb(255 255 255 / 0.07); border-color: color-mix(in srgb, var(--orbit-akzent) 45%, transparent); }
+.Os-kachel { display: flex; flex-direction: column; gap: 9px; min-height: 124px; padding: 16px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 7%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--app-w, #fff) 3.5%, transparent); color: var(--app-w, #fff); font: inherit; text-align: left; cursor: pointer; transition: transform .18s cubic-bezier(.3, 1.4, .5, 1), background-color .15s, border-color .15s; }
+.Os-kachel:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--app-w, #fff) 7%, transparent); border-color: color-mix(in srgb, var(--orbit-akzent) 45%, transparent); }
 .Os-kachel:focus-visible, .Os-schnell-knopf:focus-visible, .Os-zuletzt-knopf:focus-visible { outline: 2px solid var(--orbit-akzent); outline-offset: 2px; }
 .Os-kachel-kopf { display: flex; align-items: center; justify-content: space-between; }
-.Os-kachel-kopf em { padding: 2px 8px; border-radius: 99px; background: rgb(255 255 255 / 0.08); color: var(--orbit-leise); font-size: 10.5px; font-style: normal; }
+.Os-kachel-kopf em { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--app-w, #fff) 8%, transparent); color: var(--orbit-leise); font-size: 10.5px; font-style: normal; }
 .Os-blase { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--orbit-akzent) 40%, #2a2236); }
 .Os-blase img { width: 22px; height: 22px; }
 .Os-kachel b { font-size: 15px; font-weight: 600; }
 .Os-kachel small { color: var(--orbit-leise); font-size: 12px; line-height: 1.45; }
 body:not(.Einstellungen-alt) .Os-zuletzt-titel { margin-top: 26px; }
 .Os-zuletzt-titel[hidden] { display: none; }
-.Os-zuletzt { display: flex; flex-direction: column; overflow: hidden; border: 1px solid rgb(255 255 255 / 0.07); border-radius: 18px; background: rgb(255 255 255 / 0.035); }
+.Os-zuletzt { display: flex; flex-direction: column; overflow: hidden; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 7%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--app-w, #fff) 3.5%, transparent); }
 .Os-zuletzt:empty { display: none; }
-.Os-zuletzt-knopf { display: flex; align-items: center; gap: 14px; padding: 11px 18px; border: 0; border-top: 1px solid rgb(255 255 255 / 0.06); background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.Os-zuletzt-knopf { display: flex; align-items: center; gap: 14px; padding: 11px 18px; border: 0; border-top: 1px solid color-mix(in srgb, var(--app-w, #fff) 6%, transparent); background: none; color: var(--app-w, #fff); font: inherit; text-align: left; cursor: pointer; }
 .Os-zuletzt-knopf:first-child { border-top: 0; }
-.Os-zuletzt-knopf:hover { background: rgb(255 255 255 / 0.04); }
+.Os-zuletzt-knopf:hover { background: color-mix(in srgb, var(--app-w, #fff) 4%, transparent); }
 .Os-zuletzt-knopf:disabled { opacity: .5; cursor: default; }
 .Os-zuletzt-knopf img { width: 20px; height: 20px; opacity: .8; }
 .Os-zuletzt-knopf span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -216,23 +216,23 @@ body:not(.Einstellungen-alt) .Os-zuletzt-titel { margin-top: 26px; }
 
 /* ------------------------------------------------------------------ Über AstrieOS (Systeminfo.js)
  * Kopf mit Logo, Version und „Infos kopieren“, darunter reine Info-Zeilen (nicht anklickbar). */
-.Info-kopf { display: flex; align-items: center; gap: 18px; margin: 0 0 8px; padding: 18px 20px; border: 1px solid rgb(255 255 255 / 0.08); border-radius: 22px;
-    background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--orbit-akzent, #e0a0ff) 26%, transparent), transparent 60%), rgb(255 255 255 / 0.04); }
+.Info-kopf { display: flex; align-items: center; gap: 18px; margin: 0 0 8px; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 8%, transparent); border-radius: 22px;
+    background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--orbit-akzent, #e0a0ff) 26%, transparent), transparent 60%), color-mix(in srgb, var(--app-w, #fff) 4%, transparent); }
 .Info-logo { flex: none; box-sizing: border-box; width: 64px; height: 64px; padding: 10px; border-radius: 30%; object-fit: contain;
-    background: linear-gradient(24deg, #000, #e0a0ff); box-shadow: 0 6px 18px rgb(0 0 0 / .3), inset 0 0 0 1px rgb(255 255 255 / .15); }
+    background: linear-gradient(24deg, #000, #e0a0ff); box-shadow: 0 6px 18px rgb(0 0 0 / .3), inset 0 0 0 1px color-mix(in srgb, var(--app-w, #fff) 15%, transparent); }
 .Info-kopf-text { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
 .Info-kopf-text b { font-size: 20px; letter-spacing: -0.01em; }
 .Info-kopf-text span { color: var(--orbit-akzent, #e0a0ff); font-size: 13.5px; font-weight: 600; }
-.Info-kopf-text small { color: var(--orbit-leise, rgb(255 255 255 / .6)); font-size: 12.5px; overflow-wrap: anywhere; }
-.Info-kopieren { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 9px 14px; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 99px;
-    background: rgb(255 255 255 / 0.06); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
-.Info-kopieren:hover { background: rgb(255 255 255 / 0.12); }
+.Info-kopf-text small { color: var(--orbit-leise, color-mix(in srgb, var(--app-w, #fff) 60%, transparent)); font-size: 12.5px; overflow-wrap: anywhere; }
+.Info-kopieren { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 9px 14px; border: 1px solid color-mix(in srgb, var(--app-w, #fff) 12%, transparent); border-radius: 99px;
+    background: color-mix(in srgb, var(--app-w, #fff) 6%, transparent); color: var(--app-w, #fff); font: inherit; font-size: 13px; cursor: pointer; }
+.Info-kopieren:hover { background: color-mix(in srgb, var(--app-w, #fff) 12%, transparent); }
 .Info-kopieren:focus-visible { outline: 2px solid var(--orbit-akzent, #e0a0ff); outline-offset: 2px; }
 .Info-kopieren img { width: 18px; height: 18px; }
 .Einstellungen-placeholder .Info-zeile { cursor: default; }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile:hover { background: none; }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-text { flex: 0 1 auto; }
-body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-wert { flex: 1 1 50%; justify-content: flex-end; padding: 0; background: none; white-space: normal; text-align: right; color: rgb(255 255 255 / 0.85); font-variant-numeric: tabular-nums; user-select: text; overflow-wrap: anywhere; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-wert { flex: 1 1 50%; justify-content: flex-end; padding: 0; background: none; white-space: normal; text-align: right; color: color-mix(in srgb, var(--app-w, #fff) 85%, transparent); font-variant-numeric: tabular-nums; user-select: text; overflow-wrap: anywhere; }
 body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-wert::before, body:not(.Einstellungen-alt) .Einstellungen-placeholder .Info-zeile > .Os-wert::after { content: none !important; }
 @media (max-width: 560px) {
     .Info-kopf { flex-wrap: wrap; }
@@ -249,7 +249,7 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder > .PLaceholder-content {
     backdrop-filter: var(--ui-backdrop-override, blur(calc(var(--hintergrund-blur, 18px) * var(--ui-blur-scale, 1))) saturate(1.2));
     transition: transform .28s cubic-bezier(.2, .9, .3, 1), opacity .2s;
 }
-body:not(.Einstellungen-alt) .Einstellungen-placeholder:not(.Of-im-fenster) > .Placeholder-close { top: calc((100vh - var(--osd-h)) / 2 + 7px); right: calc((100vw - var(--osd-b)) / 2 + 10px); width: 44px; height: 38px; padding: 0; display: grid; place-items: center; box-sizing: border-box; background: rgb(255 255 255 / 0.08); transition: opacity .2s; }
+body:not(.Einstellungen-alt) .Einstellungen-placeholder:not(.Of-im-fenster) > .Placeholder-close { top: calc((100vh - var(--osd-h)) / 2 + 7px); right: calc((100vw - var(--osd-b)) / 2 + 10px); width: 44px; height: 38px; padding: 0; display: grid; place-items: center; box-sizing: border-box; background: color-mix(in srgb, var(--app-w, #fff) 8%, transparent); transition: opacity .2s; }
 body:not(.Einstellungen-alt) .Os-kopf { padding: 0 64px 0 18px; }
 body:not(.Einstellungen-alt) .Os-kopf b { font-size: 15.5px; }
 body:not(.Einstellungen-alt) .Os-kopf span { color: #c9bed6; }
@@ -268,7 +268,7 @@ body.is-orbit .Osd-tipp { display: none; }
 .Einstellungen-placeholder.Osd-blick > :is(.PLaceholder-content, .Placeholder-close) { opacity: 0; transform: scale(.97); pointer-events: none; }
 .Einstellungen-placeholder.Osd-blick::after {
     content: "Klicken oder Esc – zurück zu den Einstellungen"; position: fixed; left: 50%; top: 22px; transform: translateX(-50%); padding: 10px 18px; border-radius: 99px;
-    background: rgb(27 22 34 / 0.85); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-akzent) 45%, transparent); color: #fff; font-size: 14px; white-space: nowrap; pointer-events: none;
+    background: rgb(27 22 34 / 0.85); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--orbit-akzent) 45%, transparent); color: var(--app-w, #fff); font-size: 14px; white-space: nowrap; pointer-events: none;
 }
 
 /* ------------------------------------------------------------------ Display: Kacheln, Karten, Vorschau (Orbit_einstellungen_display.js)
@@ -277,8 +277,8 @@ body.is-orbit .Osd-tipp { display: none; }
 :where(.Einstellungen-placeholder, .Aw:not(.Einstellungen-placeholder .Aw)) {
     --osd-a: var(--orbit-akzent); --osd-ona: var(--orbit-auf-akzent);
     --osd-t: #fff; --osd-t2: #c9bed6;
-    --osd-f1: rgb(255 255 255 / 0.04); --osd-f2: rgb(255 255 255 / 0.07); --osd-f3: rgb(255 255 255 / 0.12);
-    --osd-r: rgb(255 255 255 / 0.08);
+    --osd-f1: color-mix(in srgb, var(--app-w, #fff) 4%, transparent); --osd-f2: color-mix(in srgb, var(--app-w, #fff) 7%, transparent); --osd-f3: color-mix(in srgb, var(--app-w, #fff) 12%, transparent);
+    --osd-r: color-mix(in srgb, var(--app-w, #fff) 8%, transparent);
     --osd-k1: color-mix(in srgb, var(--osd-a) 22%, transparent); --osd-onk1: var(--osd-t);
     --osd-wahl: color-mix(in srgb, var(--osd-a) 24%, transparent); --osd-onwahl: var(--osd-t);
     --osd-offen: color-mix(in srgb, var(--osd-a) 14%, #26222b);
@@ -420,7 +420,7 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] 
 
 .Osd-vorschau { position: relative; padding: 4px; border-radius: 18px; background: color-mix(in srgb, var(--osd-a) 40%, transparent); }
 .Osd-vorschau .Osd-mini { border-radius: 14px; }
-.Osd-orbit-hinweis { position: absolute; inset: 4px; display: grid; place-content: center; gap: 4px; border-radius: 14px; background: rgb(18 14 24 / 0.9); color: #fff; text-align: center; font-size: 15px; line-height: 1.5; }
+.Osd-orbit-hinweis { position: absolute; inset: 4px; display: grid; place-content: center; gap: 4px; border-radius: 14px; background: rgb(18 14 24 / 0.9); color: var(--app-w, #fff); text-align: center; font-size: 15px; line-height: 1.5; }
 .Osd-orbit-hinweis[hidden] { display: none; }
 .Osd-orbit-hinweis span { color: #c9bed6; font-size: 13.5px; }
 .Osd-sichten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 16px; background: color-mix(in srgb, var(--osd-f2), rgb(0 0 0) 20%); }
@@ -433,13 +433,13 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] 
 .Osd-mini { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 12px; background: #120e18; container-type: inline-size; pointer-events: none; }
 .Osd-mini i { position: absolute; display: block; font-style: normal; }
 .Osd-mini > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.Osd-m-top { left: 1.5cqw; top: 1.5cqw; width: 40cqw; height: 6.2cqw; border-radius: 1.6cqw; background: rgb(30 24 40 / 0.55); box-shadow: inset 0 0 0 .15cqw rgb(255 255 255 / 0.12); }
+.Osd-m-top { left: 1.5cqw; top: 1.5cqw; width: 40cqw; height: 6.2cqw; border-radius: 1.6cqw; background: rgb(30 24 40 / 0.55); box-shadow: inset 0 0 0 .15cqw color-mix(in srgb, var(--app-w, #fff) 12%, transparent); }
 .Osd-m-top::before { content: ""; position: absolute; left: .6cqw; top: .6cqw; width: 15cqw; height: 5cqw; border-radius: 1.2cqw; background: color-mix(in srgb, var(--orbit-akzent) 70%, transparent); }
-.Osd-m-top::after { content: ""; position: absolute; left: 18cqw; right: 2cqw; top: 2.2cqw; height: 1.8cqw; background: radial-gradient(circle, rgb(255 255 255 / 0.8) 0 .7cqw, transparent .8cqw) 0 0 / 5cqw 1.8cqw repeat-x; }
+.Osd-m-top::after { content: ""; position: absolute; left: 18cqw; right: 2cqw; top: 2.2cqw; height: 1.8cqw; background: radial-gradient(circle, color-mix(in srgb, var(--app-w, #fff) 80%, transparent) 0 .7cqw, transparent .8cqw) 0 0 / 5cqw 1.8cqw repeat-x; }
 .Osd-m-task { left: 20cqw; right: 12cqw; bottom: 1.4cqw; height: 5cqw; border-radius: 1.4cqw; background: rgb(20 15 28 / 0.55); }
 .Osd-mini[data-my] .Osd-m-top, .Osd-mini[data-my] .Osd-m-task { background: color-mix(in srgb, var(--orbit-akzent) 50%, rgb(20 15 28 / 0.4)); }
 .Osd-m-task::before { content: ""; position: absolute; left: 1cqw; top: 1cqw; width: 6cqw; height: 3cqw; border-radius: .8cqw; background: color-mix(in srgb, var(--orbit-akzent) 65%, transparent); }
-.Osd-m-task::after { content: ""; position: absolute; left: 9cqw; right: 2cqw; top: 1.6cqw; height: 1.8cqw; border-radius: .9cqw; background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.55) 0 7cqw, transparent 7cqw 10cqw); }
+.Osd-m-task::after { content: ""; position: absolute; left: 9cqw; right: 2cqw; top: 1.6cqw; height: 1.8cqw; border-radius: .9cqw; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--app-w, #fff) 55%, transparent) 0 7cqw, transparent 7cqw 10cqw); }
 /* Taskleisten-Stile (Taskleiste.js) */
 .Osd-mini:not([data-leiste="klassisch"]) .Osd-m-top { width: 24cqw; }
 .Osd-mini:not([data-leiste="klassisch"]) .Osd-m-top::after { right: auto; width: 4cqw; }
@@ -457,29 +457,29 @@ body:not(.Einstellungen-alt) .Einstellungen-placeholder [data-os-art="auswahl"] 
 .Osd-mini[data-leiste="schiene"] .Osd-m-task::before { width: 5cqw; height: 5cqw; border-radius: 1.6cqw; }
 .Osd-mini[data-leiste="schiene"] .Osd-m-task::after { left: 2cqw; right: 2cqw; top: 9cqw; bottom: 3cqw; height: auto; border-radius: 0; background: radial-gradient(circle, #fff 0 1.1cqw, transparent 1.2cqw) 0 0 / 3cqw 5.6cqw; }
 .Osd-mini[data-leiste="leiste"] .Osd-m-task { left: 1cqw; right: 1cqw; bottom: 1cqw; height: 5.4cqw; border-radius: 1cqw; background: rgb(32 35 41 / .95); }
-.Osd-mini[data-leiste="leiste"] .Osd-m-task::before { left: 7cqw; top: 0; width: 14cqw; height: 5.4cqw; border-radius: 0; border-top: .6cqw solid var(--orbit-akzent); background: rgb(255 255 255 / .18); }
-.Osd-mini[data-leiste="leiste"] .Osd-m-task::after { left: 23cqw; right: 2cqw; background: linear-gradient(90deg, rgb(255 255 255 / .3) 0 12cqw, transparent 12cqw calc(100% - 20cqw), rgb(255 255 255 / .7) calc(100% - 20cqw)); }
+.Osd-mini[data-leiste="leiste"] .Osd-m-task::before { left: 7cqw; top: 0; width: 14cqw; height: 5.4cqw; border-radius: 0; border-top: .6cqw solid var(--orbit-akzent); background: color-mix(in srgb, var(--app-w, #fff) 18%, transparent); }
+.Osd-mini[data-leiste="leiste"] .Osd-m-task::after { left: 23cqw; right: 2cqw; background: linear-gradient(90deg, color-mix(in srgb, var(--app-w, #fff) 30%, transparent) 0 12cqw, transparent 12cqw calc(100% - 20cqw), color-mix(in srgb, var(--app-w, #fff) 70%, transparent) calc(100% - 20cqw)); }
 .Osd-m-fenster, .Osd-m-menue { display: none !important; }
 .Osd-mini[data-ansicht="fenster"] .Osd-m-fenster, .Osd-mini[data-ansicht="menue"] .Osd-m-menue { display: block !important; }
 .Osd-m-fenster { left: 16cqw; top: 13cqw; width: 66cqw; height: 40cqw; overflow: hidden; border-radius: 2.2cqw; background: rgb(27 22 34 / 0.72); box-shadow: inset 0 0 0 .25cqw color-mix(in srgb, var(--orbit-akzent) 45%, transparent), 0 2cqw 5cqw rgb(0 0 0 / 0.45); backdrop-filter: blur(var(--osd-blur, 5px)); }
-.Osd-m-fenster-kopf { left: 0; right: 0; top: 0; height: 4.5cqw; background: rgb(255 255 255 / 0.04); border-bottom: .15cqw solid rgb(255 255 255 / 0.08); }
-.Osd-m-fenster-nav { left: 1.5cqw; top: 6.5cqw; width: 12cqw; bottom: 2cqw; background: linear-gradient(color-mix(in srgb, var(--orbit-akzent) 45%, transparent) 0 0) 0 3.6cqw / 100% 2.2cqw no-repeat, repeating-linear-gradient(180deg, rgb(255 255 255 / 0.14) 0 2.2cqw, transparent 2.2cqw 3.6cqw); }
+.Osd-m-fenster-kopf { left: 0; right: 0; top: 0; height: 4.5cqw; background: color-mix(in srgb, var(--app-w, #fff) 4%, transparent); border-bottom: .15cqw solid color-mix(in srgb, var(--app-w, #fff) 8%, transparent); }
+.Osd-m-fenster-nav { left: 1.5cqw; top: 6.5cqw; width: 12cqw; bottom: 2cqw; background: linear-gradient(color-mix(in srgb, var(--orbit-akzent) 45%, transparent) 0 0) 0 3.6cqw / 100% 2.2cqw no-repeat, repeating-linear-gradient(180deg, color-mix(in srgb, var(--app-w, #fff) 14%, transparent) 0 2.2cqw, transparent 2.2cqw 3.6cqw); }
 .Osd-m-fenster-inhalt { left: 16cqw; right: 2cqw; top: 6.5cqw; bottom: 2cqw; }
-.Osd-m-fenster-inhalt::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7cqw; border-radius: 1.2cqw; background: linear-gradient(90deg, color-mix(in srgb, var(--orbit-akzent) 35%, transparent) 0 31%, transparent 31% 34.5%, rgb(255 255 255 / 0.1) 34.5% 65.5%, transparent 65.5% 69%, rgb(255 255 255 / 0.1) 69%); }
-.Osd-m-fenster-inhalt::after { content: ""; position: absolute; left: 0; width: 58%; top: 9cqw; bottom: 0; border-radius: 1.5cqw; background: rgb(255 255 255 / 0.06); }
+.Osd-m-fenster-inhalt::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7cqw; border-radius: 1.2cqw; background: linear-gradient(90deg, color-mix(in srgb, var(--orbit-akzent) 35%, transparent) 0 31%, transparent 31% 34.5%, color-mix(in srgb, var(--app-w, #fff) 10%, transparent) 34.5% 65.5%, transparent 65.5% 69%, color-mix(in srgb, var(--app-w, #fff) 10%, transparent) 69%); }
+.Osd-m-fenster-inhalt::after { content: ""; position: absolute; left: 0; width: 58%; top: 9cqw; bottom: 0; border-radius: 1.5cqw; background: color-mix(in srgb, var(--app-w, #fff) 6%, transparent); }
 .Osd-m-menue { border-radius: 2.2cqw; }
 .Osd-m-menue::before, .Osd-m-menue::after { content: ""; position: absolute; }
 .Osd-mini[data-stil="start"] .Osd-m-menue { left: 20cqw; bottom: 8cqw; width: 34cqw; height: 46cqw; background: rgb(30 24 40 / 0.85); box-shadow: inset 0 0 0 .2cqw color-mix(in srgb, var(--orbit-akzent) 40%, transparent); }
-.Osd-mini[data-stil="start"] .Osd-m-menue::before { left: 2cqw; right: 2cqw; top: 2cqw; height: 4cqw; border-radius: 99px; background: rgb(255 255 255 / 0.12); }
+.Osd-mini[data-stil="start"] .Osd-m-menue::before { left: 2cqw; right: 2cqw; top: 2cqw; height: 4cqw; border-radius: 99px; background: color-mix(in srgb, var(--app-w, #fff) 12%, transparent); }
 .Osd-mini[data-stil="start"] .Osd-m-menue::after { left: 2cqw; right: 2cqw; top: 8.5cqw; height: 22cqw; background: radial-gradient(circle, color-mix(in srgb, var(--orbit-akzent) 75%, #fff) 0 1.5cqw, transparent 1.6cqw) 0 0 / 7.5cqw 7.3cqw; }
 .Osd-mini[data-stil="launcher"] .Osd-m-menue { inset: 0; border-radius: 0; background: rgb(18 14 24 / 0.72); }
-.Osd-mini[data-stil="launcher"] .Osd-m-menue::before { left: 30cqw; right: 30cqw; top: 8cqw; height: 5cqw; border-radius: 99px; background: rgb(255 255 255 / 0.14); box-shadow: 0 0 0 .2cqw color-mix(in srgb, var(--orbit-akzent) 50%, transparent); }
+.Osd-mini[data-stil="launcher"] .Osd-m-menue::before { left: 30cqw; right: 30cqw; top: 8cqw; height: 5cqw; border-radius: 99px; background: color-mix(in srgb, var(--app-w, #fff) 14%, transparent); box-shadow: 0 0 0 .2cqw color-mix(in srgb, var(--orbit-akzent) 50%, transparent); }
 .Osd-mini[data-stil="launcher"] .Osd-m-menue::after { left: 20cqw; right: 20cqw; top: 18cqw; bottom: 10cqw; background: radial-gradient(circle, color-mix(in srgb, var(--orbit-akzent) 70%, #fff) 0 2.5cqw, transparent 2.6cqw) 0 0 / 10cqw 10cqw; }
 .Osd-mini[data-stil="leiste"] .Osd-m-menue { left: 1.5cqw; top: 9cqw; bottom: 8cqw; width: 28cqw; overflow: hidden; background: rgb(30 24 40 / 0.86); box-shadow: inset 0 0 0 .2cqw color-mix(in srgb, var(--orbit-akzent) 40%, transparent); }
 .Osd-mini[data-stil="leiste"] .Osd-m-menue::before { left: 0; right: 0; top: 0; height: 12cqw; background: linear-gradient(135deg, var(--orbit-akzent), color-mix(in srgb, var(--orbit-akzent) 40%, #1a1222)); }
-.Osd-mini[data-stil="leiste"] .Osd-m-menue::after { left: 2cqw; right: 2cqw; top: 15cqw; bottom: 2cqw; background: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.14) 0 2.6cqw, transparent 2.6cqw 4.4cqw); }
+.Osd-mini[data-stil="leiste"] .Osd-m-menue::after { left: 2cqw; right: 2cqw; top: 15cqw; bottom: 2cqw; background: repeating-linear-gradient(180deg, color-mix(in srgb, var(--app-w, #fff) 14%, transparent) 0 2.6cqw, transparent 2.6cqw 4.4cqw); }
 .Osd-mini[data-stil="faecher"] .Osd-m-menue { left: -7cqw; bottom: -26.3cqw; width: 60cqw; height: 60cqw; border-radius: 50%; background: radial-gradient(circle, transparent 0 32%, color-mix(in srgb, var(--orbit-akzent) 18%, transparent) 33% 56%, transparent 57%); }
-.Osd-m-fach { width: 6cqw; height: 6cqw; border-radius: 50%; transform: translate(-50%, -50%); background: color-mix(in srgb, var(--orbit-akzent) 75%, #fff); box-shadow: 0 0 0 .3cqw rgb(255 255 255 / 0.5), 0 .8cqw 1.6cqw rgb(0 0 0 / 0.4); }
+.Osd-m-fach { width: 6cqw; height: 6cqw; border-radius: 50%; transform: translate(-50%, -50%); background: color-mix(in srgb, var(--orbit-akzent) 75%, #fff); box-shadow: 0 0 0 .3cqw color-mix(in srgb, var(--app-w, #fff) 50%, transparent), 0 .8cqw 1.6cqw rgb(0 0 0 / 0.4); }
 
 @media (max-width: 1100px) {
     .Osd-spalten { grid-template-columns: minmax(0, 1fr); }
