@@ -7,7 +7,7 @@
  *  - klassisch   die alte Taskleiste aus index.html, dazu Topbar-Knöpfe und Fensterleiste oben wie früher
  * Die neuen Stile zeigen angeheftete Apps und offene Fenster zusammen, dazu Musik, Benachrichtigungen und Uhr.
  * Die Vorschau beim Drüberfahren und die Klicks auf Fenster kommen aus Fensterleiste.js.
- * Menüs, Kalender, Anheften, Animationen und Ausblenden: Taskleiste_extras.js.
+ * Menüs, Kalender, Anheften, Animationen und Ausblenden: Taskleiste_extras.js. Arbeitsflächen: Taskleiste_flaechen.js.
  * Gebaut wird in .Taskbar-ui, damit Orbit, Zenit, Touch, Studio und Saison weiter dieselbe Leiste finden.
  * Aussehen: ui/Ui_css/Taskleiste.css (html[data-taskleiste]). Titel landen nur über textContent im DOM. */
 const Taskleiste = {
@@ -104,6 +104,7 @@ const Taskleiste = {
         this._takt();
         this._lautZeigen();
         this._extrasAnwenden();
+        this._flaechenAnwenden();
         if (!klassisch) this._kurz(this.ui, 'tritt-auf', 1200);
         window.Fensterleiste?.place?.();
         window.StudioSystem?.anwenden?.();
@@ -297,14 +298,14 @@ const Taskleiste = {
         this.teile.schalter = chip;
         chip.append(this._balken(), this._titel('Tl-chip-titel'));
         const reihe = this._el('div', 'Tl-reihe');
-        reihe.append(this._menue(), this._trenn(), this._apps(), this._trenn(), chip, this._glocke(), this._uhr());
+        reihe.append(this._menue(), this._flaechenKnopf(), this._trenn(), this._apps(), this._trenn(), chip, this._glocke(), this._uhr());
         panel.append(player, reihe);
         return [panel];
     },
 
     _expressive() {
         const links = this._el('div', 'Tl-seite'), rechts = this._el('div', 'Tl-seite rechts');
-        links.append(this._menue(), this._uhr('lang'));
+        links.append(this._menue(), this._flaechenKnopf(), this._uhr('lang'));
         const musik = this._el('div', 'Tl-musik');
         const text = this._titel();
         const welle = this._el('span', 'Tl-welle');
@@ -324,7 +325,7 @@ const Taskleiste = {
         rechts.append(musik, zettel, this._glocke());
         const menue = this._menue();
         menue.append(this._el('span', '', 'Menü'));
-        return [menue, this._apps(), rechts];
+        return [menue, this._flaechenKnopf(), this._apps(), rechts];
     },
 
     _schiene() {
@@ -337,7 +338,7 @@ const Taskleiste = {
         this._kontoBild();
         const musik = this._play('Tl-ring');
         musik.append(this._el('i'));
-        panel.append(konto, this._menue(), this._trenn(), this._apps(), this._trenn(), musik, this._glocke(), this._uhr());
+        panel.append(konto, this._menue(), this._flaechenKnopf(), this._trenn(), this._apps(), this._trenn(), musik, this._glocke(), this._uhr());
         return [panel];
     },
 
@@ -347,7 +348,7 @@ const Taskleiste = {
         pfeil.setAttribute('aria-expanded', 'false');
         this.teile.schalter = pfeil;
         const desktop = this._knopf('Tl-desktop', 'Desktop zeigen', '', () => this.desktopZeigen());
-        panel.append(this._menue(), this._apps(), this._play(), this._ton_knopf(), this._glocke(), pfeil, this._uhr('zahl'), desktop);
+        panel.append(this._menue(), this._flaechenKnopf(), this._apps(), this._play(), this._ton_knopf(), this._glocke(), pfeil, this._uhr('zahl'), desktop);
 
         const fach = this._el('section', 'Tl-fach');
         fach.setAttribute('aria-label', 'Status und Dienste');
@@ -431,15 +432,17 @@ const Taskleiste = {
             if (win) knopf.classList.remove('startet');
             const aktiv = app.id === 'einstellungen' ? Boolean(document.querySelector('.Einstellungen-placeholder.Open')) : Boolean(win) && wm._activeId === app.id && !win.minimized;
             const offen = Boolean(win) || aktiv;
+            const fern = Boolean(win) && !this.istHier(app.id);
             const name = app.lose ? win.title : app.name;
             const text = knopf.querySelector('.Tl-name');
             if (text.textContent !== name) text.textContent = name;
             if (app.lose) this._iconSetzen(knopf.querySelector('.Tl-ic'), app.icon);
-            this._label(knopf, `${name}${win?.minimized ? ' (minimiert)' : aktiv ? ' (aktiv)' : offen ? ' (offen)' : ''}`);
+            this._label(knopf, `${name}${fern ? ` (${this.flaechenName(this.flaecheVon(app.id))})` : win?.minimized ? ' (minimiert)' : aktiv ? ' (aktiv)' : offen ? ' (offen)' : ''}`);
             const vorher = knopf.classList.contains('ist-aktiv');
             knopf.classList.toggle('ist-offen', offen);
             knopf.classList.toggle('ist-aktiv', aktiv);
-            knopf.classList.toggle('ist-mini', Boolean(win?.minimized));
+            knopf.classList.toggle('ist-mini', Boolean(win?.minimized) && !fern);
+            knopf.classList.toggle('ist-fern', fern);
             knopf.setAttribute('aria-pressed', String(aktiv));
             neu ||= aktiv && !vorher;
         });
@@ -477,7 +480,7 @@ const Taskleiste = {
 
     // Schiene: minimierte Fenster als Karten daneben (unter den Fenstern, damit sie nichts verdecken)
     _kartenZeichnen(fenster) {
-        const liste = this._aktuell === 'schiene' ? Object.values(fenster).filter(win => win.minimized) : [];
+        const liste = this._aktuell === 'schiene' ? Object.values(fenster).filter(win => win.minimized && this.istHier(win.id)) : [];
         if (!liste.length && !this.karten.childElementCount) return;
         this.karten.replaceChildren(...liste.slice(0, 5).map(win => {
             const karte = this._knopf('Tl-karte', `${win.title} wiederherstellen`, win.icon || this.BILD, () => window.WindowManager.restoreWindow(win.id));
@@ -486,17 +489,18 @@ const Taskleiste = {
         }));
     },
 
-    /** Alle Fenster weg, beim zweiten Mal kommen sie zurück. */
+    /** Alle Fenster dieser Fläche weg, beim zweiten Mal kommen sie zurück. */
     desktopZeigen() {
         const wm = window.WindowManager;
         if (!wm) return;
-        const offen = Object.values(wm.windows).filter(win => !win.minimized).sort((a, b) => Number(a.outline.style.zIndex) - Number(b.outline.style.zIndex)).map(win => win.id);
+        const offen = Object.values(wm.windows).filter(win => !win.minimized && this.istHier(win.id)).sort((a, b) => Number(a.outline.style.zIndex) - Number(b.outline.style.zIndex)).map(win => win.id);
         if (offen.length) {
             offen.slice().reverse().forEach(id => wm.minimizeWindow(id));
-            this._ruhend = offen;
+            this._ruhend = [...(this._ruhend || []).filter(id => !this.istHier(id)), ...offen];
         } else {
-            (this._ruhend || []).forEach(id => wm.restoreWindow(id));
-            this._ruhend = null;
+            const hier = (this._ruhend || []).filter(id => wm.windows[id] && this.istHier(id));
+            hier.forEach(id => wm.restoreWindow(id));
+            this._ruhend = (this._ruhend || []).filter(id => !hier.includes(id));
         }
     },
 
@@ -614,6 +618,7 @@ const Taskleiste = {
         this.glockeAlt = document.querySelector('.Topbar-ui [data-bn-glocke]');
         this.karten = this._el('div', 'Tl-karten');
         this.ui.after(this.karten);
+        this._flaechenInit();
         this._extrasInit();
         this.anwenden();
         this._einstellungBinden();

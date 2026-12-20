@@ -667,7 +667,8 @@
                 const start = modus === 'tv' ? window.TVModus.start : window.Touch._designs?.[window.Touch.design]?.root;
                 return !start || (modus === 'touch' && window.Touch.appOffen()) || Boolean(window.AstrieVideoWaechter && !AstrieVideoWaechter._sichtbar(start));
             }
-            if (Object.values(window.WindowManager?.windows || {}).some(w => w && w.state === 'maximized' && !w.minimized)) return true;
+            const wm = window.WindowManager;        // focusFilter: Fenster anderer Arbeitsflächen verdecken nichts
+            if (Object.values(wm?.windows || {}).some(w => w && w.state === 'maximized' && !w.minimized && (!wm.focusFilter || wm.focusFilter(w)))) return true;
             const flaeche = document.querySelector('.Desktop-hintergrund');
             return Boolean(flaeche && window.AstrieVideoWaechter && !AstrieVideoWaechter._sichtbar(flaeche));
         },

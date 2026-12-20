@@ -1,6 +1,6 @@
 /* Taskleisten-Stile des Re-ive!-Desktops (JavaScript/Desktop/Taskleiste.js). Der Stil steht in html[data-taskleiste].
  * Aufbau: 1 Gemeinsames · 2 Insel · 3 Expressive · 4 Sticker · 5 Schiene · 6 Leiste · 7 Drumherum · 8 Aufklapp-Flächen und Tooltip ·
- *         9 Animations-Stile · 10 Ausblenden · 11 Bewegung aus
+ *         9 Arbeitsflächen · 10 Animations-Stile · 11 Ausblenden · 12 Bewegung aus
  * „klassisch“ bleibt in index.css und bekommt hier nichts ab (dann fehlt die Klasse .Tl). */
 
 /* ------------------------------------------------------------------ 1 Gemeinsames */
@@ -408,13 +408,17 @@ html:is([data-taskleiste="expressive"], [data-taskleiste="sticker"]) .Topbar-lin
     html[data-taskleiste="expressive"] .Tl :is(.Tl-lied, .Tl-uhr small), html[data-taskleiste="sticker"] .Tl .Tl-chip-titel { display: none; }
     html[data-taskleiste="expressive"] .Tl .Tl-musik { padding: 0 10px; }
 }
+@media (max-width: 1100px) {
+    html[data-taskleiste="sticker"] .Tl .Tl-band .Tl-eq { display: none; }
+    html[data-taskleiste="sticker"] .Tl .Tl-apps { gap: 4px; }
+    html[data-taskleiste="sticker"] .Tl .Tl-app { min-width: 28px; }
+}
 @media (max-width: 900px) {
     html[data-taskleiste] .Tl .Tl-app.ist-aktiv .Tl-name, html[data-taskleiste="insel"] .Tl .Tl-chip-titel { display: none; }
     html[data-taskleiste="insel"] .Tl .Tl-player { gap: 6px; }
     html[data-taskleiste="insel"] .Tl .Tl-player .Tl-lied { width: 110px; }
     html[data-taskleiste="expressive"] .Tl :is(.Tl-musik, .Tl-uhr), html[data-taskleiste="sticker"] .Tl .Tl-band { display: none; }
-    html[data-taskleiste="sticker"] .Tl .Tl-apps { gap: 4px; }
-    html[data-taskleiste="sticker"] .Tl .Tl-app { min-width: 28px; }
+    html[data-taskleiste="sticker"] .Tl .Tl-app { min-width: 25px; }
     html[data-taskleiste="sticker"] .Tl .Tl-app .Tl-ic { width: 26px; height: 26px; }
     html[data-taskleiste="leiste"] .Tl .Tl-panel > :is(.Tl-play, .Tl-ton), html[data-taskleiste="leiste"] .Tl .Tl-uhr small { display: none; }
     html[data-taskleiste="leiste"] .Tl .Tl-app.ist-offen { min-width: 44px; flex-basis: 44px; }
@@ -470,7 +474,91 @@ html:is([data-taskleiste="insel"], [data-taskleiste="schiene"], [data-taskleiste
 .Tl-tipp.an { opacity: 1; }
 :is(.is-orbit, .is-zenit) :is(.Tl-pop, .Tl-tipp), html:is(.touch, .tv-modus) :is(.Tl-pop, .Tl-tipp) { display: none; }
 
-/* ------------------------------------------------------------------ 9 Animations-Stile (html[data-tl-anim]) */
+/* ------------------------------------------------------------------ 9 Arbeitsflächen (Taskleiste_flaechen.js) */
+/* Ohne !important: Beim Wechseln bewegt die Animation auch Fenster, die schon .tl-weg tragen */
+body:not(.is-orbit, .is-zenit) :is(.Window-outline, .Window-content).tl-weg.tl-weg { visibility: hidden; opacity: 0; pointer-events: none; transition: none; }
+.Tl-schirm { display: grid; width: 30px; height: 23px; border: 2px solid currentColor; border-radius: 6px; font-size: .82rem; font-weight: 700; line-height: 1; place-items: center; }
+/* Offen, aber auf einer anderen Fläche: hohler Punkt, blasseres Symbol */
+.Tl .Tl-app.ist-fern .Tl-ic { opacity: .6; }
+html[data-taskleiste="insel"] .Tl {
+    & .Tl-flaechen { width: 48px; height: 48px; border-radius: 24px; }
+    & .Tl-app.ist-fern::after { width: 8px; height: 8px; left: calc(50% - 4px); bottom: 2px; background: none; box-shadow: inset 0 0 0 2px var(--tl-akzent); opacity: 1; }
+}
+html[data-taskleiste="schiene"] .Tl {
+    & .Tl-flaechen { width: 56px; height: 50px; border-radius: 18px; }
+    & .Tl-app.ist-fern::before { background: none; box-shadow: inset 0 0 0 1.5px var(--tl-akzent); }
+}
+html[data-taskleiste="leiste"] .Tl .Tl-app.ist-fern { background-color: transparent; box-shadow: inset 0 2px rgb(255 255 255 / .2); }
+html[data-taskleiste="expressive"] .Tl {
+    & .Tl-flaechen { width: 76px; height: 76px; isolation: isolate; border-radius: 50%; color: var(--tl-onpc); --fl: var(--tl-pc); --form: var(--tl-klee); }
+    & .Tl-flaechen::before { position: absolute; z-index: -1; inset: 0; background: var(--fl); clip-path: var(--form); content: ''; transition: clip-path .5s var(--tl-feder), rotate .7s var(--tl-feder), scale .4s var(--tl-feder); animation: Tl-form-rein .8s var(--tl-feder) backwards; }
+    & .Tl-flaechen:hover { --form: var(--tl-blume); }
+    & .Tl-flaechen:hover::before { rotate: 45deg; }
+    & .Tl-flaechen[aria-expanded="true"] { --form: var(--tl-sonne); }
+    & .Tl-flaechen[aria-expanded="true"]::before { rotate: 120deg; scale: 1.06; }
+    & .Tl-schirm { width: auto; height: auto; border: 0; font: 800 1.5rem/1 "Google Sans Flex Breit", Google-sans, sans-serif; }
+    & .Tl-app.ist-fern:not(.ist-aktiv) { --fl: color-mix(in srgb, var(--tl-pc) 45%, var(--tl-s)); }
+}
+html[data-taskleiste="sticker"] .Tl {
+    & .Tl-flaechen { width: 58px; height: 58px; margin-bottom: 24px; border-radius: 16px; background: var(--f2); rotate: 4deg; }
+    & .Tl-flaechen[aria-expanded="true"] { box-shadow: 0 0 0 var(--tl-tinte); transform: translate(4px, 4px); }
+    & .Tl-schirm { width: auto; height: auto; border: 0; font-size: 1.6rem; font-weight: 600; }
+    & .Tl-app.ist-fern { translate: 0 38px; }
+    & .Tl-app.ist-fern .Tl-name { opacity: 0; }
+}
+
+/* Kleine Bildschirme */
+.Tl-schirme { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.Tl-schirm-reihe { display: flex; align-items: flex-start; gap: 10px; }
+.Tl-bild { position: relative; display: block; width: 100%; overflow: hidden; border-radius: calc(var(--p-ecke, 22px) * .6); background: #2c3038; }
+.Tl-bild > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.Tl-mini { position: absolute; display: grid; box-sizing: border-box; overflow: hidden; padding: 0; border: 1px solid rgb(255 255 255 / .35); border-radius: 4px; background: #1f1a27; color: #fff; place-items: center; }
+.Tl-mini .Tl-ic { width: min(16px, 60%); height: auto; aspect-ratio: 1; }
+.Tl-pop .Tl-schirm-karte { display: flex; width: 160px; flex-direction: column; gap: 8px; padding: 0; font-weight: 700; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.Tl-schirm-karte:hover { transform: translateY(-4px); }
+.Tl-schirm-karte > span:last-child { width: 100%; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.Tl-schirm-karte .Tl-bild { outline: 3px solid var(--p-hell); outline-offset: -3px; }
+/* Der Rahmen liegt über Bild und Fenstern */
+.Tl-schirm-karte .Tl-bild::after { position: absolute; inset: 0; border: 3px solid transparent; border-radius: inherit; content: ''; }
+.Tl-schirm-karte[aria-pressed="true"] .Tl-bild::after { border-color: var(--p-an); }
+.Tl-pop .Tl-schirm-neu { width: 56px; height: 90px; padding: 0; border: 2px dashed var(--p-leise); border-radius: calc(var(--p-ecke) * .6); font-size: 1.7rem; }
+.Tl-pop .Tl-schirm-neu:hover { background: var(--p-hell); }
+.Tl-schirme > .Tl-eintrag { background: var(--p-hell); font-weight: 700; text-align: center; }
+@media (max-width: 760px) { .Tl-pop .Tl-schirm-karte { width: 120px; } .Tl-pop .Tl-schirm-neu { width: 44px; height: 68px; } }
+
+/* Übersicht: über den Fenstern, unter der Leiste */
+.Tl-ueber { --ue: #dcb8ff; position: fixed; z-index: 3999000; inset: 0; display: flex; box-sizing: border-box; flex-direction: column; align-items: center; justify-content: safe center; gap: 28px; padding: 24px 24px 110px; overflow: auto; background: rgb(14 11 18 / .88); color: #fff; font-family: Google-sans, Arial, sans-serif; animation: Tl-auf .25s ease-out; }
+html[data-taskleiste="schiene"] .Tl-ueber { --ue: #ffb59b; padding: 24px 24px 24px 120px; }
+html[data-taskleiste="leiste"] .Tl-ueber { --ue: #9dc9ee; }
+html[data-taskleiste="sticker"] .Tl-ueber { --ue: #ff6fae; }
+html.material-you-enabled .Tl-ueber { --ue: var(--material-you-light); }
+.Tl-ueber h2 { margin: 0; font-size: 2.1rem; font-weight: 700; line-height: 1.1; text-align: center; }
+.Tl-ueber p { margin: 0; color: #d8cfe0; text-align: center; }
+.Tl-ue-karten { display: flex; width: 100%; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 24px; }
+.Tl-ue-karte { width: min(380px, (100% - 24px * var(--n) - 150px) / var(--n)); min-width: 160px; }
+.Tl-ue-karte .Tl-bild { border-radius: 20px; }
+.Tl-ue-karte .Tl-bild::after { position: absolute; inset: 0; border: 3px solid rgb(255 255 255 / .3); border-radius: inherit; content: ''; pointer-events: none; transition: border-color .2s; }
+.Tl-ue-karte.ist-aktiv .Tl-bild::after { border-color: var(--ue); }
+.Tl-ue-karte.ist-ziel .Tl-bild::after { border: 6px solid #fff; }
+.Tl-ue-schirm { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; border-radius: 20px; background: none; cursor: pointer; }
+.Tl-ue-schirm:hover { background: rgb(255 255 255 / .12); }
+.Tl-ueber button:focus-visible, .Tl-ueber input:focus-visible { outline: 3px solid var(--ue); outline-offset: -3px; }
+.Tl-ueber .Tl-mini, .Tl-ue-geist { border-radius: 9px; color: var(--ue, #dcb8ff); cursor: grab; touch-action: none; transition: outline-color .15s; outline: 3px solid transparent; }
+.Tl-ueber .Tl-mini:hover { outline-color: #fff; }
+.Tl-ueber .Tl-mini.wird-gezogen { opacity: .25; }
+:is(.Tl-ueber .Tl-mini, .Tl-ue-geist) .Tl-ic { width: min(36px, 50%); }
+.Tl-ue-geist { position: fixed; z-index: 4000020; box-shadow: 0 16px 36px rgb(0 0 0 / .5); cursor: grabbing; pointer-events: none; }
+.Tl-ue-fuss { display: flex; align-items: center; gap: 6px; padding-top: 10px; }
+.Tl-ue-fuss input { min-width: 0; height: 44px; box-sizing: border-box; flex: 1; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: #fff; font: 700 1.05rem Google-sans, Arial, sans-serif; text-overflow: ellipsis; }
+.Tl-ue-fuss input:is(:hover, :focus) { background: rgb(255 255 255 / .14); }
+.Tl-ue-weg { width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 14px; background: none; color: #fff; font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.Tl-ue-weg:hover { background: #c83b50; }
+.Tl-ue-neu { display: flex; width: 150px; min-height: 180px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 2px dashed rgb(255 255 255 / .5); border-radius: 20px; background: none; color: #fff; font: 700 1rem Google-sans, Arial, sans-serif; cursor: pointer; }
+.Tl-ue-neu b { font-size: 2.2rem; line-height: 1; }
+.Tl-ue-neu:is(:hover, .ist-ziel) { border-color: #fff; background: rgb(255 255 255 / .12); }
+:is(.is-orbit, .is-zenit) .Tl-ueber, html:is(.touch, .tv-modus) .Tl-ueber { display: none; }
+
+/* ------------------------------------------------------------------ 10 Animations-Stile (html[data-tl-anim]) */
 .Tl-geist { position: fixed; z-index: 3999990; display: grid; border-radius: 18px; background: rgb(40 34 50 / .75); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); color: #fff; place-items: center; pointer-events: none; will-change: transform, opacity; }
 .Tl-geist .Tl-ic { width: 64px; height: 64px; }
 .Tl-app.wird-gezogen { z-index: 2; cursor: grabbing; transition: none !important; filter: brightness(1.15); }
@@ -498,13 +586,13 @@ html[data-tl-anim="lupe"] .Tl-app:hover { z-index: 1; }
 .Tl-tropfen { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .Tl-tropfen i { position: absolute; width: var(--g); height: var(--g); border-radius: 50%; background: currentColor; opacity: 0; translate: -50% -50%; animation: Tl-tropfen .55s ease-out; }
 @keyframes Tl-tropfen { from { opacity: .35; scale: 0; } to { opacity: 0; scale: 1; } }
-html[data-tl-anim="aus"] :is(.Tl, .Tl-karten, .Tl-pop, .Tl-tipp), html[data-tl-anim="aus"] :is(.Tl, .Tl-karten, .Tl-pop) *, html[data-tl-anim="aus"] :is(.Tl, .Tl-karten, .Tl-pop) *::before, html[data-tl-anim="aus"] :is(.Tl, .Tl-karten, .Tl-pop) *::after { animation: none !important; transition: none !important; }
+html[data-tl-anim="aus"] :is(.Tl, .Tl-karten, .Tl-pop, .Tl-tipp, .Tl-ueber), html[data-tl-anim="aus"] :is(.Tl, .Tl-karten, .Tl-pop, .Tl-ueber) *, html[data-tl-anim="aus"] :is(.Tl, .Tl-karten, .Tl-pop, .Tl-ueber) *::before, html[data-tl-anim="aus"] :is(.Tl, .Tl-karten, .Tl-pop, .Tl-ueber) *::after { animation: none !important; transition: none !important; }
 
-/* ------------------------------------------------------------------ 10 Ausblenden */
+/* ------------------------------------------------------------------ 11 Ausblenden */
 .Tl { transition: transform .28s cubic-bezier(.3, .8, .3, 1); }
 html[data-taskleiste] .Tl.ist-weg { transform: translateY(calc(100% + 40px)); }
 html[data-taskleiste="schiene"] .Tl.ist-weg { transform: translateX(calc(-100% - 40px)); }
 
-/* ------------------------------------------------------------------ 11 Bewegung aus */
-.anim-ruhig :is(.Tl, .Tl-karten, .Tl-pop) *, .anim-ruhig :is(.Tl, .Tl-karten, .Tl-pop) *::before, .anim-ruhig :is(.Tl, .Tl-karten, .Tl-pop) *::after, .anim-ruhig :is(.Tl, .Tl-pop) { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { :is(.Tl, .Tl-karten, .Tl-pop) *, :is(.Tl, .Tl-karten, .Tl-pop) *::before, :is(.Tl, .Tl-karten, .Tl-pop) *::after, :is(.Tl, .Tl-pop) { animation: none !important; transition: none !important; } }
+/* ------------------------------------------------------------------ 12 Bewegung aus */
+.anim-ruhig :is(.Tl, .Tl-karten, .Tl-pop, .Tl-ueber) *, .anim-ruhig :is(.Tl, .Tl-karten, .Tl-pop, .Tl-ueber) *::before, .anim-ruhig :is(.Tl, .Tl-karten, .Tl-pop, .Tl-ueber) *::after, .anim-ruhig :is(.Tl, .Tl-pop, .Tl-ueber) { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :is(.Tl, .Tl-karten, .Tl-pop, .Tl-ueber) *, :is(.Tl, .Tl-karten, .Tl-pop, .Tl-ueber) *::before, :is(.Tl, .Tl-karten, .Tl-pop, .Tl-ueber) *::after, :is(.Tl, .Tl-pop, .Tl-ueber) { animation: none !important; transition: none !important; } }

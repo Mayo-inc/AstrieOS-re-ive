@@ -212,7 +212,7 @@
         kantenNodes() {
             const html = document.documentElement.classList;
             return window.UiRuhe?.ruht || html.contains('touch') || html.contains('tv-modus') ? [] :
-                [...document.querySelectorAll('.Window-outline.Open:not(.minimized, .maximized), .Taskbar-content, .Topbar-content, .Orbit-leiste:not([hidden])')].filter(n => n.getClientRects().length);
+                [...document.querySelectorAll('.Window-outline.Open:not(.minimized, .maximized, .tl-weg, .orbit-weg), .Taskbar-content, .Topbar-content, .Orbit-leiste:not([hidden])')].filter(n => n.getClientRects().length);
         },
         _kantenSuchen() {
             if (!this.ebene) return;

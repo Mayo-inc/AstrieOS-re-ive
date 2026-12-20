@@ -348,16 +348,22 @@ Object.assign(Taskleiste, {
                 const vorn = wm._activeId === id && !win.minimized;
                 teile.push(this._eintrag(vorn ? 'Minimieren' : 'Nach vorn holen', () => window.Fensterleiste.activate(id)));
                 teile.push(this._eintrag(win.state === 'maximized' ? 'Wiederherstellen' : 'Maximieren', () => { if (win.minimized) wm.restoreWindow(id); wm.maximizeWindow(id); }));
-                if (Object.values(wm.windows).some(w => w.id !== id && !w.minimized)) {
-                    teile.push(this._eintrag('Andere minimieren', () => Object.keys(wm.windows).forEach(x => { if (x !== id) wm.minimizeWindow(x); })));
+                if (Object.values(wm.windows).some(w => w.id !== id && !w.minimized && this.istHier(w.id))) {
+                    teile.push(this._eintrag('Andere minimieren', () => Object.keys(wm.windows).forEach(x => { if (x !== id && this.istHier(x)) wm.minimizeWindow(x); })));
+                }
+                if (this.flaechen.liste.length > 1) {
+                    const namen = Object.fromEntries(this.flaechen.liste.map(f => [f.id, this.flaechenName(f.id)]));
+                    const gruppe = this._gruppe('Auf Arbeitsfläche schieben', namen, this.flaecheVon(id), ws => this.fensterVerschieben(id, ws));
+                    gruppe.querySelectorAll('button').forEach(b => this._eigen(b));
+                    teile.push(gruppe);
                 }
             } else teile.push(this._eintrag('Öffnen', () => knopf.click()));
             const fest = this.angeheftet().includes(id);
             if (fest || this.anheftbar(id)) teile.push(this._eintrag(fest ? 'Von Taskleiste lösen' : 'An Taskleiste anheften', () => this.anheften(id, !fest)));
             if (win) teile.push(this._eintrag('Schließen', () => wm.closeWindow(id), { klasse: 'weg' }));
         } else {
-            const offen = Object.values(wm?.windows || {}).some(w => !w.minimized);
-            if (offen || this._ruhend) teile.push(this._eintrag(offen ? 'Desktop zeigen' : 'Fenster zurückholen', () => this.desktopZeigen()));
+            const offen = Object.values(wm?.windows || {}).some(w => !w.minimized && this.istHier(w.id));
+            if (offen || this._ruhend?.some(id => wm?.windows?.[id] && this.istHier(id))) teile.push(this._eintrag(offen ? 'Desktop zeigen' : 'Fenster zurückholen', () => this.desktopZeigen()));
             teile.push(
                 this._gruppe('Taskleisten-Stil', this.NAMEN, this._aktuell, id => this.setzen(id)),
                 this._gruppe('Animation', this.ANIMATIONEN, this.wahl('animation'), id => this.wahlSetzen('animation', id)),
@@ -426,7 +432,7 @@ Object.assign(Taskleiste, {
 
     _darfWeg() {
         const art = this.wahl('ablauf');
-        if (art === 'aus' || !this.sichtbar() || this.pop || this._zug || window.Menue?.offen || this.gross) return false;
+        if (art === 'aus' || !this.sichtbar() || this.pop || this.ueber || this._zug || window.Menue?.offen || this.gross) return false;
         if (this.ui.matches(':hover') || this.ui.querySelector(':focus-visible') || document.querySelector('.Fensterleiste-preview.is-open, .Bn-panel.Open')) return false;
         const wm = window.WindowManager;
         return art === 'immer' || wm?.windows?.[wm._activeId]?.state === 'maximized';

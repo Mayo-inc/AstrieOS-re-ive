@@ -3,7 +3,7 @@
 | Ordner | Was drin ist | Dateien |
 |---|---|---|
 | `System/` | Das Fundament: Fenster, Speicher, Konten, Popups, Sounds, Laden, Updates, Debug | `Window_system`, `Ui_runtime`, `ui`, `Render_kern`, `Nutzerspeicher`, `Nutzerkonto`, `popup`, `Soundeffekt`, `Animationen`, `Wurfphysik`, `Lauftext`, `Ladenoverlay`, `Update_herunterladen`, `Hosting`, `kernel-died`, `Debug-menu` |
-| `Desktop/` | Der klassische Re-ive!-Desktop: Taskleiste, Menü, Gretter (Anmeldung), Benachrichtigungen, Untertitel | `Menue`, `Taskleiste` (Stile der Taskleiste, + `Taskleiste_extras`), `Fensterleiste`, `Gretter`, `toggle`, `Nutzeruhr`, `Hintergrund-tracking`, `Benachrichtigen`, `Untertitel_system`, `Erfolg_animation` |
+| `Desktop/` | Der klassische Re-ive!-Desktop: Taskleiste, Menü, Gretter (Anmeldung), Benachrichtigungen, Untertitel | `Menue`, `Taskleiste` (Stile der Taskleiste, + `Taskleiste_extras`, `Taskleiste_flaechen`), `Fensterleiste`, `Gretter`, `toggle`, `Nutzeruhr`, `Hintergrund-tracking`, `Benachrichtigen`, `Untertitel_system`, `Erfolg_animation` |
 | `Apps/` | Apps mit eigenem Fenster | `Browser`, `Dateimanager`, `Einstellungen`, `Erfolgen`, `Markdown_changelog`, `Rueckblick`, `Sternwarte` (+ `Astronomie`), `Klangkasten` (+ `Klangkasten_klang`), `Modwerkstatt` (+ `Modwerkstatt_bloecke`), `Sicherung` |
 | `Medien/` | Musik, osu!, Videos, 3D | `Mediaplayer` (Wiedergabe), `Musik_extras` (Warteschlange, Listen, Timer), `Fenster_player`, `Osu`, `Storyboard`, `Modell_viewer` |
 | `Orbit/` | Der Desktop-Manager Orbit [in-dev] | `Orbit` (Kern) und `Orbit_*` (Bühne, Desktop, Einstellungen, Sternbilder, Takt, Wurf …) |
