@@ -1,0 +1,48 @@
+# Astrie.Spiel
+
+2D-Spiel-Engine in C#. Spiele damit bauen: [MODDING.md → Spiele](../../../JavaScript/Astrie%20framework/MODDING.md#spiele), Beispiel: `Res/Mods/pong`.
+
+| Ordner | Was |
+|---|---|
+| `Astrie.Spiel/` | Kern: Spielschleife, Sprites, Formen, Text, Menüs, Eingabe (Finger, Maus, Tasten). Kennt keinen Browser, alles Äußere läuft über `IPlattform`. |
+| `Astrie.Spiel.Web/` | Anbindung an den Browser: `WebPlattform.cs` ↔ `Spiel_zeichner.js` und `Mod_worker.js` (in `JavaScript/Astrie framework`). |
+| `Tempotest/` | Prüfungen und Messung: `Tempotest/starten.sh`, dann http://localhost:8095 öffnen. |
+
+C# füllt pro Bild einen Puffer mit allen Sprites (je 40 Byte), JavaScript zeichnet ihn in einem Rutsch.
+
+## Messung vom 19.12.2026
+
+Intel Celeron N4500 mit UHD Graphics, 1280×720, .NET 10 ohne AOT, Spiel wie eine Mod zur Laufzeit geladen.
+Spiellogik in ms je Bild (Median), Chromium / Firefox:
+
+| Szene | 500 | 2.000 | 5.000 | 10.000 |
+|---|---|---|---|---|
+| Bewegte Objekte | 0,3 / 0,4 | 1,0 / 1,3 | 1,9 / 3,5 | 5,5 / 6,8 |
+| Kreise mit Kollision | 0,8 / 1,3 | 3,0 / 5,2 | 7,7 / 11,4 | 14,8 / 23,1 |
+| Bewegte Objekte, reines JavaScript | 0,04 / 0,04 | 0,2 / 0,3 | 0,3 / 0,8 | 1,4 / 1,6 |
+
+- Die Werte schwanken: In einem früheren Lauf war die Logik bei 5.000 und 10.000 Objekten gut doppelt so langsam.
+- Bei vielen großen Sprites bremst die Grafikkarte, nicht C#: 10.000 Sprites mit 32 px brauchen samt Grafik rund
+  27 ms (Chromium) und 34 ms (Firefox). Die 60 FPS, die Firefox dabei meldet, zählen nur die Aufrufe.
+- Laufzeit laden: rund 1 bis 1,3 s vom lokalen Server.
+
+### Galaxy S10+ (Android 12)
+
+Spiellogik in ms je Bild (Median), in Klammern FPS:
+
+| Szene | Sprites | Chrome 158 | Firefox 162 | Helium 156 |
+|---|---|---|---|---|
+| Bewegte Objekte | 500 | 0,8 (59) | 1,1 (60) | 6,4 (60) |
+| Bewegte Objekte | 2.000 | 4,3 (60) | 4,7 (60) | 25,7 (37) |
+| Kreise mit Kollision | 500 | 4,0 (60) | 4,9 (60) | 22,3 (42) |
+| Kreise mit Kollision | 2.000 | 11,1 (59) | 13,1 (60) | 84,9 (11) |
+| Bewegte Objekte, reines JavaScript | 2.000 | 0,8 (60) | 0,7 (59) | 5,6 (60) |
+
+Helium ist auf dem Handy 6- bis 19-mal langsamer als Chrome, obwohl beide Chromium sind. Vermutung, nicht
+bewiesen: Die Code-Optimierung (JIT) ist dort abgeschaltet. Am PC ist Helium schnell.
+
+## Merken
+
+- Im Worker `addEventListener('message', …)` statt `self.onmessage`, sonst startet .NET nie.
+- Nach Änderungen an der Engine: `Werkzeuge/AstrieDotNet/bauen.sh`, dann `Res/Mods/pong` neu bauen und `bin/mod-paket/pong.zip`
+  nach `Res/Mods/pong.zip` kopieren. Prüfen mit `Tempotest/starten.sh` und `Werkzeuge/Test/testen.py`.

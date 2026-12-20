@@ -48,6 +48,28 @@
         }
     };
 
+    const pong = async () => {
+        if (!WindowManager.template) {
+            const vorlage = document.createElement('div');
+            vorlage.innerHTML = await (await fetch('/ui/overlay/window.html')).text();
+            WindowManager.init(vorlage.querySelector('template').content);
+        }
+        return M.mods.get(await M.installieren(await (await fetch('/Res/Mods/pong.zip')).blob()));
+    };
+    const spielOffen = async e => {
+        await bis(() => (e.zustand === 'laeuft' && AstrieSpiel.fenster.get(e.id)?.menue) || e.zustand === 'fehler', 'Spiel ist offen', 60000);
+        pruefe(e.zustand === 'laeuft', `Spiel startet nicht: ${e.status}\n${texte(e)}`);
+        return AstrieSpiel.fenster.get(e.id);
+    };
+    /** Was auf der Spielfläche zu sehen ist, verkleinert auf 200 × 120. */
+    const spielpixel = f => {
+        const c = Object.assign(document.createElement('canvas'), { width: 200, height: 120 });
+        const x = c.getContext('2d', { willReadFrequently: true });
+        x.drawImage(f.canvas, 0, 0, 200, 120);
+        return x.getImageData(0, 0, 200, 120).data;
+    };
+    const spielbild = f => [...new Uint32Array(spielpixel(f).buffer)];
+
     const TESTS = {
         async 'Watchdog: lange Pause zwischen zwei Takten beendet keine gesunde Mod'() {
             const e = await laufendeMod('');
@@ -230,6 +252,74 @@
             await bis(() => /Ruck 40/.test(texte(e)), 'Ereignis kommt an');
             await M.setAktiv(e.id, false);
             pruefe(!M._schuettelHorcher, 'Sensor läuft weiter');
+        },
+
+        async 'Spiel: Pong startet erst beim Öffnen, läuft, pausiert und endet mit dem Fenster'() {
+            const e = await pong();
+            await warte(300);
+            pruefe(!e.worker && e.status === 'Bereit zum Spielen', `läuft schon ohne Fenster: ${e.status}`);
+            const symbol = M.alleVerknuepfungen().find(v => v.modId === e.id);
+            pruefe(symbol && M.verknuepfungOeffnen(e.id, symbol.id), 'kein Symbol zum Starten');
+            const f = await spielOffen(e);
+            const knopf = text => [...f.schicht.querySelectorAll('button')].find(b => b.textContent === text);
+            pruefe(knopf('Gegen Astrie') && knopf('Zu zweit'), `Startmenü fehlt: ${f.schicht.textContent}`);
+            knopf('Gegen Astrie').click();
+            await bis(() => f.schicht.hidden, 'Menü geht zu');
+            await warte(900);
+            const a = spielbild(f);
+            await warte(400);
+            const b = spielbild(f);
+            pruefe(new Set(a).size > 4, 'Spielfläche ist leer');
+            pruefe(a.some((x, i) => x !== b[i]), 'Das Bild steht still');
+
+            // Maus nach oben: Der eigene Schläger (lila, links) folgt
+            const r = f.canvas.getBoundingClientRect();
+            const maus = y => f.canvas.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: r.left + 50, clientY: r.top + y * r.height, bubbles: true }));
+            const schlaeger = () => { const px = spielpixel(f); let s = 0, n = 0; for (let y = 0; y < 120; y++) { const i = (y * 200 + 12) * 4; if (px[i] > 180) { s += y; n++; } } return n ? s / n : -1; };
+            maus(0.8); await warte(50); maus(0.2);
+            await bis(() => schlaeger() > 0 && schlaeger() < 40, 'Schläger folgt der Maus nach oben', 5000);
+            maus(0.8);
+            await bis(() => schlaeger() > 80, 'Schläger folgt der Maus nach unten', 5000);
+
+            // Anderes Fenster nach vorne: pausiert von selbst, und es steht wirklich
+            WindowManager.createWindow({ id: 'anderes', title: 'x', content: document.createElement('button') });
+            document.activeElement.blur();
+            f.pruefen();
+            await bis(() => f.menue?.pause, 'Pause beim Verlassen');
+            await warte(100);
+            const c = spielbild(f);
+            await warte(300);
+            pruefe(spielbild(f).every((x, i) => x === c[i]), 'läuft trotz Pause weiter');
+            M.verknuepfungOeffnen(e.id, symbol.id);
+            WindowManager.closeWindow('anderes');
+            pruefe(WindowManager._activeId === f.win.id && !f.schicht.hidden, 'kommt nicht nach vorne oder läuft ungefragt weiter');
+            knopf('Weiterspielen').click();
+            await warte(900);
+            pruefe(spielbild(f).some((x, i) => x !== c[i]), 'geht nach der Pause nicht weiter');
+
+            WindowManager.closeWindow(f.win.id);
+            await bis(() => !e.worker, 'Worker endet mit dem Fenster');
+            await bis(() => e.status === 'Bereit zum Spielen', 'wieder bereit');
+            M.setSchalter('spiel', false);
+            pruefe(!M.alleVerknuepfungen().length && !AstrieSpiel.oeffnen(e.id), 'Schalter aus: geht trotzdem auf');
+            M.setSchalter('spiel', true);
+        },
+
+        async 'Spiel: Absturz fragt nach, „Neu starten“ geht, verlorene Grafik kommt zurück'() {
+            const e = await pong();
+            AstrieSpiel.oeffnen(e.id);
+            let f = await spielOffen(e);
+            M._absturz(e, 'reagiert seit 6 s nicht (Endlosschleife?)');
+            await warte(2000);                    // andere Mods wären jetzt von selbst neu gestartet
+            pruefe(!e.worker && /reagiert nicht mehr/.test(f.schicht.textContent), `keine Absturz-Ansicht: ${f.schicht.textContent}`);
+            f.schicht.querySelector('button').click();
+            f = await spielOffen(e);
+            f.vonMod({ was: 'grafik', weg: true });
+            pruefe(/Grafik/.test(f.schicht.textContent), 'kein Hinweis auf verlorene Grafik');
+            f.vonMod({ was: 'grafik', weg: false });
+            pruefe(/Gegen Astrie/.test(f.schicht.textContent), 'Menü kommt nicht zurück');
+            await M.entfernen(e.id);
+            pruefe(!AstrieSpiel.offen(e.id), 'Fenster bleibt nach dem Entfernen offen');
         },
 
         async 'Beispiel-Mods starten in allen Sprachen'() {

@@ -1,0 +1,13 @@
+{
+    "id": "astrie.pong",
+    "name": "Pong",
+    "version": "1.0.0",
+    "autor": "AstrieOS",
+    "beschreibung": "Pong mit einem kleinen Planeten: gegen Astrie oder zu zweit an einem Gerät. Beispiel für Spiele in C#.",
+    "sprache": "cs",
+    "einstieg": "Pong.dll",
+    "cover": "cover.svg",
+    "erlaubnisse": ["spiel", "audio"],
+    "spiel": { "breite": 1000, "hoehe": 600, "flaeche": "handy" },
+    "api": 6
+}

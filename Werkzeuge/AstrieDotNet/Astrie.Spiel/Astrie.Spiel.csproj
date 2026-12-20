@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Kern der Spiel-Engine. Kennt weder Browser noch Android: Alles Äußere läuft über IPlattform.
+       Darum net10.0 ohne weitere Pakete; die Web-Laufzeit und spätere native Apps nutzen dieselbe DLL. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>AstrieOS.Spiele</RootNamespace>
+    <AssemblyName>Astrie.Spiel</AssemblyName>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+  </PropertyGroup>
+</Project>

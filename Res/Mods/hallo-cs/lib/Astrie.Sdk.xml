@@ -6,7 +6,7 @@
     <members>
         <member name="T:AstrieOS.Astrie">
             <summary>
-            Zugang zu AstrieOS für C#-Mods (API 5). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
+            Zugang zu AstrieOS für C#-Mods (API 6). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
             Fehlt eine Erlaubnis oder ist ein Limit erreicht, wirft der Aufruf eine <see cref="T:AstrieOS.AstrieFehler"/>.
             </summary>
             <example>

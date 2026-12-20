@@ -30,7 +30,7 @@ public final class Astrie {
     }
 
     /** Version der AstrieOS-Mod-API, gegen die dieses SDK gebaut ist. */
-    public static final int API_VERSION = 5;
+    public static final int API_VERSION = 6;
 
     // ------------------------------------------------------------------ Log
 

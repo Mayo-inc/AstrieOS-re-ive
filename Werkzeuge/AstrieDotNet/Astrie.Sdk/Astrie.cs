@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace AstrieOS;
 
 /// <summary>
-/// Zugang zu AstrieOS für C#-Mods (API 5). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
+/// Zugang zu AstrieOS für C#-Mods (API 6). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
 /// Fehlt eine Erlaubnis oder ist ein Limit erreicht, wirft der Aufruf eine <see cref="AstrieFehler"/>.
 /// </summary>
 /// <example>
@@ -20,7 +20,7 @@ namespace AstrieOS;
 public static class Astrie
 {
     /// <summary>Version der AstrieOS-Mod-API, gegen die dieses SDK gebaut ist.</summary>
-    public const int ApiVersion = 5;
+    public const int ApiVersion = 6;
 
     internal static readonly JsonSerializerOptions JsonOptionen = new(JsonSerializerDefaults.Web);
 

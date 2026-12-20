@@ -51,7 +51,7 @@
 namespace astrie {
 
 /// Version der AstrieOS-Mod-API, gegen die dieses SDK geschrieben ist.
-inline constexpr int API_VERSION = 5;
+inline constexpr int API_VERSION = 6;
 
 /// Fehler aus AstrieOS (Erlaubnis fehlt, Grenze erreicht, falscher Wert). what() ist die deutsche Meldung.
 struct Fehler : std::runtime_error {

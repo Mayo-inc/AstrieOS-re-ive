@@ -1,0 +1,308 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Astrie.Sdk</name>
+    </assembly>
+    <members>
+        <member name="T:AstrieOS.Astrie">
+            <summary>
+            Zugang zu AstrieOS für C#-Mods (API 6). Gegenstück zu <c>astrie</c> in JavaScript, Lua und Java.
+            Fehlt eine Erlaubnis oder ist ein Limit erreicht, wirft der Aufruf eine <see cref="T:AstrieOS.AstrieFehler"/>.
+            </summary>
+            <example>
+            <code>
+            Astrie.On("start", async daten =>
+            {
+                var besuche = (int)(await Astrie.Speicher.Lesen("besuche")).Zahl(0) + 1;
+                await Astrie.Speicher.Schreiben("besuche", besuche);
+                await Astrie.Untertitel.Zeigen($"Hallo aus C#! Besuch Nr. {besuche}", 3000, "Astrie");
+            });
+            </code>
+            </example>
+        </member>
+        <member name="F:AstrieOS.Astrie.ApiVersion">
+            <summary>Version der AstrieOS-Mod-API, gegen die dieses SDK gebaut ist.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Log(System.Object[])">
+            <summary>Schreibt in das Log der Mod (Mod-Karte und Konsole). Console.WriteLine geht auch.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Datei(System.String)">
+            <summary>Textdatei aus dem eigenen Mod-Paket (z. B. Daten als JSON). Sofort, ohne Erlaubnis.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.On(System.String,System.Func{AstrieOS.Wert,System.Threading.Tasks.Task})">
+            <summary>
+            Ereignis abonnieren: "start", "stopp", "kiai", "fenster.geoeffnet", "fenster.geschlossen",
+            "fenster.fokus", "fenster.minimiert", "inaktiv", "hintergrund", "wallpaper", "konto". Siehe MODDING.md.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Warten(System.Int32)">
+            <summary>Wartet <paramref name="ms"/> Millisekunden, ohne AstrieOS zu blockieren.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Nach(System.Int32,System.Func{System.Threading.Tasks.Task})">
+            <summary>Führt <paramref name="aufgabe"/> einmal nach <paramref name="ms"/> aus. ID für <see cref="M:AstrieOS.Astrie.Stoppen(System.Int32)"/>.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Alle(System.Int32,System.Func{System.Threading.Tasks.Task})">
+            <summary>Führt <paramref name="aufgabe"/> alle <paramref name="ms"/> aus (mindestens 50 ms).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Toast(System.String,System.String)">
+            <summary>Kurze Meldung unten rechts. typ: "info", "success", "warning" oder "error". Max. 5 / 10 s.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Benachrichtigen(System.String,System.String)">
+            <summary>Benachrichtigung im Benachrichtigungszentrum. Max. 3 / 10 s.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.SystemInfo">
+            <summary>{ astrieVersion, apiVersion, sprache, renderModus, erlaubnisse }</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.TvInfo">
+            <summary>Big Screen: { aktiv, groesse, skala, ansicht, controller, art } – siehe MODDING-TV.md</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.TouchInfo">
+            <summary>Handy: { aktiv, design, designName, modus, appOffen, geteilt, hochkant } – siehe MODDING-TOUCH.md</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Speicher">
+            <summary>Eigener Speicher der Mod (JSON, max. 64 KB pro Wert, 1 MB pro Mod).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Speicher.Lesen(System.String)">
+            <summary>Gespeicherter Wert oder ein leerer <see cref="T:AstrieOS.Wert"/>.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Speicher.Schreiben(System.String,System.Object)">
+            <summary>Speichert alles, was sich als JSON schreiben lässt (Zahlen, Text, Listen, Records …).</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Audio">
+            <summary>Erlaubnis „audio“: Systemton (z. B. "notification-done") oder Datei aus dem Paket.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Hintergrund">
+            <summary>Erlaubnis „hintergrund“: Bild aus dem Paket, nur solange die Mod läuft.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Wallpaper">
+            <summary>
+            Lebendige Hintergründe (ab API 5), siehe MODDING.md → Wallpaper. Eigene Wallpaper brauchen die Erlaubnis
+            „hintergrund“, die Galerie des Nutzers die Erlaubnis „wallpaper“.
+            Wechsel: <c>Astrie.On("wallpaper", daten => …)</c> mit daten["art"], daten["name"], daten["eigenes"].
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Setzen(System.String,System.Object)">
+            <summary>
+            Erlaubnis „hintergrund“: Ordner mit project.json oder Videodatei aus dem Paket zeigen, nur solange die Mod läuft.
+            werte = Startwerte der Regler, z. B. <c>new { tempo = 60 }</c>. Ergebnis: { name, art } mit art "web", "szene",
+            "video" oder "bild"; leer, wenn inzwischen ein anderes gesetzt wurde. Max. 2 / 5 s.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Entfernen">
+            <summary>Eigenes Wallpaper wegnehmen, der vorige Hintergrund kommt zurück.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Regler(System.Object)">
+            <summary>
+            Erlaubnis „hintergrund“: Regler des eigenen Wallpapers, z. B. <c>new { tempo = 90, farbe = "#ff8ec7" }</c>.
+            Ergebnis: wie viele übernommen wurden. Max. 40 / 2 s.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Einstellungen">
+            <summary>Erlaubnis „hintergrund“: Zahnrad-Fenster des eigenen Wallpapers öffnen. false = es ist schon ein Fenster offen.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Info">
+            <summary>{ art, name, eigenes, live, pausiert, fps }. Fremde Namen nur mit der Erlaubnis „wallpaper“.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Liste">
+            <summary>Erlaubnis „wallpaper“: Galerie des Nutzers als Liste von { id, name, art, aktiv } (ohne Dateien).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Waehlen(System.String)">
+            <summary>Erlaubnis „wallpaper“: Wallpaper aus der Galerie zeigen. Ergebnis: { id, name }. Max. 4 / 10 s.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Wallpaper.Naechstes(System.Boolean)">
+            <summary>Erlaubnis „wallpaper“: nächstes oder zufälliges Wallpaper der Galerie. { id, name }, leer ohne Galerie. Max. 4 / 10 s.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Effekt.Blitz(System.String,System.Int32)">
+            <summary>Erlaubnis „blitzlicht“: Farbe wie "#ff0000", 80–1500 ms.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Effekt.Jumpscare(System.String,System.String)">
+            <summary>Erlaubnis „jumpscare“: Bild und Ton aus dem Paket, max. 1 / 30 s.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Untertitel">
+            <summary>Erlaubnis „untertitel“. Ohne Sprecher steht der Mod-Name davor.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Dateien">
+            <summary>Erlaubnis „dateien“: Dateien aus dem AstrieOS-Dateimanager lesen.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Dateien.Liste">
+            <summary>Liste von { id, name, ordner, art, typ, groesse }.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Dateien.Lesen(System.String)">
+            <summary>Textdateien bis 1 MB.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Tastenkuerzel(System.String)">
+            <summary>Tastenkürzel mit Alt (z. B. "Alt+K"); kommt als Ereignis „tastenkuerzel“ mit { kombi }. Höchstens 4.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Geraet.Vibrieren(System.Int32[])">
+            <summary>Handy vibrieren lassen: Dauer in ms oder Muster an, aus, an … (höchstens 8 Teile à 1 s).</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Klang">
+            <summary>
+            Erlaubnis „audio“: ein eigenes Instrument im Klangkasten – eine Ton-Datei aus dem Paket
+            (<c>new { id = "synth", name = "Synth", datei = "synth.wav" }</c>) oder eine Synthesizer-Welle
+            (<c>new { id = "saege", name = "Säge", welle = new { form = "saege", frequenz = 220, dauer = 0.3 } }</c>).
+            Höchstens 4 pro Mod; sie verschwinden, wenn die Mod stoppt.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Klang.Entfernen(System.String)">
+            <summary>Ohne id: alle Instrumente dieser Mod entfernen.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Widget">
+            <summary>
+            Erlaubnis „widget“: eine Karte auf dem lebendigen Desktop (Orbit), höchstens 3 pro Mod. Beispiel:
+            <c>Widget.Zeigen(new { titel = "Zähler", zahl = 42, einheit = "Besuche", fortschritt = 0.4,
+            zeilen = new[] { new { text = "Heute", wert = "3" } }, knoepfe = new[] { new { id = "reset", text = "Zurücksetzen" } } })</c>.
+            Klicks auf Knöpfe: <c>Astrie.On("widget.knopf", daten => …)</c> mit daten["knopf"].
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Widget.Entfernen(System.String)">
+            <summary>Ohne Schlüssel: alle Widgets dieser Mod entfernen.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Avatar">
+            <summary>
+            Erlaubnis „avatar“: ein Live2D-Modell (Cubism 3/4), das über dem Desktop schwebt – wie VTube Studio.
+            Es gibt einen Avatar; er gehört der Mod, die ihn zuerst lädt. Die Person kann ihn ziehen, mit dem Mausrad
+            vergrößern, ausblenden und ein eigenes Modell (.zip) wählen – das eigene Modell gewinnt dann immer.
+            Modelle: Cubism 3/4/5 (.model3.json, auch Editor 5.3), Cubism 2 (.model.json, falls AstrieOS die Laufzeit hat),
+            oder nur .moc3/.moc (Einstellungen werden aus dem Ordner erzeugt).
+            Ereignisse: "avatar.klick" (daten["bereich"]), "avatar.tracking" und "avatar.mikrofon" (daten["aktiv"]),
+            "avatar.sichtbar" (daten["sichtbar"]), "avatar.modell" (daten["quelle"]: "eigenes" | "mod").
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Laden(System.String)">
+            <summary>
+            Modell laden: Pfad einer .model3.json / .model.json / .moc3 im eigenen Paket (z. B. "modell/hiyori.model3.json"),
+            oder null = das Modell, das die Person selbst gewählt hat (sonst ein Hinweis „Modell wählen“).
+            Ergebnis: { geladen, quelle, name, cubism ("2", "3.0" … "5.3"), erzeugt, bewegungen: { Gruppe: Anzahl },
+            ausdruecke, bereiche, parameter, tracking, mikrofon }.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Zeigen(System.Boolean)">
+            <summary>Ein- oder ausblenden, ohne das Modell neu zu laden.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Position(System.Nullable{System.Double},System.Nullable{System.Double},System.Nullable{System.Double})">
+            <summary>x/y = linke obere Ecke als Anteil des Bildschirms (0–1), groesse = Höhe als Anteil (0,15–1,2).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Bewegung(System.String,System.Nullable{System.Int32})">
+            <summary>Bewegung aus einer Gruppe der .model3.json (z. B. "TapBody"); ohne Index eine zufällige.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Ausdruck(System.String)">
+            <summary>Ausdruck (Name aus der .model3.json); null setzt zurück.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Parameter(System.Collections.Generic.IReadOnlyDictionary{System.String,System.Nullable{System.Double}},System.Int32)">
+            <summary>
+            Live2D-Parameter festhalten, z. B. <c>new Dictionary&lt;string, double?&gt; { ["ParamCheek"] = 1 }</c>.
+            ms = 0: bis zum Zurücksetzen (Wert null). Höchstens 60 Aufrufe pro Sekunde.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Sprechen(System.Int32)">
+            <summary>Mund bewegen, als würde der Avatar sprechen (passt zu Untertitel.Zeigen).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Schauen(System.Double,System.Double,System.Int32)">
+            <summary>Für ms Millisekunden in eine Richtung schauen (x/y von -1 bis 1, y = 1 ist oben). Sonst folgt er der Maus.</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Tracking(System.Boolean)">
+            <summary>
+            Face-Tracking über die Webcam an/aus (braucht zusätzlich die Erlaubnis „kamera“). Die Mod bekommt keine
+            Kamerabilder; AstrieOS gibt nur Kopfwinkel, Augen und Mund an das Modell.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Mikrofon(System.Boolean)">
+            <summary>
+            Lip-Sync über das Mikrofon an/aus (braucht zusätzlich die Erlaubnis „mikrofon“). Nur die Lautstärke bewegt
+            den Mund; die Mod bekommt keinen Ton. Ereignis "avatar.mikrofon" (daten["aktiv"]).
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Untertitel(System.Boolean)">
+            <summary>
+            Live-Untertitel an/aus (Erlaubnis „mikrofon“): Was die Person sagt, erscheint als Untertitel. Die Erkennung
+            läuft nur auf dem Gerät; die Mod bekommt weder Ton noch Text. Ereignis "avatar.untertitel" (daten["aktiv"]).
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Modelle">
+            <summary>Eigene Modelle der Person: Liste von { name, cubism, aktiv } (ohne Dateien).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Wechseln(System.String)">
+            <summary>
+            Modell wechseln: Name eines eigenen Modells, null = Modell der Mod, "naechstes" / "vorheriges" = der Reihe nach.
+            Danach kommt das Ereignis "avatar.modell".
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Avatar.Toggle(System.String,System.Nullable{System.Boolean})">
+            <summary>Toggle aus den Modell-Einstellungen schalten (an = null: umschalten). Gibt den neuen Zustand zurück.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Desktop">
+            <summary>
+            Erlaubnis „desktop“: Verknüpfungen (Symbole) auf dem Desktop, höchstens 4 pro Mod, nur solange die Mod läuft.
+            Klick → <c>Astrie.On("desktop.verknuepfung", daten => …)</c> mit daten["id"].
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Desktop.Verknuepfung(System.String,System.String,System.String,System.String,System.String)">
+            <summary>Gleiche id = aktualisieren. bild = Bild aus dem Paket (ohne: Cover der Mod oder Anfangsbuchstabe).</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Desktop.Entfernen(System.String)">
+            <summary>Ohne id: alle Verknüpfungen dieser Mod entfernen.</summary>
+        </member>
+        <member name="T:AstrieOS.Astrie.Mods">
+            <summary>
+            Andere Mods (z. B. im selben Modpack). Empfangen: <c>Astrie.On("nachricht", d => …)</c> mit
+            <c>d["von"]</c>, <c>d["kanal"]</c>, <c>d["daten"]</c>; dazu "mod.gestartet" und "mod.gestoppt".
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Mods.Liste">
+            <summary>[{ id, name, version, laeuft, modpack }]</summary>
+        </member>
+        <member name="M:AstrieOS.Astrie.Mods.Senden(System.String,System.Object,System.String)">
+            <summary>An alle Mods mit „nachricht“-Abo (oder nur an <paramref name="an"/>). Ergebnis: Anzahl Empfänger.</summary>
+        </member>
+        <member name="T:AstrieOS.AstrieFehler">
+            <summary>AstrieOS hat einen Aufruf abgelehnt (fehlende Erlaubnis, Limit, ungültiger Wert …).</summary>
+        </member>
+        <member name="T:AstrieOS.Bruecke">
+            <summary>Verbindung zum Mod-Worker (Mod_worker.js → Modul „astrie“). Nicht für Mods gedacht.</summary>
+        </member>
+        <member name="T:AstrieOS.Ereignisse">
+            <summary>Vom Worker aufgerufen, wenn ein abonniertes Ereignis eintrifft.</summary>
+        </member>
+        <member name="T:AstrieOS.Wert">
+            <summary>
+            Ein Wert aus AstrieOS (Ereignisdaten, Speicher, Antworten):
+            <c>daten["type"].Text()</c>, <c>wert.Zahl(0)</c>, <c>liste[2]["name"].Text("?")</c>.
+            Ein fehlender Wert ist „leer“ statt null – Lesen wirft also nie eine NullReferenceException.
+            </summary>
+        </member>
+        <member name="F:AstrieOS.Wert.Leer">
+            <summary>Ein leerer Wert.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.IstLeer">
+            <summary>null, undefined oder nicht vorhanden.</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Text(System.String)">
+            <summary>Als Text (Zahlen und Objekte als JSON), oder <paramref name="standard"/> wenn leer.</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Zahl(System.Double)">
+            <summary>Als Zahl, oder <paramref name="standard"/> wenn leer bzw. keine Zahl.</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Wahr">
+            <summary>Wahr wie in JavaScript: true, Zahl ≠ 0, nicht-leerer Text, Objekt, Liste.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.Item(System.String)">
+            <summary>Feld eines Objekts, z. B. <c>daten["title"]</c>.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.Item(System.Int32)">
+            <summary>Element einer Liste.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.Laenge">
+            <summary>Länge einer Liste (0, wenn keine Liste).</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Elemente">
+            <summary>Alle Elemente einer Liste.</summary>
+        </member>
+        <member name="P:AstrieOS.Wert.Json">
+            <summary>Als JSON-Text.</summary>
+        </member>
+        <member name="M:AstrieOS.Wert.Als``1">
+            <summary>In einen eigenen Typ umwandeln, z. B. <c>wert.Als&lt;MeinRecord&gt;()</c>.</summary>
+        </member>
+    </members>
+</doc>

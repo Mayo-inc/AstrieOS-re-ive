@@ -1,0 +1,68 @@
+/* Spielfenster für Mods (JavaScript/Astrie framework/Spiel_fenster.js). Feste Farben: Das Spiel ist in jedem Design dunkel gerahmt. */
+.Spiel {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #140c22;
+    color: #fff;
+    font-family: Google-sans, system-ui, sans-serif;
+}
+.Spiel-inhalt .Window-body { overflow: hidden; }
+.Spiel-flaeche { position: absolute; inset: calc(-1 * var(--spiel-kopf, 0px)) 0 0; display: grid; place-items: center; }
+.Spiel-canvas { display: block; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* Menü, Laden, Absturz */
+.Spiel-schicht { position: absolute; inset: 0; display: grid; place-items: center; overflow: auto; padding: 20px; box-sizing: border-box; background: rgb(20 12 34 / .86); outline: none; }
+.Spiel-schicht[hidden] { display: none; }
+.Spiel-schicht[data-art="laedt"], .Spiel-schicht[data-art="absturz"] { background: #1b122b; }
+.Spiel-kasten { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; max-width: 620px; text-align: center; }
+.Spiel-kasten h2 { margin: 0; font-size: 44px; font-weight: 700; line-height: 1.1; color: #fff; overflow-wrap: anywhere; }
+.Spiel-schicht[data-art="laedt"] h2, .Spiel-schicht[data-art="absturz"] h2 { font-size: 28px; }
+.Spiel-kasten p { margin: 0; max-width: 52ch; font-size: 16px; line-height: 1.5; color: #e0d3ee; white-space: pre-line; }
+.Spiel-kasten .Spiel-grund { padding: 8px 12px; border-radius: 10px; background: #2f2149; font-size: 14px; overflow-wrap: anywhere; }
+.Spiel-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.Spiel-knoepfe button { min-height: 52px; padding: 0 26px; border: 0; border-radius: 26px; background: #43325f; color: #fff; font: 600 16px Google-sans, system-ui, sans-serif; cursor: pointer; transition: background-color .15s, transform .1s; }
+.Spiel-knoepfe button:first-child { background: #e2b7ff; color: #321a42; }
+.Spiel-knoepfe button:hover { background: #54407a; }
+.Spiel-knoepfe button:first-child:hover { background: #eed3ff; }
+.Spiel-knoepfe button:active { transform: scale(.97); }
+.Spiel-knoepfe button:focus-visible, .Spiel-pause:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.Spiel-log { box-sizing: border-box; width: 100%; max-height: 180px; margin: 0; padding: 12px; overflow: auto; border-radius: 12px; background: #0e0818; color: #e0d3ee; font: 13px/1.5 JetBrains_Mono, monospace; text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.Spiel-log[hidden] { display: none; }
+
+.Spiel-logo { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 24px; background: #694785; object-fit: cover; font-size: 40px; font-weight: 700; }
+.Spiel-balken { width: min(260px, 70%); height: 8px; overflow: hidden; border-radius: 4px; background: #43325f; }
+.Spiel-balken i { display: block; width: 40%; height: 100%; border-radius: 4px; background: #e2b7ff; animation: Spiel-laedt 1.2s ease-in-out infinite alternate; }
+@keyframes Spiel-laedt { from { transform: translateX(0); } to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) { .Spiel-balken i { width: 100%; animation: none; opacity: .6; } }
+
+/* Knöpfe in der Titelleiste */
+.Spiel-rahmen .Window-control svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.Spiel-rahmen .Window-control svg.voll, .Spiel-pause svg.voll { fill: currentColor; stroke: none; }
+.Spiel-rahmen .Window-control.Spiel-kopfpause, .Spiel-rahmen .Window-control.Spiel-ton { color: inherit; }
+.Spiel-rahmen .Window-control[hidden] { display: none; }
+.Spiel-rahmen .Spiel-ton { margin-right: 14px; }
+
+/* Handy: Beim Spielen ist nur das Spiel da, dazu ein Pause-Knopf */
+.Spiel-pause { display: none; }
+html.touch .Spiel-kopfpause { display: none; }
+html.touch .Spiel-rahmen .Spiel-ton { margin-right: 0; }
+html.touch .Spiel-rahmen.Spiel-laeuft { visibility: hidden; }
+html.touch .Spiel-inhalt.Spiel-laeuft, html.touch .Spiel-inhalt.Spiel-laeuft .Window-body { overflow: visible; }
+html.touch .Spiel-laeuft .Spiel-pause {
+    position: absolute;
+    top: calc(12px - var(--spiel-kopf, 0px));
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    background: rgb(67 50 95 / .85);
+    color: #fff;
+}
+html.touch .Spiel-pause svg { width: 22px; height: 22px; }
+@media (orientation: landscape) { html.touch .Spiel-laeuft .Spiel-pause { right: 50%; transform: translateX(50%); } }
+@media (max-width: 600px) { .Spiel-knoepfe { flex-direction: column; align-self: center; } }

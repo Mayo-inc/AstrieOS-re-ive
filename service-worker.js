@@ -6,7 +6,7 @@ const MOD_WORKER = '/JavaScript/Astrie%20framework/Mod_worker.js';
 const MOD_WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'";
 
 // Dateien geändert, aber dieselbe Version? Zahl am Ende erhöhen – sonst behalten Browser die alten Dateien.
-const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v39`;
+const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v40`;
 // Laufzeit-Cache für Res/ (Schriften, Bilder, Sounds). HTML/JS bleiben bewusst draußen, damit nach einem
 // Update nie eine alte UI-Datei zur neuen App-Shell passt.
 // Eigener Präfix, damit er ein Versions-Update überlebt – veraltete Dateien frischt stale-while-revalidate auf.
@@ -22,6 +22,7 @@ const APP_SHELL = [
     '/JavaScript/Medien/Mediaplayer.js', '/JavaScript/Medien/Musik_extras.js', '/JavaScript/Medien/Musik_bilder.js', '/JavaScript/Apps/Musik.js', '/JavaScript/Touch/Touch_musik.js', '/Res/Bild/Icon/Mediaplayer/repeat_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', '/Res/Bild/Icon/Mediaplayer/repeat_one_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg', '/ui/Musik.html', '/ui/Ui_css/Musik.css', '/JavaScript/Medien/Osu.js', '/JavaScript/Medien/Storyboard.js', '/JavaScript/Desktop/Fensterleiste.js', '/JavaScript/Medien/Fenster_player.js',
     '/JavaScript/Astrie framework/Main_render.js', '/JavaScript/Astrie framework/Video_waechter.js', '/JavaScript/Astrie framework/Messung.js',
     '/JavaScript/Astrie framework/Mod_kern.js', '/JavaScript/Astrie framework/Mod_worker.js',
+    '/JavaScript/Astrie framework/Spiel_fenster.js', '/JavaScript/Astrie framework/Spiel_zeichner.js', '/ui/Ui_css/Spiel.css',
     '/JavaScript/Astrie framework/Mod_fenster.js', '/JavaScript/Astrie framework/Szene3d.js',
     '/JavaScript/Astrie framework/Mod_desktop.js', '/JavaScript/Astrie framework/Avatar.js',
     '/JavaScript/Astrie framework/Avatar_einstellungen.js', '/JavaScript/Astrie framework/Avatar_untertitel.js',

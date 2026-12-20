@@ -21,6 +21,7 @@
     let manifest = null;
     let textDateien = {};
     let gestartet = false;
+    let spiel = null;             // nur bei Mods mit „spiel“ in der mod.json (siehe Spielsteuerung)
 
     // ------------------------------------------------------------------ Abschottung
 
@@ -121,7 +122,7 @@
     // ------------------------------------------------------------------ API für Mods
 
     const astrie = Object.freeze({
-        apiVersion: 5,
+        apiVersion: 6,
         get mod() { return manifest ? Object.freeze({ id: manifest.id, name: manifest.name, version: manifest.version }) : null; },
 
         log: (...teile) => log('info', teile),
@@ -308,6 +309,10 @@
                 });
                 const config = runtime.getConfig();
                 host = (await runtime.getAssemblyExports(config.mainAssemblyName)).Host;
+                if (spiel) {
+                    runtime.setModuleImports('spiel', spiel.importe);
+                    spiel.verbinden((await runtime.getAssemblyExports('Astrie.Spiel.Web')).AstrieOS.Spiele.SpielBruecke);
+                }
                 ereignisse = (await runtime.getAssemblyExports('Astrie.Sdk')).AstrieOS.Ereignisse;
                 await runtime.runMain(config.mainAssemblyName, []);
             },
@@ -317,6 +322,108 @@
                     if (name !== pfad) host.DllLaden(new Uint8Array(daten));
                 }
                 await host.ModStarten(new Uint8Array(binaer[pfad]));
+            }
+        };
+    }
+
+    // ------------------------------------------------------------------ Spiele (Astrie.Spiel)
+
+    // Bildtakt, Pause und Eingaben für das Spiel. Das Fenster dazu ist Spiel_fenster.js, gezeichnet wird in
+    // Spiel_zeichner.js, das Spiel selbst läuft in C# (SpielBruecke).
+    async function Spielsteuerung({ flaeche, masse }) {
+        const naechstesBild = self.requestAnimationFrame?.bind(self) || (fn => self.setTimeout(() => fn(uhr()), 16));
+        const { erstelleZeichner, schriftLaden } = await import('/JavaScript/Astrie%20framework/Spiel_zeichner.js');
+        await schriftLaden();
+        let bruecke = null;
+        let gehalten = !masse.aktiv;  // Fenster nicht im Vordergrund
+        let geplant = false;
+        let tot = false;
+        let neueMasse = null;
+
+        const anFenster = daten => senden({ typ: 'spiel', ...daten });
+        const zeichner = erstelleZeichner(flaeche, weg => {
+            anFenster({ was: 'grafik', weg });
+            if (!weg) sicher(() => bruecke?.Zeichnen());
+        });
+        zeichner.groesse(masse.pixelBreite, masse.pixelHoehe, masse.breite);
+
+        // Ein Fehler im Bild käme 60-mal pro Sekunde wieder: Das Spiel ist dann abgestürzt.
+        function sicher(arbeit) {
+            if (tot) return;
+            try { arbeit(); } catch (error) {
+                tot = true;
+                melden(error, 'Fehler im Spiel');
+                senden({ typ: 'absturz', grund: String(error?.message || error).split('\n')[0] });
+            }
+        }
+        function groesseSetzen() {
+            const m = neueMasse;
+            neueMasse = null;
+            zeichner.groesse(m.pixelBreite, m.pixelHoehe, m.breite);
+            bruecke.Groesse(m.breite, m.hoehe);
+        }
+        const laeuft = () => !tot && !gehalten && bruecke.Laeuft();
+        function planen() {
+            if (geplant || !laeuft()) return;
+            geplant = true;
+            naechstesBild(zeit => {
+                geplant = false;
+                if (!laeuft()) return;
+                sicher(() => {
+                    if (neueMasse) groesseSetzen();
+                    bruecke.Bild(zeit);
+                });
+                planen();
+            });
+        }
+
+        return {
+            importe: {
+                ...zeichner.importe,
+                menue: (titel, text, knoepfe, pause) => anFenster({ was: 'menue', menue: titel == null ? null : { titel, text, knoepfe: [...knoepfe], pause } })
+            },
+            verbinden(b) { bruecke = b; bruecke.Vorbereiten(masse.breite, masse.hoehe); },
+            los() {
+                if (!bruecke.Gestartet()) throw new Error('Das Spiel hat Spielfenster.Starten(…) nicht aufgerufen.');
+                sicher(() => bruecke.Zeichnen());
+                planen();
+            },
+            nachricht(msg) {
+                if (tot) return;
+                if (!gestartet) { // .NET lädt noch: nur merken, was beim Start gilt
+                    if (msg.was === 'groesse') neueMasse = msg.masse;
+                    if (msg.was === 'weiter') gehalten = false;
+                    if (msg.was === 'pause' && msg.halten) gehalten = true;
+                    return;
+                }
+                sicher(() => {
+                    switch (msg.was) {
+                        case 'eingabe':
+                            for (const e of msg.liste) {
+                                if (e.art === 'taste') bruecke.Taste(e.taste, e.an);
+                                else if (e.art === 'maus') bruecke.Maus(e.x, e.y, e.da);
+                                else bruecke.Finger(e.id, e.x, e.y, e.phase);
+                            }
+                            break;
+                        case 'groesse':
+                            neueMasse = msg.masse;
+                            if (laeuft()) break; // kommt mit dem nächsten Bild, sonst flackert es
+                            groesseSetzen();
+                            bruecke.Zeichnen();
+                            break;
+                        case 'pause':
+                            if (msg.halten) gehalten = true;
+                            bruecke.Pause();
+                            break;
+                        case 'weiter':
+                            gehalten = false;
+                            break;
+                        case 'knopf':
+                            bruecke.MenueKnopf(msg.nummer);
+                            break;
+                    }
+                });
+                planen();
             }
         };
     }
@@ -790,7 +897,7 @@ end
 
 local handler, timer = {}, {}
 astrie = {
-  apiVersion = 5,
+  apiVersion = 6,
   mod = B.mod(),
   log = function(...) B.log('info', text(...)) end,
   warn = function(...) B.log('warn', text(...)) end,
@@ -928,10 +1035,12 @@ end
         if (!['lua', 'cpp'].includes(manifest.sprache) && await importOffen()) {
             throw new Error('Dieser Server schützt Mods nicht (Content-Security-Policy fehlt). Seite neu laden – hilft das nicht, AstrieOS mit Werkzeuge/Server/astrie_server.py starten.');
         }
+        if (daten.spiel) spiel = await Spielsteuerung(daten.spiel);
         await laufzeit.vorbereiten?.();
         sperren();
         await laufzeit.ausfuehren(code, manifest.einstieg, binaer);
         gestartet = true;
+        spiel?.los();
         senden({ typ: 'bereit' });
         await ausloesen('start', {});
     }
@@ -965,6 +1074,9 @@ end
             }
             case 'ereignis':
                 await ausloesen(msg.name, msg.daten);
+                break;
+            case 'spiel':
+                spiel?.nachricht(msg);
                 break;
             case 'stopp':
                 await ausloesen('stopp', {});

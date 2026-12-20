@@ -6,6 +6,7 @@ Einstellungen unter **Modding → Mod installieren**. Beispiele (Quelle + fertig
 - `Res/Mods/hallo-lua/` → `Res/Mods/hallo-lua.zip`: Lua, mit eigenem Modul, Speicher, Timer, Untertiteln
 - `Res/Mods/hallo-java/` → `Res/Mods/hallo-java.zip`: Java (Gradle-Vorlage mit SDK)
 - `Res/Mods/hallo-cs/` → `Res/Mods/hallo-cs.zip`: C# (.NET-Vorlage mit SDK)
+- `Res/Mods/pong/` → `Res/Mods/pong.zip`: **Spiel** in C# mit der Spiel-Engine (eigenes Fenster, Maus, Tasten, Touch)
 - `Res/Mods/hallo-cpp/` → `Res/Mods/hallo-cpp.zip`: C++ (WebAssembly, Vorlage mit SDK)
 - `Res/Mods/hallo-welt/` → `Res/Mods/hallo-welt.zip`: JavaScript
 - `Res/Mods/beispiel-modpack/` → `Res/Mods/beispiel-modpack.zip`: **Modpack** mit zwei Mods, die miteinander reden
@@ -43,9 +44,10 @@ Wie das Framework innen aufgebaut ist und wie du mithelfen kannst: [README.md](R
 | `sprache` | ja | `lua` (Lua 5.4), `java` (über TeaVM), `cs` (C#, .NET 10), `cpp` (C++, WebAssembly), `js` (JavaScript) – siehe unten |
 | `einstieg` | ja | Datei, mit der die Mod startet |
 | `erlaubnisse` | nein | Siehe unten. Ohne Erlaubnis gibt es nur Log, Toast, Benachrichtigung und Speicher. |
-| `api` | nein | API-Version, die die Mod braucht (aktuell 5; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2, `astrie.avatar` und `astrie.desktop` ab 3, `astrie.touch` ab 4, `astrie.wallpaper` ab 5) |
+| `api` | nein | API-Version, die die Mod braucht (aktuell 6; `braucht`, `konflikte` und `astrie.mods` gibt es ab 2, `astrie.avatar` und `astrie.desktop` ab 3, `astrie.touch` ab 4, `astrie.wallpaper` ab 5, `spiel` ab 6) |
 | `braucht` | nein | Andere Mods, ohne die diese nicht läuft: `{ "id": "Mindestversion" }` (`""` = egal) oder `["id", …]`. Höchstens 16. |
 | `konflikte` | nein | Mods, mit denen diese nicht zusammen laufen kann: `["id", …]`. Höchstens 16. |
+| `spiel` | nein | Die Mod ist ein Spiel mit eigenem Fenster: `{ "breite": 1000, "hoehe": 600, "flaeche": "handy" }`, siehe „Spiele“. Bisher nur C#. |
 | `cover` | nein | Bild im Paket, z. B. `cover.png` (16:9, etwa 1280×720). Erscheint in der Modding Bibliothek und im Mod Loader. |
 
 ## Veröffentlichen (Modding Bibliothek)
@@ -179,6 +181,7 @@ ausgeschaltet werden.
 | `avatar` | Avatar erlaubnis | `astrie.avatar.*` – ein Live2D-Modell über dem Desktop (siehe „Avatar“) |
 | `kamera` | Kamera erlaubnis | `astrie.avatar.tracking(true)` – Face-Tracking über die Webcam. Die Mod bekommt **nie** Kamerabilder. |
 | `mikrofon` | Mikrofon erlaubnis | `astrie.avatar.mikrofon(true)` – Lip-Sync: die Lautstärke bewegt den Mund; `astrie.avatar.untertitel(true)` – Live-Untertitel (Spracherkennung nur auf dem Gerät). Die Mod bekommt **nie** Ton oder erkannten Text. |
+| `spiel` | Spiele erlaubnis | Eigenes Spielfenster (siehe „Spiele“). Tasten und Finger sieht die Mod nur dort und nur, solange es aktiv ist. |
 | `desktop` | Desktop erlaubnis | `astrie.desktop.*` – Verknüpfungen (Symbole) auf dem Desktop, am Handy eigene Apps ([MODDING-TOUCH.md](MODDING-TOUCH.md)) |
 
 ## API (`astrie`)
@@ -627,6 +630,67 @@ Astrie.Nach(1000, () => Astrie.Stoppen(id));
   (`HttpClient`), keine Dateien. Eigene Bibliotheken: weitere `.dll` mit ins Paket legen.
 - Für die Modding Bibliothek muss die gebaute DLL im Repo liegen (mit committen).
 - Laufzeit neu bauen (nur für AstrieOS selbst): `Werkzeuge/AstrieDotNet/bauen.sh`.
+
+## Spiele
+
+Mit der Spiel-Engine `Astrie.Spiel` bekommt eine C#-Mod ein eigenes Fenster. Vorlage und Beispiel: `Res/Mods/pong/`.
+Ein Spiel **startet erst, wenn man es öffnet** (Symbol auf dem Desktop, am Handy in der App-Liste, oder „Spielen“ in der
+Mod-Karte), und endet mit dem Fenster. Das Symbol legt AstrieOS selbst an, mit `cover` als Bild.
+
+```json
+"sprache": "cs",
+"erlaubnisse": ["spiel", "audio"],
+"spiel": { "breite": 1000, "hoehe": 600, "flaeche": "handy" },
+"api": 6
+```
+
+`breite` × `hoehe` sind die Spiel-Einheiten. `flaeche` sagt, was bei anderen Fenstergrößen passiert:
+
+| `flaeche` | Wirkung |
+|---|---|
+| `fest` (Standard) | Immer dieselben Einheiten, das Bild wird mit schwarzem Rand eingepasst. |
+| `handy` | Am PC wie `fest`, am Handy füllt das Spiel den Bildschirm (Einheiten = CSS-Pixel). |
+| `frei` | Füllt immer das Fenster. `Breite` und `Hoehe` ändern sich, dann kommt `GroesseGeaendert()`. |
+
+```csharp
+using System.Numerics;
+using AstrieOS.Spiele;
+
+Spielfenster.Starten(new MeinSpiel());
+
+class MeinSpiel : Spiel
+{
+    Vector2 _ort = new(100, 100);
+
+    public override void Start() => MenueZeigen(new Menue("Mein Spiel").Knopf("Los!", () => { }));
+
+    public override void Update(float dt)          // dt = Sekunden seit dem letzten Bild
+    {
+        if (MenueOffen) return;
+        _ort += Eingabe.Richtung * 300 * dt;       // Pfeiltasten oder WASD
+        foreach (var f in Eingabe.Finger) _ort = f.Position;
+    }
+
+    public override void Zeichnen(Stift s)         // später Gezeichnetes liegt oben
+    {
+        s.Hintergrund = new Farbe(20, 16, 32);
+        s.Kreis(_ort, 20, new Farbe(226, 183, 255));
+        s.Text("Hallo!", new Vector2(Breite / 2, 40), 32, Farbe.Weiss);
+    }
+}
+```
+
+- **Zeichnen**: `Rechteck`, `Kreis` (beide auch nur als Linie mit `rand`), `Text`, `Bild`. Eigene Bilder bisher aus Pixeln:
+  `Plattform.BildErstellen(breite, hoehe, rgba)`.
+- **Eingabe**: `Finger` (mehrere, mit `Phase` Beginn/Gehalten/Ende; die gedrückte Maus zählt als Finger), `Maus`,
+  `Gehalten("KeyA")`, `GeradeGedrueckt("Space")`. Namen wie `KeyboardEvent.code`. Esc ist immer Pause.
+- **Menüs** beschreibst du nur, AstrieOS zeichnet sie: `MenueZeigen(new Menue("Titel", "Text").Knopf("Nochmal", Neu))`.
+- **Pause** macht AstrieOS selbst, sobald das Fenster nicht mehr aktiv ist. Eigene Knöpfe dazu: `PauseMenue()` überschreiben.
+- **Töne** und **Spielstände** gehen wie bei jeder Mod über `Astrie.Audio` und `Astrie.Speicher`. Wer am Fenster den Ton
+  ausschaltet, hört nichts, ohne dass das Spiel etwas merkt.
+- Ein unbehandelter Fehler in `Update` oder `Zeichnen` beendet das Spiel. AstrieOS bietet dann „Neu starten“ und das Log an.
+- C# läuft im Browser interpretiert. Richtwert vom Galaxy S10+: 2.000 bewegte Sprites mit 60 FPS in Chrome und Firefox.
+  In Helium für Android ist C# 6- bis 19-mal langsamer. Messen: `Werkzeuge/AstrieDotNet/Tempotest/starten.sh`.
 
 ## C++
 

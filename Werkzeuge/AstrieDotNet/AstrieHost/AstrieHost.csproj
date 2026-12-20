@@ -17,6 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Astrie.Sdk/Astrie.Sdk.csproj" />
+    <ProjectReference Include="../Astrie.Spiel.Web/Astrie.Spiel.Web.csproj" />
   </ItemGroup>
   <!-- Mods werden erst zur Laufzeit geladen; der Trimmer sieht sie nicht. Diese Teile der
        Standardbibliothek bleiben deshalb vollständig erhalten (siehe MODDING.md → C#). -->
@@ -32,6 +33,9 @@
     <TrimmerRootAssembly Include="System.Threading" />
     <TrimmerRootAssembly Include="System.ObjectModel" />
     <TrimmerRootAssembly Include="System.Runtime.InteropServices.JavaScript" />
+    <TrimmerRootAssembly Include="System.Numerics.Vectors" />
     <TrimmerRootAssembly Include="Astrie.Sdk" />
+    <TrimmerRootAssembly Include="Astrie.Spiel" />
+    <TrimmerRootAssembly Include="Astrie.Spiel.Web" />
   </ItemGroup>
 </Project>

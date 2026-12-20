@@ -20,7 +20,7 @@
 //   - Ein Modpack (.zip mit modpack.json) installiert mehrere Mods auf einmal, mit einer Bestätigung.
 // Beschreibung für Mod-Autoren: MODDING.md, Aufbau und Mitmachen: README.md (beide im selben Ordner).
 const AstrieMods = {
-    API_VERSION: 5, // 2: braucht/konflikte, Modpacks, astrie.mods.* · 3: astrie.avatar.* (Live2D, Tracking, Lip-Sync), astrie.desktop.* · 4: astrie.touch.* (Handy) · 5: astrie.wallpaper.* (lebendige Hintergründe)
+    API_VERSION: 6, // 2: braucht/konflikte, Modpacks, astrie.mods.* · 3: astrie.avatar.* (Live2D, Tracking, Lip-Sync), astrie.desktop.* · 4: astrie.touch.* (Handy) · 5: astrie.wallpaper.* (lebendige Hintergründe) · 6: Spiele (mod.json „spiel“)
     DB_NAME: 'astrieos_mods',
     DB_VERSION: 1,
     WORKER_URL: '/JavaScript/Astrie%20framework/Mod_worker.js',
@@ -45,7 +45,8 @@ const AstrieMods = {
         kamera: { name: 'Webcam für Face-Tracking des Avatars (Bilder bleiben in AstrieOS)', schalter: 'Modding-kamera' },
         mikrofon: { name: 'Mikrofon für Lip-Sync und Live-Untertitel des Avatars (Erkennung nur auf diesem Gerät, kein Ton verlässt AstrieOS)', schalter: 'Modding-mikrofon' },
         desktop: { name: 'Verknüpfungen auf dem Desktop', schalter: 'Modding-desktop' },
-        wallpaper: { name: 'Deine Wallpaper sehen (nur Namen) und wechseln', schalter: 'Modding-galerie' }
+        wallpaper: { name: 'Deine Wallpaper sehen (nur Namen) und wechseln', schalter: 'Modding-galerie' },
+        spiel: { name: 'Eigenes Spielfenster öffnen (sieht Tasten nur, solange es aktiv ist)', schalter: 'Modding-spiel' }
     },
 
     // AstrieOS-Ereignis → Name für Mods (+ welche Felder weitergegeben werden).
@@ -118,6 +119,7 @@ const AstrieMods = {
     MAX_KLANG_GESAMT: 8,    // alle Mods zusammen
     verknuepfungen: new Map(),  // Mod-ID → Map(id → { name, bild }), angezeigt von Mod_desktop.js
     MAX_VERKNUEPFUNGEN: 4,      // pro Mod
+    SPIEL_SYMBOL: 'spiel:start', // ID des Symbols, mit dem ein Spiel startet (wegen „:“ kann keine Mod sie vergeben)
     MAX_VERKNUEPFUNGEN_GESAMT: 16,
     AVATAR_URL: '/JavaScript/Astrie%20framework/Avatar.js',
     _db: null,
@@ -430,10 +432,21 @@ const AstrieMods = {
         konflikte.forEach(andere => { if (!gueltigeId(andere) || andere === id) fehler(`„konflikte“: „${andere}“ ist keine gültige Mod-ID.`); });
         const doppelt = konflikte.find(andere => braucht[andere] !== undefined);
         if (doppelt) fehler(`„${doppelt}“ steht in „braucht“ und in „konflikte“.`);
+        // Spiel: startet nicht mit AstrieOS, sondern erst, wenn man es öffnet (Spiel_fenster.js).
+        let spiel = null;
+        if (roh.spiel) {
+            if (sprache !== 'cs') fehler('„spiel“ geht bisher nur mit C# (Astrie.Spiel). Siehe MODDING.md → Spiele.');
+            if (!erlaubnisse.includes('spiel')) fehler('Für „spiel“ muss „spiel“ auch in „erlaubnisse“ stehen.');
+            spiel = {
+                breite: Math.round(this._zahl(roh.spiel.breite, 160, 4096, 1000)),
+                hoehe: Math.round(this._zahl(roh.spiel.hoehe, 160, 4096, 600)),
+                flaeche: ['fest', 'handy', 'frei'].includes(roh.spiel.flaeche) ? roh.spiel.flaeche : 'fest'
+            };
+        }
         // Cover ist optional; fehlt die Datei, wird es einfach nicht angezeigt.
         const cover = text(roh.cover, 200).replace(/^\.?\//, '');
         return {
-            id, name, sprache, einstieg, api, erlaubnisse, braucht, konflikte,
+            id, name, sprache, einstieg, api, erlaubnisse, braucht, konflikte, ...(spiel && { spiel }),
             cover: cover && dateien[cover] && this._mime(cover).startsWith('image/') ? cover : '',
             version: text(roh.version, 20) || '0.0.0',
             autor: text(roh.autor, 60) || 'Unbekannt',
@@ -716,6 +729,10 @@ const AstrieMods = {
                 this._setStatusLeise(eintrag, 'wartet', `Wartet auf ${this.SPRACHEN[manifest.sprache]}-Unterstützung`);
                 continue;
             }
+            if (manifest.spiel && !window.AstrieSpiel?.offen(eintrag.id)) {
+                this._setStatusLeise(eintrag, 'wartet', 'Bereit zum Spielen');
+                continue;
+            }
             if (eintrag.abstuerze >= this.MAX_ABSTUERZE) {
                 this._setStatusLeise(eintrag, 'fehler', 'Zu oft abgestürzt – neu starten zum Wiederholen');
                 continue;
@@ -854,7 +871,8 @@ const AstrieMods = {
         this._setStatus(eintrag, 'wartet', 'Startet …');
         Promise.all([this._textDateien(eintrag.paket), this._binaerDateien(eintrag.paket)]).then(([dateien, binaer]) => {
             if (eintrag.worker !== worker) return;
-            worker.postMessage({ typ: 'start', manifest, dateien, binaer }, Object.values(binaer));
+            const spiel = manifest.spiel ? window.AstrieSpiel.neueFlaeche(eintrag.id) : null;
+            worker.postMessage({ typ: 'start', manifest, dateien, binaer, spiel }, [...Object.values(binaer), ...(spiel ? [spiel.flaeche] : [])]);
         }).catch(error => this._absturz(eintrag, error.message));
         this._watchdog();
     },
@@ -928,6 +946,7 @@ const AstrieMods = {
         }
         this._startFertig(eintrag);
         this._hintergrundFreigeben(eintrag);
+        if (eintrag.paket.manifest.spiel) window.AstrieSpiel?.beendet(eintrag);
         if (lief) {
             this._anMods('mod.gestoppt', { id: eintrag.id, name: eintrag.paket.manifest.name });
             this._abhaengigeAnhalten(eintrag.id);
@@ -1007,6 +1026,13 @@ const AstrieMods = {
         eintrag.abstuerze += 1;
         this._log(eintrag, 'fehler', `Beendet (${eintrag.abstuerze}. Absturz): ${grund}`);
         const name = eintrag.paket.manifest.name;
+        if (eintrag.paket.manifest.spiel) { // nicht von selbst neu starten: Das Fenster fragt nach
+            eintrag.halt = 'spielabsturz';
+            this._setStatus(eintrag, 'fehler', `Abgestürzt: ${grund}`);
+            window.AstrieSpiel?.absturz(eintrag.id, grund);
+            this._pumpePlanen();
+            return;
+        }
         const bleibtAus = eintrag.abstuerze >= this.MAX_ABSTUERZE;
         if (bleibtAus) eintrag.halt = 'abstuerze';
         else eintrag.naechsterStart = performance.now() + 1500 * eintrag.abstuerze; // die Warteschlange wartet so lange
@@ -1061,6 +1087,7 @@ const AstrieMods = {
                 const sekunden = (performance.now() - eintrag.startZeit) / 1000;
                 this._setStatus(eintrag, 'laeuft', sekunden >= 0.05 ? `Läuft (Start ${sekunden.toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 })} s)` : 'Läuft');
                 this._startFertig(eintrag);
+                if (eintrag.paket.manifest.spiel) window.AstrieSpiel?.bereit(eintrag.id);
                 this._pumpePlanen(); // wer auf diese Mod gewartet hat, darf jetzt
                 this._anMods('mod.gestartet', { id: eintrag.id, name: eintrag.paket.manifest.name }, eintrag);
                 break;
@@ -1078,6 +1105,10 @@ const AstrieMods = {
                 eintrag.halt = 'startfehler'; // nicht von selbst wiederholen – „Neu starten“ in der Karte
                 this._beenden(eintrag);
                 this._setStatus(eintrag, 'fehler', eintrag.logs.at(-1)?.text || 'Start fehlgeschlagen');
+                if (eintrag.paket.manifest.spiel) window.AstrieSpiel?.absturz(eintrag.id, eintrag.status);
+                break;
+            case 'spiel':
+                if (eintrag.paket.manifest.spiel) window.AstrieSpiel?.vonMod(eintrag.id, msg);
                 break;
             case 'absturz': // C++: Speicherfehler, abort() … – danach ist die Mod nicht mehr zu gebrauchen
                 this._absturz(eintrag, String(msg.grund ?? '').slice(0, 300) || 'Absturz');
@@ -1148,7 +1179,8 @@ const AstrieMods = {
             avatar?.untertitelUmschalten?.(false, 'einstellungen').catch(() => {});
         }
         if (!werte.avatar && avatar?.besitzer) avatar.entfernen();
-        if (key === 'desktop') this._verknuepfungenGeaendert();
+        if (key === 'desktop' || key === 'spiel') this._verknuepfungenGeaendert();
+        if (key === 'spiel' && !werte.spiel) window.AstrieSpiel?.alleSchliessen();
         if (key === 'widget') this._widgetsGeaendert();
         if (key === 'audio') {
             this._klangGeaendert();
@@ -1258,6 +1290,7 @@ const AstrieMods = {
             limit: [8, 2000],
             run(eintrag, name) {
                 name = this._text(name, 200);
+                if (eintrag.paket.manifest.spiel && window.AstrieSpiel?.stumm(eintrag.id)) return;
                 const sound = this._sound();
                 if (sound?.paths?.[name]) {
                     sound.play(name);
@@ -1849,6 +1882,12 @@ const AstrieMods = {
             if (!eintrag || !this.darf(eintrag, 'desktop')) return; // Schalter „Desktop erlaubnis“ aus
             eigene.forEach((daten, id) => liste.push({ modId, id, ...daten }));
         });
+        // Spiele haben immer ein Symbol: Sie laufen ja noch nicht und könnten selbst keins anlegen.
+        this.mods.forEach(eintrag => {
+            const { manifest, aktiv } = eintrag.paket;
+            if (!manifest.spiel || !aktiv || !this.darf(eintrag, 'spiel')) return;
+            liste.push({ modId: eintrag.id, id: this.SPIEL_SYMBOL, name: manifest.name, beschreibung: manifest.beschreibung, bild: this.coverUrl(eintrag.id) || null, farbe: null, mod: manifest.name });
+        });
         return liste;
     },
 
@@ -1858,6 +1897,7 @@ const AstrieMods = {
 
     /** Klick auf eine Verknüpfung → Ereignis „desktop.verknuepfung“ an genau diese Mod. */
     verknuepfungOeffnen(modId, id) {
+        if (id === this.SPIEL_SYMBOL) return Boolean(window.AstrieSpiel?.oeffnen(modId));
         return this._anEine(modId, 'desktop.verknuepfung', { id: String(id) });
     },
 
@@ -2227,6 +2267,7 @@ const AstrieMods = {
             button.addEventListener('click', aktion);
             knoepfe.append(button);
         };
+        if (manifest.spiel && eintrag.paket.aktiv) knopf('Spielen', () => window.AstrieSpiel?.oeffnen(eintrag.id));
         knopf(eintrag.paket.aktiv ? 'Ausschalten' : 'Einschalten', () => this.setAktiv(eintrag.id, !eintrag.paket.aktiv));
         if (eintrag.paket.aktiv) knopf('Neu starten', () => this.neuStarten(eintrag.id));
         knopf('Entfernen', async () => {

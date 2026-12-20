@@ -1,0 +1,146 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Astrie.Spiel</name>
+    </assembly>
+    <members>
+        <member name="T:AstrieOS.Spiele.Finger">
+            <summary>Ein Finger auf dem Bildschirm. Die Maus ist auch einer, solange die Taste gedrückt ist.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Finger.#ctor(System.Int32,System.Numerics.Vector2,AstrieOS.Spiele.Phase)">
+            <summary>Ein Finger auf dem Bildschirm. Die Maus ist auch einer, solange die Taste gedrückt ist.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Eingabe">
+            <summary>Eingaben, für alle Plattformen gleich. Tasten heißen wie im Web („ArrowLeft“, „KeyA“, „Space“).</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Eingabe.Maus">
+            <summary>Mauszeiger, auch ohne gedrückte Taste. null = keine Maus (Touch) oder außerhalb der Spielfläche.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Eingabe.GeradeGedrueckt(System.String)">
+            <summary>Nur in dem Bild wahr, in dem die Taste gedrückt wurde, auch wenn sie schon wieder los ist.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Eingabe.Richtung">
+            <summary>Pfeiltasten oder WASD als Richtung, höchstens Länge 1. Y zeigt nach unten.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Eingabe.AllesLoslassen">
+            <summary>Fenster verliert den Fokus: Nichts darf gedrückt hängen bleiben.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.IPlattform">
+            <summary>Alles, was die Engine von außen braucht. Web: WebGL2 und DOM. Später nativ: OpenGL, Metal …</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.BildErstellen(System.Int32,System.Int32,System.ReadOnlySpan{System.Byte})">
+            <summary>Bild aus RGBA-Pixeln (je 8 Bit, Alpha nicht eingerechnet) anlegen.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.TextErstellen(System.String,System.Single)">
+            <summary>Eine Zeile Text in Weiß als Bild. Größe des Bildes in Spiel-Einheiten.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.Zeichnen(System.ReadOnlySpan{AstrieOS.Spiele.Sprite},System.ReadOnlySpan{AstrieOS.Spiele.Stapel},AstrieOS.Spiele.Farbe,System.Single,System.Single)">
+            <summary>
+            Ein fertiges Bild zeichnen. Alles kommt in einem Aufruf, weil jeder Wechsel zwischen C# und
+            JavaScript Zeit kostet. Die Daten gelten nur während des Aufrufs.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.MenueZeigen(AstrieOS.Spiele.Menue,System.Boolean)">
+            <summary>Menü über dem Spiel zeigen, null = weg. Ein Klick kommt über <see cref="M:AstrieOS.Spiele.Spielschleife.MenueKnopf(System.Int32)"/> zurück.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Bild">
+            <summary>Ein geladenes Bild. Nummer 0 steht für Formen (Rechteck, Kreis) ohne eigenes Bild.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Bild.#ctor(System.Int32,System.Single,System.Single)">
+            <summary>Ein geladenes Bild. Nummer 0 steht für Formen (Rechteck, Kreis) ohne eigenes Bild.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Menue">
+            <summary>
+            Menü über dem Spiel. AstrieOS zeichnet es selbst: So sieht es überall gleich aus und geht mit
+            Tastatur, Touch und Vorleseprogrammen.
+            </summary>
+            <example><code>MenueZeigen(new Menue("Pong").Knopf("Los!", Starten));</code></example>
+        </member>
+        <member name="M:AstrieOS.Spiele.Menue.#ctor(System.String,System.String)">
+            <summary>
+            Menü über dem Spiel. AstrieOS zeichnet es selbst: So sieht es überall gleich aus und geht mit
+            Tastatur, Touch und Vorleseprogrammen.
+            </summary>
+            <example><code>MenueZeigen(new Menue("Pong").Knopf("Los!", Starten));</code></example>
+        </member>
+        <member name="M:AstrieOS.Spiele.Menue.Knopf(System.String,System.Action)">
+            <summary>Der erste Knopf ist der wichtigste. Nach dem Klick geht das Menü zu.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Spiel">
+            <summary>Grundlage für jedes Spiel: ableiten, Update und Zeichnen überschreiben.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spiel.Breite">
+            <summary>Größe der Spielfläche in Spiel-Einheiten. (0, 0) ist oben links.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spiel.MenueOffen">
+            <summary>Ist gerade ein eigenes Menü offen? Das Spiel läuft dahinter weiter.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spiel.Start">
+            <summary>Einmal vor dem ersten Bild.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spiel.Update(System.Single)">
+            <param name="dt">Sekunden seit dem letzten Bild.</param>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spiel.GroesseGeaendert">
+            <summary>Die Spielfläche hat eine neue Größe (Fenster gezogen, Handy gedreht).</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spiel.PauseMenue">
+            <summary>Menü, wenn AstrieOS das Spiel anhält. „Weiterspielen“ steht immer als Erstes davor.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Spielfenster">
+            <summary>Einstieg für jedes Spiel: <c>Spielfenster.Starten(new MeinSpiel());</c></summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spielfenster.Starter">
+            <summary>Setzt die Plattform (Browser, später App), bevor das Spiel startet.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Spielschleife">
+            <summary>Treibt ein Spiel an. Die Plattform ruft für jedes Bild <see cref="M:AstrieOS.Spiele.Spielschleife.Bild(System.Double)"/> auf.</summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Spielschleife.MaxSchritt">
+            <summary>Nach einem Hänger soll nichts durch Wände springen.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spielschleife.Pause">
+            <summary>
+            Anhalten: Fenster nicht mehr aktiv oder Pause-Knopf. Hat das Spiel selbst gerade ein Menü offen, bleibt es dabei.
+            Die Pause zählt nicht als Spielzeit.
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spielschleife.Laeuft">
+            <summary>Darf das Spiel laufen, oder wartet es im Pause-Menü auf einen Klick?</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spielschleife.Zeichnen">
+            <summary>Nur neu zeichnen, ohne dass Zeit vergeht (angehalten und Fenster gezogen).</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Farbe">
+            <summary>Farbe als RGBA, je 8 Bit. Im Speicher liegt Rot zuerst.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Farbe.#ctor(System.Byte,System.Byte,System.Byte,System.Byte)">
+            <summary>Farbe als RGBA, je 8 Bit. Im Speicher liegt Rot zuerst.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Sprite">
+            <summary>
+            Ein Sprite, so wie ihn die Grafikkarte bekommt (40 Byte). Reihenfolge und Größe müssen zu den
+            Zeichnern der Plattformen passen, siehe JavaScript/Astrie framework/Spiel_zeichner.js.
+            </summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Stapel">
+            <summary>Aufeinanderfolgende Sprites mit demselben Bild: ein Zeichenaufruf.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Stift">
+            <summary>Sammelt alles, was in einem Bild gezeichnet wird. Später Gezeichnetes liegt oben.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Stift.Rechteck(System.Numerics.Vector2,System.Numerics.Vector2,AstrieOS.Spiele.Farbe,System.Single,System.Single,System.Single)">
+            <param name="radius">Runde Ecken.</param>
+            <param name="rand">Nur eine Linie in dieser Breite, 0 = gefüllt.</param>
+        </member>
+        <member name="M:AstrieOS.Spiele.Stift.Text(System.String,System.Numerics.Vector2,System.Single,AstrieOS.Spiele.Farbe)">
+            <summary>Eine Zeile Text, an <paramref name="mitte"/> ausgerichtet.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Stift.TexteFreigeben(System.Boolean)">
+            <summary>Textbilder wegwerfen: alle (neue Auflösung) oder nur die gerade unbenutzten.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Stift.BildEnde">
+            <summary>Nach dem Zeichnen: Ein Zähler erzeugt ständig neue Texte, die alten dürfen sich nicht stapeln.</summary>
+        </member>
+    </members>
+</doc>

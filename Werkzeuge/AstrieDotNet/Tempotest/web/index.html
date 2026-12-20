@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tempo-Test – Astrie.Spiel</title>
+<style>
+    body { margin: 0; padding: 12px; background: #12121c; color: #eee; font: 14px system-ui; }
+    canvas { width: 100%; max-width: 960px; aspect-ratio: 16 / 9; display: block; border-radius: 8px; }
+    table { border-collapse: collapse; margin-top: 12px; }
+    th, td { padding: 3px 10px; text-align: right; border-bottom: 1px solid #333; }
+    th:first-child, td:first-child { text-align: left; }
+    .gut { color: #7fe08a; } .schlecht { color: #ff8a8a; }
+</style>
+<canvas id="flaeche" width="1280" height="720"></canvas>
+<p id="status">Lädt …</p>
+<table id="tabelle"><tr><th>Szene<th>Sprites<th>Logik ms<th>Zeichnen ms<th>ganz ms<th>FPS<th>95 % ms</table>
+<script type="module" src="seite.js"></script>
+</html>
