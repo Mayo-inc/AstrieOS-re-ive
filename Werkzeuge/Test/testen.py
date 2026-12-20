@@ -99,6 +99,12 @@ def sdk_abgleich():
     stand = re.search(r"const STAND = '(\w+)'", worker)[1]
     echt = hashlib.sha256((astrie_server.WURZEL / 'Res/Laufzeit/DotNet/dotnet.js').read_bytes()).hexdigest()[:8]
     ergebnis.append({'name': '.NET-Laufzeit: Stempel passt zur Datei', 'fehler': None if stand == echt else f'{stand} statt {echt} – bauen.sh laufen lassen'})
+    # Web und Android haben die Shader der Spiel-Engine doppelt. Laufen sie auseinander, sieht ein Spiel verschieden aus.
+    zeichner = lesen('JavaScript/Astrie framework/Spiel_zeichner.js')
+    android = lesen('Werkzeuge/AstrieDotNet/Astrie.Spiel.Maui/Android/GlPlattform.cs')
+    js_shader = [s.strip() for s in re.findall(r'`(#version 300 es.*?)`', zeichner, re.S)]
+    cs_shader = [s.strip() for s in re.findall(r'"""\n(#version 300 es.*?)"""', android, re.S)]
+    ergebnis.append({'name': 'Spiele: gleiche Shader im Web und auf Android', 'fehler': None if len(js_shader) == 2 and js_shader == cs_shader else 'Spiel_zeichner.js und GlPlattform.cs sind verschieden'})
     return ergebnis
 
 

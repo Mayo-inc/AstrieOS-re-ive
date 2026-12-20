@@ -2,23 +2,58 @@ using System.Runtime.InteropServices.JavaScript;
 
 namespace AstrieOS;
 
-/// <summary>Verbindung zum Mod-Worker (Mod_worker.js → Modul „astrie“). Nicht für Mods gedacht.</summary>
-internal static partial class Bruecke
+/// <summary>
+/// Läuft die Mod ohne Browser (native App), übernimmt die App die Rolle von AstrieOS. Was sie nicht kann, meldet sie
+/// mit einer <see cref="AstrieFehler"/>, so wie AstrieOS bei einer fehlenden Erlaubnis.
+/// </summary>
+public interface IWirt
 {
+    /// <param name="methode">Wie in JavaScript, z. B. „audio.abspielen“.</param>
+    /// <param name="argsJson">Argumente als JSON-Liste.</param>
+    /// <returns>Antwort als JSON.</returns>
+    Task<string> Rufen(string methode, string argsJson);
+    void Log(string stufe, string text);
+    string? Mod(string feld);
+    string? Datei(string pfad);
+}
+
+/// <summary>Verbindung nach draußen: zur App, sonst zum Mod-Worker (Mod_worker.js → Modul „astrie“). Nicht für Mods gedacht.</summary>
+public static partial class Bruecke
+{
+    /// <summary>null = im Browser.</summary>
+    public static IWirt? Wirt { get; set; }
+
+    internal static Task<string> Rufen(string methode, string argsJson) => Wirt?.Rufen(methode, argsJson) ?? JsRufen(methode, argsJson);
+
+    internal static void Log(string stufe, string text)
+    {
+        if (Wirt != null) Wirt.Log(stufe, text); else JsLog(stufe, text);
+    }
+
+    internal static string? Mod(string feld) => Wirt != null ? Wirt.Mod(feld) : JsMod(feld);
+
+    internal static string? Datei(string pfad) => Wirt != null ? Wirt.Datei(pfad) : JsDatei(pfad);
+
+    /// <summary>Ereignisse von AstrieOS gibt es nur im Browser.</summary>
+    internal static void Abonnieren(string name)
+    {
+        if (Wirt == null) JsAbonnieren(name);
+    }
+
     [JSImport("rufen", "astrie")]
-    internal static partial Task<string> Rufen(string methode, string argsJson);
+    private static partial Task<string> JsRufen(string methode, string argsJson);
 
     [JSImport("log", "astrie")]
-    internal static partial void Log(string stufe, string text);
+    private static partial void JsLog(string stufe, string text);
 
     [JSImport("mod", "astrie")]
-    internal static partial string? Mod(string feld);
+    private static partial string? JsMod(string feld);
 
     [JSImport("datei", "astrie")]
-    internal static partial string? Datei(string pfad);
+    private static partial string? JsDatei(string pfad);
 
     [JSImport("abonnieren", "astrie")]
-    internal static partial void Abonnieren(string name);
+    private static partial void JsAbonnieren(string name);
 }
 
 /// <summary>Vom Worker aufgerufen, wenn ein abonniertes Ereignis eintrifft.</summary>

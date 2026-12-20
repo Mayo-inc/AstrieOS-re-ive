@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Hülle für native Apps: MAUI macht Fenster und Menüs, gezeichnet wird direkt mit OpenGL ES (Android/).
+       Braucht .NET 11 und den Workload maui-android, siehe ../PongApp/bauen.sh. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>AstrieOS.Spiele</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;Android/*.cs" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <ProjectReference Include="../Astrie.Spiel/Astrie.Spiel.csproj" />
+    <ProjectReference Include="../Astrie.Sdk/Astrie.Sdk.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,232 @@
+using System.Runtime.InteropServices;
+using Android.Content;
+using Android.Graphics;
+using Android.Opengl;
+using Java.Nio;
+
+namespace AstrieOS.Spiele;
+
+/// <summary>
+/// Zeichner für Android: OpenGL ES 3.0. Gleicher Aufbau und gleiche Shader wie im Web
+/// (JavaScript/Astrie framework/Spiel_zeichner.js) – testen.py prüft, dass sie gleich bleiben.
+/// Alles hier läuft auf dem Zeichen-Thread.
+/// </summary>
+internal sealed class GlPlattform(Context context, SpielFlaeche flaeche) : IPlattform
+{
+    private const string Vertex = """
+#version 300 es
+layout(location = 0) in vec2 mitte;
+layout(location = 1) in vec2 groesse;
+layout(location = 2) in float drehung;
+layout(location = 3) in vec4 ausschnitt;
+layout(location = 4) in vec4 farbe;
+uniform vec2 flaeche;
+uniform float skala;
+out vec2 uv;
+out vec2 lokal;
+out vec4 ton;
+flat out vec4 form;   // halbe Größe, Eckenradius, Linienbreite
+flat out float istForm;
+void main() {
+    vec2 ecke = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+    istForm = ausschnitt.x < 0.0 ? 1.0 : 0.0;
+    vec2 p = (ecke - 0.5) * (groesse + istForm * 2.0 / skala);   // Formen: ein Pixel Platz für weiche Kanten
+    lokal = p;
+    form = vec4(groesse * 0.5, ausschnitt.zw);
+    float c = cos(drehung), s = sin(drehung);
+    p = mitte + vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+    gl_Position = vec4(p.x / flaeche.x * 2.0 - 1.0, 1.0 - p.y / flaeche.y * 2.0, 0.0, 1.0);
+    uv = mix(ausschnitt.xy, ausschnitt.zw, ecke);
+    ton = vec4(farbe.rgb * farbe.a, farbe.a);
+}
+""";
+
+    private const string Fragment = """
+#version 300 es
+precision highp float;
+uniform sampler2D bild;
+uniform float skala;
+in vec2 uv;
+in vec2 lokal;
+in vec4 ton;
+flat in vec4 form;
+flat in float istForm;
+out vec4 ergebnis;
+void main() {
+    if (istForm < 0.5) { ergebnis = texture(bild, uv) * ton; return; }
+    vec2 q = abs(lokal) - form.xy + form.z;
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - form.z;
+    if (form.w > 0.0) d = abs(d + form.w * 0.5) - form.w * 0.5;
+    ergebnis = ton * clamp(0.5 - d * skala, 0.0, 1.0);
+}
+""";
+
+    private sealed class Textur(Action hochladen)
+    {
+        public int Id;
+        public readonly Action Hochladen = hochladen;
+    }
+
+    private readonly Dictionary<int, Textur> _bilder = [];
+    private readonly int[] _eins = new int[1];
+    private readonly Typeface _schrift = Schrift(context);
+    private int _naechstes = 1;
+    private int _uFlaeche, _uSkala;
+    private float _skala = 1;
+    private ByteBuffer _puffer = Puffer(1024 * Sprite.Bytes);
+
+    public int PixelBreite { get; private set; }
+    public int PixelHoehe { get; private set; }
+
+    /// <summary>Neuer Grafik-Kontext: Programm, Puffer und alle Bilder (neu) anlegen.</summary>
+    public void Aufbauen()
+    {
+        var programm = GLES30.GlCreateProgram();
+        GLES30.GlAttachShader(programm, Shader(GLES30.GlVertexShader, Vertex));
+        GLES30.GlAttachShader(programm, Shader(GLES30.GlFragmentShader, Fragment));
+        GLES30.GlLinkProgram(programm);
+        GLES30.GlGetProgramiv(programm, GLES30.GlLinkStatus, _eins, 0);
+        if (_eins[0] == 0) throw new InvalidOperationException($"Shader: {GLES30.GlGetProgramInfoLog(programm)}");
+        GLES30.GlUseProgram(programm);
+        _uFlaeche = GLES30.GlGetUniformLocation(programm, "flaeche");
+        _uSkala = GLES30.GlGetUniformLocation(programm, "skala");
+        GLES30.GlGenBuffers(1, _eins, 0);
+        GLES30.GlBindBuffer(GLES30.GlArrayBuffer, _eins[0]);
+        for (var i = 0; i < 5; i++)
+        {
+            GLES30.GlEnableVertexAttribArray(i);
+            GLES30.GlVertexAttribDivisor(i, 1);
+        }
+        GLES30.GlEnable(GLES30.GlBlend);
+        GLES30.GlBlendFunc(GLES30.GlOne, GLES30.GlOneMinusSrcAlpha); // Farben haben Alpha schon eingerechnet
+        if (_bilder.Count == 0) Anlegen(0, Pixel(1, 1, [255, 255, 255, 255])); // Nummer 0: Formen, das Bild wird nie gelesen
+        else foreach (var t in _bilder.Values) Laden(t);
+    }
+
+    /// <returns>Hat sich etwas geändert?</returns>
+    public bool Groesse(int breite, int hoehe, float dichte)
+    {
+        if (breite == PixelBreite && hoehe == PixelHoehe) return false;
+        (PixelBreite, PixelHoehe, _skala) = (breite, hoehe, dichte);
+        return true;
+    }
+
+    private static int Shader(int art, string quelle)
+    {
+        var shader = GLES30.GlCreateShader(art);
+        GLES30.GlShaderSource(shader, quelle);
+        GLES30.GlCompileShader(shader);
+        var ok = new int[1];
+        GLES30.GlGetShaderiv(shader, GLES30.GlCompileStatus, ok, 0);
+        return ok[0] != 0 ? shader : throw new InvalidOperationException($"Shader: {GLES30.GlGetShaderInfoLog(shader)}");
+    }
+
+    // ------------------------------------------------------------------ Bilder
+
+    public Bild BildErstellen(int breite, int hoehe, ReadOnlySpan<byte> rgba)
+    {
+        if (breite <= 0 || hoehe <= 0 || rgba.Length != breite * hoehe * 4)
+            throw new ArgumentException("rgba braucht genau Breite × Höhe × 4 Byte.", nameof(rgba));
+        return new Bild(Anlegen(_naechstes++, Pixel(breite, hoehe, rgba)), breite, hoehe);
+    }
+
+    /// <summary>„spiel.ttf“ in den Assets der App, sonst die Systemschrift.</summary>
+    private static Typeface Schrift(Context context)
+    {
+        try { return Typeface.CreateFromAsset(context.Assets, "spiel.ttf")!; }
+        catch (Java.Lang.RuntimeException) { return Typeface.DefaultBold!; }
+    }
+
+    public Bild TextErstellen(string text, float groesse)
+    {
+        var px = Math.Clamp(groesse * _skala, 1, 512);
+        using var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias) { TextSize = px, TextAlign = global::Android.Graphics.Paint.Align.Center };
+        stift.SetTypeface(_schrift);
+        stift.SetARGB(255, 255, 255, 255);
+        var breite = Math.Min(4096, (int)MathF.Ceiling(stift.MeasureText(text)) + 4);
+        var hoehe = (int)MathF.Ceiling(px * 1.3f) + 2;
+        // Das Bild bleibt im Speicher, falls die Grafik verloren geht. Texte sind klein und werden wieder freigegeben.
+        var bitmap = Bitmap.CreateBitmap(breite, hoehe, Bitmap.Config.Argb8888!)!;
+        using (var flaeche = new Canvas(bitmap)) flaeche.DrawText(text, breite / 2f, hoehe / 2f - (stift.Ascent() + stift.Descent()) / 2, stift);
+        var nummer = Anlegen(_naechstes++, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
+        var einheit = groesse / px;
+        return new Bild(nummer, breite * einheit, hoehe * einheit);
+    }
+
+    public void BildFreigeben(Bild bild)
+    {
+        if (!_bilder.Remove(bild.Nummer, out var t)) return;
+        _eins[0] = t.Id;
+        GLES30.GlDeleteTextures(1, _eins, 0);
+    }
+
+    private int Anlegen(int nummer, Action hochladen)
+    {
+        var t = _bilder[nummer] = new Textur(hochladen);
+        Laden(t);
+        return nummer;
+    }
+
+    private void Laden(Textur t)
+    {
+        GLES30.GlGenTextures(1, _eins, 0);
+        t.Id = _eins[0];
+        GLES30.GlBindTexture(GLES30.GlTexture2d, t.Id);
+        t.Hochladen();
+        GLES30.GlTexParameteri(GLES30.GlTexture2d, GLES30.GlTextureMinFilter, GLES30.GlLinear);
+        GLES30.GlTexParameteri(GLES30.GlTexture2d, GLES30.GlTextureMagFilter, GLES30.GlLinear);
+        GLES30.GlTexParameteri(GLES30.GlTexture2d, GLES30.GlTextureWrapS, GLES30.GlClampToEdge);
+        GLES30.GlTexParameteri(GLES30.GlTexture2d, GLES30.GlTextureWrapT, GLES30.GlClampToEdge);
+    }
+
+    /// <summary>Anders als im Browser muss man Alpha hier selbst einrechnen.</summary>
+    private static Action Pixel(int breite, int hoehe, ReadOnlySpan<byte> rgba)
+    {
+        var fertig = rgba.ToArray();
+        for (var i = 0; i < fertig.Length; i += 4)
+            for (var k = 0; k < 3; k++) fertig[i + k] = (byte)((fertig[i + k] * fertig[i + 3] + 127) / 255);
+        return () =>
+        {
+            using var puffer = Puffer(fertig.Length);
+            Kopieren(fertig, puffer);
+            GLES30.GlTexImage2D(GLES30.GlTexture2d, 0, GLES30.GlRgba, breite, hoehe, 0, GLES30.GlRgba, GLES30.GlUnsignedByte, puffer);
+        };
+    }
+
+    private static ByteBuffer Puffer(int bytes) => ByteBuffer.AllocateDirect(bytes)!.Order(ByteOrder.NativeOrder()!)!;
+
+    private static unsafe void Kopieren(ReadOnlySpan<byte> von, ByteBuffer nach) =>
+        von.CopyTo(new Span<byte>((void*)nach.GetDirectBufferAddress(), nach.Capacity()));
+
+    // ------------------------------------------------------------------ Zeichnen
+
+    public void Zeichnen(ReadOnlySpan<Sprite> sprites, ReadOnlySpan<Stapel> stapel, Farbe hintergrund, float breite, float hoehe)
+    {
+        GLES30.GlViewport(0, 0, PixelBreite, PixelHoehe);
+        var f = hintergrund.Wert;
+        GLES30.GlClearColor((f & 255) / 255f, (f >> 8 & 255) / 255f, (f >> 16 & 255) / 255f, 1);
+        GLES30.GlClear(GLES30.GlColorBufferBit);
+        if (sprites.IsEmpty) return;
+        var bytes = MemoryMarshal.AsBytes(sprites);
+        if (_puffer.Capacity() < bytes.Length) _puffer = Puffer(bytes.Length * 2);
+        Kopieren(bytes, _puffer);
+        GLES30.GlUniform2f(_uFlaeche, breite, hoehe);
+        GLES30.GlUniform1f(_uSkala, PixelBreite / breite);
+        GLES30.GlBufferData(GLES30.GlArrayBuffer, bytes.Length, _puffer, GLES30.GlStreamDraw);
+        var start = 0;
+        foreach (var s in stapel)
+        {
+            var o = start * Sprite.Bytes;
+            GLES30.GlVertexAttribPointer(0, 2, GLES30.GlFloat, false, Sprite.Bytes, o);
+            GLES30.GlVertexAttribPointer(1, 2, GLES30.GlFloat, false, Sprite.Bytes, o + 8);
+            GLES30.GlVertexAttribPointer(2, 1, GLES30.GlFloat, false, Sprite.Bytes, o + 16);
+            GLES30.GlVertexAttribPointer(3, 4, GLES30.GlFloat, false, Sprite.Bytes, o + 20);
+            GLES30.GlVertexAttribPointer(4, 4, GLES30.GlUnsignedByte, true, Sprite.Bytes, o + 36);
+            GLES30.GlBindTexture(GLES30.GlTexture2d, _bilder.TryGetValue(s.Bild, out var t) ? t.Id : 0);
+            GLES30.GlDrawArraysInstanced(GLES30.GlTriangleStrip, 0, 4, s.Anzahl);
+            start += s.Anzahl;
+        }
+    }
+
+    public void MenueZeigen(Menue? menue, bool pause) => flaeche.MenueGeaendert?.Invoke(menue, pause);
+}

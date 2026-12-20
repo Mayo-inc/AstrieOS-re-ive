@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pong als Android-App. Das Spiel ist dieselbe Datei wie die Mod (Res/Mods/pong/Pong.cs). Bauen: ./bauen.sh -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <RootNamespace>AstrieOS.PongApp</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationTitle>Pong</ApplicationTitle>
+    <ApplicationId>com.astrieos.pong</ApplicationId>
+    <ApplicationDisplayVersion>1.0.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <Spiel>../../../Res/Mods/pong</Spiel>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <ProjectReference Include="../Astrie.Spiel.Maui/Astrie.Spiel.Maui.csproj" />
+    <Compile Include="$(Spiel)/Pong.cs" Link="Pong.cs" />
+    <AndroidAsset Include="$(Spiel)/ton/*.wav" LogicalName="ton/%(Filename)%(Extension)" />
+    <AndroidAsset Include="../../../Res/Font/Google-sans/GoogleSans-Bold.ttf" LogicalName="spiel.ttf" />
+    <MauiFont Include="../../../Res/Font/Google-sans/GoogleSans-Bold.ttf;../../../Res/Font/Google-sans/GoogleSans-Regular.ttf" />
+    <MauiIcon Include="Resources/symbol_grund.svg" ForegroundFile="Resources/symbol.svg" Color="#694785" />
+    <MauiSplashScreen Include="Resources/symbol.svg" Color="#1b122b" BaseSize="128,128" />
+  </ItemGroup>
+</Project>

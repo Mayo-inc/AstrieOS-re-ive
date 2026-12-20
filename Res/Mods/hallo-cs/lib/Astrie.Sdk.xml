@@ -264,8 +264,25 @@
         <member name="T:AstrieOS.AstrieFehler">
             <summary>AstrieOS hat einen Aufruf abgelehnt (fehlende Erlaubnis, Limit, ungültiger Wert …).</summary>
         </member>
+        <member name="T:AstrieOS.IWirt">
+            <summary>
+            Läuft die Mod ohne Browser (native App), übernimmt die App die Rolle von AstrieOS. Was sie nicht kann, meldet sie
+            mit einer <see cref="T:AstrieOS.AstrieFehler"/>, so wie AstrieOS bei einer fehlenden Erlaubnis.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.IWirt.Rufen(System.String,System.String)">
+            <param name="methode">Wie in JavaScript, z. B. „audio.abspielen“.</param>
+            <param name="argsJson">Argumente als JSON-Liste.</param>
+            <returns>Antwort als JSON.</returns>
+        </member>
         <member name="T:AstrieOS.Bruecke">
-            <summary>Verbindung zum Mod-Worker (Mod_worker.js → Modul „astrie“). Nicht für Mods gedacht.</summary>
+            <summary>Verbindung nach draußen: zur App, sonst zum Mod-Worker (Mod_worker.js → Modul „astrie“). Nicht für Mods gedacht.</summary>
+        </member>
+        <member name="P:AstrieOS.Bruecke.Wirt">
+            <summary>null = im Browser.</summary>
+        </member>
+        <member name="M:AstrieOS.Bruecke.Abonnieren(System.String)">
+            <summary>Ereignisse von AstrieOS gibt es nur im Browser.</summary>
         </member>
         <member name="T:AstrieOS.Ereignisse">
             <summary>Vom Worker aufgerufen, wenn ein abonniertes Ereignis eintrifft.</summary>
