@@ -117,7 +117,7 @@ const Taskleiste = {
     sichtbar() {
         const html = document.documentElement.classList;
         const body = document.body.classList;
-        return this._aktuell !== 'klassisch' && !html.contains('touch') && !html.contains('tv-modus') && !body.contains('is-orbit') && !body.contains('is-zenit');
+        return this._aktuell !== 'klassisch' && !html.contains('touch') && !html.contains('tv-modus') && !body.contains('is-orbit') && !body.contains('is-zenit') && !body.contains('is-expressive');
     },
 
     /** So viel Platz brauchen maximierte Fenster unten (fragt auch Touch.js). */
@@ -127,7 +127,7 @@ const Taskleiste = {
     _platz() {
         const wm = window.WindowManager;
         if (!wm) return;
-        const fremd = document.body.classList.contains('is-orbit') || document.documentElement.classList.contains('touch');
+        const fremd = document.body.classList.contains('is-orbit') || document.body.classList.contains('is-expressive') || document.documentElement.classList.contains('touch');
         const links = this.sichtbar() && this._aktuell === 'schiene' && this.wahl('ablauf') === 'aus' ? this.LINKS : 0;
         const unten = fremd ? wm.reservedBottom : this.platzUnten();
         if (wm.reservedLeft === links && wm.reservedBottom === unten) return;
@@ -553,6 +553,21 @@ const Taskleiste = {
         }
     },
 
+    /** Adresse eines Covers, das sich wirklich anzeigen lässt: erst die kleine Fassung, sonst das Original. Auch für Expressive. */
+    async coverHolen(track, gross) {
+        for (const holen of [() => window.MusikExtras?.bild?.(track), () => gross]) {
+            try {
+                const adresse = await holen();
+                if (!adresse) continue;
+                const probe = new Image();
+                probe.src = adresse;
+                await probe.decode();
+                return adresse;
+            } catch { /* nächste Quelle */ }
+        }
+        return '';
+    },
+
     /** Kleines Cover des Lieds holen (Musik_extras.js rechnet es einmal aus). Kaputte Bilder zählen wie keins. */
     async _coverLaden(lied) {
         const mp = window.Mediaplayer;
@@ -561,20 +576,7 @@ const Taskleiste = {
         const key = track ? `${track.id}|${gross}` : '';
         if (key === this._coverKey) return;
         this._coverKey = key;
-        let url = '';
-        if (track && gross) {
-            for (const holen of [() => window.MusikExtras?.bild?.(track), () => gross]) {
-                try {
-                    const adresse = await holen();
-                    if (!adresse) continue;
-                    const probe = new Image();
-                    probe.src = adresse;
-                    await probe.decode();
-                    url = adresse;
-                    break;
-                } catch { /* nächste Quelle */ }
-            }
-        }
+        const url = track && gross ? await this.coverHolen(track, gross) : '';
         if (key !== this._coverKey) return;         // inzwischen läuft ein anderes Lied
         this._coverUrl = url;
         this._coverZeigen();

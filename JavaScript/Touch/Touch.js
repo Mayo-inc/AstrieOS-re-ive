@@ -215,7 +215,7 @@ const Touch = {
     _fensterPlatz() {
         const wm = window.WindowManager;
         if (!wm) return;
-        const unten = this.aktiv ? this.HEIMBALKEN : (window.Orbit?.aktiv ? 84 : window.Taskleiste?.platzUnten?.() || 0);
+        const unten = this.aktiv ? this.HEIMBALKEN : (window.Orbit?.aktiv ? 84 : window.Expressive?.aktiv ? window.Expressive.platzUnten() : window.Taskleiste?.platzUnten?.() || 0);
         if (wm.reservedBottom !== unten) {
             wm.reservedBottom = unten;
             wm._fitAllWindows?.();

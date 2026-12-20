@@ -1,0 +1,323 @@
+/* Expressive – Desktop-Manager (JavaScript/Expressive/). Farben: aus --xd-quelle (gewählte Farbe oder Material You) gerechnet.
+ * Aufbau: 1 Farben und Formen · 2 Was verschwindet · 3 Fenster · 4 Startbildschirm · 5 Leiste · 6 Blätter · 7 Hintergrund · 8 Schmal · 9 Ruhig */
+
+/* ------------------------------------------------------------------ 1 Farben und Formen */
+body.is-expressive {
+    --xd-bg: #e6d8f2; --xd-bg2: #d9c1ee; --xd-bg3: #f1cdd8; --xd-s: #fdf8ff; --xd-s2: #f3e9f9; --xd-s3: #e8daf1; --xd-t: #211729; --xd-t2: #54475f;
+    --xd-p: #6e3fa0; --xd-onp: #fff; --xd-pc: #e0c3fa; --xd-onpc: #33105c; --xd-te: #fbd5df; --xd-onte: #47152a; --xd-te2: #873f58;
+    --xd-feder: cubic-bezier(.34, 1.56, .64, 1);
+    --xd-weich: cubic-bezier(.2, .9, .25, 1);
+    --xd-breit: "Google Sans Flex Breit", Google-sans, system-ui, sans-serif;
+    --xd-kreis: polygon(50% 0%, 54.4% 0.2%, 58.7% 0.8%, 62.9% 1.7%, 67.1% 3%, 71.1% 4.7%, 75% 6.7%, 78.7% 9%, 82.1% 11.7%, 85.4% 14.6%, 88.3% 17.9%, 91% 21.3%, 93.3% 25%, 95.3% 28.9%, 97% 32.9%, 98.3% 37.1%, 99.2% 41.3%, 99.8% 45.6%, 100% 50%, 99.8% 54.4%, 99.2% 58.7%, 98.3% 62.9%, 97% 67.1%, 95.3% 71.1%, 93.3% 75%, 91% 78.7%, 88.3% 82.1%, 85.4% 85.4%, 82.1% 88.3%, 78.7% 91%, 75% 93.3%, 71.1% 95.3%, 67.1% 97%, 62.9% 98.3%, 58.7% 99.2%, 54.4% 99.8%, 50% 100%, 45.6% 99.8%, 41.3% 99.2%, 37.1% 98.3%, 32.9% 97%, 28.9% 95.3%, 25% 93.3%, 21.3% 91%, 17.9% 88.3%, 14.6% 85.4%, 11.7% 82.1%, 9% 78.7%, 6.7% 75%, 4.7% 71.1%, 3% 67.1%, 1.7% 62.9%, 0.8% 58.7%, 0.2% 54.4%, 0% 50%, 0.2% 45.6%, 0.8% 41.3%, 1.7% 37.1%, 3% 32.9%, 4.7% 28.9%, 6.7% 25%, 9% 21.3%, 11.7% 17.9%, 14.6% 14.6%, 17.9% 11.7%, 21.3% 9%, 25% 6.7%, 28.9% 4.7%, 32.9% 3%, 37.1% 1.7%, 41.3% 0.8%, 45.6% 0.2%);
+    --xd-keks: polygon(50% 0%, 54.3% 1%, 58.2% 3.5%, 61.7% 6.4%, 65.2% 8.3%, 69.1% 9.1%, 73.6% 9.1%, 78.2% 9.7%, 82.1% 11.7%, 84.8% 15.2%, 86.1% 19.7%, 87% 24.1%, 88.4% 27.8%, 90.9% 30.9%, 94.3% 33.9%, 97.5% 37.3%, 99.2% 41.3%, 99% 45.7%, 97.2% 50%, 95% 53.9%, 93.7% 57.7%, 93.6% 61.7%, 94.3% 66.1%, 94.6% 70.8%, 93.3% 75%, 90.3% 78.2%, 86.1% 80.3%, 81.9% 81.9%, 78.5% 84%, 75.9% 87%, 73.6% 90.9%, 70.8% 94.6%, 67.1% 97%, 62.7% 97.5%, 58.2% 96.5%, 53.9% 95%, 50% 94.3%, 46.1% 95%, 41.8% 96.5%, 37.3% 97.5%, 32.9% 97%, 29.2% 94.6%, 26.4% 90.9%, 24.1% 87%, 21.5% 84%, 18.1% 81.9%, 13.9% 80.3%, 9.7% 78.2%, 6.7% 75%, 5.4% 70.8%, 5.7% 66.1%, 6.4% 61.7%, 6.3% 57.7%, 5% 53.9%, 2.8% 50%, 1% 45.7%, 0.8% 41.3%, 2.5% 37.3%, 5.7% 33.9%, 9.1% 30.9%, 11.6% 27.8%, 13% 24.1%, 13.9% 19.7%, 15.2% 15.2%, 17.9% 11.7%, 21.8% 9.7%, 26.4% 9.1%, 30.9% 9.1%, 34.8% 8.3%, 38.3% 6.4%, 41.8% 3.5%, 45.7% 1%);
+    --xd-klee: polygon(50% 13.8%, 53.2% 13.5%, 56.6% 12.8%, 60.3% 11.7%, 64.3% 10.6%, 68.7% 9.8%, 73.3% 9.7%, 77.8% 10.4%, 81.9% 12%, 85.4% 14.6%, 88% 18.1%, 89.6% 22.2%, 90.3% 26.7%, 90.2% 31.3%, 89.4% 35.7%, 88.3% 39.7%, 87.2% 43.4%, 86.5% 46.8%, 86.2% 50%, 86.5% 53.2%, 87.2% 56.6%, 88.3% 60.3%, 89.4% 64.3%, 90.2% 68.7%, 90.3% 73.3%, 89.6% 77.8%, 88% 81.9%, 85.4% 85.4%, 81.9% 88%, 77.8% 89.6%, 73.3% 90.3%, 68.7% 90.2%, 64.3% 89.4%, 60.3% 88.3%, 56.6% 87.2%, 53.2% 86.5%, 50% 86.2%, 46.8% 86.5%, 43.4% 87.2%, 39.7% 88.3%, 35.7% 89.4%, 31.3% 90.2%, 26.7% 90.3%, 22.2% 89.6%, 18.1% 88%, 14.6% 85.4%, 12% 81.9%, 10.4% 77.8%, 9.7% 73.3%, 9.8% 68.7%, 10.6% 64.3%, 11.7% 60.3%, 12.8% 56.6%, 13.5% 53.2%, 13.8% 50%, 13.5% 46.8%, 12.8% 43.4%, 11.7% 39.7%, 10.6% 35.7%, 9.8% 31.3%, 9.7% 26.7%, 10.4% 22.2%, 12% 18.1%, 14.6% 14.6%, 18.1% 12%, 22.2% 10.4%, 26.7% 9.7%, 31.3% 9.8%, 35.7% 10.6%, 39.7% 11.7%, 43.4% 12.8%, 46.8% 13.5%);
+    --xd-sonne: polygon(50% 0%, 54.2% 1.8%, 57.8% 5.6%, 61.2% 8%, 65.4% 7.6%, 70.4% 6.2%, 75% 6.7%, 77.7% 10.4%, 79% 15.5%, 80.7% 19.3%, 84.5% 21%, 89.6% 22.3%, 93.3% 25%, 93.8% 29.6%, 92.4% 34.6%, 92% 38.8%, 94.4% 42.2%, 98.2% 45.8%, 100% 50%, 98.2% 54.2%, 94.4% 57.8%, 92% 61.2%, 92.4% 65.4%, 93.8% 70.4%, 93.3% 75%, 89.6% 77.7%, 84.5% 79%, 80.7% 80.7%, 79% 84.5%, 77.7% 89.6%, 75% 93.3%, 70.4% 93.8%, 65.4% 92.4%, 61.2% 92%, 57.8% 94.4%, 54.2% 98.2%, 50% 100%, 45.8% 98.2%, 42.2% 94.4%, 38.8% 92%, 34.6% 92.4%, 29.6% 93.8%, 25% 93.3%, 22.3% 89.6%, 21% 84.5%, 19.3% 80.7%, 15.5% 79%, 10.4% 77.7%, 6.7% 75%, 6.2% 70.4%, 7.6% 65.4%, 8% 61.2%, 5.6% 57.8%, 1.8% 54.2%, 0% 50%, 1.8% 45.8%, 5.6% 42.2%, 8% 38.8%, 7.6% 34.6%, 6.2% 29.6%, 6.7% 25%, 10.4% 22.3%, 15.5% 21%, 19.3% 19.3%, 21% 15.5%, 22.3% 10.4%, 25% 6.7%, 29.6% 6.2%, 34.6% 7.6%, 38.8% 8%, 42.2% 5.6%, 45.8% 1.8%);
+    --xd-blume: polygon(50% 0%, 54.3% 0.8%, 58.3% 3%, 61.8% 6.1%, 64.8% 9.4%, 67.5% 12.4%, 70.5% 14.6%, 73.8% 16%, 77.8% 16.9%, 82.1% 17.9%, 86.6% 19.3%, 90.5% 21.7%, 93.3% 25%, 94.8% 29.1%, 94.8% 33.7%, 93.9% 38.2%, 92.5% 42.5%, 91.4% 46.4%, 90.9% 50%, 91.4% 53.6%, 92.5% 57.5%, 93.9% 61.8%, 94.8% 66.3%, 94.8% 70.9%, 93.3% 75%, 90.5% 78.3%, 86.6% 80.7%, 82.1% 82.1%, 77.8% 83.1%, 73.8% 84%, 70.5% 85.4%, 67.5% 87.6%, 64.8% 90.6%, 61.8% 93.9%, 58.3% 97%, 54.3% 99.2%, 50% 100%, 45.7% 99.2%, 41.7% 97%, 38.2% 93.9%, 35.2% 90.6%, 32.5% 87.6%, 29.5% 85.4%, 26.2% 84%, 22.2% 83.1%, 17.9% 82.1%, 13.4% 80.7%, 9.5% 78.3%, 6.7% 75%, 5.2% 70.9%, 5.2% 66.3%, 6.1% 61.8%, 7.5% 57.5%, 8.6% 53.6%, 9.1% 50%, 8.6% 46.4%, 7.5% 42.5%, 6.1% 38.2%, 5.2% 33.7%, 5.2% 29.1%, 6.7% 25%, 9.5% 21.7%, 13.4% 19.3%, 17.9% 17.9%, 22.2% 16.9%, 26.2% 16%, 29.5% 14.6%, 32.5% 12.4%, 35.2% 9.4%, 38.2% 6.1%, 41.7% 3%, 45.7% 0.8%);
+}
+body.is-expressive.xd-dunkel {
+    --xd-bg: #1e1527; --xd-bg2: #2d1d3f; --xd-bg3: #3c222c; --xd-s: #29222f; --xd-s2: #342b3c; --xd-s3: #413649; --xd-t: #f0e8f5; --xd-t2: #cbbfd5;
+    --xd-p: #d3b1f8; --xd-onp: #341659; --xd-pc: #553578; --xd-onpc: #f3e6ff; --xd-te: #5c3743; --xd-onte: #ffe7ed; --xd-te2: #f3b4c6;
+}
+@supports (color: oklch(from red l c h)) {
+    body.is-expressive {
+        --xd-bg: oklch(from var(--xd-quelle) .9 .045 h); --xd-bg2: oklch(from var(--xd-quelle) .84 .07 h); --xd-bg3: oklch(from var(--xd-quelle) .87 .06 calc(h + 50));
+        --xd-s: oklch(from var(--xd-quelle) .985 .01 h); --xd-s2: oklch(from var(--xd-quelle) .95 .02 h); --xd-s3: oklch(from var(--xd-quelle) .91 .03 h);
+        --xd-t: oklch(from var(--xd-quelle) .22 .03 h); --xd-t2: oklch(from var(--xd-quelle) .43 .035 h); --xd-p: oklch(from var(--xd-quelle) .47 .14 h); --xd-onp: #fff;
+        --xd-pc: oklch(from var(--xd-quelle) .87 .08 h); --xd-onpc: oklch(from var(--xd-quelle) .27 .1 h);
+        --xd-te: oklch(from var(--xd-quelle) .9 .06 calc(h + 50)); --xd-onte: oklch(from var(--xd-quelle) .28 .09 calc(h + 50)); --xd-te2: oklch(from var(--xd-quelle) .45 .12 calc(h + 50));
+    }
+    body.is-expressive.xd-dunkel {
+        --xd-bg: oklch(from var(--xd-quelle) .21 .03 h); --xd-bg2: oklch(from var(--xd-quelle) .26 .05 h); --xd-bg3: oklch(from var(--xd-quelle) .28 .05 calc(h + 50));
+        --xd-s: oklch(from var(--xd-quelle) .27 .02 h); --xd-s2: oklch(from var(--xd-quelle) .32 .025 h); --xd-s3: oklch(from var(--xd-quelle) .37 .03 h);
+        --xd-t: oklch(from var(--xd-quelle) .94 .01 h); --xd-t2: oklch(from var(--xd-quelle) .8 .025 h); --xd-p: oklch(from var(--xd-quelle) .82 .1 h); --xd-onp: oklch(from var(--xd-quelle) .26 .09 h);
+        --xd-pc: oklch(from var(--xd-quelle) .41 .09 h); --xd-onpc: oklch(from var(--xd-quelle) .94 .04 h);
+        --xd-te: oklch(from var(--xd-quelle) .4 .07 calc(h + 50)); --xd-onte: oklch(from var(--xd-quelle) .94 .04 calc(h + 50)); --xd-te2: oklch(from var(--xd-quelle) .84 .09 calc(h + 50));
+    }
+}
+.Xd { box-sizing: border-box; color: var(--xd-t); font-family: Google-sans, Arial, sans-serif; }
+.Xd * { box-sizing: border-box; }
+.Xd[hidden], .Xd [hidden] { display: none !important; }
+.Xd :is(h1, h2, p) { margin: 0; }
+.Xd-k { position: relative; display: flex; flex: none; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: 700 1rem Google-sans, Arial, sans-serif; cursor: pointer; transition: transform .35s var(--xd-feder), border-radius .4s var(--xd-feder), background-color .25s, color .25s; }
+.Xd-k:hover { transform: scale(1.05); }
+.Xd-k:active { transform: scale(.93); }
+.Xd :is(button, input):focus-visible { outline: 3px solid var(--xd-p); outline-offset: 3px; }
+/* Form als eigene Ebene: Sie morpht und dreht sich, das Symbol darauf bleibt gerade */
+.Xd-form { position: relative; display: grid; isolation: isolate; border-radius: 50%; place-items: center; }
+.Xd-form::before { position: absolute; z-index: -1; inset: 0; background: var(--fl); clip-path: var(--form); content: ''; transition: clip-path .5s var(--xd-feder), rotate .7s var(--xd-feder), background-color .25s; }
+button.Xd-form:hover::before { rotate: 40deg; }
+.Xd [data-form="kreis"] { --form: var(--xd-kreis); }
+.Xd [data-form="keks"] { --form: var(--xd-keks); }
+.Xd [data-form="klee"] { --form: var(--xd-klee); }
+.Xd [data-form="sonne"] { --form: var(--xd-sonne); }
+.Xd [data-form="blume"] { --form: var(--xd-blume); }
+.Xd [data-fl="p"] { --fl: var(--xd-p); color: var(--xd-onp); }
+.Xd [data-fl="pc"] { --fl: var(--xd-pc); color: var(--xd-onpc); }
+.Xd [data-fl="te"] { --fl: var(--xd-te); color: var(--xd-onte); }
+.Xd [data-fl="te2"] { --fl: var(--xd-te2); color: var(--xd-s); }
+.Xd [data-fl="s3"] { --fl: var(--xd-s3); color: var(--xd-t); }
+
+/* ------------------------------------------------------------------ 2 Was verschwindet */
+body.is-expressive :is(.Topbar-ui, .Taskbar-ui, .Tl-karten, .Fensterleiste) { display: none !important; }
+/* Widgets aus Astrie Studio: auf Wunsch statt der eigenen Karten. Der leere Startbildschirm liegt dann darunter und nimmt den Rechtsklick an. */
+body.is-expressive:not(.xd-studio.xd-leer) .As-ebene { display: none !important; }
+.xd-studio .Xd-heim { z-index: 15; }
+.xd-studio .Xd-heim > * { display: none; }
+body:not(.is-expressive) > .Xd { display: none !important; }
+/* Wasserzeichen: rechts und hinter Karten und Fenstern, in der Schriftfarbe lesbar */
+html:not(.touch, .tv-modus) body.is-expressive .Early-access { right: 24px; bottom: 100px; left: auto; z-index: 16; color: var(--xd-t); opacity: .4; text-align: right; }
+body.is-expressive .Bn-panel.Benachrichtigung-content { top: auto; right: 16px; bottom: 116px; left: auto; z-index: 4000002; max-height: calc(100vh - 230px); }
+body.is-expressive .Bn-panel.Benachrichtigung-content:not(.Open) { transform: translateY(24px); }
+/* Verknüpfungen von Mods: oben rechts, klein, nur auf dem leeren Desktop */
+body.is-expressive .Astrie-dt-symbole { top: 12px; right: 16px; left: auto; max-height: none; flex-direction: row; flex-wrap: nowrap; z-index: 18; }
+body.is-expressive:not(.xd-leer) .Astrie-dt-symbole { display: none; }
+
+/* ------------------------------------------------------------------ 3 Fenster */
+body.is-expressive .Window-outline { border: 0; border-radius: 30px 30px 0 0; background: var(--xd-pc); color: var(--xd-onpc); box-shadow: none; }
+body.is-expressive .Window-outline.is-focused { background: var(--xd-p); color: var(--xd-onp); box-shadow: none; }
+body.is-expressive .Window-content { border: 0; border-radius: 0 0 30px 30px; backdrop-filter: none; box-shadow: 0 14px 36px rgb(0 0 0 / .22); }
+body.is-expressive .Window-header { padding: 0 10px 0 22px; }
+body.is-expressive .Window-title-bold { font: 800 1.05rem/1.2 var(--xd-breit); }
+body.is-expressive .Window-control { width: 36px; height: 36px; border: 0; border-radius: 50%; color: inherit; transition: background-color .2s, border-radius .35s var(--xd-feder), transform .3s var(--xd-feder); }
+body.is-expressive .Window-control:hover { border-radius: 12px; background: color-mix(in srgb, currentColor 18%, transparent); }
+body.is-expressive .Window-schließen:hover { background: #c83b50; }
+/* Weiße Symbole auf heller Titelleiste: dunkel machen. Bunte Symbole von Mods bleiben. */
+body.is-expressive:not(.xd-dunkel) .Window-outline:not(.is-focused) img[src*="_FFFFFF_"], body.is-expressive.xd-dunkel .Window-outline.is-focused img[src*="_FFFFFF_"] { filter: brightness(0); }
+body.is-expressive .Window-outline:not(.is-focused) .Window-schließen:hover img, body.is-expressive .Window-outline.is-focused .Window-schließen:hover img { filter: none; }
+body.is-expressive :is(.Window-outline, .Window-content).xd-kachel:not(.xd-neu, .is-dragging) { transition: left .38s var(--xd-weich), top .38s var(--xd-weich), width .38s var(--xd-weich), height .38s var(--xd-weich), opacity .16s, transform .2s, background-color .25s, color .25s; }
+body.is-expressive.xd-zieht :is(.Window-outline, .Window-content).xd-kachel { transition: none !important; }
+body.is-expressive.xd-zieht iframe { pointer-events: none; }
+body.is-expressive .xd-kachel .Window-resize-handle { display: none; }
+.Xd-griff { position: fixed; z-index: 3999000; display: grid; cursor: ew-resize; place-items: center; touch-action: none; }
+.Xd-griff i { width: 7px; height: 72px; border-radius: 4px; background: var(--xd-t2); transition: height .35s var(--xd-feder), background-color .2s; }
+.Xd-griff:is(:hover, :focus-visible) i, .xd-zieht .Xd-griff i { height: 120px; background: var(--xd-p); }
+.Xd-griff:focus-visible { outline: 0; }
+
+/* ------------------------------------------------------------------ 4 Startbildschirm */
+.Xd-heim { position: fixed; z-index: 17; inset: 0 0 104px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); align-items: center; gap: 40px; padding: 32px clamp(24px, 4vw, 72px) 16px; visibility: hidden; opacity: 0; transition: opacity .25s, visibility 0s .25s; }
+.xd-leer .Xd-heim { visibility: visible; opacity: 1; transition: opacity .35s; }
+.Xd-uhr { display: flex; flex-direction: column; align-items: flex-start; gap: clamp(10px, 2.4vh, 24px); }
+body:not(.xd-formen) .Xd-uhr { justify-self: start; max-width: 100%; padding: 28px 36px; border-radius: 48px; background: var(--xd-s); }
+.Xd-gruss { max-width: 100%; overflow: hidden; font-size: 1.6rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.Xd-uhr h1 { color: var(--xd-p); font: 800 clamp(96px, min(15vw, 25vh), 260px)/.86 var(--xd-breit); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.Xd-uhr h1 span { display: flex; }
+.Xd-uhr h1 i { font-style: normal; }
+.Xd-datum { font-size: 1.45rem; font-weight: 500; }
+.Xd-knoepfe { display: flex; gap: 10px; }
+.Xd-pille { min-height: 56px; gap: 10px; padding: 0 26px; border-radius: 28px; background: var(--xd-pc); color: var(--xd-onpc); }
+.Xd-pille:hover { border-radius: 18px; }
+.Xd-pille.voll { background: var(--xd-p); color: var(--xd-onp); }
+.Xd-pille.eckig { border-radius: 18px; }
+.Xd-pille.eckig:hover { border-radius: 28px; }
+.Xd-karten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.Xd-karte { min-width: 0; border-radius: 42px; }
+.Xd-musik { display: flex; grid-column: 1 / -1; align-items: center; gap: 22px; padding: 22px; background: var(--xd-te); color: var(--xd-onte); }
+.Xd-cover { width: 150px; height: 150px; flex: none; }
+.Xd-cover .Tl-ic { width: 64px; height: 64px; }
+.Xd-cover.mit-bild::before { background: var(--bild) center / cover; }
+.Xd-cover.mit-bild .Tl-ic { visibility: hidden; }
+.spielt .Xd-cover::before { animation: xd-dreh 16s linear infinite; }
+.Xd-lied { min-width: 0; flex: 1; }
+.Xd-lied h2 { overflow: hidden; font: 800 1.65rem/1.2 var(--xd-breit); text-overflow: ellipsis; white-space: nowrap; }
+.Xd-lied p { overflow: hidden; padding-top: 2px; font-size: 1.05rem; text-overflow: ellipsis; white-space: nowrap; }
+.Xd-steuern { display: flex; gap: 6px; padding-top: 14px; }
+.Xd-steuern .Xd-k { height: 60px; border-radius: 30px; }
+.Xd-play { min-width: 96px; background: var(--xd-te2); color: var(--xd-s); }
+.spielt .Xd-steuern .Xd-play { border-radius: 18px; }
+.Xd-neben { width: 60px; }
+.Xd-neben:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.Xd-woche { display: flex; grid-column: 1 / -1; justify-content: space-between; padding: 18px 24px; background: var(--xd-pc); color: var(--xd-onpc); }
+.Xd-woche span { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.Xd-woche small { font-size: .92rem; }
+.Xd-woche b { display: grid; width: 42px; height: 42px; font-size: 1.05rem; place-items: center; }
+.Xd-woche .heute b { background: var(--xd-p); clip-path: var(--xd-keks); color: var(--xd-onp); }
+.Xd-k.Xd-klein { display: flex; min-height: 158px; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 22px; background: var(--xd-s); text-align: left; }
+.Xd-klein:hover { border-radius: 28px; }
+.Xd-klein .Xd-form { width: 58px; height: 58px; }
+.Xd-klein .Tl-ic { width: 28px; height: 28px; }
+.Xd-klein b { max-width: 100%; overflow: hidden; margin-top: auto; font: 800 1.35rem/1.2 var(--xd-breit); text-overflow: ellipsis; white-space: nowrap; }
+.Xd-klein small { margin-top: -10px; color: var(--xd-t2); font-size: 1rem; font-weight: 500; }
+
+/* ------------------------------------------------------------------ 5 Leiste */
+.Xd-unten { position: fixed; z-index: 4000000; right: 16px; bottom: 16px; left: 16px; display: grid; height: 84px; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: 16px; pointer-events: none; }
+.Xd-unten > * { pointer-events: auto; }
+.Xd-seite { display: flex; align-items: center; gap: 8px; }
+.Xd-flaeche { width: 72px; height: 72px; }
+.Xd-flaeche b { font: 800 1.45rem/1 var(--xd-breit); }
+.Xd-flaeche[aria-expanded="true"] { --form: var(--xd-sonne) !important; }
+.Xd-flaeche[aria-expanded="true"]::before { rotate: 120deg; }
+.Xd-menue { width: 84px; height: 84px; }
+.Xd-menue .Tl-ic { width: 36px; height: 36px; }
+.Xd-menue[aria-expanded="true"]::before { rotate: 180deg; }
+.Xd-dock { display: flex; gap: 8px; padding: 10px 12px; overflow-x: auto; border-radius: 42px; background: var(--xd-s); box-shadow: 0 8px 24px rgb(0 0 0 / .16); scrollbar-width: none; }
+.Xd-dock::-webkit-scrollbar { display: none; }
+.Xd-app { width: 60px; height: 60px; }
+.Xd-app .Tl-ic { width: 29px; height: 29px; }
+.Xd-app:is(.ist-mini, .ist-fern) .Tl-ic { opacity: .6; }
+/* Offen, aber auf einer anderen Arbeitsfläche: nur der Umriss der Form */
+.Xd-app.ist-fern::after { position: absolute; z-index: -1; inset: 4px; background: var(--xd-s); clip-path: var(--form); content: ''; }
+.Xd-app[data-form="klee"]:hover { --form: var(--xd-blume); }
+.Xd-app[data-form="kreis"]:hover { --form: var(--xd-keks); }
+.Xd-app.startet { --fl: var(--xd-p); color: var(--xd-onp); }
+.Xd-app.startet::before { animation: xd-laden 1.8s cubic-bezier(.4, 0, .2, 1) infinite; }
+.Xd-status { height: 76px; justify-self: end; gap: 12px; padding: 0 26px; border-radius: 38px; background: var(--xd-s); box-shadow: 0 8px 24px rgb(0 0 0 / .16); }
+.Xd-status:is(:hover, [aria-expanded="true"]) { border-radius: 24px; }
+.Xd-status[aria-expanded="true"] { background: var(--xd-p); color: var(--xd-onp); }
+.Xd-status.ist-stumm .Tl-ic:first-child { opacity: .35; }
+.Xd-status b { margin-left: -6px; }
+.Xd-status b:empty { display: none; }
+.Xd-status strong { font: 800 1.45rem/1 var(--xd-breit); white-space: nowrap; }
+
+/* ------------------------------------------------------------------ 6 Blätter und Menü */
+.Xd-blatt { position: fixed; z-index: 8000010; bottom: 112px; display: flex; max-height: calc(100vh - 128px); flex-direction: column; gap: 14px; padding: 24px; overflow: auto; border-radius: 44px; background: var(--xd-s); box-shadow: 0 20px 60px rgb(0 0 0 / .3); scrollbar-width: thin; scrollbar-color: var(--xd-t2) transparent; }
+.Xd-blatt > * { flex: none; }
+.Xd-blatt h2 { font: 800 1.5rem/1.2 var(--xd-breit); }
+.Xd-blatt > p { color: var(--xd-t2); }
+.Xd-blatt.Xd-apps { right: 0; left: 0; width: min(1020px, 100vw - 32px); gap: 18px; margin: 0 auto; padding: 28px 30px; animation: xd-hoch .5s var(--xd-feder); }
+.Xd-blatt:is(.Xd-schnell, .Xd-hintergrund) { right: 16px; width: min(440px, 100vw - 32px); animation: xd-rein .5s var(--xd-feder); }
+.Xd-suche { display: flex; height: 70px; align-items: center; gap: 14px; padding: 0 26px; border-radius: 35px; background: var(--xd-pc); color: var(--xd-onpc); }
+.Xd-suche:focus-within { box-shadow: inset 0 0 0 3px var(--xd-p); }
+.Xd-suche input, .Xd .Xd-suche input:focus-visible { min-width: 0; flex: 1; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: 700 1.3rem Google-sans, Arial, sans-serif; }
+.Xd-suche input::placeholder { color: inherit; opacity: .75; }
+/* Knopfgruppe: der gewählte wird runder und farbig */
+.Xd-gruppe { display: flex; gap: 5px; }
+.Xd-gruppe .Xd-k { min-width: 0; min-height: 46px; flex: 1 1 auto; padding: 4px 12px; border-radius: 12px; background: var(--xd-s3); font-size: .95rem; line-height: 1.15; }
+.Xd-gruppe .Xd-k[aria-pressed="true"] { border-radius: 23px; background: var(--xd-p); color: var(--xd-onp); }
+.Xd-apps .Xd-gruppe .Xd-k { flex: none; padding: 0 24px; }
+.Xd-gruppe.eng .Xd-k { flex: 1 1 0; min-height: 54px; }
+.Xd-raster { display: grid; min-height: 270px; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); align-content: start; gap: 12px 8px; }
+.Xd-raster p { grid-column: 1 / -1; padding: 20px 8px; color: var(--xd-t2); font-size: 1.1rem; }
+.Xd-kachel { min-width: 0; flex-direction: column; gap: 9px; padding: 8px 2px; border-radius: 24px; font-size: .95rem; }
+.Xd-kachel .Xd-form { width: 80px; height: 80px; }
+.Xd-kachel .Xd-form::before { transition-duration: .6s; }
+.Xd-kachel:is(:hover, :focus-visible) .Xd-form::before { rotate: 60deg; }
+.Xd-kachel .Tl-ic { width: 36px; height: 36px; }
+.Xd-kachel > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Xd-schnell header { display: flex; align-items: center; gap: 10px; }
+.Xd-schnell header img { width: 56px; height: 56px; clip-path: var(--xd-keks); object-fit: cover; }
+.Xd-schnell header h2 { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Xd-schnell header .Xd-k { width: 52px; height: 52px; }
+.Xd-gitter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.Xd-schalter { min-width: 0; height: 74px; justify-content: flex-start; gap: 12px; padding: 0 16px; border-radius: 37px; background: var(--xd-s3); text-align: left; }
+.Xd-schalter[aria-pressed="true"] { border-radius: 22px; background: var(--xd-p); color: var(--xd-onp); }
+.Xd-schalter > span:last-child { min-width: 0; }
+.Xd-schalter :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Xd-schalter small { font-size: .88rem; font-weight: 500; }
+.Xd-regler { width: 100%; height: 48px; margin: 0; overflow: hidden; border-radius: 17px; appearance: none; background: linear-gradient(90deg, var(--xd-p) calc(var(--v) * (100% - 14px) + 4px), transparent 0), var(--xd-s3); cursor: ew-resize; }
+.Xd-regler::-webkit-slider-thumb { width: 14px; height: 48px; border: 4px solid var(--xd-s); border-width: 0 4px; appearance: none; background: var(--xd-p); }
+.Xd-regler::-moz-range-thumb { width: 6px; height: 48px; border: 4px solid var(--xd-s); border-width: 0 4px; border-radius: 0; background: var(--xd-p); }
+.Xd-zeile { display: flex; align-items: center; gap: 12px; }
+.Xd-zeile span { width: 92px; flex: none; font-weight: 700; }
+.Xd-zeile input { min-width: 0; flex: 1; }
+.Xd-farben, .Xd-formwahl { display: flex; justify-content: space-between; padding: 2px 6px; }
+.Xd-farben .Xd-k, .Xd-formwahl .Xd-k { width: 58px; height: 58px; }
+.Xd-farben .Xd-k { --fl: var(--probe); }
+.Xd-farben [data-farbe="auto"] { --fl: conic-gradient(#b5452f, #b58a1c, #1c7a63, #3565b5, #7a4fa3, #b5452f); }
+.Xd-neues { display: flex; flex-direction: column; gap: 4px; }
+.Xd-neues .Xd-k { width: 100%; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 8px; background: var(--xd-s2); text-align: left; }
+.Xd-neues .Xd-k:hover { transform: none; background: var(--xd-s3); }
+.Xd-neues .Xd-k:first-child { border-radius: 26px 26px 8px 8px; }
+.Xd-neues .Xd-k:last-child { border-radius: 8px 8px 26px 26px; }
+.Xd-neues .Xd-k:only-child { border-radius: 26px; }
+.Xd-neues b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Xd-neues small { flex: none; color: var(--xd-t2); font-weight: 500; }
+.Xd-neues p { padding: 8px 12px; color: var(--xd-t2); }
+.Xd-hintergrund { gap: 12px; padding: 22px; }
+.Xd-hintergrund .Xd-knoepfe .Xd-pille.voll { flex: 1; }
+.Xd-eigene { display: flex; flex-wrap: wrap; gap: 8px; }
+.Xd-eigene > span { position: relative; }
+.Xd-eigene canvas { display: block; width: 72px; height: 45px; border-radius: 14px; }
+.Xd-eigene .weg { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; background: var(--xd-t); color: var(--xd-s); font-size: .95rem; line-height: 1; opacity: 0; }
+.Xd-eigene > span:is(:hover, :focus-within) .weg { opacity: 1; }
+.Xd-eigene .neu { width: 72px; height: 45px; border: 2px dashed var(--xd-t2); border-radius: 14px; font-size: 1.3rem; }
+.Xd-kontext { position: fixed; z-index: 8000020; display: flex; min-width: 230px; flex-direction: column; gap: 2px; padding: 8px; border-radius: 28px; background: var(--xd-s); box-shadow: 0 14px 40px rgb(0 0 0 / .32); animation: xd-auf .3s var(--xd-feder); }
+.Xd-kontext button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: none; color: inherit; font: 500 1rem Google-sans, Arial, sans-serif; text-align: left; cursor: pointer; transition: border-radius .3s var(--xd-feder), background-color .15s; }
+.Xd-kontext button:is(:hover, :focus-visible) { border-radius: 22px; background: var(--xd-s3); }
+.Xd-kontext .weg:hover { background: #c83b50; color: #fff; }
+
+/* Arbeitsflächen: Karten und Übersicht aus Taskleiste.css, hier in den Farben von Expressive */
+.Xd-blatt.Xd-flaechen { --p-hell: var(--xd-s3); --p-an: var(--xd-p); --p-leise: var(--xd-t2); --p-ecke: 30px; left: 16px; width: max-content; max-width: calc(100vw - 32px); gap: 12px; padding: 18px; animation: xd-hoch .45s var(--xd-feder); }
+.Xd-flaechen button { border: 0; background: none; color: inherit; font: 700 1rem Google-sans, Arial, sans-serif; cursor: pointer; }
+.Xd-flaechen .Tl-schirm-karte { display: flex; width: 168px; flex-direction: column; gap: 8px; padding: 0; transition: transform .35s var(--xd-feder); }
+.Xd-flaechen .Tl-schirm-neu { width: 60px; height: 94px; border: 2px dashed var(--xd-t2); border-radius: 18px; font-size: 1.7rem; }
+.Xd-flaechen .Tl-schirm-neu:hover { background: var(--xd-s3); }
+.Xd-flaechen > .Tl-eintrag { min-height: 50px; border-radius: 25px; background: var(--xd-pc); color: var(--xd-onpc); text-align: center; transition: border-radius .35s var(--xd-feder); }
+.Xd-flaechen > .Tl-eintrag:hover { border-radius: 14px; }
+html body.is-expressive .Tl-ueber { --ue: var(--xd-p); padding: 24px 24px 120px; background: color-mix(in srgb, var(--xd-bg) 95%, transparent); color: var(--xd-t); }
+.is-expressive .Tl-ueber h2 { font: 800 2.2rem/1.1 var(--xd-breit); }
+.is-expressive .Tl-ueber p { color: var(--xd-t); }
+.is-expressive .Tl-ueber .Tl-bild, .is-expressive .Tl-ue-schirm { border-radius: 34px; }
+.is-expressive .Tl-ue-karte:not(.ist-aktiv, .ist-ziel) .Tl-bild::after { border-color: var(--xd-s); }
+.is-expressive .Tl-ue-karte.ist-ziel .Tl-bild::after { border-color: var(--xd-te2); }
+.is-expressive .Tl-ue-fuss :is(input, button) { color: var(--xd-t); }
+.is-expressive .Tl-ue-fuss input:is(:hover, :focus) { background: var(--xd-s); }
+.is-expressive .Tl-ue-weg:hover { color: #fff; }
+.is-expressive .Tl-ue-neu { border-color: var(--xd-t2); border-radius: 34px; color: var(--xd-t); }
+.is-expressive .Tl-ue-neu:is(:hover, .ist-ziel) { border-color: var(--xd-p); background: var(--xd-s); }
+.is-expressive .Tl-mini { border: 0; border-radius: 8px; background: var(--xd-pc); color: var(--xd-onpc); }
+.is-expressive :is(.Tl-ueber .Tl-mini, .Tl-ue-geist) { border-radius: 16px; color: var(--xd-onpc); }
+.is-expressive .Tl-ueber .Tl-mini:hover { outline-color: var(--xd-p); }
+.is-expressive .Tl-geist { border-radius: 36px; background: var(--xd-pc); box-shadow: none; color: var(--xd-onpc); }
+.Xd-raster .Xd-fund { width: 100%; min-height: 64px; grid-column: 1 / -1; justify-content: flex-start; gap: 16px; padding: 8px 20px; border-radius: 20px; background: var(--xd-s2); text-align: left; }
+.Xd-raster .Xd-fund:hover { transform: none; border-radius: 32px; background: var(--xd-s3); }
+.Xd-fund > span:last-child { min-width: 0; }
+.Xd-fund :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Xd-fund small { color: var(--xd-t2); font-weight: 500; }
+
+/* ------------------------------------------------------------------ 7 Hintergrund */
+.Xd-hg { display: none; position: absolute; inset: 0; }
+.xd-formen .Xd-hg { display: block; }
+.Xd-hg canvas { display: block; width: 100%; height: 100%; }
+.Xd-hg i { position: absolute; width: 0; height: 0; transition: none; }
+.Xd-hg [data-probe="bg"] { color: var(--xd-bg); }
+.Xd-hg [data-probe="bg2"] { color: var(--xd-bg2); }
+.Xd-hg [data-probe="bg3"] { color: var(--xd-bg3); }
+.Xd-hg [data-probe="pc"] { color: var(--xd-pc); }
+.Xd-hg [data-probe="te"] { color: var(--xd-te); }
+.xd-formen .Desktop-hintergrund > :not(.Xd-hg), .xd-formen .Ww-buehne { visibility: hidden !important; }
+
+@keyframes xd-dreh { to { rotate: 360deg; } }
+@keyframes xd-laden { 0%, 100% { clip-path: var(--xd-kreis); } 25% { clip-path: var(--xd-keks); } 50% { clip-path: var(--xd-klee); } 75% { clip-path: var(--xd-sonne); } from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes xd-ziffer { from { opacity: 0; translate: 0 45%; scale: 1 .4; } }
+@keyframes xd-hoch { from { opacity: 0; transform: translateY(90px) scale(.94); } }
+@keyframes xd-rein { from { opacity: 0; transform: translateX(120px); } }
+@keyframes xd-auf { from { opacity: 0; transform: scale(.85); } }
+@keyframes xd-ploppen { from { opacity: 0; scale: .7; translate: 0 40px; } }
+.Xd-uhr h1 .neu { animation: xd-ziffer .6s var(--xd-feder); }
+.xd-leer .Xd-karten > * { animation: xd-ploppen .6s var(--xd-feder) backwards; }
+.xd-leer .Xd-karten > :nth-child(2) { animation-delay: .06s; }
+.xd-leer .Xd-karten > :nth-child(3) { animation-delay: .12s; }
+.xd-leer .Xd-karten > :nth-child(4) { animation-delay: .18s; }
+
+/* ------------------------------------------------------------------ 8 Schmal oder flach */
+@media (max-width: 1100px), (max-height: 660px) {
+    .Xd-heim { gap: 20px; padding-inline: 24px; }
+    .Xd-cover { width: 104px; height: 104px; }
+    .Xd-musik { gap: 14px; padding: 14px; }
+    .Xd-steuern { padding-top: 8px; }
+    .Xd-steuern .Xd-k { height: 48px; }
+    .Xd-play { min-width: 72px; }
+    .Xd-neben { width: 44px; }
+    .Xd-woche { padding: 10px 14px; }
+    .Xd-woche b { width: 34px; height: 34px; }
+    .Xd-k.Xd-klein { min-height: 112px; padding: 14px 16px; gap: 6px; }
+    .Xd-klein .Xd-form { width: 40px; height: 40px; }
+    .Xd-klein .Tl-ic { width: 20px; height: 20px; }
+    .Xd-klein small { margin-top: -5px; }
+    .Xd-karten { gap: 10px; }
+    .Xd-uhr h1 { font-size: clamp(72px, min(13vw, 22vh), 200px); }
+}
+@media (max-width: 860px) {
+    .Xd-heim { grid-template-columns: minmax(0, 1fr); align-content: safe center; }
+    .Xd-uhr h1 { display: flex; gap: .16em; font-size: clamp(72px, 19vw, 170px); }
+    .Xd-karten > :nth-child(n + 2) { display: none; }
+    .Xd-unten { gap: 8px; }
+    .Xd-menue { width: 68px; height: 68px; }
+    .Xd-flaeche { width: 56px; height: 56px; }
+    .Xd-status { height: 64px; padding: 0 16px; }
+    .Xd-status .Tl-ic { display: none; }
+}
+
+/* ------------------------------------------------------------------ 9 Ruhig */
+.anim-ruhig .Xd, .anim-ruhig .Xd *, .anim-ruhig .Xd *::before, .anim-ruhig .xd-kachel { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .Xd, .Xd *, .Xd *::before, body.is-expressive .xd-kachel.xd-kachel { animation: none !important; transition: none !important; } }

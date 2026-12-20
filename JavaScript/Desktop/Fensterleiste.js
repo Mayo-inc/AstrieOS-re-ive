@@ -192,7 +192,7 @@ const Fensterleiste = {
 
     showPreview(id) {
         const win = this.wm()?.windows[id];
-        const button = window.Taskleiste?.knopfFuer?.(id) || this.items.get(id);
+        const button = window.Expressive?.knopfFuer?.(id) || window.Taskleiste?.knopfFuer?.(id) || this.items.get(id);
         if (!win || !button || this.suppressedId === id) return;
         window.clearTimeout(this.hideTimer);
         window.clearTimeout(this.clearTimer);
@@ -262,7 +262,7 @@ const Fensterleiste = {
 
     positionCard(button) {
         const box = button.getBoundingClientRect();
-        const ort = window.Taskleiste?.vorschauOrt?.() || 'unten';
+        const ort = window.Expressive?.aktiv ? 'oben' : window.Taskleiste?.vorschauOrt?.() || 'unten';
         const width = this.card.offsetWidth || this.STAGE_W + 16;
         const height = this.card.offsetHeight;
         const left = ort === 'rechts' ? box.right + 22 : Math.max(8, Math.min(window.innerWidth - width - 8, box.left + box.width / 2 - width / 2));

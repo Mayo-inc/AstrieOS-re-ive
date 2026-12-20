@@ -88,6 +88,7 @@
 
     const Orbit = {
         EINSTELLUNG: 'desktopManager',
+        MODI: ['re-ive', 'orbit', 'zenit', 'expressive'],       // zenit = Zenit.js, expressive = Expressive.js
         GRUPPEN,
         aktiv: false,
         leiste: null,
@@ -108,11 +109,11 @@
 
         modus() {
             const wert = window.Nutzerspeicher?.getSetting?.(this.EINSTELLUNG, 're-ive');
-            return wert === 'orbit' || wert === 'zenit' ? wert : 're-ive'; // 'zenit' = Zenit.js (Kacheln)
+            return this.MODI.includes(wert) ? wert : 're-ive';
         },
 
         setModus(modus, { speichern = true } = {}) {
-            const ziel = modus === 'orbit' || modus === 'zenit' ? modus : 're-ive';
+            const ziel = this.MODI.includes(modus) ? modus : 're-ive';
             if (speichern) window.Nutzerspeicher?.setSetting?.(this.EINSTELLUNG, ziel);
             this.anwenden(ziel);
         },
@@ -145,7 +146,7 @@
         init() {
             window.addEventListener('astrie-session-started', event => {
                 const gewaehlt = event.detail?.desktop;
-                if (gewaehlt === 'orbit' || gewaehlt === 're-ive' || gewaehlt === 'zenit') this.setModus(gewaehlt);
+                if (this.MODI.includes(gewaehlt)) this.setModus(gewaehlt);
             });
             window.addEventListener('astrie-account-changed', () => this.anwenden());
             ['opened', 'closed', 'minimized', 'restored', 'focused'].forEach(name => {

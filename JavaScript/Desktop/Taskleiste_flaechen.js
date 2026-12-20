@@ -1,4 +1,4 @@
-/* Arbeitsflächen der neuen Taskleisten-Stile (nicht bei „Klassisch“, Orbit hat Sternbilder, Zenit eigene Flächen).
+/* Arbeitsflächen der neuen Taskleisten-Stile und von Expressive (nicht bei „Klassisch“, Orbit hat Sternbilder, Zenit eigene Flächen).
  *  - Ein Knopf mit der Nummer der Fläche; ein Klick klappt kleine Bildschirme auf, das Mausrad wechselt direkt.
  *  - „Alle groß zeigen“: Übersicht zum Verschieben (Fenster ziehen), Umbenennen, Anlegen und Entfernen.
  *  - Strg + Alt + ←/→ wechselt, der Rechtsklick auf eine offene App verschiebt sie.
@@ -16,6 +16,9 @@ Object.assign(Taskleiste, {
     _tr(text, ...werte) {
         return window.Sprache?.t?.(text, ...werte) ?? werte.reduce((t, w, i) => t.replaceAll(`{${i + 1}}`, w), text);
     },
+
+    /** Gibt es gerade Arbeitsflächen? Expressive hat seinen eigenen Knopf, die Logik ist dieselbe. */
+    flaechenDa() { return this.sichtbar() || Boolean(window.Expressive?.aktiv); },
 
     // ------------------------------------------------------------------ Daten
 
@@ -46,14 +49,14 @@ Object.assign(Taskleiste, {
     },
 
     /** Liegt das Fenster gerade vor einem? Ohne Arbeitsflächen immer. */
-    istHier(fensterId) { return !this.sichtbar() || this.flaecheVon(fensterId) === this.flaechen.aktiv; },
+    istHier(fensterId) { return !this.flaechenDa() || this.flaecheVon(fensterId) === this.flaechen.aktiv; },
 
     // ------------------------------------------------------------------ An und aus
 
     _flaechenAnwenden() {
         const wm = window.WindowManager;
         if (!wm || !this.flaechen) return;
-        const da = this.sichtbar();
+        const da = this.flaechenDa();
         this._filter ||= win => this.flaecheVon(win.id) === this.flaechen.aktiv;
         // Orbit und Zenit setzen ihren eigenen Filter: nur den eigenen wieder wegnehmen
         if (da) wm.focusFilter = this._filter;
@@ -66,6 +69,8 @@ Object.assign(Taskleiste, {
     _beide(win, fn) { fn(win.outline); fn(win.content); },
 
     _flaechenZeigen() {
+        if (this.ueber) this._ueberZeichnen();
+        window.Expressive?.flaechenZeigen?.();
         const knopf = this.teile.flaechen;
         if (!knopf) return;
         const nr = String(this._nr());
@@ -75,14 +80,13 @@ Object.assign(Taskleiste, {
             this.pop.replaceChildren(...this._schirme());
             this._neben(this.pop, knopf.getBoundingClientRect(), 14);
         }
-        if (this.ueber) this._ueberZeichnen();
     },
 
     // ------------------------------------------------------------------ Wechseln und verschieben
 
     flaecheWechseln(id, { fokus = true } = {}) {
         const f = this.flaechen, wm = window.WindowManager;
-        if (!wm || !this.sichtbar() || id === f.aktiv || !f.liste.some(x => x.id === id)) return;
+        if (!wm || !this.flaechenDa() || id === f.aktiv || !f.liste.some(x => x.id === id)) return;
         const weg = (this._nr(id) > this._nr() ? 1 : -1) * window.innerWidth;
         const vorher = f.aktiv;
         f.aktiv = id;
@@ -124,7 +128,7 @@ Object.assign(Taskleiste, {
         this.flaecheWechseln(ziel.id);
         this._ton('menu-open');
         const knopf = this.teile.flaechen;
-        if (knopf && !this.pop && !this.ueber) {
+        if (knopf && this.sichtbar() && !this.pop && !this.ueber) {
             this._tippZeigen(knopf, this.flaechenName());
             this._tippUhr = window.setTimeout(() => this._tippAus(), 900);
         }
@@ -203,7 +207,9 @@ Object.assign(Taskleiste, {
     _bild(id, fensterBauen) {
         const bild = this._el('span', 'Tl-bild');
         const wall = document.querySelector('.Desktop-wallpaper');
-        if (wall?.src) {
+        const formen = window.Expressive?.hgKlein?.(480);        // Expressive: sein gezeichneter Hintergrund
+        if (formen) bild.append(formen);
+        else if (wall?.src) {
             const img = this._el('img');
             img.alt = '';
             img.draggable = false;
@@ -255,7 +261,7 @@ Object.assign(Taskleiste, {
     // ------------------------------------------------------------------ Übersicht
 
     uebersichtAuf() {
-        if (this.ueber || !this.sichtbar()) return;
+        if (this.ueber || !this.flaechenDa()) return;
         this.popZu();
         window.Fensterleiste?.hidePreview?.(true);
         const ebene = this._el('section', 'Tl-ueber');
@@ -295,7 +301,7 @@ Object.assign(Taskleiste, {
             hin.type = 'button';
             this._eigen(hin).setAttribute('aria-label', this.flaechenName(f.id));
             hin.addEventListener('click', () => { this.uebersichtZu(); this.flaecheWechseln(f.id); });
-            (bild.querySelector(':scope > img') || { after: n => bild.prepend(n) }).after(hin);
+            (bild.querySelector(':scope > img, :scope > canvas') || { after: n => bild.prepend(n) }).after(hin);
             const fuss = this._el('div', 'Tl-ue-fuss');
             const name = this._eigen(this._el('input'));
             name.type = 'text';
@@ -312,7 +318,8 @@ Object.assign(Taskleiste, {
                 f.name = neu === this._tr('Fläche {1}', this._nr(f.id)) ? '' : neu;
                 name.value = this.flaechenName(f.id);
                 this._flaechenSpeichern();
-                this._label(this.teile.flaechen, this._tr('Arbeitsflächen, gerade {1}', this.flaechenName()));
+                if (this.teile.flaechen) this._label(this.teile.flaechen, this._tr('Arbeitsflächen, gerade {1}', this.flaechenName()));
+                window.Expressive?.flaechenZeigen?.();
             });
             fuss.append(name);
             if (this.flaechen.liste.length > 1) {
@@ -396,14 +403,14 @@ Object.assign(Taskleiste, {
         this._flaechenLaden();
         window.addEventListener('astrie-window-closed', event => { this._wo.delete(event.detail?.id); this._flaechenZeigen(); });
         ['opened', 'minimized', 'restored', 'state-changed'].forEach(name => window.addEventListener(`astrie-window-${name}`, event => {
-            if (!this.sichtbar()) return;
+            if (!this.flaechenDa()) return;
             if (name === 'opened') { this.flaecheVon(event.detail?.id); this.uebersichtZu(); }
             this._flaechenZeigen();
         }));
         // Ein Fenster von einer anderen Fläche wird nach vorn geholt (Leiste, Datei geöffnet …): mitgehen
         window.addEventListener('astrie-window-focused', event => {
             const id = event.detail?.id;
-            if (this._wsStill || !this.sichtbar() || !id) return;
+            if (this._wsStill || !this.flaechenDa() || !id) return;
             if (this.flaecheVon(id) !== this.flaechen.aktiv) {
                 this.uebersichtZu();
                 this.flaecheWechseln(this.flaecheVon(id), { fokus: false });
@@ -419,7 +426,7 @@ Object.assign(Taskleiste, {
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && this.ueber) { event.stopPropagation(); this.uebersichtZu(true); return; }
             const schritt = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-            if (!schritt || !event.ctrlKey || !event.altKey || event.metaKey || event.shiftKey || !this.sichtbar()) return;
+            if (!schritt || !event.ctrlKey || !event.altKey || event.metaKey || event.shiftKey || !this.flaechenDa()) return;
             if (document.querySelector('.Gretter-ui:not(.fertig)')) return;
             event.preventDefault();
             this.flaecheSchritt(schritt);

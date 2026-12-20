@@ -34,7 +34,7 @@
     const MAX_QR = 1800;
 
     // Nur diese Einstellungen gehören zum Aussehen. Alles andere (Lautstärken, osu!-Optionen, Konto …) bleibt zu Hause.
-    const AUSSEHEN = ['desktopManager', 'menueStil', 'taskleistenStil', 'taskleistenAnimation', 'taskleistenAblauf', 'animationen', 'introAnimation', 'backgroundType',
+    const AUSSEHEN = ['desktopManager', 'menueStil', 'taskleistenStil', 'taskleistenAnimation', 'taskleistenAblauf', 'expressiveDesktop', 'expressiveHintergrund', 'expressiveHintergruende', 'animationen', 'introAnimation', 'backgroundType',
         'orbitBuehne', 'orbitDesktop', 'orbitSternbilder', 'orbitTakt',
         'visualizerEnabled', 'visualizerPlacement', 'visualizerDesktopSide', 'osuStandardSkin',
         'touchDesign', 'touchSchema', 'touchHelligkeit', 'touchSchleier', 'touchStickerKacheln', 'touchHintergrund',

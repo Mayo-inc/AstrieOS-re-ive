@@ -177,7 +177,7 @@ Object.assign(Taskleiste, {
     /** Ein leichter Rahmen fliegt zwischen Fenster und Knopf. Das Fenster selbst wird nicht verzerrt (teuer bei Videos und Canvas). */
     _flug(id, hin) {
         const win = window.WindowManager?.windows?.[id];
-        const knopf = this.knopfFuer(id);
+        const knopf = this.knopfFuer(id) || window.Expressive?.knopfFuer?.(id);
         if (!win || !knopf || !this.bewegt() || document.hidden) return;
         const b = knopf.getBoundingClientRect();
         const gross = win.state === 'maximized';
