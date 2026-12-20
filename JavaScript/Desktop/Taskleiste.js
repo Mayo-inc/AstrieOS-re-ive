@@ -30,6 +30,9 @@ const Taskleiste = {
     _ruhend: null,      // von „Desktop zeigen“ minimierte Fenster
     _vorStumm: 0,
     _audio: null,
+    _coverKey: '',
+    _coverUrl: '',
+    _coverVar: '',
     _waechter: null,
     _gezeichnet: false,
 
@@ -296,7 +299,7 @@ const Taskleiste = {
         const chip = this._knopf('Tl-chip', 'Player ein- oder ausklappen', '', () => (this._lied() ? this._grossSetzen(!this.gross) : this._musikOeffnen()));
         chip.setAttribute('aria-expanded', 'false');
         this.teile.schalter = chip;
-        chip.append(this._balken(), this._titel('Tl-chip-titel'));
+        chip.append(this._cover(), this._balken(), this._titel('Tl-chip-titel'));
         const reihe = this._el('div', 'Tl-reihe');
         reihe.append(this._menue(), this._flaechenKnopf(), this._trenn(), this._apps(), this._trenn(), chip, this._glocke(), this._uhr());
         panel.append(player, reihe);
@@ -319,7 +322,7 @@ const Taskleiste = {
     _sticker() {
         const rechts = this._el('div', 'Tl-seite');
         const musik = this._play('Tl-band');
-        musik.append(this._titel('Tl-chip-titel'), this._balken());
+        musik.append(this._cover(), this._titel('Tl-chip-titel'), this._balken());
         const zettel = this._uhr('kurz');
         zettel.classList.add('Tl-zettel');
         rechts.append(musik, zettel, this._glocke());
@@ -539,7 +542,8 @@ const Taskleiste = {
             if (ic.dataset.src !== src) this._kurz(b, 'wechselt', 450);
             this._iconSetzen(ic, src);
         });
-        this.teile.cover?.forEach(c => this._iconSetzen(c, lied?.cover || this._t('music_note_2')));
+        this._coverLaden(lied);
+        this._coverZeigen();
         const p = String(Math.round((lied?.anteil || 0) * 1000) / 10);
         if (p !== this._p) this.ui.style.setProperty('--tl-p', this._p = p);
         if (this.teile.ab && this.gross) {
@@ -547,6 +551,49 @@ const Taskleiste = {
             setzen(this.teile.ab, zeit(audio?.currentTime));
             setzen(this.teile.bis, zeit(audio?.duration));
         }
+    },
+
+    /** Kleines Cover des Lieds holen (Musik_extras.js rechnet es einmal aus). Kaputte Bilder zählen wie keins. */
+    async _coverLaden(lied) {
+        const mp = window.Mediaplayer;
+        const track = lied && mp?.tracks?.[mp.currentIndex];
+        const gross = lied?.cover || '';
+        const key = track ? `${track.id}|${gross}` : '';
+        if (key === this._coverKey) return;
+        this._coverKey = key;
+        let url = '';
+        if (track && gross) {
+            for (const holen of [() => window.MusikExtras?.bild?.(track), () => gross]) {
+                try {
+                    const adresse = await holen();
+                    if (!adresse) continue;
+                    const probe = new Image();
+                    probe.src = adresse;
+                    await probe.decode();
+                    url = adresse;
+                    break;
+                } catch { /* nächste Quelle */ }
+            }
+        }
+        if (key !== this._coverKey) return;         // inzwischen läuft ein anderes Lied
+        this._coverUrl = url;
+        this._coverZeigen();
+    },
+
+    _coverZeigen() {
+        const url = this._coverUrl;
+        this.ui.classList.toggle('mit-cover', Boolean(url));
+        if (this._coverVar !== url) {
+            this._coverVar = url;
+            if (url) this.ui.style.setProperty('--tl-cover', `url("${url}")`);
+            else this.ui.style.removeProperty('--tl-cover');
+        }
+        this.teile.cover?.forEach(c => {
+            const src = url || this._t('music_note_2');
+            if (c.dataset.src === src) return;
+            this._iconSetzen(c, src);
+            if (this.bewegt() && c.offsetWidth) c.animate([{ opacity: 0, scale: .7 }, { opacity: 1, scale: 1 }], { duration: 320, easing: 'cubic-bezier(.3, 1.3, .4, 1)' });
+        });
     },
 
     // ------------------------------------------------------------------ Lautstärke (dieselbe wie Einstellungen → Audio)

@@ -49,6 +49,11 @@ html.material-you-enabled .Tl, .material-you-enabled .Tl {
 .Tl-chip-titel small { display: none; }
 .Tl-cover { overflow: hidden; }
 .Tl-cover:not(.maske) img { object-fit: cover; }
+/* In Knöpfen nur, wenn das Lied ein Cover hat */
+.Tl :is(.Tl-chip, .Tl-band) .Tl-cover { display: none; }
+.Tl.mit-cover :is(.Tl-chip, .Tl-band) .Tl-cover { display: block; }
+/* Cover hinter dem Play-Symbol, abgedunkelt, damit es lesbar bleibt */
+.Tl { --tl-platte: linear-gradient(rgb(0 0 0 / .42) 0 0), var(--tl-cover) center / cover; }
 .Tl-apps { position: relative; display: flex; min-width: 0; align-items: center; gap: 6px; scrollbar-width: none; }
 .Tl-apps.voll { overflow-x: auto; }
 .Tl-apps::-webkit-scrollbar { display: none; }
@@ -94,8 +99,10 @@ html[data-taskleiste="insel"] .Tl {
     & .Tl-app::after { position: absolute; bottom: 3px; left: calc(50% - 3px); width: 6px; height: 6px; border-radius: 3px; background: var(--tl-akzent); content: ''; opacity: 0; transition: opacity .2s; }
     & .Tl-app.ist-offen:not(.ist-aktiv)::after { opacity: 1; }
     & .Tl-app.ist-mini:not(.ist-aktiv)::after { opacity: .5; }
+    &.mit-cover .Tl-chip { max-width: 230px; padding-left: 8px; }
+    & .Tl-chip .Tl-cover { width: 34px; height: 34px; border-radius: 11px; }
     & .Tl-chip { max-width: 190px; height: 48px; gap: 10px; padding: 0 14px; border-radius: 24px; }
-    & .Tl-chip .Tl-ic { display: none; }
+    & .Tl-chip .Tl-ic:not(.Tl-cover) { display: none; }
     & .Tl-chip .Tl-eq { color: var(--tl-akzent); }
     & .Tl-uhr { height: 48px; padding: 0 14px; border-radius: 24px; }
     & .Tl-player { display: none; align-items: center; gap: 12px; padding: 8px 4px 14px 8px; }
@@ -177,6 +184,9 @@ html[data-taskleiste="expressive"] .Tl {
     & .Tl-musik .Tl-play:hover { --form: var(--tl-blume); }
     &.spielt .Tl-musik .Tl-play { --form: var(--tl-keks); }
     &.spielt .Tl-musik .Tl-play::before { animation: te-dreh 14s linear infinite; }
+    &.mit-cover .Tl-musik .Tl-play { --form: var(--tl-blume); }
+    &.mit-cover .Tl-musik .Tl-play::before { background: var(--tl-platte); }
+    &.mit-cover.spielt .Tl-musik .Tl-play { --form: var(--tl-keks); }
     & .Tl-musik .Tl-play.wechselt .Tl-ic { animation: Tl-ploppen .4s var(--tl-feder); }
     & .Tl-lied { width: 150px; gap: 4px; }
     & .Tl-welle { position: relative; height: 14px; background: color-mix(in srgb, var(--tl-te2) 30%, transparent); -webkit-mask: linear-gradient(#000 0 0) center / 100% 4px no-repeat; mask: linear-gradient(#000 0 0) center / 100% 4px no-repeat; }
@@ -272,6 +282,7 @@ html[data-taskleiste="sticker"] .Tl {
     & .Tl-band { height: 66px; gap: 10px; padding: 0 16px 0 12px; border-radius: 16px; background: var(--f4); rotate: 2deg; font-size: 1.05rem; }
     & .Tl-band .Tl-ic { width: 30px; height: 30px; }
     & .Tl-band .Tl-chip-titel { max-width: 130px; }
+    & .Tl-band .Tl-cover { width: 44px; height: 44px; order: -1; border: 3px solid var(--tl-tinte); border-radius: 10px; rotate: -5deg; }
     & .Tl-zettel { height: 66px; padding: 0 16px; border-radius: 16px; background: var(--f1); rotate: -3deg; }
     & .Tl-zettel b { font-size: 1.55rem; font-weight: 600; }
     & .Tl-glocke { width: 60px; height: 60px; border-radius: 50%; background: #fff; rotate: 5deg; }
@@ -304,6 +315,9 @@ html[data-taskleiste="schiene"] .Tl {
     & .Tl-app.ist-offen::before { height: 10px; }
     & .Tl-app.ist-aktiv::before { height: 32px; }
     & .Tl-ring { width: 58px; height: 58px; border-radius: 50%; }
+    & .Tl-ring { isolation: isolate; }
+    &.mit-cover .Tl-ring::before { position: absolute; z-index: -1; inset: 7px; border-radius: 50%; background: var(--tl-platte); content: ''; animation: te-dreh 14s linear infinite paused; }
+    &.mit-cover.spielt .Tl-ring::before { animation-play-state: running; }
     & .Tl-ring i { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--tl-akzent) calc(var(--tl-p, 0) * 1%), rgb(255 255 255 / .18) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4px)); }
     & .Tl-uhr { width: 72px; height: 40px; border-radius: 14px; font-size: 1.2rem; }
 }
@@ -343,6 +357,8 @@ html[data-taskleiste="leiste"] .Tl {
     & .Tl-panel { width: 100%; height: 60px; align-items: center; justify-content: flex-start; gap: 4px; padding: 0 0 0 6px; border-radius: 12px; }
     & .Tl-panel > .Tl-k { width: 44px; height: 48px; border-radius: 8px; }
     & .Tl-menue { color: var(--tl-akzent); }
+    &.mit-cover .Tl-panel > .Tl-play { isolation: isolate; }
+    &.mit-cover .Tl-panel > .Tl-play::before { position: absolute; z-index: -1; inset: 4px 2px; border-radius: 6px; background: var(--tl-platte); content: ''; }
     & .Tl-apps { flex: 1; gap: 4px; }
     & .Tl-app { height: 52px; min-width: 44px; justify-content: flex-start; gap: 10px; padding: 0 9px; border-radius: 6px; font-size: .9rem; font-weight: 500; }
     & .Tl-app .Tl-name { display: none; }
