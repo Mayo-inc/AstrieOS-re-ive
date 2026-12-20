@@ -1,49 +1,34 @@
-/* Tastenkürzel – Daten und Prüfung für Zenit und die Seite „Einstellungen → Tastenkürzel“.
+/* Tastenkürzel – Daten und Prüfung für die Seite „Einstellungen → Tastenkürzel“ (Apps/Kuerzel_seite.js).
  *
- * AstrieOS läuft im Browser: Der echte Fenster-Manager (Hyprland, mangowm, GNOME …) bekommt jede Taste zuerst.
- * Darum gibt es die Zenit-Taste – zweimal Strg tippen, dann eine einzelne Taste. Zweimal Strg hält nichts gedrückt
- * und ist in keinem verbreiteten System belegt. Vorlagen pro System sagen, welche Kürzel dort wahrscheinlich schon
- * weg sind; der Rekorder prüft, was wirklich ankommt (3 Sekunden warten – kommt nichts, nimmt es das System).
+ * AstrieOS läuft im Browser: Der echte Fenster-Manager (Hyprland, GNOME, KDE …) bekommt jede Taste zuerst.
+ * Vorlagen pro System sagen, welche Kürzel dort wahrscheinlich schon weg sind; der Rekorder prüft, was wirklich
+ * ankommt (3 Sekunden warten – kommt nichts, nimmt es das System).
  *
  * Gespeichert pro Konto als Einstellung „kuerzel“:
- *   { taste: 'Control', fenster: 300, modus: 'zenit'|'super'|'beides', vorlagen: ['hyprland', …],
- *     belegung: { aktionId: 'q', … }, getestet: { 'Super+Enter': { ok, zeit } }, zenitGetestet: zeit } */
+ *   { vorlagen: ['hyprland', …], eigene: ['Super+Enter', …], getestet: { 'Strg+,': { ok, zeit } },
+ *     konsoleLeiste: 'Esc Tab …', menueKnopf: true }   (die letzten zwei: Tastenleiste der Konsole am Handy) */
 (() => {
     'use strict';
 
     const EINSTELLUNG = 'kuerzel';
     const T = (text, ...werte) => window.Sprache?.t?.(text, ...werte) ?? werte.reduce((t, w, i) => t.replaceAll(`{${i + 1}}`, w), text);
 
-    /** Was nach der Zenit-Taste geht. taste = Standard (änderbar, wenn `fest` fehlt). */
-    const AKTIONEN = [
-        { id: 'konsole', taste: 'Enter', name: 'Konsole', lang: 'Konsole (neue Kachel)', info: 'neue kitty-Kachel', glyphe: '⌘', tv: true },
-        { id: 'quake', taste: ' ', name: 'Quake-Konsole', info: 'klappt von oben herunter', glyphe: '↓', tv: true },
-        { id: 'schliessen', taste: 'q', name: 'Kachel schließen', glyphe: '×', tv: true },
-        { id: 'fokus', tasten: ['h', 'j', 'k', 'l'], fest: true, name: 'Fokus', lang: 'Fokus wechseln', info: 'links · unten · oben · rechts' },
-        { id: 'arbeitsflaeche', tasten: ['1', '…', '9'], fest: true, name: 'Arbeitsfläche', lang: 'Arbeitsfläche 1–9' },
-        { id: 'verschieben', tasten: ['⇧', '1–9'], fest: true, name: 'Kachel verschieben', info: 'auf eine andere Arbeitsfläche' },
-        { id: 'vollbild', taste: 'f', name: 'Vollbild', glyphe: '⛶', tv: true },
-        { id: 'schwebend', taste: 't', name: 'Schwebend', info: 'Kachel frei verschieben', glyphe: '◫' },
-        { id: 'run', taste: 'r', name: 'Run Anything', info: 'Apps, Musik, Befehle, Web', glyphe: '▶', tv: true },
-        { id: 'apps', taste: 'a', name: 'Apps / Starter', glyphe: '◫' },
-        { id: 'einstellungen', taste: 's', name: 'Einstellungen', glyphe: '⚙' },
-        { id: 'alle', taste: '/', name: 'Alle Kürzel', glyphe: '⌨' },
-        { id: 'appmenue', taste: 'm', name: 'Menü der App', info: 'z. B. Konsolen-Menü oder Aktionen in Astrie Code', glyphe: '⁂' }
-    ];
-
-    /** Kürzel der Apps (nur zum Anzeigen und Prüfen). */
+    /** Alle Kürzel, nach Bereich. */
     const APP_KUERZEL = {
+        desktop: [
+            ['Alle Apps (Expressive) · Kern (Orbit)', 'Strg+Leertaste'], ['Erste App der Leiste (2 bis 9 geht auch)', 'Strg+Alt+1'],
+            ['Nächste Arbeitsfläche', 'Strg+Alt+→'], ['Vorige Arbeitsfläche', 'Strg+Alt+←'],
+            ['Nächstes Fenster (Expressive)', 'Strg+Alt+↓'], ['Voriges Fenster (Expressive)', 'Strg+Alt+↑'],
+            ['Einstellungen', 'Strg+,'], ['Fenster schließen', 'Alt+F4']
+        ],
         konsole: [
             ['Neuer Tab', 'Strg+Umschalt+T'], ['Bereich teilen', 'Strg+Umschalt+Enter'], ['Befehl abbrechen', 'Strg+C'],
-            ['Lua beenden', 'Strg+D'], ['Bildschirm leeren', 'Strg+L'], ['Schrift größer / kleiner', 'Strg+Plus']
+            ['Lua beenden', 'Strg+D'], ['Bildschirm leeren', 'Strg+L'], ['Schrift größer / kleiner', 'Strg+Plus'], ['Konsolen-Menü', 'Strg·Strg']
         ],
         code: [
             ['Überall suchen', 'Umschalt·Umschalt'], ['Aktionen', 'Strg·Strg'], ['Speichern', 'Strg+S'], ['Ausführen', 'Strg+Enter'],
             ['Suchen', 'Strg+F'], ['Ersetzen', 'Strg+H'], ['Datei suchen', 'Strg+P'], ['Im Projekt suchen', 'Strg+Umschalt+F'],
             ['Zeile kommentieren', 'Strg+/'], ['Zeile verdoppeln', 'Strg+D'], ['Vorschläge', 'Strg+Leertaste']
-        ],
-        musik: [
-            ['Kern / Run Anything', 'Strg+Leertaste'], ['Einstellungen', 'Strg+,'], ['Fenster schließen', 'Alt+F4']
         ]
     };
 
@@ -65,12 +50,6 @@
     // Deutsche Tastatur: Strg+Alt+Taste ist AltGr – ergibt ein Zeichen statt eines Kürzels
     const ALTGR = { q: '@', e: '€', m: 'µ', 2: '²', 3: '³', 7: '{', 8: '[', 9: ']', 0: '}', 'ß': '\\', '+': '~', '<': '|' };
 
-    const STANDARD = { taste: 'Control', fenster: 300, modus: 'zenit', vorlagen: [], belegung: {}, getestet: {}, zenitGetestet: 0,
-        // Handy: Gesten und Zenit-Knopf (einzeln abschaltbar), wann zuletzt eine echte Tastatur (Strg) kam
-        handy: {}, handyTastatur: 0,
-        // TV: womit das Zenit-Rad aufgeht – y (Controller), ok (Fernbedienung, lange drücken), tastatur (Strg · Strg)
-        tvTaste: 'y' };
-    const HANDY_STANDARD = { wischen: true, quake: true, zusammen: true, lang: true, knopf: true };
     // Zusatztasten der Konsole am Handy („Leiste anpassen“)
     const KONSOLE_LEISTE = 'Esc Tab Strg ↑ ↓ ← → | ~ / -';
 
@@ -78,21 +57,18 @@
         ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Delete: 'Entf', Backspace: '⌫', Tab: 'Tab' };
 
     const Kuerzel = {
-        EINSTELLUNG, AKTIONEN, APP_KUERZEL, VORLAGEN, BROWSER, TASTEN_NAME, KONSOLE_LEISTE,
+        EINSTELLUNG, APP_KUERZEL, VORLAGEN, BROWSER, TASTEN_NAME, KONSOLE_LEISTE,
 
         laden() {
             const roh = window.Nutzerspeicher?.getSetting?.(EINSTELLUNG, null);
-            const k = { ...STANDARD, ...(roh && typeof roh === 'object' ? roh : {}) };
-            if (!['Control', 'Shift', 'Alt'].includes(k.taste)) k.taste = 'Control';
-            k.fenster = Math.min(600, Math.max(180, Number(k.fenster) || 300));
-            if (!['zenit', 'super', 'beides'].includes(k.modus)) k.modus = 'zenit';
-            k.vorlagen = Array.isArray(k.vorlagen) ? k.vorlagen.filter(id => VORLAGEN.some(v => v.id === id)) : [];
-            k.belegung = k.belegung && typeof k.belegung === 'object' ? k.belegung : {};
-            k.getestet = k.getestet && typeof k.getestet === 'object' ? k.getestet : {};
-            k.eigene = Array.isArray(k.eigene) ? k.eigene.map(String).slice(0, 200) : [];
-            k.handy = { ...HANDY_STANDARD, ...(k.handy && typeof k.handy === 'object' ? k.handy : {}) };
-            if (!['y', 'ok', 'tastatur'].includes(k.tvTaste)) k.tvTaste = 'y';
-            k.konsoleLeiste = typeof k.konsoleLeiste === 'string' && k.konsoleLeiste.trim() ? k.konsoleLeiste.slice(0, 120) : KONSOLE_LEISTE;
+            const g = roh && typeof roh === 'object' ? roh : {};
+            const k = {
+                vorlagen: Array.isArray(g.vorlagen) ? g.vorlagen.filter(id => VORLAGEN.some(v => v.id === id)) : [],
+                eigene: Array.isArray(g.eigene) ? g.eigene.map(String).slice(0, 200) : [],
+                getestet: g.getestet && typeof g.getestet === 'object' ? g.getestet : {},
+                konsoleLeiste: typeof g.konsoleLeiste === 'string' && g.konsoleLeiste.trim() ? g.konsoleLeiste.slice(0, 120) : KONSOLE_LEISTE,
+                menueKnopf: g.menueKnopf !== false && g.handy?.knopf !== false         // handy.knopf: so hieß es früher
+            };
             return k;
         },
 
@@ -101,18 +77,6 @@
             window.Nutzerspeicher?.setSetting?.(EINSTELLUNG, k);
             window.dispatchEvent(new CustomEvent('astrie-kuerzel', { detail: k }));
             return k;
-        },
-
-        /** Folgetaste einer Aktion (nach der Zenit-Taste) */
-        tasteVon(id, k = this.laden()) {
-            const a = AKTIONEN.find(x => x.id === id);
-            return a?.fest ? null : (k.belegung[id] || a?.taste || null);
-        },
-
-        /** Taste → Aktion (nur die änderbaren; Fokus/Ziffern behandelt Zenit selbst) */
-        aktionFuer(taste, k = this.laden()) {
-            const t = String(taste).length === 1 ? String(taste).toLowerCase() : taste;
-            return AKTIONEN.find(a => !a.fest && this.tasteVon(a.id, k) === t) || null;
         },
 
         name(taste) {
@@ -205,40 +169,6 @@
                 this.nimmt = true;
                 document.addEventListener('keydown', taste, true);
                 const uhr = window.setTimeout(() => zu({ ok: false, kombi: erwartet, nichts: true }), ms);
-                signal?.addEventListener('abort', () => zu({ ok: false, abbruch: true }), { once: true });
-            });
-        },
-
-        /** Wartet auf zweimal dieselbe Modifikator-Taste. → Promise<{ ok, taste }> */
-        doppelAufnehmen({ ms = 6000, fenster = 400, signal } = {}) {
-            return new Promise(fertig => {
-                let letzte = null, zeit = 0, runter = 0, andere = false, ende = false;
-                const zu = ergebnis => {
-                    if (ende) return;
-                    ende = true;
-                    document.removeEventListener('keydown', runterL, true);
-                    document.removeEventListener('keyup', hochL, true);
-                    window.clearTimeout(uhr);
-                    this.nimmt = false;
-                    fertig(ergebnis);
-                };
-                const runterL = event => {
-                    if (['Control', 'Shift', 'Alt'].includes(event.key)) { if (!event.repeat) { runter = performance.now(); andere = false; } return; }
-                    andere = true;
-                    if (event.key === 'Escape') { event.preventDefault(); zu({ ok: false, abbruch: true }); }
-                };
-                const hochL = event => {
-                    if (!['Control', 'Shift', 'Alt'].includes(event.key)) return;
-                    const jetzt = performance.now();
-                    if (andere || jetzt - runter > 300) { letzte = null; return; }
-                    if (letzte === event.key && jetzt - zeit < fenster) return zu({ ok: true, taste: event.key });
-                    letzte = event.key;
-                    zeit = jetzt;
-                };
-                this.nimmt = true;
-                document.addEventListener('keydown', runterL, true);
-                document.addEventListener('keyup', hochL, true);
-                const uhr = window.setTimeout(() => zu({ ok: false, nichts: true }), ms);
                 signal?.addEventListener('abort', () => zu({ ok: false, abbruch: true }), { once: true });
             });
         },

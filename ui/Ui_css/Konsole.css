@@ -1,4 +1,4 @@
-/* Konsole – kitty-artig, Arch-Gefühl, Material-You-Farben. Vorlage: Mockup „Design 3 + 2 · Zenit“ (Dezember 2026).
+/* Konsole – kitty-artig, Arch-Gefühl, Material-You-Farben. Vorlage: Mockup „Design 3 + 2“ (Dezember 2026).
  * Die Terminal-Fläche bleibt immer dunkel (wie Sternwarte-Himmel und Rückblick-Story); Leisten, Chips und Tasten
  * folgen am Handy dem Touch-Design (Abschnitt „Konsole“ in Touch_material_apps.css). */
 .Ks {
@@ -174,7 +174,7 @@
     touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 .Ks-zt:active { filter: brightness(1.35); }
-.Ks-zt.an, .Ks-zt.zenit { background: var(--ks-akzent); color: var(--ks-auf-akzent); font-weight: 700; }
+.Ks-zt.an, .Ks-zt.menue { background: var(--ks-akzent); color: var(--ks-auf-akzent); font-weight: 700; }
 .Ks-zt.an { box-shadow: 0 0 12px color-mix(in srgb, var(--ks-akzent) 70%, transparent); }
 
 .Ks.handy .Ks-leiste { display: none; }

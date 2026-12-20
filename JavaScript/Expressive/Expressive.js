@@ -1,4 +1,4 @@
-/* Expressive – Desktop-Manager nach Material 3 Expressive, vierter Desktop neben Re-ive!, Orbit und Zenit.
+/* Expressive – Desktop-Manager nach Material 3 Expressive, dritter Desktop neben Re-ive! und Orbit.
  * Vorlage: Mockup „Re-ive! Expressive-Desktop“ (20.12.2026).
  *
  *  - Startbildschirm: große Uhr, Musik, Woche, Erfolge, zuletzt geöffnete Datei. Er ist zu sehen, solange kein Fenster offen ist.

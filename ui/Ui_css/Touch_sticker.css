@@ -368,7 +368,7 @@ html.touch-sticker .As .As-btn.f, html.touch-sticker .As-fab { background: var(-
 
 /* Konsole: Chips, Zusatztasten und ⁂-Blatt als Aufkleber */
 html.touch-sticker .Ks.handy :is(.Ks-chip, .Ks-zt, .Ks-menue-punkt) { border: 2.5px solid var(--ts-linie); background: var(--ts-papier); color: var(--ts-text); box-shadow: 2px 2px 0 var(--ts-schatten-farbe); }
-html.touch-sticker .Ks.handy :is(.Ks-chip.an, .Ks-zt.an, .Ks-zt.zenit) { background: var(--ts-gelb); color: var(--ts-tinte); }
+html.touch-sticker .Ks.handy :is(.Ks-chip.an, .Ks-zt.an, .Ks-zt.menue) { background: var(--ts-gelb); color: var(--ts-tinte); }
 html.touch-sticker .Ks.handy :is(.Ks-chip, .Ks-zt, .Ks-menue-punkt):active { translate: 2px 2px; box-shadow: none; }
 
 /* Astrie Code: Knöpfe und Blatt als Aufkleber */

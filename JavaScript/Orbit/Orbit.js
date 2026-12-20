@@ -88,7 +88,7 @@
 
     const Orbit = {
         EINSTELLUNG: 'desktopManager',
-        MODI: ['re-ive', 'orbit', 'zenit', 'expressive'],       // zenit = Zenit.js, expressive = Expressive.js
+        MODI: ['re-ive', 'orbit', 'expressive'],       // expressive = Expressive.js
         GRUPPEN,
         aktiv: false,
         leiste: null,
@@ -107,13 +107,17 @@
 
         // ------------------------------------------------------------------ Modus
 
+        /** Gültiger Desktop-Manager. Zenit gibt es nicht mehr (Dezember 2026): Wer es gewählt hatte, bekommt Expressive. */
+        modusPruefen(wert) {
+            return wert === 'zenit' ? 'expressive' : this.MODI.includes(wert) ? wert : 're-ive';
+        },
+
         modus() {
-            const wert = window.Nutzerspeicher?.getSetting?.(this.EINSTELLUNG, 're-ive');
-            return this.MODI.includes(wert) ? wert : 're-ive';
+            return this.modusPruefen(window.Nutzerspeicher?.getSetting?.(this.EINSTELLUNG, 're-ive'));
         },
 
         setModus(modus, { speichern = true } = {}) {
-            const ziel = this.MODI.includes(modus) ? modus : 're-ive';
+            const ziel = this.modusPruefen(modus);
             if (speichern) window.Nutzerspeicher?.setSetting?.(this.EINSTELLUNG, ziel);
             this.anwenden(ziel);
         },
@@ -146,7 +150,7 @@
         init() {
             window.addEventListener('astrie-session-started', event => {
                 const gewaehlt = event.detail?.desktop;
-                if (this.MODI.includes(gewaehlt)) this.setModus(gewaehlt);
+                if (gewaehlt) this.setModus(gewaehlt);
             });
             window.addEventListener('astrie-account-changed', () => this.anwenden());
             ['opened', 'closed', 'minimized', 'restored', 'focused'].forEach(name => {
@@ -384,7 +388,7 @@
         },
 
         _taste(event) {
-            if (!this.aktiv && !window.Zenit?.aktiv) return; // Zenit nutzt den Kern als „Run Anything“
+            if (!this.aktiv) return;
             if (event.ctrlKey && !event.altKey && !event.metaKey && (event.code === 'Space' || event.key === ' ')) {
                 if (this._gesperrt()) return;
                 event.preventDefault();
@@ -426,7 +430,7 @@
         },
 
         kernOeffnen(text = '') {
-            if ((!this.aktiv && !window.Zenit?.aktiv) || this._gesperrt()) return;
+            if (!this.aktiv || this._gesperrt()) return;
             if (!this.kern) this._kernBauen();
             this.offen = true;
             this.kern.hidden = false;

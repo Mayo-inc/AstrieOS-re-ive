@@ -1,8 +1,8 @@
 /* Konsole – Terminal im Stil von kitty, mit Arch-Gefühl. Shell und Befehle: Konsole_befehle.js (ash).
- * Vorlage: Mockup „Design 3 + 2 · Zenit“ (Dezember 2026): rahmenlose Bereiche, Tabs unten, Powerline-Prompt.
+ * Vorlage: Mockup „Design 3 + 2“ (Dezember 2026): rahmenlose Bereiche, Tabs unten, Powerline-Prompt.
  *
  * Desktop: Tabs mit mehreren Bereichen (Layouts wie kitty: tall, grid, stack, nebeneinander).
- *          Strg zweimal tippen öffnet das Konsolen-Menü (Vorstufe der Zenit-Taste): Enter teilen, T Tab, W/Q schließen,
+ *          Strg zweimal tippen öffnet das Konsolen-Menü: Enter teilen, T Tab, W/Q schließen,
  *          ←/→ bzw. H/L Fokus, Tab nächster Tab, 1–9 Tab, Y Layout, +/− Schrift. Strg+Umschalt+Enter teilt direkt (wie kitty).
  *          Bewusst keine Alt-, Super- oder F-Tasten: die belegt oft der echte Fenster-Manager (Hyprland, mangowm …).
  * Handy:   Tabs als Chips oben, Zusatztasten über der Tastatur (⁂ Esc Tab Strg ↑ ↓ ← → | ~ /), ⁂ öffnet das Menü
@@ -688,7 +688,6 @@
                 if (event.key !== 'Control') return;
                 const jetzt = performance.now();
                 if (s.strg.andere || jetzt - s.strg.runter > 300) { s.strg.letztesHoch = 0; return; }
-                if (window.Zenit?.aktiv) { s.strg.letztesHoch = 0; return; } // Zenit-Taste – das Menü kommt über Zenit → M
                 if (jetzt - s.strg.letztesHoch < DOPPEL_STRG_MS) {
                     s.strg.letztesHoch = 0;
                     if (s.q('menue').hidden) this.menueAuf(s); else this.menueZu(s);
@@ -794,7 +793,7 @@
             s.app.classList.add('menue-offen');
             clearTimeout(s.menueTimer);
             if (!s.handy) {
-                // läuft ab wie bei der Zenit-Taste (Balken), aber Maus darüber hält es offen
+                // läuft ab (Balken), aber Maus darüber hält es offen
                 const karte = s.app.querySelector('.Ks-menue-karte');
                 karte.classList.remove('laeuft');
                 void karte.offsetWidth;
@@ -851,15 +850,15 @@
 
         _tastenBauen(s) {
             const leiste = s.q('tasten');
-            // Belegung aus Einstellungen → Tastenkürzel („Leiste anpassen“, „Zenit-Knopf zeigen“)
+            // Belegung aus Einstellungen → Tastenkürzel („Leiste anpassen“, „Menü-Knopf zeigen“)
             const k = window.Kuerzel?.laden?.();
             const NAMEN = { Esc: 'Escape', Tab: 'Tab', Strg: 'strg', Ctrl: 'strg', '↑': 'ArrowUp', '↓': 'ArrowDown', '←': 'ArrowLeft', '→': 'ArrowRight' };
             const tasten = String(k?.konsoleLeiste || 'Esc Tab Strg ↑ ↓ ← → | ~ / -').split(/\s+/).filter(Boolean).slice(0, 24)
                 .map(t => [t, NAMEN[t] || (t.length === 1 ? t : null)]).filter(([, was]) => was);
-            if (k?.handy?.knopf !== false) tasten.unshift(['⁂', 'zenit']);
+            if (k?.menueKnopf !== false) tasten.unshift(['☰', 'menue']);
             leiste.replaceChildren();
             tasten.forEach(([text, was]) => {
-                const k = knopf(`Ks-zt${was === 'zenit' ? ' zenit' : ''}`, text);
+                const k = knopf(`Ks-zt${was === 'menue' ? ' menue' : ''}`, text);
                 k.dataset.was = was;
                 k.setAttribute('translate', 'no');
                 // pointerdown + preventDefault: Fokus (und damit die Bildschirmtastatur) bleibt in der Eingabe
@@ -877,9 +876,7 @@
         _zusatzTaste(s, was, k) {
             const b = s.aktiv?.aktiv;
             if (!b) return;
-            if (was === 'zenit') {
-                // Zenit am Handy: der Knopf öffnet das Zenit-Blatt, sonst wie bisher das Konsolen-Menü
-                if (window.ZenitHandy?.aktiv && !s.eingebettet) { window.ZenitHandy.blattAuf(); return; }
+            if (was === 'menue') {
                 this.menueAuf(s);
                 return;
             }

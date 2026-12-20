@@ -392,11 +392,10 @@ const WindowManager = {
 
     _setMaximizedGeometry(win) {
         const bounds = this._availableBounds();
-        const oben = this.reservedTop || 0;
         const links = this.reservedLeft || 0;
-        this._setStyle(win.outline, { left: `${links}px`, top: `${oben}px`, width: `${bounds.width - links}px`, height: `${win.headerHeight}px` }, true);
+        this._setStyle(win.outline, { left: `${links}px`, top: '0px', width: `${bounds.width - links}px`, height: `${win.headerHeight}px` }, true);
         this._setStyle(win.content, {
-            left: `${links}px`, top: `${oben + win.headerHeight}px`, width: `${bounds.width - links}px`, height: `${Math.max(0, bounds.height - oben - win.headerHeight)}px`
+            left: `${links}px`, top: `${win.headerHeight}px`, width: `${bounds.width - links}px`, height: `${Math.max(0, bounds.height - win.headerHeight)}px`
         }, true);
     },
 
@@ -425,8 +424,6 @@ const WindowManager = {
     reservedBottom: 0,
     // Platz links (Taskleisten-Stil „Schiene“)
     reservedLeft: 0,
-    // Platz oben (Zenit-Leiste)
-    reservedTop: 0,
     // Gemerkt, weil innerWidth mitten im Öffnen einer App das ganze Layout ausrechnen lässt. „resize“ unten löscht den Wert.
     _schirm: null,
     _availableBounds() {

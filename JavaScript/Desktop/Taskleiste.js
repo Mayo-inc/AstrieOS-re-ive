@@ -8,7 +8,7 @@
  * Die neuen Stile zeigen angeheftete Apps und offene Fenster zusammen, dazu Musik, Benachrichtigungen und Uhr.
  * Die Vorschau beim Drüberfahren und die Klicks auf Fenster kommen aus Fensterleiste.js.
  * Menüs, Kalender, Anheften, Animationen und Ausblenden: Taskleiste_extras.js. Arbeitsflächen: Taskleiste_flaechen.js.
- * Gebaut wird in .Taskbar-ui, damit Orbit, Zenit, Touch, Studio und Saison weiter dieselbe Leiste finden.
+ * Gebaut wird in .Taskbar-ui, damit Orbit, Touch, Studio und Saison weiter dieselbe Leiste finden.
  * Aussehen: ui/Ui_css/Taskleiste.css (html[data-taskleiste]). Titel landen nur über textContent im DOM. */
 const Taskleiste = {
     EINSTELLUNG: 'taskleistenStil',
@@ -113,11 +113,11 @@ const Taskleiste = {
         window.StudioSystem?.anwenden?.();
     },
 
-    /** Gerade wirklich zu sehen? (Orbit, Zenit, Touch und Big Screen haben eigene Leisten.) */
+    /** Gerade wirklich zu sehen? (Orbit, Expressive, Touch und Big Screen haben eigene Leisten.) */
     sichtbar() {
         const html = document.documentElement.classList;
         const body = document.body.classList;
-        return this._aktuell !== 'klassisch' && !html.contains('touch') && !html.contains('tv-modus') && !body.contains('is-orbit') && !body.contains('is-zenit') && !body.contains('is-expressive');
+        return this._aktuell !== 'klassisch' && !html.contains('touch') && !html.contains('tv-modus') && !body.contains('is-orbit') && !body.contains('is-expressive');
     },
 
     /** So viel Platz brauchen maximierte Fenster unten (fragt auch Touch.js). */

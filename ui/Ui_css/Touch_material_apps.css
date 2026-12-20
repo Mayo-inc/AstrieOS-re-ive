@@ -777,7 +777,7 @@ html.touch .As-weg { background: var(--tm-s3); color: var(--tm-t); border-color:
  * Terminal, auch in Hell). Chips, Zusatztasten und das ⁂-Blatt kommen aus dem Design. */
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ks.handy :is(.Ks-chips, .Ks-tasten) { background: var(--tm-s); }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ks.handy :is(.Ks-chip, .Ks-zt) { background: var(--tm-s2); color: var(--tm-t); }
-html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ks.handy :is(.Ks-chip.an, .Ks-zt.an, .Ks-zt.zenit) { background: var(--tm-p); color: var(--tm-onp); box-shadow: none; }
+html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ks.handy :is(.Ks-chip.an, .Ks-zt.an, .Ks-zt.menue) { background: var(--tm-p); color: var(--tm-onp); box-shadow: none; }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ks.handy .Ks-punkte i { background: var(--tm-s3); }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ks.handy .Ks-punkte i.an { background: var(--tm-p); }
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ks.handy .Ks-menue { background: rgb(0 0 0 / .32); }

@@ -46,7 +46,7 @@
           finden: nie },
         { id: 'desktop', name: 'Desktop', icon: ICON('EInstellungen', 'desktop_windows'), info: 'Desktop-Manager, Menü-Stil, Hintergrund und Orbit.', farbe: ['#8b6cf0', '#5d3fc4'],
           finden: nie },
-        { id: 'kuerzel', name: 'Tastenkürzel', icon: ICON('EInstellungen', 'keyboard'), info: 'Zenit-Taste, Vorlagen für dein System und welche Kürzel wirklich ankommen.', farbe: ['#c9a0ff', '#7b4fd0'],
+        { id: 'kuerzel', name: 'Tastenkürzel', icon: ICON('EInstellungen', 'keyboard'), info: 'Alle Kürzel, Vorlagen für dein System und welche wirklich ankommen.', farbe: ['#c9a0ff', '#7b4fd0'],
           finden: n => n.id === 'Settings_kuerzel' },
         { id: 'audio', name: 'Audio', icon: ICON('EInstellungen', 'volume_up'), info: 'Lautstärken und Untertitel.', farbe: ['#ff7eb6', '#d23f86'],
           finden: n => n.id === 'Settings_audio' },

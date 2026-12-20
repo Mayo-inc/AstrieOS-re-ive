@@ -1,5 +1,5 @@
 /* Astrie Code – IDE für Mods, mit JetBrains-Bedienung in Material-You-Farben.
- * Vorlage: Mockup „Design 3 + 2 · Zenit mit Astrie Code“ (Dezember 2026): schwebende Inseln (Projekt, Editor, Ausgabe),
+ * Vorlage: Mockup „Design 3 + 2 · Astrie Code“ (Dezember 2026): schwebende Inseln (Projekt, Editor, Ausgabe),
  * Run-Widget oben rechts, Inlay-Hinweise, Statusleiste. Der Editor selbst steckt in Code_editor.js.
  *
  * Projekte sind Ordner in deinen Dateien (Datein, standardmäßig ~/Projekte) – dieselben, die die Konsole sieht.
@@ -440,7 +440,6 @@
             const m = s.modifikator;
             if (event.target?.closest?.('.Ks')) return;
             if ((event.key !== 'Shift' && event.key !== 'Control') || !m.sauber || m.gedrueckt !== event.key) return;
-            if (event.key === 'Control' && window.Zenit?.aktiv) return; // Zenit-Taste – Aktionen gibt es dann über Zenit → M
             const jetzt = performance.now();
             if (m.taste === event.key && jetzt - m.zeit < DOPPEL_MS) {
                 m.taste = null;

@@ -1,4 +1,4 @@
-/* Arbeitsflächen der neuen Taskleisten-Stile und von Expressive (nicht bei „Klassisch“, Orbit hat Sternbilder, Zenit eigene Flächen).
+/* Arbeitsflächen der neuen Taskleisten-Stile und von Expressive (nicht bei „Klassisch“, Orbit hat Sternbilder).
  *  - Ein Knopf mit der Nummer der Fläche; ein Klick klappt kleine Bildschirme auf, das Mausrad wechselt direkt.
  *  - „Alle groß zeigen“: Übersicht zum Verschieben (Fenster ziehen), Umbenennen, Anlegen und Entfernen.
  *  - Strg + Alt + ←/→ wechselt, der Rechtsklick auf eine offene App verschiebt sie.
@@ -58,7 +58,7 @@ Object.assign(Taskleiste, {
         if (!wm || !this.flaechen) return;
         const da = this.flaechenDa();
         this._filter ||= win => this.flaecheVon(win.id) === this.flaechen.aktiv;
-        // Orbit und Zenit setzen ihren eigenen Filter: nur den eigenen wieder wegnehmen
+        // Orbit setzt seinen eigenen Filter: nur den eigenen wieder wegnehmen
         if (da) wm.focusFilter = this._filter;
         else if (wm.focusFilter === this._filter) wm.focusFilter = null;
         if (!da) this.uebersichtZu();

@@ -793,8 +793,7 @@ const TVModus = {
             // Im TV-Modus füllen Fenster den Bildschirm
             const id = event.detail?.id;
             const wm = window.WindowManager;
-            // Zenit legt die Fenster als Kacheln – dann nicht maximieren
-            if (this.aktiv && id && !window.Zenit?.aktiv) window.setTimeout(() => { if (wm?.windows?.[id] && wm.windows[id].state !== 'maximized') wm.maximizeWindow(id); }, 0);
+            if (this.aktiv && id) window.setTimeout(() => { if (wm?.windows?.[id] && wm.windows[id].state !== 'maximized') wm.maximizeWindow(id); }, 0);
         });
     },
 

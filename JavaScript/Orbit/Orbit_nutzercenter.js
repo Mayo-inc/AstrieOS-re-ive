@@ -331,7 +331,7 @@
             this.nc.querySelector('.On-chips').innerHTML = `
                 <span class="On-chip"><span class="On-dot"></span>Angemeldet</span>
                 <span class="On-chip">${ic(konto.passwordHash ? 'schloss' : 'offen')}${konto.passwordHash ? 'Mit Passwort' : 'Ohne Passwort'}</span>
-                <span class="On-chip akzent"><span class="On-dot konto"></span>${{ orbit: 'Orbit', zenit: 'Zenit', expressive: 'Expressive' }[desktop] || 'Re-ive!'}</span>`;
+                <span class="On-chip akzent"><span class="On-dot konto"></span>${{ orbit: 'Orbit', expressive: 'Expressive' }[Orbit.modusPruefen(desktop)] || 'Re-ive!'}</span>`;
             this.nc.querySelector('.On-reiter .On-zahl').textContent = s ? `${s.unlockedCount}/${s.totalCount}` : '';
             this.nc.querySelector('.On-uebersicht').innerHTML = this._ncUebersichtHtml(konto, s);
             this._ncHaltenBinden();
@@ -675,7 +675,7 @@ ${planet(null, 50, 58, true)}
 <div class="On-g-login"><b data-lauftext="immer">${esc(e.name || 'Gast!')}</b><span>${mitPw ? 'Mit Passwort' : 'Ohne Passwort – einfach starten'}${s ? ` · ${s.unlockedCount} Erfolge` : ''}</span>
 <div class="On-g-pw">${mitPw ? 'Passwort …' : 'Kein Passwort nötig'}</div>
 ${mitPw && e.hinweis ? `<small>Hinweis bei falschem Passwort: ${esc(e.hinweis)}</small>` : ''}
-<em>Desktop: ${{ orbit: 'Orbit [in-dev]', zenit: 'Zenit', expressive: 'Expressive' }[e.desktop] || 'Re-ive!'}</em></div>`;
+<em>Desktop: ${{ orbit: 'Orbit [in-dev]', expressive: 'Expressive' }[Orbit.modusPruefen(e.desktop)] || 'Re-ive!'}</em></div>`;
             const mini = this.nc.querySelector('.On-mini');
             mini.querySelector('.On-mini-uhr').textContent = jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' });
             const mimg = mini.querySelector('img');

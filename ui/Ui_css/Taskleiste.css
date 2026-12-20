@@ -323,7 +323,7 @@ html[data-taskleiste="schiene"] .Tl {
 }
 html[data-taskleiste="schiene"].material-you-enabled .Tl { --tl-akzent: var(--material-you-light); --tl-auf: var(--material-you-light-text); --tl-flaeche: color-mix(in srgb, var(--material-you-surface) 90%, transparent); }
 .Tl-karten { position: fixed; top: 50%; left: 116px; z-index: 100000; display: flex; flex-direction: column; gap: 14px; transform: translateY(-50%); perspective: 900px; }
-:is(.is-orbit, .is-zenit, .is-expressive) .Tl-karten { display: none !important; }
+:is(.is-orbit, .is-expressive) .Tl-karten { display: none !important; }
 .Tl-karten .Tl-karte {
     width: 172px;
     min-height: 92px;
@@ -394,16 +394,16 @@ html[data-taskleiste="leiste"].material-you-enabled .Tl { --tl-akzent: var(--mat
 /* Musik, Glocke und Uhr sind in die Leiste gezogen, offene Fenster auch */
 html[data-taskleiste]:not([data-taskleiste="klassisch"]) :is(.Topbar-umzug, .Fensterleiste) { display: none; }
 /* Benachrichtigungen gehen dort auf, wo jetzt die Glocke ist */
-html[data-taskleiste]:not([data-taskleiste="klassisch"], .touch, .tv-modus) body:not(.is-orbit, .is-zenit, .is-expressive) .Bn-panel.Benachrichtigung-content {
+html[data-taskleiste]:not([data-taskleiste="klassisch"], .touch, .tv-modus) body:not(.is-orbit, .is-expressive) .Bn-panel.Benachrichtigung-content {
     top: auto; right: 14px; bottom: 104px; left: auto; z-index: 4000002; max-height: calc(100vh - 220px);
 }
-html[data-taskleiste]:not([data-taskleiste="klassisch"], .touch, .tv-modus) body:not(.is-orbit, .is-zenit, .is-expressive) .Bn-panel.Benachrichtigung-content:not(.Open) { transform: translateY(24px); }
-html[data-taskleiste="schiene"]:not(.touch, .tv-modus) body:not(.is-orbit, .is-zenit, .is-expressive) .Bn-panel.Benachrichtigung-content { right: auto; bottom: 14px; left: 112px; }
+html[data-taskleiste]:not([data-taskleiste="klassisch"], .touch, .tv-modus) body:not(.is-orbit, .is-expressive) .Bn-panel.Benachrichtigung-content:not(.Open) { transform: translateY(24px); }
+html[data-taskleiste="schiene"]:not(.touch, .tv-modus) body:not(.is-orbit, .is-expressive) .Bn-panel.Benachrichtigung-content { right: auto; bottom: 14px; left: 112px; }
 /* Das Wasserzeichen unten links liegt sonst auf der Leiste */
-html[data-taskleiste="leiste"]:not(.touch, .tv-modus) body:not(.is-orbit, .is-zenit, .is-expressive) .Early-access { bottom: 78px; }
-html:is([data-taskleiste="expressive"], [data-taskleiste="sticker"]):not(.touch, .tv-modus) body:not(.is-orbit, .is-zenit, .is-expressive) .Early-access { bottom: 116px; }
-html[data-taskleiste="schiene"]:not(.touch, .tv-modus) body:not(.is-orbit, .is-zenit, .is-expressive) .Early-access { left: 112px; }
-@media (max-width: 1700px) { html[data-taskleiste="insel"]:not(.touch, .tv-modus) body:not(.is-orbit, .is-zenit, .is-expressive) .Early-access { bottom: 92px; } }
+html[data-taskleiste="leiste"]:not(.touch, .tv-modus) body:not(.is-orbit, .is-expressive) .Early-access { bottom: 78px; }
+html:is([data-taskleiste="expressive"], [data-taskleiste="sticker"]):not(.touch, .tv-modus) body:not(.is-orbit, .is-expressive) .Early-access { bottom: 116px; }
+html[data-taskleiste="schiene"]:not(.touch, .tv-modus) body:not(.is-orbit, .is-expressive) .Early-access { left: 112px; }
+@media (max-width: 1700px) { html[data-taskleiste="insel"]:not(.touch, .tv-modus) body:not(.is-orbit, .is-expressive) .Early-access { bottom: 92px; } }
 
 /* Die Topbar trägt denselben Look wie die Leiste (doppeltes Attribut: muss die Grafikstufe „Leistung“ in index.css schlagen) */
 html[data-taskleiste][data-taskleiste="insel"] .Topbar-ui .Topbar-content, html[data-taskleiste][data-taskleiste="insel"] .Topbar-ui .Topbar-content:hover { padding: 6px; border-radius: 24px; background-color: rgb(22 18 28 / .86); }
@@ -488,11 +488,11 @@ html:is([data-taskleiste="insel"], [data-taskleiste="schiene"], [data-taskleiste
 .Tl-kalender .Tl-eintrag { background: var(--p-hell); text-align: center; }
 .Tl-tipp { z-index: 9000001; max-width: 260px; overflow: hidden; padding: 7px 13px; border-radius: min(var(--p-ecke), 16px); opacity: 0; pointer-events: none; text-overflow: ellipsis; white-space: nowrap; transition: opacity .12s; }
 .Tl-tipp.an { opacity: 1; }
-:is(.is-orbit, .is-zenit, .is-expressive) :is(.Tl-pop, .Tl-tipp), html:is(.touch, .tv-modus) :is(.Tl-pop, .Tl-tipp) { display: none; }
+:is(.is-orbit, .is-expressive) :is(.Tl-pop, .Tl-tipp), html:is(.touch, .tv-modus) :is(.Tl-pop, .Tl-tipp) { display: none; }
 
 /* ------------------------------------------------------------------ 9 Arbeitsflächen (Taskleiste_flaechen.js) */
 /* Ohne !important: Beim Wechseln bewegt die Animation auch Fenster, die schon .tl-weg tragen */
-body:not(.is-orbit, .is-zenit) :is(.Window-outline, .Window-content).tl-weg.tl-weg { visibility: hidden; opacity: 0; pointer-events: none; transition: none; }
+body:not(.is-orbit) :is(.Window-outline, .Window-content).tl-weg.tl-weg { visibility: hidden; opacity: 0; pointer-events: none; transition: none; }
 .Tl-schirm { display: grid; width: 30px; height: 23px; border: 2px solid currentColor; border-radius: 6px; font-size: .82rem; font-weight: 700; line-height: 1; place-items: center; }
 /* Offen, aber auf einer anderen Fläche: hohler Punkt, blasseres Symbol */
 .Tl .Tl-app.ist-fern .Tl-ic { opacity: .6; }
@@ -572,7 +572,7 @@ html.material-you-enabled .Tl-ueber { --ue: var(--material-you-light); }
 .Tl-ue-neu { display: flex; width: 150px; min-height: 180px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 2px dashed rgb(255 255 255 / .5); border-radius: 20px; background: none; color: #fff; font: 700 1rem Google-sans, Arial, sans-serif; cursor: pointer; }
 .Tl-ue-neu b { font-size: 2.2rem; line-height: 1; }
 .Tl-ue-neu:is(:hover, .ist-ziel) { border-color: #fff; background: rgb(255 255 255 / .12); }
-:is(.is-orbit, .is-zenit) .Tl-ueber, html:is(.touch, .tv-modus) .Tl-ueber { display: none; }
+.is-orbit .Tl-ueber, html:is(.touch, .tv-modus) .Tl-ueber { display: none; }
 
 /* ------------------------------------------------------------------ 10 Animations-Stile (html[data-tl-anim]) */
 .Tl-geist { position: fixed; z-index: 3999990; display: grid; border-radius: 18px; background: rgb(40 34 50 / .75); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); color: #fff; place-items: center; pointer-events: none; will-change: transform, opacity; }

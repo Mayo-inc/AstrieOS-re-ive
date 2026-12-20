@@ -1,0 +1,129 @@
+/* Einstellungen → Tastenkürzel (JavaScript/Apps/Kuerzel_seite.js). Am Handy kommen die Farben aus dem Touch-Design. */
+:root {
+    --kz-akzent: var(--material-you-primary, #bd82eb);
+    --kz-auf-akzent: var(--material-you-on-primary, #21182b);
+    --kz-karte: #1d1a24;
+    --kz-flaeche: #2a2533;
+    --kz-linie: #302b38;
+    --kz-text: #e8e0f0;
+    --kz-leise: #9a8fab;
+    --kz-ok: #a6d99a;
+    --kz-warn: #ffd24d;
+    --kz-fehler: #ff8a9b;
+    --kz-ok-grund: #1f3a26; --kz-warn-grund: #3d3018; --kz-fehler-grund: #3d1b24;
+    --kz-taste: #302b38; --kz-taste-rand: #120f18;
+    --kz-zone: #4a4157; --kz-rec: #ff6b81;
+}
+
+.Kz-kbd {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 0 9px; border-radius: 8px;
+    background: var(--kz-taste); border-bottom: 3px solid var(--kz-taste-rand); color: var(--kz-text);
+    font: 600 12.5px Jetbrains-mono, "JetBrains Mono", ui-monospace, monospace; white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- Einstellungen → Tastenkürzel */
+.Kz-wurzel { container-type: inline-size; }
+.Kz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; color: var(--kz-text); font-family: Google-sans, "Google Sans", system-ui, sans-serif; }
+@container (min-width: 1040px) { .Kz { grid-template-columns: minmax(0, 1fr) 340px; } }
+.Kz-haupt, .Kz-seite { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.Kz-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.Kz-chip.ok { background: var(--kz-ok-grund); color: var(--kz-ok); }
+.Kz-chip.warn { background: var(--kz-warn-grund); color: var(--kz-warn); }
+.Kz-chip.fehler { background: var(--kz-fehler-grund); color: var(--kz-fehler); }
+.Kz-knopf { height: 40px; padding: 0 18px; border-radius: 20px; font: 600 13.5px Google-sans, system-ui, sans-serif; cursor: pointer; border: 0; }
+.Kz-knopf.rand { background: transparent; color: var(--kz-text); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--kz-text) 55%, transparent); }
+.Kz-knopf.klein { height: 32px; padding: 0 14px; font-size: 12.5px; margin-top: 8px; }
+.Kz-knopf:hover { filter: brightness(1.1); }
+.Kz-block { display: flex; flex-direction: column; gap: 10px; }
+.Kz-titel { margin: 4px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--kz-akzent); }
+.Kz-vorlagen { display: flex; flex-wrap: wrap; gap: 8px; }
+.Kz-vorlage {
+    display: inline-flex; align-items: baseline; gap: 8px; height: 38px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer;
+    background: transparent; color: var(--kz-text); box-shadow: inset 0 0 0 1px var(--kz-linie); font: 500 13.5px Google-sans, system-ui, sans-serif; line-height: 38px;
+}
+.Kz-vorlage.an { background: color-mix(in srgb, var(--kz-akzent) 40%, var(--kz-flaeche)); box-shadow: none; font-weight: 700; }
+.Kz-vorlage small { color: color-mix(in srgb, var(--kz-text) 60%, transparent); font-size: 11px; font-weight: 500; }
+.Kz-vorlage.rand { align-self: flex-start; font-weight: 500; }
+.Kz-liste-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.Kz-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.Kz-tab { height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--kz-karte); color: var(--kz-text); font: 500 13.5px Google-sans, system-ui, sans-serif; cursor: pointer; }
+.Kz-tab.an { background: var(--kz-akzent); color: var(--kz-auf-akzent); font-weight: 700; }
+.Kz-suche { width: 220px; height: 38px; padding: 0 14px; border: 0; border-radius: 19px; background: var(--kz-karte); color: var(--kz-text); font: 13.5px Google-sans, system-ui, sans-serif; outline: none; }
+.Kz-suche:focus { box-shadow: inset 0 0 0 1.5px var(--kz-akzent); }
+.Kz-liste { border-radius: 16px; overflow: hidden; background: var(--kz-karte); }
+.Kz-zeile { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) 36px; align-items: center; gap: 12px; padding: 11px 16px; border-top: 1px solid color-mix(in srgb, var(--kz-text) 7%, transparent); }
+.Kz-zeile:first-child { border-top: 0; }
+.Kz-zeile-name span { display: block; font-size: 14px; }
+.Kz-zeile-name small { display: block; color: var(--kz-leise); font-size: 12px; margin-top: 2px; }
+.Kz-zeile-tasten { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.Kz-zeile-tasten em, .Kz-kombi em { font-style: normal; color: var(--kz-leise); font-size: 12px; }
+.Kz-kombi { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.Kz-zeile-status { min-width: 0; }
+.Kz-zeile-status .Kz-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.Kz-stift { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--kz-flaeche); color: var(--kz-leise); cursor: pointer; font-size: 14px; }
+.Kz-stift:hover { background: color-mix(in srgb, var(--kz-akzent) 30%, var(--kz-flaeche)); color: var(--kz-text); }
+.Kz-leer { padding: 22px; color: var(--kz-leise); text-align: center; font-size: 13.5px; }
+.Kz-karte { padding: 18px 20px; border-radius: 22px; background: var(--kz-karte); box-shadow: inset 0 0 0 1px var(--kz-linie); }
+.Kz-karte h3 { margin: 0; font-size: 17px; }
+.Kz-unter { margin: 4px 0 14px; color: var(--kz-leise); font-size: 12.5px; }
+.Kz-zone {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px 18px; border: 2px dashed var(--kz-zone); border-radius: 16px;
+    text-align: center; font-size: 13px; color: var(--kz-leise);
+}
+.Kz-zone b { color: var(--kz-text); font-size: 15px; }
+.Kz-punkt { width: 38px; height: 38px; border-radius: 50%; background: var(--kz-zone); box-shadow: 0 0 0 7px var(--kz-flaeche); margin-bottom: 8px; }
+.Kz-zone.nimmt { border-color: var(--kz-akzent); }
+.Kz-zone.nimmt .Kz-punkt { background: var(--kz-rec); animation: Kz-puls 1s ease-in-out infinite; }
+@keyframes Kz-puls { 50% { box-shadow: 0 0 0 11px color-mix(in srgb, var(--kz-rec) 20%, transparent); } }
+html.anim-ruhig .Kz-zone.nimmt .Kz-punkt { animation: none; }
+.Kz-protokoll { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.Kz-protokoll-zeile { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 9px 12px; border-radius: 12px; background: var(--kz-flaeche); }
+.Kz-protokoll-zeile.gut { background: var(--kz-ok-grund); }
+.Kz-protokoll-zeile.beispiel { opacity: .72; }
+.Kz-protokoll-rechts { margin-left: auto; color: var(--kz-leise); font-size: 12px; }
+.Kz-protokoll-zeile.gut .Kz-protokoll-rechts { color: var(--kz-ok); }
+
+/* ---------------------------------------------------------------- Handy: Farben aus dem Touch-Design (--tm-* / --ts-*) */
+html.touch .Kz-wurzel {
+    --kz-akzent: var(--tm-p); --kz-auf-akzent: var(--tm-onp);
+    --kz-karte: var(--tm-s1); --kz-flaeche: var(--tm-s2); --kz-linie: var(--tm-s3);
+    --kz-text: var(--tm-t); --kz-leise: var(--tm-t2);
+    --kz-ok: var(--tm-onokc); --kz-ok-grund: var(--tm-okc);
+    --kz-warn: var(--tm-onwarnc); --kz-warn-grund: var(--tm-warnc);
+    --kz-fehler: var(--tm-onfehlerc); --kz-fehler-grund: var(--tm-fehlerc);
+    --kz-taste: var(--tm-s3); --kz-taste-rand: color-mix(in srgb, var(--tm-t) 25%, var(--tm-s3));
+    --kz-zone: var(--tm-t2); --kz-rec: var(--tm-fehler);
+}
+html.touch-sticker .Kz-wurzel {
+    --kz-akzent: var(--ts-lila); --kz-auf-akzent: var(--ts-tinte);
+    --kz-karte: var(--ts-papier); --kz-flaeche: var(--ts-creme); --kz-linie: var(--ts-linie);
+    --kz-text: var(--ts-text); --kz-leise: color-mix(in srgb, var(--ts-text) 65%, transparent);
+}
+html.touch-sticker :is(.Kz-karte, .Kz-liste) { border: 2.5px solid var(--ts-linie); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+html.touch-sticker .Kz-titel { color: var(--ts-tinte); }
+
+/* schmal (Handy, kleines Fenster) – nach den Grundregeln, damit es gewinnt */
+@container (max-width: 640px) {
+    .Kz-suche { width: 100%; }
+    .Kz-zeile { grid-template-columns: minmax(0, 1fr) 36px; }
+    .Kz-zeile-tasten, .Kz-zeile-status { grid-column: 1; }
+    .Kz-zeile-aktion { grid-column: 2; grid-row: 1 / span 3; }
+}
+
+.Kz-handy { grid-template-columns: 1fr; }
+.Kz-hliste { border-radius: 20px; overflow: hidden; background: var(--kz-karte); }
+.Kz-hzeile { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 16px; border: 0; border-top: 1px solid color-mix(in srgb, var(--kz-text) 7%, transparent); background: none; color: var(--kz-text); text-align: left; font: inherit; cursor: pointer; }
+.Kz-hzeile:first-child { border-top: 0; }
+.Kz-hicon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--kz-flaeche); flex: none; }
+.Kz-hicon svg { width: 18px; height: 18px; fill: var(--kz-text); }
+.Kz-htext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.Kz-htext span { font-size: 14.5px; }
+.Kz-htext small { color: var(--kz-leise); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.Kz-pfeil { color: var(--kz-leise); font-size: 20px; }
+.Kz-schalter { position: relative; width: 46px; height: 26px; border-radius: 13px; background: var(--kz-flaeche); box-shadow: inset 0 0 0 2px var(--kz-leise); flex: none; transition: background .15s; }
+.Kz-schalter i { position: absolute; top: 6px; left: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--kz-leise); transition: left .15s, width .15s, height .15s, top .15s; }
+.Kz-schalter.an { background: var(--kz-akzent); box-shadow: none; }
+.Kz-schalter.an i { top: 3px; left: 23px; width: 20px; height: 20px; background: var(--kz-auf-akzent); }
+html.touch-sticker .Kz-hliste { border: 2.5px solid var(--ts-linie); box-shadow: 3px 3px 0 var(--ts-schatten-farbe); }
+
+.Kz-stift:disabled { visibility: hidden; }
