@@ -97,7 +97,7 @@
         },
 
         nutzercenterOeffnen(ansicht) {
-            if (!this.aktiv && !window.Touch?.aktiv) return; // auch die Touch-Oberfläche nutzt das neue Nutzercenter
+            if (!this.aktiv && !window.Touch?.aktiv && !window.Expressive?.aktiv) return; // Touch und Expressive nutzen es auch
             if (!this.nc) this._ncBauen();
             if (this.offen) this.kernSchliessen?.();
             // Schon als Fenster offen: nur nach vorn holen – ungespeicherte Eingaben bleiben
@@ -201,6 +201,7 @@
             <span class="On-hinweis">Färbt deinen Planeten im Gretter und – ohne Material You – ganz Orbit.</span></div>
           <div class="On-feld"><span class="On-label">Startet mit</span>
             <div class="On-segment" data-gruppe="desktop">
+              <button type="button" data-wert="expressive">Expressive</button>
               <button type="button" data-wert="orbit"><i class="On-punkt"></i>Orbit</button>
               <button type="button" data-wert="re-ive">Re-ive! (klassisch)</button>
             </div>
@@ -666,6 +667,7 @@
             const mitPw = e.modus === 'mit' && (konto.passwordHash || e.passwort);
             const planet = (k, x, y, an) => `<span class="On-planet${an ? ' an' : ''}" style="left:${x}%;top:${y}%;--pf:${an ? farbe : farbeVon(k)}"><span class="On-pa">${(an ? konto.profilbildUrl : k.profilbildUrl) ? `<img src="${esc(an ? konto.profilbildUrl : k.profilbildUrl)}" alt="">` : esc(initial(an ? { username: e.name } : k))}</span>${an ? '' : `<span class="On-pn">${esc(k.username || 'Gast!')}</span>`}</span>`;
             box.classList.toggle('orbit', e.desktop === 'orbit');
+            box.classList.toggle('xd', Orbit.modusPruefen(e.desktop) === 'expressive');
             box.innerHTML = `
 <div class="On-g-uhr">${jetzt.toLocaleTimeString((window.Sprache?.locale || 'de-DE'), { hour: '2-digit', minute: '2-digit' })}</div>
 <div class="On-g-datum">${jetzt.toLocaleDateString((window.Sprache?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
@@ -774,7 +776,7 @@ ${mitPw && e.hinweis ? `<small>Hinweis bei falschem Passwort: ${esc(e.hinweis)}<
     // In Orbit öffnet das Konto das neue Nutzercenter
     const altUser = window.placeholder_user;
     window.placeholder_user = function (...args) {
-        if (Orbit.aktiv || window.Touch?.aktiv) return Orbit.nutzercenterUmschalten();
+        if (Orbit.aktiv || window.Touch?.aktiv || window.Expressive?.aktiv) return Orbit.nutzercenterUmschalten();
         return altUser?.apply(this, args);
     };
     const befehle = Orbit._befehle;
@@ -807,7 +809,7 @@ ${mitPw && e.hinweis ? `<small>Hinweis bei falschem Passwort: ${esc(e.hinweis)}<
     const anwenden = Orbit.anwenden;
     Orbit.anwenden = function (modus) {
         anwenden.call(this, modus);
-        if (!this.aktiv && !window.Touch?.aktiv) this.nutzercenterSchliessen();
+        if (!this.aktiv && !window.Touch?.aktiv && !window.Expressive?.aktiv) this.nutzercenterSchliessen();
     };
     document.addEventListener('gretter-template-ready', () => window.setTimeout(gretterEinhaengen, 0));
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { gretterEinhaengen(); Orbit._ncKontofarbe(); }, { once: true });

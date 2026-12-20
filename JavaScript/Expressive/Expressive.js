@@ -10,7 +10,8 @@
  *  - Statt der eigenen Karten kann der Startbildschirm die Widgets aus Astrie Studio zeigen.
  *  - Tasten: Strg + Leertaste Alle Apps · Strg + Alt + 1–9 App der Leiste · Strg + Alt + ←/→ Arbeitsfläche · Strg + Alt + ↑/↓ Fenster.
  *
- * Gespeichert: „desktopManager“ = 'expressive' und „expressiveDesktop“ = { farbe, dunkel, ordnen, anteil, studio }.
+ * Gespeichert: „desktopManager“ = 'expressive' und „expressiveDesktop“ = { farbe, dunkel, ordnen, anteil, studio, bildform, modsAus }.
+ * Anmeldung, Sperrbildschirm, Lautstärke und Konto-Center in diesem Stil: Expressive_system.js.
  * Hintergrund aus Formen und sein Editor: Expressive_hintergrund.js. Aussehen: ui/Ui_css/Expressive.css.
  * Am Handy und am Big Screen ruht der Desktop, dort gelten deren eigene Startseiten. */
 (() => {
@@ -58,7 +59,9 @@
                 dunkel: g.dunkel === true,
                 ordnen: g.ordnen !== false,
                 studio: g.studio === true,
-                anteil: klemmen(Number(g.anteil) || 0.56, 0.28, 0.72)
+                anteil: klemmen(Number(g.anteil) || 0.56, 0.28, 0.72),
+                bildform: FORMEN.includes(g.bildform) ? g.bildform : 'keks',          // Form des Profilbilds
+                modsAus: Array.isArray(g.modsAus) ? g.modsAus.map(String).slice(0, 100) : []          // Mod-Verknüpfungen, die nicht in der Leiste stehen
             };
         },
 
@@ -77,6 +80,7 @@
             const myAn = document.documentElement.classList.contains('material-you-enabled');
             if (this.aktiv) document.body.style.setProperty('--xd-quelle', w.farbe === 'auto' ? (myAn ? 'var(--material-you-primary)' : this.TON.lila) : this.TON[w.farbe]);
             else document.body.style.removeProperty('--xd-quelle');
+            document.body.style.setProperty('--xd-bild', `var(--xd-${w.bildform})`);
             this.hgFarben?.();
         },
 
@@ -517,6 +521,33 @@
             else this.teile.cover.style.removeProperty('--bild');
         },
 
+        // ------------------------------------------------------------------ Verknüpfungen von Mods (Mod_desktop.js): Leiste und „Alle Apps“ statt auf dem Desktop
+
+        _modApps() {
+            return (window.AstrieMods?.alleVerknuepfungen?.() || []).map(v => ({
+                id: `mod:${v.modId}:${v.id}`, name: v.name, icon: v.bild || '', farbe: v.farbe, art: 'mods', mod: true, worte: `${v.mod || ''} mod`,
+                info: v.beschreibung || T('Mod „{1}“', v.mod || v.modId),
+                los: () => {
+                    ton('default-select');
+                    if (!window.AstrieMods.verknuepfungOeffnen(v.modId, v.id)) window.Popup?.toast?.(`„${v.mod}“ reagiert gerade nicht auf die Verknüpfung.`, { title: v.name, type: 'warning' });
+                }
+            }));
+        },
+
+        modInLeiste(id, an) {
+            const aus = this.werte().modsAus.filter(x => x !== id);
+            this.setzen({ modsAus: an ? aus : [...aus, id] });
+            this.zeichnen();
+        },
+
+        /** Bild der Mod füllt die ganze Form; ohne Bild der erste Buchstabe. */
+        _modBild(node, app) {
+            node.classList.add('ist-mod');
+            if (app.farbe) node.style.setProperty('--fl', app.farbe);
+            if (!app.icon) node.replaceChildren(el('b', '', (app.name.trim()[0] || '?').toUpperCase()));
+            return node;
+        },
+
         // ------------------------------------------------------------------ Leiste
 
         knopfFuer(id) { return this.aktiv ? this.items.get(id) || null : null; },
@@ -525,12 +556,14 @@
             const nav = this.teile.apps;
             if (!nav || !this.aktiv) return;
             const wm = WM(), fenster = wm.windows, fest = TL().fest();
-            const liste = [...fest, ...Object.values(fenster).filter(win => !fest.some(app => app.id === win.id)).map(win => ({ id: win.id, name: win.title, icon: win.icon || TL().BILD, lose: true }))];
+            const liste = [...fest, ...Object.values(fenster).filter(win => !fest.some(app => app.id === win.id)).map(win => ({ id: win.id, name: win.title, icon: win.icon || TL().BILD, lose: true })),
+                ...this._modApps().filter(app => !this.werte().modsAus.includes(app.id))];
             this.items.forEach((knopf, id) => { if (!liste.some(app => app.id === id)) { knopf.remove(); this.items.delete(id); } });
             liste.forEach((app, i) => {
                 let k = this.items.get(app.id);
                 if (!k) {
                     k = this._knopf('Xd-form Xd-app', '', app.icon, () => {
+                        if (app.mod) return this._modApps().find(x => x.id === app.id)?.los();
                         if (WM().windows[app.id]) return window.Fensterleiste.activate(app.id);
                         // aus der Liste holen: Ein gerade gelöster Knopf hat keinen Startbefehl mehr
                         TL()._alleApps().find(x => x.id === app.id)?.los?.();
@@ -539,7 +572,7 @@
                         window.setTimeout(() => k.classList.remove('startet'), 4000);
                     });
                     k.dataset.windowId = app.id;
-                    window.Fensterleiste?.verdrahten?.(k, app.id);
+                    if (app.mod) this._modBild(k, app); else window.Fensterleiste?.verdrahten?.(k, app.id);
                     this.items.set(app.id, k);
                 }
                 if (nav.children[i] !== k) nav.insertBefore(k, nav.children[i] || null);
@@ -560,13 +593,17 @@
 
         // ------------------------------------------------------------------ Kleines Menü (Rechtsklick)
 
-        menueAuf(event, eintraege) {
+        /** eintraege: [Text, Aktion, Klasse, Symbol]; kopf: Element darüber (z. B. Name der Datei) */
+        menueAuf(event, eintraege, kopf = null) {
             event.preventDefault();
             this.menueZu();
             const m = this._menue = el('div', 'Xd Xd-kontext');
             m.setAttribute('role', 'menu');
-            eintraege.filter(Boolean).forEach(([text, los, klasse = '']) => {
-                const b = el('button', klasse, text);
+            if (kopf) m.append(kopf);
+            eintraege.filter(Boolean).forEach(([text, los, klasse = '', icon = '']) => {
+                const b = el('button', klasse);
+                if (icon) b.append(TL()._icon(icon));
+                b.append(el('span', '', text));
                 b.type = 'button';
                 b.setAttribute('role', 'menuitem');
                 b.addEventListener('click', () => { this.menueZu(); los(); });
@@ -577,12 +614,12 @@
             m.style.left = `${klemmen(r.x - 20, 8, window.innerWidth - m.offsetWidth - 8)}px`;
             m.style.top = `${klemmen(r.y - m.offsetHeight - 14, 8, window.innerHeight - m.offsetHeight - 8)}px`;
             m.addEventListener('keydown', ev => {
-                const schritt = { ArrowDown: 1, ArrowUp: -1 }[ev.key], alle = [...m.children];
+                const schritt = { ArrowDown: 1, ArrowUp: -1 }[ev.key], alle = [...m.querySelectorAll('button')];
                 if (!schritt) return;
                 ev.preventDefault();
                 alle[(alle.indexOf(document.activeElement) + schritt + alle.length) % alle.length].focus();
             });
-            m.firstChild?.focus({ preventScroll: true });
+            m.querySelector('button')?.focus({ preventScroll: true });
         },
 
         menueZu() { this._menue?.remove(); this._menue = null; },
@@ -590,6 +627,7 @@
         _dockMenue(event) {
             const knopf = event.target.closest('.Xd-app');
             if (!knopf) return this._heimMenue(event);
+            if (knopf.classList.contains('ist-mod')) return this.menueAuf(event, [['Öffnen', () => knopf.click()], ['Aus der Leiste nehmen', () => this.modInLeiste(knopf.dataset.windowId, false)], ['Mod Loader', () => window.openModLoader?.()]]);
             const id = knopf.dataset.windowId, wm = WM(), win = wm.windows[id], fest = TL().angeheftet().includes(id);
             this.menueAuf(event, [
                 win ? [wm._activeId === id && !win.minimized ? 'Minimieren' : 'Nach vorn holen', () => window.Fensterleiste.activate(id)] : ['Öffnen', () => knopf.click()],
@@ -602,12 +640,13 @@
 
         _heimMenue(event) {
             this.menueAuf(event, [
-                ['Hintergrund anpassen', () => this.blattAuf('hintergrund', this.teile.status)],
-                [this.werte().studio ? 'Startbildschirm zeigen' : 'Widgets aus Astrie Studio zeigen', () => this.setzen({ studio: !this.werte().studio })],
+                ['Hintergrund anpassen', () => this.blattAuf('hintergrund', this.teile.status), '', TL()._e('palette')],
+                [this.werte().studio ? 'Startbildschirm zeigen' : 'Widgets aus Astrie Studio zeigen', () => this.setzen({ studio: !this.werte().studio }), '', TL()._t('studio')],
                 this.werte().studio && ['Widgets bearbeiten', () => window.openStudio?.()],
-                [this.werte().ordnen ? 'Fenster frei verschieben' : 'Fenster ordnen lassen', () => this.setzen({ ordnen: !this.werte().ordnen })],
-                [this.werte().dunkel ? 'Hell' : 'Dunkel', () => this.setzen({ dunkel: !this.werte().dunkel })],
-                ['Einstellungen', () => window.placeholder_setting?.()]
+                [this.werte().ordnen ? 'Fenster frei verschieben' : 'Fenster ordnen lassen', () => this.setzen({ ordnen: !this.werte().ordnen }), '', TL()._e('dashboard')],
+                [this.werte().dunkel ? 'Hell' : 'Dunkel', () => this.setzen({ dunkel: !this.werte().dunkel }), '', TL()._e('monitor')],
+                ['Einstellungen', () => window.placeholder_setting?.(), '', TL()._t('settings')],
+                ['Sperren', () => window.Menue?._sperren?.(), '', TL()._t('person')]
             ]);
         },
 
@@ -681,7 +720,7 @@
         },
 
         _appsBlatt() {
-            const alle = window.Menue.apps();
+            const alle = [...window.Menue.apps(), ...this._modApps()];
             let bereich = 'alle';
             const suche = el('label', 'Xd-suche');
             const feld = el('input');
@@ -701,8 +740,10 @@
                 raster.replaceChildren(...treffer.map(app => {
                     const i = alle.indexOf(app), k = this._knopf('Xd-kachel', '', '', () => starten(app));
                     k.title = app.info;
-                    k.append(this._form('', FORMEN[i % FORMEN.length], FUELLUNG[(i + Math.floor(i / 4)) % FUELLUNG.length], app.icon), el('span', '', app.name));
+                    const form = this._form('', FORMEN[i % FORMEN.length], FUELLUNG[(i + Math.floor(i / 4)) % FUELLUNG.length], app.icon);
+                    k.append(app.mod ? this._modBild(form, app) : form, el('span', '', app.name));
                     k.addEventListener('contextmenu', event => {
+                        if (app.mod) { const aus = this.werte().modsAus.includes(app.id); return this.menueAuf(event, [['Öffnen', () => starten(app)], [aus ? 'In die Leiste legen' : 'Aus der Leiste nehmen', () => this.modInLeiste(app.id, aus)]]); }
                         const id = TL().FENSTER_ID[app.id] || app.id, fest = TL().angeheftet().includes(id);
                         this.menueAuf(event, [['Öffnen', () => starten(app)], [fest ? 'Von Leiste lösen' : 'An Leiste anheften', () => { TL().anheften(id, !fest); this.items.get(id)?.remove(); this.items.delete(id); this.zeichnen(); }]]);
                     });
@@ -852,6 +893,7 @@
             window.addEventListener('astrie-window-dropped', event => this._abgelegt(event.detail || {}));
             window.addEventListener('resize', () => { if (!this.aktiv) return; this.menueZu(); this._planen(); this.hgGroesse?.(); });
             window.addEventListener('astrie-account-changed', () => { if (!this.aktiv) return; this.blattZu(true); this._aussehen(); this.hgLaden?.(); this._heimZeichnen(); this._planen(); });
+            ['astrie-mod-verknuepfungen', 'astrie-mods-changed'].forEach(name => window.addEventListener(name, () => { this.items.forEach((k, id) => { if (k.classList.contains('ist-mod')) { k.remove(); this.items.delete(id); } }); this.zeichnen(); }));
             ['astrie-titel', 'astrie-cover-art', 'astrie-musik'].forEach(name => window.addEventListener(name, () => this._musikZeigen()));
             ['astrie-material-you', 'astrie-material-you-palette', 'astrie-background-changed'].forEach(name => window.addEventListener(name, () => { if (this.aktiv) window.setTimeout(() => this._aussehen(), 60); }));
             window.addEventListener('astrie-volume-change', () => { if (this.aktiv && this.blatt?.art === 'schnell' && document.activeElement?.dataset.key !== 'laut') this._blattNeu(); });

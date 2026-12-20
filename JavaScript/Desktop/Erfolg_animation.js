@@ -65,6 +65,7 @@ const ErfolgAnimation = {
         const orbit = document.body.classList.contains('is-orbit');
         const ebene = orbit ? this._orbit(erfolg) : this._reive(erfolg);
         ebene.classList.add('Ea', orbit ? 'Ea-orbit' : 'Ea-reive');
+        ebene.classList.toggle('Ea-xd', !orbit && Boolean(window.Expressive?.aktiv));          // ui/Ui_css/Expressive_system.css
         ebene.setAttribute('role', 'status');
         ebene.setAttribute('aria-live', 'polite');
         ebene.tabIndex = -1;

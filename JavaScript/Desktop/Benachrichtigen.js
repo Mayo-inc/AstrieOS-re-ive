@@ -812,6 +812,8 @@ const Benachrichtigungen = {
             panel.querySelector('[data-notification-clear]')?.addEventListener('click', () => this._alleWegwerfen());
             // Falls das Panel auf anderem Weg aufgeht (nicht über panelUmschalten): aufgeschobene Liste nachholen.
             new MutationObserver(() => {
+                // Expressive: Solange die Liste offen ist, liegen keine Karten darüber (Expressive_system.css)
+                document.body.classList.toggle('bn-offen', panel.classList.contains('Open'));
                 if (this._listeVeraltet && panel.classList.contains('Open')) this.render();
             }).observe(panel, { attributes: true, attributeFilter: ['class'] });
             panel.addEventListener('keydown', event => {

@@ -207,6 +207,8 @@ const Dateinmanager = {
         await this.write(entry);
         await this.setTrashForDescendants(entry.id, now);
         await this.refresh();
+        if (window.Expressive?.aktiv) window.Benachrichtigungen?.zeigen({ id: 'datein-papierkorb', titel: 'Im Papierkorb', text: entry.name, quelle: 'Datein', typ: 'erfolg', verlauf: false, ton: false, dauer: 7000,
+            aktionen: [{ text: 'Rückgängig', primaer: true, run: () => this.restore(entry) }] });
     },
 
     async setTrashForDescendants(parentId, trashedAt) {

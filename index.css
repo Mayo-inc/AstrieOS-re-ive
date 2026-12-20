@@ -482,6 +482,7 @@ html.tv-modus .Ui-vorschau-hinweis { font-size: calc(20px * var(--tv-faktor, 1))
 .Ladenoverlay { --laden: 0; overflow: hidden; }
 .Ladenoverlay:not([data-stil="klassisch"]) > :is(.Ladencontent, .Laden-powered, .Laden-balken),
 .Ladenoverlay:not([data-stil="orbit"]) > .Laden-orbit,
+.Ladenoverlay:not([data-stil="expressive"]) > .Laden-xd,
 .Ladenoverlay:not([data-stil="bootlog"]) > .Laden-bootlog { display: none; }
 
 /* Klassisch+: Glas-Abzeichen und Leuchtbalken */

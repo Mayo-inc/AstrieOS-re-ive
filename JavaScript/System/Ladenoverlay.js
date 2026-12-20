@@ -60,6 +60,12 @@
             if (number) number.textContent = `${value}%`;
             if (file && name) file.textContent = name;
             overlay.style.setProperty('--laden', String(value / 100));
+            if (stil === 'expressive') {
+                const schritt = value < 30 ? 'Formen werden ausgeschnitten' : value < 70 ? 'Musik wird gestimmt' : value < 100 ? 'Fenster werden geputzt' : 'Fertig!';
+                const x = overlay.querySelector('.Laden-xd'), text = x?.querySelector('[data-laden-schritt]');
+                if (x) x.querySelector('[data-laden-prozent]').textContent = `${value} %`;
+                if (text && text.dataset.ladenSchritt !== schritt) { text.dataset.ladenSchritt = schritt; text.textContent = window.Sprache?.t?.(schritt) ?? schritt; }
+            }
             if (stil === 'orbit') {
                 if (orbitProzent) orbitProzent.textContent = `${value} %`;
                 if (orbitDatei && name) orbitDatei.textContent = name;

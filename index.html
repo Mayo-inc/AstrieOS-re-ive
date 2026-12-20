@@ -42,6 +42,7 @@
         <link rel="stylesheet" href="/ui/Ui_css/Touch_expressive.css">
         <link rel="stylesheet" href="/ui/Ui_css/Touch_expressive_animation.css">
         <link rel="stylesheet" href="/ui/Ui_css/Expressive_apps.css">
+        <link rel="stylesheet" href="/ui/Ui_css/Expressive_system.css">
         <link rel="stylesheet" href="Res/Font/font.css">
     </head>
     <body>
@@ -94,6 +95,14 @@
                 <div class="Laden-orbit-powered">running on <b>Astrie framework</b></div>
             </div>
 
+            <!-- Expressive -->
+            <div class="Laden-xd" aria-hidden="true">
+                <div class="Laden-xd-form"><span data-laden-prozent>0 %</span></div>
+                <b>AstrieOS re-ive!</b>
+                <p data-laden-schritt>Formen werden ausgeschnitten</p>
+                <div class="Laden-xd-balken"><i></i></div>
+            </div>
+
             <!-- Boot-Log (selten, zufällig) -->
             <div class="Laden-bootlog" aria-hidden="true">
                 <div class="Laden-bootlog-kopf">
@@ -109,18 +118,24 @@
             </div>
         </div>
         <script>
-            // Ladebildschirm-Stil vor dem ersten Bild: Orbit-Desktop → Orbit, sonst Klassisch+.
-            // Ganz selten (5 %) bootet AstrieOS stattdessen im Boot-Log. Testen: ?ladebildschirm=klassisch|orbit|bootlog
+            // Ladebildschirm-Stil vor dem ersten Bild: Orbit-Desktop → Orbit, Expressive → Expressive, sonst Klassisch+.
+            // Ganz selten (5 %) bootet AstrieOS stattdessen im Boot-Log. Testen: ?ladebildschirm=klassisch|orbit|expressive|bootlog
             (() => {
                 const overlay = document.querySelector('.Ladenoverlay');
                 let stil = 'klassisch';
                 try {
-                    if (JSON.parse(localStorage.getItem('astrieos_user_settings') || '{}').desktopManager === 'orbit') stil = 'orbit';
+                    const e = JSON.parse(localStorage.getItem('astrieos_user_settings') || '{}');
+                    if (['orbit', 'expressive'].includes(e.desktopManager)) stil = e.desktopManager;
+                    if (e.desktopManager === 'zenit') stil = 'expressive';
+                    const x = e.expressiveDesktop || {};
+                    overlay.classList.toggle('xd-dunkel', x.dunkel === true);
+                    overlay.style.setProperty('--xd-quelle', { koralle: '#b5452f', blau: '#3565b5', minze: '#1c7a63' }[x.farbe] || '#7a4fa3');
                 } catch {}
                 if (Math.random() < 0.05) stil = 'bootlog';
                 const wahl = new URLSearchParams(location.search).get('ladebildschirm');
-                if (['klassisch', 'orbit', 'bootlog'].includes(wahl)) stil = wahl;
+                if (['klassisch', 'orbit', 'expressive', 'bootlog'].includes(wahl)) stil = wahl;
                 overlay.dataset.stil = stil;
+                overlay.classList.toggle('xd-ton', stil === 'expressive');
             })();
         </script>
         <!-- Unnötige Intro-Animation („Mayo-inc präsentiert“) über dem Ladebildschirm. Testen: ?intro=stempel|sternenstaub|hitcircle|kanal|aus -->
@@ -272,6 +287,7 @@
         <script src="/JavaScript/Apps/Kuerzel_seite.js"></script>
         <script src="/JavaScript/Expressive/Expressive.js"></script>
         <script src="/JavaScript/Expressive/Expressive_hintergrund.js"></script>
+        <script src="/JavaScript/Expressive/Expressive_system.js"></script>
         <script src="/JavaScript/System/Nutzerkonto.js"></script>
         <script src="/JavaScript/Touch/Touch.js"></script>
         <script src="/JavaScript/Touch/Touch_material.js"></script>

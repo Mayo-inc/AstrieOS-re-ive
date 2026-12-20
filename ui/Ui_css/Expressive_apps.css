@@ -2,11 +2,11 @@
  * Expressive (JavaScript/Expressive/Expressive.js setzt body.is-expressive, dunkel: zusätzlich .xd-dunkel).
  * Konsole und Astrie Code bleiben dunkel. Die Apps selbst sind unverändert: Hier werden nur ihre Farb-Variablen auf die
  * Expressive-Töne gelegt. --app-w ist das „Weiß“ der Apps (Schrift, Linien, zarte Flächen), sonst überall #fff. */
-body.is-expressive {
+:is(body.is-expressive, .xd-ton) {
     --xd-schema: light; --xd-symbol: brightness(0) invert(.14); --xd-symbol-p: none; --xd-fehler: #ba1a1a; --xd-onfehler: #fff; --xd-fehlerc: #ffdad6; --xd-onfehlerc: #410002; --xd-fehler-leise: #73332e; --xd-fehler-tief: #93000a;
     --xd-ok: #1b6c36; --xd-okc: #c4eed0; --xd-onokc: #10502a; --xd-gruen: #3f9b5c; --xd-warnc: #ffdea6; --xd-onwarnc: #5f3f00; --xd-warnung: #7d5100; --xd-trophae: #7d5700; --xd-info: #2f6296;
 }
-body.is-expressive.xd-dunkel {
+:is(body.is-expressive, .xd-ton).xd-dunkel {
     --xd-schema: dark; --xd-symbol: none; --xd-symbol-p: brightness(0) invert(.14); --xd-fehler: #ffb4ab; --xd-onfehler: #690005; --xd-fehlerc: #93000a; --xd-onfehlerc: #ffdad6; --xd-fehler-leise: #ffb4ab; --xd-fehler-tief: #ffdad6;
     --xd-ok: #8fd9a8; --xd-okc: #1e5130; --xd-onokc: #c4eed0; --xd-gruen: #5fc480; --xd-warnc: #5c4300; --xd-onwarnc: #ffdea6; --xd-warnung: #f5bf48; --xd-trophae: #f0c34a; --xd-info: #a3c9ff;
 }
@@ -222,7 +222,7 @@ html body.is-expressive .popup-action-primary { background: var(--xd-p); color: 
 html body.is-expressive :is(.popup-action-danger, .popup-action-hold) { background: var(--xd-fehler); color: var(--xd-onfehler); }
 html body.is-expressive .popup-action-hold::before { background: var(--xd-fehler-tief); }
 html body.is-expressive .Sg { color: var(--xd-t); }
-html body.is-expressive .Sg.Open { background: rgb(0 0 0 / .32); }
+html body.is-expressive .Sg.Open:not(.Wr) { background: rgb(0 0 0 / .32); }
 html body.is-expressive .Sg-box { background: var(--xd-s3); }
 html body.is-expressive :is(.Sg-titel span, .Sg-teil-text small, .Sg-summe, .Sg-leise, .Sg-hinweis p, .Sg-fd, .Sg-teil em, .Sg-ergebnis p, .St-t small, .St-info, .St-tipp, .St-leise, .St-abdruck, .St-name small) { color: var(--xd-t2); }
 html body.is-expressive :is(.Sg-summe b, .St-info b, .Sg-nicht summary) { color: var(--xd-t); }
