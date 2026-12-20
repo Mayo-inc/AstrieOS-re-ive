@@ -298,6 +298,17 @@ const Menue = {
         b.append(blase, this._el('span', 'Mn-kachel-name', app.name));
         b.title = app.info;
         b.addEventListener('click', () => this._starten(app));
+        // Rechtsklick: an die Taskleiste anheften oder lösen
+        b.addEventListener('contextmenu', event => {
+            const T = window.Taskleiste;
+            if (!T?.sichtbar?.()) return;
+            event.preventDefault();
+            const id = T.FENSTER_ID[app.id] || app.id;
+            T.anheften(id);
+            this._ton('default-select');
+            T._tippZeigen(b, window.Sprache?.t?.(T.angeheftet().includes(id) ? 'Angeheftet' : 'Gelöst') || 'Angeheftet');
+            window.setTimeout(() => T._tippAus(), 1200);
+        });
         return b;
     },
 
@@ -347,6 +358,11 @@ const Menue = {
         const knopf = this._knopf()?.getBoundingClientRect();
         const breite = Math.min(panel.offsetWidth || 560, window.innerWidth - 16);
         const links = knopf ? Math.max(8, Math.min(knopf.left, window.innerWidth - breite - 8)) : (window.innerWidth - breite) / 2;
+        if (document.documentElement.dataset.taskleiste === 'schiene' && knopf) {     // Leiste links: daneben statt darüber
+            panel.style.left = `${Math.max(8, Math.min(knopf.right + 24, window.innerWidth - breite - 8))}px`;
+            panel.style.top = '14px';
+            return;
+        }
         panel.style.left = `${links}px`;
         panel.style.bottom = `${knopf ? window.innerHeight - knopf.top + abstand : 90}px`;
     },

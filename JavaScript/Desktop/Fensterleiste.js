@@ -1,4 +1,5 @@
-// Fensterleiste oben in der Mitte: zeigt alle offenen Fenster als Icons.
+// Fensterleiste oben in der Mitte: zeigt alle offenen Fenster als Icons (nur beim Taskleisten-Stil „Klassisch“).
+// Die anderen Stile (Taskleiste.js) haben die Fenster selbst und nutzen von hier nur Klicks und Vorschau.
 // Klick: fokussieren / wiederherstellen, beim aktiven Fenster minimieren. Mittelklick: schließen.
 // Beim Drüberfahren erscheint eine kleine Live-Vorschau des Fensters.
 const Fensterleiste = {
@@ -135,13 +136,19 @@ const Fensterleiste = {
         image.alt = '';
         image.addEventListener('error', () => { image.src = '/Res/Bild/Icon/Window/file_generic.svg'; }, { once: true });
         button.append(image);
+        this.verdrahten(button, id);
+        button.addEventListener('click', () => this.activate(id));
+        return button;
+    },
+
+    // Vorschau und Mittelklick – auch für die Knöpfe in Taskleiste.js
+    verdrahten(button, id) {
         // Beim Klicken verschwindet die Vorschau sofort und kommt erst nach erneutem Drüberfahren wieder.
         button.addEventListener('pointerdown', event => {
             if (event.button !== 0) return;
             this.suppressedId = id;
             this.hidePreview();
         });
-        button.addEventListener('click', () => this.activate(id));
         button.addEventListener('auxclick', event => {
             if (event.button !== 1) return;
             event.preventDefault();
@@ -155,7 +162,6 @@ const Fensterleiste = {
         });
         button.addEventListener('focus', () => { if (button.matches(':focus-visible')) this.showPreview(id); });
         button.addEventListener('blur', () => this.scheduleHide());
-        return button;
     },
 
     activate(id) {
@@ -186,7 +192,7 @@ const Fensterleiste = {
 
     showPreview(id) {
         const win = this.wm()?.windows[id];
-        const button = this.items.get(id);
+        const button = window.Taskleiste?.knopfFuer?.(id) || this.items.get(id);
         if (!win || !button || this.suppressedId === id) return;
         window.clearTimeout(this.hideTimer);
         window.clearTimeout(this.clearTimer);
@@ -256,11 +262,15 @@ const Fensterleiste = {
 
     positionCard(button) {
         const box = button.getBoundingClientRect();
-        const bar = this.root.getBoundingClientRect();
+        const ort = window.Taskleiste?.vorschauOrt?.() || 'unten';
         const width = this.card.offsetWidth || this.STAGE_W + 16;
-        const left = Math.max(8, Math.min(window.innerWidth - width - 8, box.left + box.width / 2 - width / 2));
+        const height = this.card.offsetHeight;
+        const left = ort === 'rechts' ? box.right + 22 : Math.max(8, Math.min(window.innerWidth - width - 8, box.left + box.width / 2 - width / 2));
+        const top = ort === 'unten' ? this.root.getBoundingClientRect().bottom + 10
+            : ort === 'oben' ? box.top - height - 14
+                : Math.min(window.innerHeight - height - 8, box.top + box.height / 2 - height / 2);
         this.card.style.left = `${Math.round(left)}px`;
-        this.card.style.top = `${Math.round(bar.bottom + 10)}px`;
+        this.card.style.top = `${Math.round(Math.max(8, top))}px`;
     },
 
     buildCard(win) {

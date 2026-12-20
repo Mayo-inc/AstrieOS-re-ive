@@ -29,6 +29,7 @@
         <link rel="stylesheet" href="/ui/Ui_css/Intro.css">
         <link rel="stylesheet" href="/ui/Ui_css/Saison.css">
         <link rel="stylesheet" href="/ui/Ui_css/Menue.css">
+        <link rel="stylesheet" href="/ui/Ui_css/Taskleiste.css">
         <link rel="stylesheet" href="/ui/Ui_css/TV_modus.css">
         <link rel="stylesheet" href="/ui/Ui_css/TV_ansichten.css">
         <link rel="stylesheet" href="/ui/Ui_css/Hintergruende.css">
@@ -148,10 +149,10 @@
                         <p><span id="username">Gast!</span></p>
                     </div>
                     <div class="Topbar-linie"></div>
-                    <div class="Topbar-btn" onclick="mediaplayer_user()"><img src="/Res/Bild/Icon/Topbar/music_note_2_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"></div>
+                    <div class="Topbar-btn Topbar-umzug" onclick="mediaplayer_user()"><img src="/Res/Bild/Icon/Topbar/music_note_2_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"></div>
                     <div class="Topbar-btn" onclick="openwindow_trophy()"><img src="/Res/Bild/Icon/Topbar/trophy_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"></div>
-                    <div class="Topbar-btn" onclick="placeholder_notifield()" data-bn-glocke role="button" tabindex="0" aria-label="Benachrichtigungen"><img src="/Res/Bild/Icon/Topbar/notifications_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"></div>
-                    <div class="Topbar-btn"><img src="/Res/Bild/Icon/Topbar/alarm_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p><span id="User-timezone">00:00:00</span></p></div>
+                    <div class="Topbar-btn Topbar-umzug" onclick="placeholder_notifield()" data-bn-glocke role="button" tabindex="0" aria-label="Benachrichtigungen"><img src="/Res/Bild/Icon/Topbar/notifications_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"></div>
+                    <div class="Topbar-btn Topbar-umzug"><img src="/Res/Bild/Icon/Topbar/alarm_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p><span id="User-timezone">00:00:00</span></p></div>
                 </div>
             </div>
         </div>
@@ -171,7 +172,7 @@
             <div class="Untertitel-content" aria-live="polite"></div>
         </div>
 
-        <!-- Taskbar -->
+        <!-- Taskbar: hier steht der Stil „Klassisch“, die anderen baut JavaScript/Desktop/Taskleiste.js -->
         <div class="Taskbar-ui">
             <div class="Taskbar-content">
                 <div onclick="openMenütaskbar()" class="Taskbar-app" data-menue-knopf><img src="/Res/Bild/Icon/Topbar/menu_24dp_FFFFFF_FILL1_wght400_GRAD0_opsz24.svg"><p>Menü</p></div>
@@ -219,6 +220,8 @@
         <script src="/JavaScript/Desktop/Wallpaper_regler.js"></script>
         <script src="/JavaScript/System/Animationen.js"></script>
         <script src="/JavaScript/Desktop/Menue.js"></script>
+        <script src="/JavaScript/Desktop/Taskleiste.js"></script>
+        <script src="/JavaScript/Desktop/Taskleiste_extras.js"></script>
         <script src="/JavaScript/Desktop/Ui_ruhe.js"></script>
         <script src="/JavaScript/Desktop/Saison.js"></script>
         <script src="/JavaScript/Desktop/Advent.js"></script>

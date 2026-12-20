@@ -850,6 +850,7 @@
             if ((k === 'touchSchleier' || k === 'touchHintergrund') && T_?._hintergrundAnwenden) return versuch(() => T_._hintergrundAnwenden());
             if (k === 'animationen' && window.Animationen?.anwenden) return versuch(() => Animationen.anwenden());
             if (k === 'menueStil' && window.Menue?._einstellungZeigen) return versuch(() => Menue._einstellungZeigen());
+            if (/^taskleiste/.test(k) && window.Taskleiste?.anwenden) return versuch(() => Taskleiste.anwenden());
             if (k === 'introAnimation' || k === 'osuStandardSkin') return true; // gilt beim nächsten Mal von selbst
             this.neustart = this.neustart || new Set();
             this.neustart.add(k);
@@ -1103,7 +1104,7 @@
                 hintergrund: 'Hintergrund', materialYouColor: 'Farbe', materialYouEnabled: 'Material You', materialYouPaletteName: 'Farbpalette',
                 materialYouSource: 'Farbquelle', touchDesign: 'Handy-Design', touchSchema: 'Hell/Dunkel (Handy)', touchSchleier: 'Abdunkeln (Handy)',
                 touchHintergrund: 'Hintergrund (Handy)', touchHelligkeit: 'Helligkeit (Handy)', touchStickerKacheln: 'Sticker-Kacheln', animationen: 'Animationen',
-                menueStil: 'Menü-Stil', desktopManager: 'Desktop', introAnimation: 'Intro', orbitBuehne: 'Orbit-Bühne', orbitDesktop: 'Orbit-Desktop',
+                menueStil: 'Menü-Stil', taskleistenStil: 'Taskleisten-Stil', taskleistenAnimation: 'Taskleisten-Animation', taskleistenAblauf: 'Taskleiste ausblenden', desktopManager: 'Desktop', introAnimation: 'Intro', orbitBuehne: 'Orbit-Bühne', orbitDesktop: 'Orbit-Desktop',
                 orbitSternbilder: 'Sternbilder', orbitTakt: 'Kern im Takt', visualizerEnabled: 'Visualizer', visualizerPlacement: 'Visualizer-Platz',
                 visualizerDesktopSide: 'Visualizer-Seite', osuStandardSkin: 'osu!-Skin', tvGroesse: 'Größe (TV)', tvKontrast: 'Kontrast (TV)'
             };

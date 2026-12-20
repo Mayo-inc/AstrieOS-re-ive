@@ -1,7 +1,7 @@
 (() => {
     // Boot-Log: schoene Namen für bekannte Dateien (sonst steht der Dateiname da)
     const NAMEN = {
-        'Render_kern.js': 'Render-Kern', 'Window_system.js': 'Fenster-Manager', 'Fensterleiste.js': 'Fensterleiste',
+        'Render_kern.js': 'Render-Kern', 'Window_system.js': 'Fenster-Manager', 'Fensterleiste.js': 'Fensterleiste', 'Taskleiste.js': 'Taskleiste', 'Taskleiste_extras.js': 'Taskleiste',
         'Ui_runtime.js': 'UI-Laufzeit', 'Erfolgen.js': 'Erfolge', 'Soundeffekt.js': 'Soundeffekte', 'Nutzerspeicher.js': 'Nutzerspeicher',
         'Osu.js': 'osu!-Engine', 'Gretter.js': 'Gretter', 'Orbit.js': 'Orbit', 'Orbit_sternbilder.js': 'Sternbilder',
         'Orbit_takt.js': 'Kern im Takt', 'Orbit_wurf.js': 'Fenster werfen', 'Wurfphysik.js': 'Wurfphysik', 'Sicherung.js': 'Sicherung (.astrie)', 'Hosting.js': 'Hosting',

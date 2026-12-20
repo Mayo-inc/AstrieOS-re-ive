@@ -1,7 +1,7 @@
 /* Einstellungen → Display im Material-You-Design (Mockup „Re-ive! Einstellungen“, Design 1). Aussehen: ui/Ui_css/Einstellungen.css (Osd-*).
  *
  * Oben drei Kacheln zum Aufklappen (Grafikqualität, Fps limit, Desktop-Manager), darunter zwei Spalten:
- *  - links die Karten „Material you“ (Schalter, Farbquelle, Matugen-Palette) und „Desktop“ (Menü-Stil mit Vorschauen,
+ *  - links die Karten „Material you“ (Schalter, Farbquelle, Matugen-Palette) und „Desktop“ (Taskleisten- und Menü-Stil mit Vorschauen,
  *    Hintergründe, Hintergrund blur),
  *  - rechts eine Live-Vorschau des Desktops (Menü / Fenster / Nur Desktop) und „Auf dem ganzen Desktop ansehen“.
  * Alles schaltet die echten Einstellungen (RenderQualitaet, FPS-Knöpfe, Orbit.setModus, Nutzerspeicher, Menue) –
@@ -35,6 +35,9 @@
     const PALETTEN = ['Farbenfroh', 'Dominant', 'Am Hellsten', 'Am Dunkelsten', 'Am meisten gesättigten', 'Am wenigsten gesättigten', 'Am lebendigsten'];
     const MENUES = [['start', 'Startmenü', 'Suche und angeheftete Apps'], ['launcher', 'Vollbild-Launcher', 'Große Symbole, Kategorien'],
         ['leiste', 'Seitenleiste', 'Konto, Musik, Schalter'], ['faecher', 'Fächer', 'Apps im Halbkreis']];
+    const TASKLEISTEN = [['insel', 'Insel', 'Schwebt, mit Player zum Ausklappen'], ['expressive', 'Expressive', 'Formen und große Uhr'],
+        ['sticker', 'Sticker', 'Bunte Aufkleber am Rand'], ['schiene', 'Schiene', 'Senkrecht am linken Rand'],
+        ['leiste', 'Leiste', 'Volle Breite mit Fenstertiteln'], ['klassisch', 'Klassisch', 'Wie früher, mit Topbar']];
     const HG = '/Res/Bild/Hintergrund/';
     const HINTERGRUENDE = [
         ['AstrieOS-offziellgrund.png', 'Planet'], ['dylan-taylor-833xr3nsO64-unsplash.jpg', 'Berge'], ['gabriel-hohenstein-b-eLowQv5vU-unsplash.jpg', 'Scheune'],
@@ -193,10 +196,11 @@
 
         // ------------------------------------------------------------------ Mini-Desktop (Vorschau)
 
-        mini(stil, ansicht, gross = false) {
+        mini(stil, ansicht, gross = false, leiste = window.Taskleiste?.stil() || 'klassisch') {
             const m = el('span', `Osd-mini${gross ? ' gross' : ''}`);
             m.dataset.stil = stil;
             m.dataset.ansicht = ansicht;
+            m.dataset.leiste = leiste;
             if (speicher()?.laden().materialYouEnabled) m.dataset.my = 'an';
             m.setAttribute('aria-hidden', 'true');
             const bild = el('img');
@@ -293,6 +297,17 @@
                 wert: () => window.Menue?.stil() || 'start',
                 setzen: id => { window.Menue?.setzen(id); this.ansicht = 'menue'; } });
 
+            const taskleiste = this.dropdown({ id: 'taskleiste', art: 'pille', titel: 'Taskleisten-Stil', spalten: 2, gross: true,
+                optionen: () => TASKLEISTEN.map(([id, name, info]) => ({ id, name, info, mini: () => this.mini('start', 'leer', false, id) })),
+                wert: () => window.Taskleiste?.stil() || 'insel',
+                setzen: id => { window.Taskleiste?.setzen(id); this.ansicht = 'leer'; } });
+            const TL = window.Taskleiste;
+            const TL_INFO = { sanft: 'Ruhig und weich', federnd: 'Knöpfe federn und hüpfen', lupe: 'Symbole wachsen unter der Maus', welle: 'Ein Tropfen beim Klicken', maximiert: 'Nur wenn ein Fenster alles füllt', immer: 'Der Bildschirmrand holt sie zurück' };
+            const tlWahl = (art, titel, namen) => this.dropdown({ id: `tl-${art}`, art: 'pille', titel,
+                optionen: () => Object.entries(namen).map(([id, name]) => ({ id, name, info: TL_INFO[id] })),
+                wert: () => TL?.wahl(art),
+                setzen: id => TL?.wahlSetzen(art, id) }).huelle;
+
             const ruheZeile = el('div', 'Osd-zeile Osd-regler-zeile Osd-ruhe');
             const ruheLabel = el('label', 'Osd-label', tr('Oberfläche ausblenden'));
             ruheLabel.htmlFor = 'Osd-ruhe';
@@ -361,7 +376,8 @@
 
             links.append(
                 karte('Material you', zeile('Material You', this.mySchalter), zeile('Farbe synchronisieren', quelle.huelle), zeile('Matugen Palette', palette.huelle)),
-                karte('Desktop', zeile('Menü-Stil', menue.huelle), zeile('Dein Hintergrund', this.hgLeiste), blurZeile,
+                karte('Desktop', zeile('Taskleisten-Stil', taskleiste.huelle), zeile('Taskleisten-Animation', tlWahl('animation', 'Taskleisten-Animation', TL?.ANIMATIONEN || {})),
+                    zeile('Taskleiste ausblenden', tlWahl('ablauf', 'Taskleiste ausblenden', TL?.ABLAUF || {})), zeile('Menü-Stil', menue.huelle), zeile('Dein Hintergrund', this.hgLeiste), blurZeile,
                     ruheZeile, this.ruheDauerZeile, this.ruheFensterZeile)
             );
 
@@ -382,7 +398,7 @@
             spalten.append(links, rechts);
             box.append(kacheln, spalten);
             seite.querySelector('.Os-titel')?.after(box);
-            box.dataset.osText = 'grafikqualitat fps limit desktop-manager material you farbe palette menu-stil hintergrund blur vorschau oberflache ausblenden ruhe maus fenster';
+            box.dataset.osText = 'grafikqualitat fps limit desktop-manager material you farbe palette taskleiste taskleisten-stil insel sticker schiene menu-stil hintergrund blur vorschau oberflache ausblenden ruhe maus fenster';
 
             // Klick daneben oder Escape schließt eine offene Liste
             document.addEventListener('pointerdown', event => {

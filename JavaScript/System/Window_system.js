@@ -393,9 +393,10 @@ const WindowManager = {
     _setMaximizedGeometry(win) {
         const bounds = this._availableBounds();
         const oben = this.reservedTop || 0;
-        this._setStyle(win.outline, { left: '0px', top: `${oben}px`, width: `${bounds.width}px`, height: `${win.headerHeight}px` }, true);
+        const links = this.reservedLeft || 0;
+        this._setStyle(win.outline, { left: `${links}px`, top: `${oben}px`, width: `${bounds.width - links}px`, height: `${win.headerHeight}px` }, true);
         this._setStyle(win.content, {
-            left: '0px', top: `${oben + win.headerHeight}px`, width: `${bounds.width}px`, height: `${Math.max(0, bounds.height - oben - win.headerHeight)}px`
+            left: `${links}px`, top: `${oben + win.headerHeight}px`, width: `${bounds.width - links}px`, height: `${Math.max(0, bounds.height - oben - win.headerHeight)}px`
         }, true);
     },
 
@@ -415,13 +416,15 @@ const WindowManager = {
         const index = Object.keys(this.windows).length;
         const bounds = this._availableBounds();
         return {
-            x: this._clamp(64 + (index * 30) % 210, this.edgePadding, Math.max(this.edgePadding, bounds.width - 160)),
+            x: this._clamp((this.reservedLeft || 0) + 64 + (index * 30) % 210, this.edgePadding, Math.max(this.edgePadding, bounds.width - 160)),
             y: this._clamp(72 + (index * 28) % 150, 0, Math.max(0, bounds.height - 120))
         };
     },
 
-    // Platz, den eine Leiste unten freihält (Orbit setzt das), damit maximierte Fenster nicht darunter liegen.
+    // Platz, den eine Leiste unten freihält (Orbit und Taskleiste.js setzen das), damit maximierte Fenster nicht darunter liegen.
     reservedBottom: 0,
+    // Platz links (Taskleisten-Stil „Schiene“)
+    reservedLeft: 0,
     // Platz oben (Zenit-Leiste)
     reservedTop: 0,
     // Gemerkt, weil innerWidth mitten im Öffnen einer App das ganze Layout ausrechnen lässt. „resize“ unten löscht den Wert.

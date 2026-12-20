@@ -211,11 +211,11 @@ const Touch = {
 
     beatmapAn() { return this._ns()?.getSetting?.('touchBeatmap', 'an') !== 'aus'; },
 
-    /** Maximierte Fenster lassen unten Platz für den Heimbalken (Orbit braucht sonst 84 px für die Leiste). */
+    /** Maximierte Fenster lassen unten Platz für den Heimbalken (sonst für die Leiste von Orbit, 84 px, oder die Taskleiste). */
     _fensterPlatz() {
         const wm = window.WindowManager;
         if (!wm) return;
-        const unten = this.aktiv ? this.HEIMBALKEN : (window.Orbit?.aktiv ? 84 : 0);
+        const unten = this.aktiv ? this.HEIMBALKEN : (window.Orbit?.aktiv ? 84 : window.Taskleiste?.platzUnten?.() || 0);
         if (wm.reservedBottom !== unten) {
             wm.reservedBottom = unten;
             wm._fitAllWindows?.();
