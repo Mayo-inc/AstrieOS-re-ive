@@ -275,6 +275,9 @@
     // Console.Out / Console.Error landen im Mod-Log.
     function DotNetLaufzeit() {
         const BASIS = '/Res/Laufzeit/DotNet/';
+        // Stempel von dotnet.js, setzt bauen.sh. Die Datei heißt immer gleich und liegt lange im Browser-Cache: Ohne ihn
+        // träfe dieser Code nach einem Update auf die alte Laufzeit.
+        const STAND = '65d32c8f';
         let host = null;
 
         // astrie.speicher.lesen → astrie.speicher.lesen(...args)
@@ -292,7 +295,7 @@
 
         return {
             async vorbereiten() {
-                const { dotnet } = await import(`${BASIS}dotnet.js`);
+                const { dotnet } = await import(`${BASIS}dotnet.js?v=${STAND}`);
                 const runtime = await dotnet
                     .withModuleConfig({
                         print: text => log('info', [text]),
@@ -315,6 +318,7 @@
                 }
                 ereignisse = (await runtime.getAssemblyExports('Astrie.Sdk')).AstrieOS.Ereignisse;
                 await runtime.runMain(config.mainAssemblyName, []);
+                if (spiel) await ereignisse.Aufwaermen();
             },
             async ausfuehren(_code, pfad, binaer) {
                 // Weitere DLLs im Paket (Bibliotheken der Mod) zuerst laden, dann die Mod selbst starten.

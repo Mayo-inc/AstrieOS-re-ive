@@ -22,7 +22,7 @@ public sealed class Wert
 
     internal static Wert Lesen(string? json)
     {
-        if (string.IsNullOrEmpty(json)) return Leer;
+        if (string.IsNullOrEmpty(json) || json == "null") return Leer; // die häufigste Antwort, ohne JSON-Leser
         using var dokument = JsonDocument.Parse(json);
         return new Wert(dokument.RootElement.Clone());
     }

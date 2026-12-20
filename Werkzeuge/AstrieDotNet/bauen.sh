@@ -18,6 +18,9 @@ mkdir -p "$ZIEL" "$VORLAGE"
 cp "$TMP/pub/wwwroot/_framework/"* "$ZIEL/"
 cp LIZENZ-DOTNET.txt "$ZIEL/LICENSE.TXT"
 cp README-LAUFZEIT.md "$ZIEL/README.md"
+# Stempel in die Adresse, sonst behalten Browser nach einem Update die alte dotnet.js (testen.py prüft ihn)
+STAND=$(sha256sum "$ZIEL/dotnet.js" | cut -c1-8)
+sed -i "s/const STAND = '[0-9a-f]\{8\}';/const STAND = '$STAND';/" "$REPO/JavaScript/Astrie framework/Mod_worker.js"
 
 dotnet build Astrie.Sdk -c Release -o "$TMP/sdk" --nologo -v quiet
 cp "$TMP/sdk/Astrie.Sdk.dll" "$TMP/sdk/Astrie.Sdk.xml" "$VORLAGE/"

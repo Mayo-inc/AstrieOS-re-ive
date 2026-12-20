@@ -6,6 +6,7 @@
 
 Jeder Browser bekommt ein eigenes, leeres Profil. Ende mit Code 0, wenn alles bestanden ist.
 """
+import hashlib
 import http.server
 import json
 import os
@@ -95,6 +96,9 @@ def sdk_abgleich():
         if hat != version:
             fehler.append(f'API-Version {hat} statt {version}')
         ergebnis.append({'name': f'{sprache}: alle {len(methoden)} Funktionen', 'fehler': '\n'.join(fehler) or None})
+    stand = re.search(r"const STAND = '(\w+)'", worker)[1]
+    echt = hashlib.sha256((astrie_server.WURZEL / 'Res/Laufzeit/DotNet/dotnet.js').read_bytes()).hexdigest()[:8]
+    ergebnis.append({'name': '.NET-Laufzeit: Stempel passt zur Datei', 'fehler': None if stand == echt else f'{stand} statt {echt} – bauen.sh laufen lassen'})
     return ergebnis
 
 

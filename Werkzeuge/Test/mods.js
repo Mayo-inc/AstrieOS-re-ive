@@ -269,17 +269,19 @@
             const a = spielbild(f);
             await warte(400);
             const b = spielbild(f);
-            pruefe(new Set(a).size > 4, 'Spielfläche ist leer');
-            pruefe(a.some((x, i) => x !== b[i]), 'Das Bild steht still');
+            // Firefox für Android zeigt die Fläche, gibt ihre Pixel der Seite aber nicht heraus: dort ohne Bildvergleich
+            const blind = new Set(a).size < 2 && /Android.*Firefox/.test(navigator.userAgent);
+            pruefe(blind || new Set(a).size > 4, `Spielfläche ist leer (${new Set(a).size} Farben, ${f.canvas.style.width} × ${f.canvas.style.height})`);
+            pruefe(blind || a.some((x, i) => x !== b[i]), 'Das Bild steht still');
 
             // Maus nach oben: Der eigene Schläger (lila, links) folgt
             const r = f.canvas.getBoundingClientRect();
             const maus = y => f.canvas.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', pointerId: 1, clientX: r.left + 50, clientY: r.top + y * r.height, bubbles: true }));
-            const schlaeger = () => { const px = spielpixel(f); let s = 0, n = 0; for (let y = 0; y < 120; y++) { const i = (y * 200 + 12) * 4; if (px[i] > 180) { s += y; n++; } } return n ? s / n : -1; };
+            const schlaeger = () => { if (blind) return -1; const px = spielpixel(f); let s = 0, n = 0; for (let y = 0; y < 120; y++) { const i = (y * 200 + 12) * 4; if (px[i] > 180) { s += y; n++; } } return n ? s / n : -1; };
             maus(0.8); await warte(50); maus(0.2);
-            await bis(() => schlaeger() > 0 && schlaeger() < 40, 'Schläger folgt der Maus nach oben', 5000);
+            await bis(() => blind || (schlaeger() > 0 && schlaeger() < 40), 'Schläger folgt der Maus nach oben', 5000);
             maus(0.8);
-            await bis(() => schlaeger() > 80, 'Schläger folgt der Maus nach unten', 5000);
+            await bis(() => blind || schlaeger() > 80, 'Schläger folgt der Maus nach unten', 5000);
 
             // Anderes Fenster nach vorne: pausiert von selbst, und es steht wirklich
             WindowManager.createWindow({ id: 'anderes', title: 'x', content: document.createElement('button') });
@@ -295,7 +297,7 @@
             pruefe(WindowManager._activeId === f.win.id && !f.schicht.hidden, 'kommt nicht nach vorne oder läuft ungefragt weiter');
             knopf('Weiterspielen').click();
             await warte(900);
-            pruefe(spielbild(f).some((x, i) => x !== c[i]), 'geht nach der Pause nicht weiter');
+            pruefe(blind || spielbild(f).some((x, i) => x !== c[i]), 'geht nach der Pause nicht weiter');
 
             WindowManager.closeWindow(f.win.id);
             await bis(() => !e.worker, 'Worker endet mit dem Fenster');
@@ -348,7 +350,9 @@
     };
 
     const ergebnisse = [];
+    const nur = angaben.get('nur') || '';       // ?nur=Spiel: nur Tests, deren Name das enthält
     for (const [name, test] of Object.entries(angaben.has('ohne-csp') ? OHNE_CSP : TESTS)) {
+        if (!name.includes(nur)) continue;
         let fehler = null;
         try {
             await M.alleEntfernen();

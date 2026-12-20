@@ -255,6 +255,12 @@
         <member name="M:AstrieOS.Astrie.Mods.Senden(System.String,System.Object,System.String)">
             <summary>An alle Mods mit „nachricht“-Abo (oder nur an <paramref name="an"/>). Ergebnis: Anzahl Empfänger.</summary>
         </member>
+        <member name="M:AstrieOS.Astrie.AlsJson(System.Object[])">
+            <summary>
+            Argumente als JSON-Liste. Einfache Werte ohne JsonSerializer: Dessen erster Aufruf bereitet sich per Reflection
+            vor, das kostet am Handy spürbar Zeit.
+            </summary>
+        </member>
         <member name="T:AstrieOS.AstrieFehler">
             <summary>AstrieOS hat einen Aufruf abgelehnt (fehlende Erlaubnis, Limit, ungültiger Wert …).</summary>
         </member>
@@ -263,6 +269,12 @@
         </member>
         <member name="T:AstrieOS.Ereignisse">
             <summary>Vom Worker aufgerufen, wenn ein abonniertes Ereignis eintrifft.</summary>
+        </member>
+        <member name="M:AstrieOS.Ereignisse.Aufwaermen">
+            <summary>
+            Ein Probe-Aufruf. Der allererste richtet in .NET viel ein (am Handy 0,2 s, in Helium über 2 s). Bei Spielen
+            passiert das so hinter dem Ladebildschirm und nicht mitten im Spiel beim ersten Ton.
+            </summary>
         </member>
         <member name="T:AstrieOS.Wert">
             <summary>

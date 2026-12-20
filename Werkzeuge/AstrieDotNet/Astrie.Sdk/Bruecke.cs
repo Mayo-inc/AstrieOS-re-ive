@@ -26,4 +26,11 @@ public static partial class Ereignisse
 {
     [JSExport]
     public static Task Ausloesen(string name, string datenJson) => Astrie.Ausloesen(name, datenJson);
+
+    /// <summary>
+    /// Ein Probe-Aufruf. Der allererste richtet in .NET viel ein (am Handy 0,2 s, in Helium über 2 s). Bei Spielen
+    /// passiert das so hinter dem Ladebildschirm und nicht mitten im Spiel beim ersten Ton.
+    /// </summary>
+    [JSExport]
+    public static Task Aufwaermen() => Astrie.Speicher.Lesen("aufwaermen");
 }

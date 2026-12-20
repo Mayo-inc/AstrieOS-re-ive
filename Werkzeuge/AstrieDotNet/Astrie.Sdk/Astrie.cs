@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Runtime.InteropServices.JavaScript;
+using System.Text;
 using System.Text.Json;
 
 namespace AstrieOS;
@@ -423,13 +425,36 @@ public static class Astrie
         string json;
         try
         {
-            json = await Bruecke.Rufen(methode, JsonSerializer.Serialize(args, JsonOptionen));
+            json = await Bruecke.Rufen(methode, AlsJson(args));
         }
         catch (JSException fehler)
         {
             throw new AstrieFehler(fehler.Message.StartsWith("Error: ", StringComparison.Ordinal) ? fehler.Message[7..] : fehler.Message);
         }
         return Wert.Lesen(json);
+    }
+
+    /// <summary>
+    /// Argumente als JSON-Liste. Einfache Werte ohne JsonSerializer: Dessen erster Aufruf bereitet sich per Reflection
+    /// vor, das kostet am Handy spürbar Zeit.
+    /// </summary>
+    internal static string AlsJson(object?[] args)
+    {
+        var json = new StringBuilder("[");
+        foreach (var wert in args)
+        {
+            if (json.Length > 1) json.Append(',');
+            switch (wert)
+            {
+                case null: json.Append("null"); break;
+                case string text: json.Append('"').Append(JsonEncodedText.Encode(text).Value).Append('"'); break;
+                case bool wahr: json.Append(wahr ? "true" : "false"); break;
+                case int zahl: json.Append(CultureInfo.InvariantCulture, $"{zahl}"); break;
+                case double zahl when double.IsFinite(zahl): json.Append(CultureInfo.InvariantCulture, $"{zahl:R}"); break;
+                default: return JsonSerializer.Serialize(args, JsonOptionen);
+            }
+        }
+        return json.Append(']').ToString();
     }
 
     private static string Verbinden(object?[] teile) =>

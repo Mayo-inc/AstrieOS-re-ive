@@ -43,6 +43,8 @@ bewiesen: Die Code-Optimierung (JIT) ist dort abgeschaltet. Am PC ist Helium sch
 
 ## Merken
 
+- Der erste Aufruf von C# an AstrieOS kostet einmalig viel (S10+: Chrome 0,2 s, Helium 2 s). `Ereignisse.Aufwaermen` macht
+  ihn hinter dem Ladebildschirm.
 - Im Worker `addEventListener('message', …)` statt `self.onmessage`, sonst startet .NET nie.
 - Nach Änderungen an der Engine: `Werkzeuge/AstrieDotNet/bauen.sh`, dann `Res/Mods/pong` neu bauen und `bin/mod-paket/pong.zip`
   nach `Res/Mods/pong.zip` kopieren. Prüfen mit `Tempotest/starten.sh` und `Werkzeuge/Test/testen.py`.
