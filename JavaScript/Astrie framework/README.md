@@ -130,7 +130,8 @@ python3 Werkzeuge/Server/astrie_server.py   # oder: docker compose up -d · geba
 ```
 
 - Der AstrieOS-Server (`Werkzeuge/Server`) macht dasselbe wie Netlify: Header, Mod-Worker-CSP und den Proxy
-  für die Downloads der **Modding Bibliothek**. Mit `python3 -m http.server` geht alles außer diesen Downloads.
+  für die Downloads der **Modding Bibliothek**. Mit `python3 -m http.server` geht alles außer diesen
+  Downloads; Mods laufen dort erst nach einmal Neuladen (den Schutz-Header setzt dann der Service Worker).
   Selbst hosten, HTTPS, Handy: [Werkzeuge/Server/README.md](../../Werkzeuge/Server/README.md).
 - Zum Ausprobieren von Mods: **Einstellungen → Modding → Mod installieren**, z. B. mit `Res/Mods/hallo-lua.zip`
   oder `Res/Mods/beispiel-modpack.zip`.
@@ -203,6 +204,8 @@ genau drei Gruppen von Funktionen, mehr sieht sie nicht:
 
 ### Testen, bevor du einen Pull Request schickst
 
+- Automatisch: `python3 Werkzeuge/Test/testen.py` prüft Abschottung, Watchdog, Grenzen, Schalter und die Beispiel-Mods in
+  jedem gefundenen Browser (unsichtbar, eigenes Profil). Neue Fälle kommen in `Werkzeuge/Test/mods.js`.
 - Alle Beispiel-Mods und `beispiel-modpack.zip` installieren. Sie müssen „Läuft“ zeigen, das Modpack-Widget
   zählt beim Kiai mit.
 - Eine Mod mit Endlosschleife (`while (true) {}`) muss nach etwa 6 s beendet werden und darf nach 3 Abstürzen

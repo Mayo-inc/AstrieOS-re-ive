@@ -1,7 +1,12 @@
 importScripts('/version.js');
 
+// Mod-Worker: gleicher Header wie in netlify.toml und astrie_server.py. Schützt auch dann, wenn ein einfacher
+// Server (python3 -m http.server) ihn nicht mitschickt.
+const MOD_WORKER = '/JavaScript/Astrie%20framework/Mod_worker.js';
+const MOD_WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'";
+
 // Dateien geändert, aber dieselbe Version? Zahl am Ende erhöhen – sonst behalten Browser die alten Dateien.
-const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v36`;
+const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v37`;
 // Laufzeit-Cache für Res/ (Schriften, Bilder, Sounds). HTML/JS bleiben bewusst draußen, damit nach einem
 // Update nie eine alte UI-Datei zur neuen App-Shell passt.
 // Eigener Präfix, damit er ein Versions-Update überlebt – veraltete Dateien frischt stale-while-revalidate auf.
@@ -70,8 +75,16 @@ self.addEventListener('fetch', (event) => {
     if (event.request.headers.has('range')) return;
     // Vosk-Sprachmodelle (~45 MB) speichert die Spracherkennung selbst in IndexedDB – nicht doppelt cachen
     if (url.pathname.startsWith('/Res/Lib/vosk/') && url.pathname.endsWith('.tar.gz')) return;
-    event.respondWith(fromCache(event, url.pathname.startsWith('/Res/')));
+    const antwort = fromCache(event, url.pathname.startsWith('/Res/'));
+    event.respondWith(url.pathname === MOD_WORKER ? antwort.then(mitModSperre) : antwort);
 });
+
+function mitModSperre(antwort) {
+    if (!antwort.ok || antwort.headers.has('Content-Security-Policy')) return antwort;
+    const headers = new Headers(antwort.headers);
+    headers.set('Content-Security-Policy', MOD_WORKER_CSP);
+    return new Response(antwort.body, { status: antwort.status, statusText: antwort.statusText, headers });
+}
 
 // App-Shell zuerst (versioniert, wird beim Update komplett neu geladen). Für Res/ danach der Laufzeit-Cache:
 // sofort aus dem Cache antworten und im Hintergrund die aktuelle Datei holen (stale-while-revalidate).

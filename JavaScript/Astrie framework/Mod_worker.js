@@ -27,29 +27,37 @@
     const GESPERRT = [
         'fetch', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'EventSource', 'WebTransport',
         'importScripts', 'indexedDB', 'caches', 'BroadcastChannel', 'Worker', 'SharedWorker',
-        'RTCPeerConnection', 'RTCDataChannel', 'webkitRTCPeerConnection', 'cookieStore'
+        'RTCPeerConnection', 'RTCDataChannel', 'webkitRTCPeerConnection', 'cookieStore',
+        // Dateisystem des Browsers, System-Meldungen an den Grenzen vorbei, Schriften (laden von fremden Servern)
+        'webkitRequestFileSystem', 'webkitRequestFileSystemSync', 'webkitResolveLocalFileSystemURL', 'webkitResolveLocalFileSystemSyncURL',
+        'Notification', 'FontFace', 'fonts'
     ];
+    const NAVIGATOR_GESPERRT = ['storage', 'storageBuckets', 'webkitTemporaryStorage', 'webkitPersistentStorage', 'locks', 'serviceWorker', 'sendBeacon', 'usb', 'serial', 'hid', 'bluetooth'];
+
+    // Überall löschen, auch auf den Prototypen: Nur überdecken reicht nicht, denn über
+    // Object.getPrototypeOf(navigator) käme eine Mod sonst an das Original (OPFS, Storage Buckets …).
+    function entfernen(objekt, name) {
+        for (let ziel = objekt; ziel; ziel = Object.getPrototypeOf(ziel)) {
+            if (Object.prototype.hasOwnProperty.call(ziel, name)) {
+                try { delete ziel[name]; } catch {}
+            }
+        }
+        try {
+            Object.defineProperty(objekt, name, { value: undefined, writable: false, configurable: false });
+        } catch {}
+    }
+
+    /**
+     * import() ist Syntax und lässt sich nicht löschen. Nur der Content-Security-Policy-Header dieser Datei hält es von
+     * fremden Servern fern. Probe ohne Netzwerk: Lädt ein data:-Modul, fehlt der Header.
+     */
+    async function importOffen() {
+        try { await import('data:text/javascript,'); return true; } catch { return false; }
+    }
 
     function sperren() {
-        for (const name of GESPERRT) {
-            // Die Funktionen liegen teils auf self, teils auf WorkerGlobalScope.prototype & Co.
-            let ziel = self;
-            while (ziel) {
-                if (Object.prototype.hasOwnProperty.call(ziel, name)) {
-                    try { delete ziel[name]; } catch {}
-                }
-                ziel = Object.getPrototypeOf(ziel);
-            }
-            try {
-                Object.defineProperty(self, name, { value: undefined, writable: false, configurable: false });
-            } catch {}
-        }
-        const nav = self.navigator;
-        if (nav) {
-            for (const name of ['storage', 'locks', 'serviceWorker', 'sendBeacon']) {
-                try { Object.defineProperty(nav, name, { value: undefined, configurable: false }); } catch {}
-            }
-        }
+        for (const name of GESPERRT) entfernen(self, name);
+        if (self.navigator) for (const name of NAVIGATOR_GESPERRT) entfernen(self.navigator, name);
     }
 
     // ------------------------------------------------------------------ Verbindung zum Kern
@@ -73,7 +81,22 @@
         try { return JSON.stringify(wert); } catch { return String(wert); }
     }
 
+    // Höchstens LOG_PRO_S Zeilen pro Sekunde: Jede Zeile kostet die Oberfläche Zeit, eine Flut friert sie ein.
+    const LOG_PRO_S = 60;
+    const spaeter = self.setTimeout.bind(self);
+    const uhr = self.performance.now.bind(self.performance);
+    let logSeit = 0, logZahl = 0, logWeg = 0;
+
     function log(stufe, teile) {
+        const jetzt = uhr();
+        if (jetzt - logSeit >= 1000) { logSeit = jetzt; logZahl = 0; }
+        if (++logZahl > LOG_PRO_S) {
+            if (!logWeg++) spaeter(() => {
+                senden({ typ: 'log', stufe: 'warn', text: `${logWeg} Log-Zeilen ausgelassen (höchstens ${LOG_PRO_S} pro Sekunde).` });
+                logWeg = 0;
+            }, 1000);
+            return;
+        }
         senden({ typ: 'log', stufe, text: teile.map(alsText).join(' ').slice(0, 2000) });
     }
 
@@ -901,6 +924,10 @@ end
         const binaer = daten.binaer || {};
         const code = textDateien[manifest.einstieg];
         if (code == null && !binaer[manifest.einstieg]) throw new Error(`Einstiegsdatei „${manifest.einstieg}“ fehlt.`);
+        // Lua und C++ kommen an import() nicht heran, die anderen Sprachen schon.
+        if (!['lua', 'cpp'].includes(manifest.sprache) && await importOffen()) {
+            throw new Error('Dieser Server schützt Mods nicht (Content-Security-Policy fehlt). Seite neu laden – hilft das nicht, AstrieOS mit Werkzeuge/Server/astrie_server.py starten.');
+        }
         await laufzeit.vorbereiten?.();
         sperren();
         await laufzeit.ausfuehren(code, manifest.einstieg, binaer);

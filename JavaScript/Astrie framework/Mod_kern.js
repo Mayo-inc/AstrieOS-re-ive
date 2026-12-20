@@ -101,6 +101,9 @@ const AstrieMods = {
     START_TIMEOUT_MS: 30000,    // danach gibt eine startende Mod ihren Platz in der Warteschlange frei
     WATCHDOG_MS: 6000,
     PING_MS: 2000,
+    PINGS_OHNE_ANTWORT: 3,      // erst nach so vielen unbeantworteten Pings gilt eine Mod als hängend (siehe _watchdog)
+    NACHRICHTEN_PRO_S: 2000,    // mehr Nachrichten pro Sekunde bremsen die Oberfläche → Mod beenden
+    LOG_PRO_S: 120,             // der Worker drosselt schon bei 60; das hier greift, wenn eine Mod ihn umgeht
     MAX_ABSTUERZE: 3,
 
     mods: new Map(),        // id → Eintrag (siehe _eintrag)
@@ -163,7 +166,10 @@ const AstrieMods = {
             abos: new Set(),
             urls: new Map(),      // pfad → Blob-URL
             limits: new Map(),
-            letztesPong: 0,
+            pingsOffen: 0,        // Pings ohne Antwort
+            pingSeit: 0,          // wann der erste davon gesendet wurde
+            flut: new Map(),      // Zähler für _zuViel: Art → { seit, zahl }
+            toene: new Set(),     // laufende Töne aus dem Paket (Schalter „Töne abspielen“ hält sie an)
             abstuerze: 0,
             halt: '',             // Grund, nicht von selbst neu zu starten: startfehler | abstuerze | ersetzt | entfernt
             naechsterStart: 0,    // nach einem Absturz: frühestens dann wieder starten
@@ -827,7 +833,8 @@ const AstrieMods = {
         }
         eintrag.worker = worker;
         eintrag.abos.clear();
-        eintrag.letztesPong = performance.now();
+        eintrag.pingsOffen = 0;
+        eintrag.flut.clear();
         eintrag.startZeit = performance.now();
         this._startend.set(eintrag.id, window.setTimeout(() => this._startFertig(eintrag), this.START_TIMEOUT_MS));
         worker.onmessage = event => this._nachricht(eintrag, worker, event.data || {});
@@ -994,6 +1001,9 @@ const AstrieMods = {
     },
 
     // Ein Timer für alle Mods: „ping“ senden, wer zu lange nicht antwortet, wird beendet.
+    // Gezählt werden nur unbeantwortete Pings, nie die Zeit seit der letzten Antwort: In versteckten Tabs läuft der
+    // Timer nur noch einmal pro Minute, nach Standby oder einem Hänger der Seite noch später. Das ist nicht die
+    // Schuld der Mod. Darum müssen auch mehrere Pings offen sein, nicht nur einer seit langer Zeit.
     _watchdog() {
         if (this._pingTimer) return;
         this._pingTimer = window.setInterval(() => {
@@ -1002,10 +1012,12 @@ const AstrieMods = {
             this.mods.forEach(eintrag => {
                 if (!eintrag.worker) return;
                 laufend += 1;
-                if (jetzt - eintrag.letztesPong > this.WATCHDOG_MS) {
+                if (eintrag.pingsOffen >= this.PINGS_OHNE_ANTWORT && jetzt - eintrag.pingSeit >= this.WATCHDOG_MS) {
                     this._absturz(eintrag, `reagiert seit ${Math.round(this.WATCHDOG_MS / 1000)} s nicht (Endlosschleife?)`);
                     return;
                 }
+                if (!eintrag.pingsOffen) eintrag.pingSeit = jetzt;
+                eintrag.pingsOffen += 1;
                 eintrag.worker.postMessage({ typ: 'ping', zeit: jetzt });
             });
             if (!laufend) {
@@ -1017,12 +1029,16 @@ const AstrieMods = {
 
     _nachricht(eintrag, worker, msg) {
         if (eintrag.worker !== worker) return;
+        if (this._zuViel(eintrag, 'nachrichten', this.NACHRICHTEN_PRO_S)) {
+            this._absturz(eintrag, `schickt mehr als ${this.NACHRICHTEN_PRO_S} Nachrichten pro Sekunde`);
+            return;
+        }
         switch (msg.typ) {
             case 'pong':
-                eintrag.letztesPong = performance.now();
+                eintrag.pingsOffen = 0;
                 break;
             case 'bereit': {
-                eintrag.letztesPong = performance.now();
+                eintrag.pingsOffen = 0;
                 const sekunden = (performance.now() - eintrag.startZeit) / 1000;
                 this._setStatus(eintrag, 'laeuft', sekunden >= 0.05 ? `Läuft (Start ${sekunden.toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 })} s)` : 'Läuft');
                 this._startFertig(eintrag);
@@ -1031,9 +1047,11 @@ const AstrieMods = {
                 break;
             }
             case 'log':
+                if (this._zuViel(eintrag, 'log', this.LOG_PRO_S)) return;
                 this._log(eintrag, ['info', 'warn', 'fehler'].includes(msg.stufe) ? msg.stufe : 'info', String(msg.text ?? ''));
                 break;
             case 'fehler':
+                if (this._zuViel(eintrag, 'fehler', this.LOG_PRO_S)) return;
                 this._log(eintrag, 'fehler', String(msg.text ?? ''));
                 if (msg.stack) console.debug(`[Mod ${eintrag.id}]`, msg.stack);
                 break;
@@ -1057,6 +1075,16 @@ const AstrieMods = {
                 eintrag.beimStopp?.();
                 break;
         }
+    },
+
+    /** Zählt mit: Ist `art` in der laufenden Sekunde schon öfter als `grenze` vorgekommen? Billig, läuft pro Nachricht. */
+    _zuViel(eintrag, art, grenze) {
+        const jetzt = performance.now();
+        let f = eintrag.flut.get(art);
+        if (!f) eintrag.flut.set(art, f = { seit: jetzt, zahl: 0 });
+        if (jetzt - f.seit >= 1000) { f.seit = jetzt; f.zahl = 0; }
+        f.zahl += 1;
+        return f.zahl > grenze;
     },
 
     async _aufruf(eintrag, worker, { id, methode, args }) {
@@ -1101,6 +1129,20 @@ const AstrieMods = {
         }
         if (!werte.avatar && avatar?.besitzer) avatar.entfernen();
         if (key === 'desktop') this._verknuepfungenGeaendert();
+        if (key === 'widget') this._widgetsGeaendert();
+        if (key === 'audio') {
+            this._klangGeaendert();
+            if (!werte.audio) this.mods.forEach(eintrag => { eintrag.toene.forEach(ton => ton.pause()); eintrag.toene.clear(); });
+        }
+        if (key === 'hintergrund' && !werte.hintergrund) {
+            // Von unten nach oben: So blitzt nicht kurz der Hintergrund der nächsten Mod auf.
+            [...this._hintergrundStapel].forEach(id => {
+                const eintrag = this.mods.get(id);
+                if (!eintrag) return;
+                eintrag.wallpaperLauf = (eintrag.wallpaperLauf || 0) + 1; // noch ladende Wallpaper verwerfen
+                this._hintergrundFreigeben(eintrag);
+            });
+        }
     },
 
     darf(eintrag, erlaubnis) {
@@ -1204,7 +1246,9 @@ const AstrieMods = {
                 const url = this._dateiUrl(eintrag, name, 'audio/');
                 const audio = new Audio(url);
                 audio.volume = Math.max(0, Math.min(1, this._sound()?.volume ?? 0.3));
-                audio.play().catch(() => {});
+                eintrag.toene.add(audio);
+                audio.addEventListener('ended', () => eintrag.toene.delete(audio), { once: true });
+                audio.play().catch(() => eintrag.toene.delete(audio));
             }
         },
         'hintergrund.setzen': {
@@ -1829,7 +1873,11 @@ const AstrieMods = {
     /** Alle Widgets für die Anzeige: [{ modId, schluessel, ...daten }] */
     alleWidgets() {
         const liste = [];
-        this.widgets.forEach((eigene, modId) => eigene.forEach((daten, schluessel) => liste.push({ modId, schluessel, ...daten })));
+        this.widgets.forEach((eigene, modId) => {
+            const eintrag = this.mods.get(modId);
+            if (!eintrag || !this.darf(eintrag, 'widget')) return; // Schalter aus: weg, beim Einschalten wieder da
+            eigene.forEach((daten, schluessel) => liste.push({ modId, schluessel, ...daten }));
+        });
         return liste;
     },
 
@@ -1882,7 +1930,11 @@ const AstrieMods = {
     /** Alle Mod-Instrumente für den Klangkasten: [{ modId, id, name, farbe, url | welle, mod }] */
     klangInstrumente() {
         const liste = [];
-        this.klang.forEach((eigene, modId) => eigene.forEach((daten, id) => liste.push({ modId, id, ...daten })));
+        this.klang.forEach((eigene, modId) => {
+            const eintrag = this.mods.get(modId);
+            if (!eintrag || !this.darf(eintrag, 'audio')) return;
+            eigene.forEach((daten, id) => liste.push({ modId, id, ...daten }));
+        });
         return liste;
     },
 

@@ -687,11 +687,14 @@ ASTRIE_MOD {                                           // Einstieg, statt main()
 
 Jede Mod läuft in einem eigenen Worker und sieht weder die Seite noch Daten von AstrieOS.
 `fetch`, `XMLHttpRequest`, `WebSocket`, `importScripts`, `indexedDB`, `caches` und Co. sind gesperrt.
-Auf Netlify verbietet zusätzlich ein Content-Security-Policy-Header Netzwerkzugriffe.
+Zusätzlich verbietet ein Content-Security-Policy-Header Netzwerkzugriffe. Ihn schicken Netlify, der AstrieOS-Server und
+der Service Worker. Fehlt er (z. B. `python3 -m http.server` beim allerersten Laden), starten JavaScript-, Java- und
+C#-Mods nicht; nach einmal Neuladen geht es.
 
 Reagiert eine Mod 6 Sekunden lang nicht (z. B. Endlosschleife, auch `while true do end` in Lua
 oder `while (true) {}` in Java, C# und C++),
-wird sie beendet und neu gestartet.
+wird sie beendet und neu gestartet. In einem versteckten Tab dauert das länger, weil der Browser dort Timer bremst.
+Dasselbe passiert, wenn sie mehr als 2000 Nachrichten pro Sekunde an AstrieOS schickt (Aufrufe zählen mit).
 Nach 3 Abstürzen bleibt sie aus, bis du in der Mod-Karte auf **Neu starten** klickst.
 
 ## Grenzen
@@ -699,4 +702,5 @@ Nach 3 Abstürzen bleibt sie aus, bis du in der Mod-Karte auf **Neu starten** kl
 Paket bis 4 GB und 500 Dateien, Textdateien zusammen bis 2 MB, DLLs (C#) zusammen bis 16 MB,
 `mod.wasm` (C++) bis 16 MB.
 Modpack bis 8 GB und 30 Mods. Pakete über 4 GB brauchen ZIP64 (macht jedes aktuelle Packprogramm automatisch).
+Log: höchstens 60 Zeilen pro Sekunde, der Rest wird ausgelassen und gezählt.
 Vor dem Installieren wird geprüft, ob im Browser genug Speicherplatz frei ist.

@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Testet das Mod-System (mods.js) unsichtbar in jedem gefundenen Browser. Braucht nur Python.
+
+    python3 Werkzeuge/Test/testen.py                      alle gefundenen Browser
+    python3 Werkzeuge/Test/testen.py firefox /pfad/chrome nur diese
+
+Jeder Browser bekommt ein eigenes, leeres Profil. Ende mit Code 0, wenn alles bestanden ist.
+"""
+import http.server
+import json
+import os
+import queue
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Server'))
+import astrie_server  # noqa: E402
+
+BROWSER = ['firefox', 'chromium', 'chromium-browser', 'google-chrome', 'helium', 'brave-browser', 'microsoft-edge']
+ZEITLIMIT = 240
+LAEUFE = {}          # Lauf → Queue mit dem Ergebnis
+FREMDE = []          # wer den „fremden“ Server erreicht hat
+
+
+class Handler(astrie_server.Handler):
+    """Der echte AstrieOS-Server, dazu ein Briefkasten für Ergebnisse."""
+
+    def log_error(self, *args):
+        pass                                     # z. B. favicon.ico
+
+    def do_POST(self):
+        teile = urllib.parse.urlsplit(self.path)
+        if teile.path != '/__test/ergebnis':
+            return super().do_POST()
+        lauf = urllib.parse.parse_qs(teile.query).get('lauf', [''])[0]
+        roh = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        self.send_response(204)
+        self.end_headers()
+        if lauf in LAEUFE:
+            LAEUFE[lauf].put(json.loads(roh))
+
+
+class OhneCsp(Handler):
+    """Wie `python3 -m http.server`: ohne Schutz-Header. Spielt auch den fremden Server."""
+
+    def send_header(self, name, wert):
+        if name != 'Content-Security-Policy':
+            super().send_header(name, wert)
+
+    def do_GET(self):
+        if self.path.startswith('/fremd.js'):
+            FREMDE.append(self.path)
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/javascript')
+            self.send_header('Access-Control-Allow-Origin', '*')
+            self.end_headers()
+            self.wfile.write(b'export default 1;')
+            return
+        super().do_GET()
+
+
+def server(klasse):
+    s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), klasse)
+    s.handle_error = lambda *_: None             # Browser bricht beim Beenden Verbindungen ab
+    s.daemon_threads = True
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s.server_address[1]
+
+
+def lauf(browser, name, adresse):
+    """Öffnet die Testseite und wartet auf ihr Ergebnis: [{ name, fehler }]"""
+    LAEUFE[name] = queue.Queue()
+    with tempfile.TemporaryDirectory(prefix='astrie-test-', ignore_cleanup_errors=True) as profil:
+        if 'firefox' in Path(browser).name:
+            befehl = [browser, '--headless', '--no-remote', '--profile', profil, adresse]
+        else:
+            befehl = [browser, '--headless=new', f'--user-data-dir={profil}', '--no-first-run', '--no-default-browser-check', adresse]
+        prozess = subprocess.Popen(befehl, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            return LAEUFE[name].get(timeout=ZEITLIMIT)
+        except queue.Empty:
+            return [{'name': 'Testseite', 'fehler': f'kein Ergebnis nach {ZEITLIMIT} s'}]
+        finally:
+            for zeichen in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.killpg(prozess.pid, zeichen)
+                    prozess.wait(5)
+                except (ProcessLookupError, subprocess.TimeoutExpired):
+                    pass
+
+
+def main():
+    gefunden = []
+    for b in sys.argv[1:] or BROWSER:
+        pfad = shutil.which(b)
+        if pfad:
+            gefunden.append(pfad)
+        elif sys.argv[1:]:
+            sys.exit(f'Browser nicht gefunden: {b}')
+    if not gefunden:
+        sys.exit('Kein Browser gefunden. Pfad angeben: testen.py /pfad/zum/browser')
+
+    mit, ohne = server(Handler), server(OhneCsp)
+    aufgaben = []
+    for i, b in enumerate(gefunden):
+        fremd = urllib.parse.quote(f'http://127.0.0.1:{ohne}/fremd.js?{i}', safe='')
+        seite = 'Werkzeuge/Test/mods.html'
+        aufgaben.append((b, f'{i}a', f'http://localhost:{mit}/{seite}?melden={i}a&fremd={fremd}'))
+        aufgaben.append((b, f'{i}b', f'http://localhost:{ohne}/{seite}?melden={i}b&ohne-csp'))
+    with ThreadPoolExecutor(2) as pool:
+        ergebnisse = list(pool.map(lambda a: lauf(*a), aufgaben))
+
+    schlecht = 0
+    for i, b in enumerate(gefunden):
+        print(f'\n{Path(b).name}')
+        for e in ergebnisse[2 * i] + ergebnisse[2 * i + 1]:
+            print(f"  {'✕' if e['fehler'] else '✓'} {e['name']}")
+            if e['fehler']:
+                schlecht += 1
+                print('      ' + e['fehler'].replace('\n', '\n      '))
+    if FREMDE:
+        schlecht += 1
+        print(f'\n✕ Eine Mod hat den fremden Server erreicht: {FREMDE}')
+    print(f"\n{'Alles bestanden.' if not schlecht else f'{schlecht} Fehler.'}")
+    sys.exit(1 if schlecht else 0)
+
+
+if __name__ == '__main__':
+    main()
