@@ -163,6 +163,75 @@
             M.setSchalter('audio', true);
         },
 
+        async 'Neu starten: zweimal schnell hintereinander startet nur einmal'() {
+            const e = await laufendeMod("astrie.on('stopp', () => new Promise(() => {}));");   // reagiert nicht aufs Stoppen
+            let starts = 0;
+            const echt = M._workerStarten;
+            M._workerStarten = function (x) { starts++; return echt.call(this, x); };
+            try {
+                const erster = M.neuStarten(e.id);
+                await warte(150);
+                await Promise.all([erster, M.neuStarten(e.id)]);
+                await bis(() => e.zustand === 'laeuft', 'Mod läuft wieder');
+                await warte(500);                 // so lange hätte der zweite Timer noch zugeschlagen
+                pruefe(starts === 1 && e.zustand === 'laeuft', `${starts} Starts, ${e.status}`);
+            } finally { M._workerStarten = echt; }
+        },
+
+        async 'Neu starten und gleich entfernen lässt keinen Worker zurück'() {
+            const e = await laufendeMod("astrie.on('stopp', () => new Promise(() => {}));");
+            await Promise.all([M.neuStarten(e.id), M.entfernen(e.id)]);
+            await warte(50);
+            pruefe(!e.worker && !M.mods.has(e.id), 'Worker läuft noch');
+        },
+
+        async 'Abstürze verjähren nach langem stabilen Lauf'() {
+            const e = await laufendeMod('');
+            e.abstuerze = 2;
+            M._absturz(e, 'Test');
+            pruefe(e.abstuerze === 3 && e.halt === 'abstuerze', 'kurzer Lauf: müsste aus bleiben');
+            await M.neuStarten(e.id);
+            await bis(() => e.zustand === 'laeuft', 'Mod läuft wieder');
+            e.abstuerze = 2;
+            e.laeuftSeit -= M.STABIL_MS;
+            M._absturz(e, 'Test');
+            pruefe(e.abstuerze === 1 && !e.halt, `langer Lauf: ${e.abstuerze} Abstürze`);
+        },
+
+        async 'An/Aus und Reihenfolge: gespeichert, ohne das Paket neu zu schreiben'() {
+            const a = await laufendeMod(''), b = await laufendeMod('');
+            let pakete = 0;
+            const echt = M._tx;
+            M._tx = function (store, modus, fn) { if (store === 'pakete' && modus === 'readwrite') pakete++; return echt.call(this, store, modus, fn); };
+            try {
+                await M.setAktiv(a.id, false);
+                await M.verschieben(b.id, 0);
+            } finally { M._tx = echt; }
+            pruefe(pakete === 0, `Paket ${pakete}× geschrieben`);
+            const neuLaden = async () => { M.liste().forEach(e => { e.halt = 'entfernt'; M._beenden(e); }); M.mods = new Map(); await M._laden(); };
+            await neuLaden();
+            pruefe(M.liste().map(e => e.id).join() === [b.id, a.id].join(), 'Reihenfolge verloren');
+            pruefe(!M.mods.get(a.id).paket.aktiv && M.mods.get(b.id).paket.aktiv, 'An/Aus verloren');
+            // Paket von außen ersetzt (Sicherung): Der alte Zustand darf die Mod nicht wieder einschalten
+            await M._schreiben('pakete', { ...M.mods.get(b.id).paket, aktiv: false, aktualisiertAm: Date.now() + 1 });
+            await neuLaden();
+            pruefe(!M.mods.get(b.id).paket.aktiv, 'importierte Mod ist an');
+        },
+
+        async 'Schütteln: Sensor läuft nur, solange eine Mod ihn braucht'() {
+            if (!('DeviceMotionEvent' in window)) return;
+            const ruck = x => window.dispatchEvent(Object.assign(new Event('devicemotion'), { accelerationIncludingGravity: { x, y: 0, z: 0 } }));
+            pruefe(!M._schuettelHorcher, 'Sensor läuft ohne Mod');
+            const e = await laufendeMod("astrie.on('geschuettelt', d => astrie.log('Ruck ' + d.staerke));");
+            await bis(() => M._schuettelHorcher, 'Sensor geht an');
+            await warte(1250 - Math.min(1250, performance.now())); // Sperrzeit von 1,2 s zählt ab Seitenstart
+            ruck(0);
+            ruck(40);
+            await bis(() => /Ruck 40/.test(texte(e)), 'Ereignis kommt an');
+            await M.setAktiv(e.id, false);
+            pruefe(!M._schuettelHorcher, 'Sensor läuft weiter');
+        },
+
         async 'Beispiel-Mods starten in allen Sprachen'() {
             const schlecht = [];
             for (const name of ['hallo-welt', 'hallo-lua', 'hallo-java', 'hallo-cs', 'hallo-cpp', 'beispiel-modpack']) {

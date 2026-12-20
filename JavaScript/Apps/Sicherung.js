@@ -376,6 +376,14 @@
             const imMuell = e => { for (let x = e, n = 0; x && n < 64; x = nachId.get(x.parentId), n++) if (x.trashedAt) return true; return false; };
             liste = eigene.filter(e => !privat(e) && !imMuell(e));
         }
+        if (t.id === 'mods') {
+            // An/Aus und Reihenfolge stehen getrennt vom Paket (Mod_kern.js, _zustandSpeichern)
+            const zustand = new Map((await alleLesen(dbName, 'daten')).filter(d => String(d.key).startsWith('\nzustand\n')).map(d => [d.id, d]));
+            liste = liste.map(p => {
+                const z = zustand.get(p.id);
+                return z && z.stand === (p.aktualisiertAm || 0) ? { ...p, aktiv: z.aktiv, reihenfolge: z.reihenfolge } : p;
+            });
+        }
         return liste;
     }
 
@@ -767,7 +775,7 @@
                     if (t.db) {
                         const [dbName, store] = t.db;
                         let saetze = inhalt.datensaetze || [];
-                        if (id === 'mods') saetze = saetze.map(p => ({ ...p, aktiv: false }));
+                        if (id === 'mods') saetze = saetze.map(p => ({ ...p, aktiv: false, aktualisiertAm: Date.now() })); // neuer Stand: ein alter An/Aus-Eintrag im Mod-Kern gilt nicht mehr
                         if (id === 'dateien') {
                             // gehört dem Konto aus der Sicherung (oder neu angelegt) – sonst dem aktiven
                             const ziel = manifest.kontoId && (ns()?.getAlleKonten?.() || []).some(k => k.id === manifest.kontoId) ? manifest.kontoId : zielKontoId;

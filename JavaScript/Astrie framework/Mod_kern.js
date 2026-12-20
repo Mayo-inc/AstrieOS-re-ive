@@ -25,6 +25,7 @@ const AstrieMods = {
     DB_VERSION: 1,
     WORKER_URL: '/JavaScript/Astrie%20framework/Mod_worker.js',
     EINSTELLUNG: 'moddingErlaubnisse',
+    ZUSTAND: '\nzustand\n',     // Schlüssel-Anfang in „daten“ (siehe _zustandSpeichern)
 
     // Sprachen, die der Worker schon ausführen kann. Weitere Sprachen dürfen installiert werden, warten aber.
     SPRACHEN: { js: 'JavaScript', lua: 'Lua', java: 'Java', cs: 'C#', cpp: 'C++' },
@@ -105,6 +106,7 @@ const AstrieMods = {
     NACHRICHTEN_PRO_S: 2000,    // mehr Nachrichten pro Sekunde bremsen die Oberfläche → Mod beenden
     LOG_PRO_S: 120,             // der Worker drosselt schon bei 60; das hier greift, wenn eine Mod ihn umgeht
     MAX_ABSTUERZE: 3,
+    STABIL_MS: 10 * 60 * 1000,  // lief eine Mod so lange, zählen frühere Abstürze nicht mehr
 
     mods: new Map(),        // id → Eintrag (siehe _eintrag)
     widgets: new Map(),     // Mod-ID → Map(Schlüssel → geprüfte Widget-Daten), angezeigt vom lebendigen Desktop (Orbit)
@@ -136,7 +138,6 @@ const AstrieMods = {
         ['astrie-background-changed', 'astrie-web-wallpaper'].forEach(t => window.addEventListener(t, () => this._wallpaperMelden()));
         this._bindEinstellungen();
         document.addEventListener('settings-template-ready', () => this._bindEinstellungen());
-        this._schuettelnBeobachten();
         window.addEventListener('keydown', event => this._tastenkuerzel(event), true);
         this._bereit = this._laden().catch(error => {
             console.error('[Mods] Mod-Bibliothek konnte nicht geladen werden:', error);
@@ -148,7 +149,11 @@ const AstrieMods = {
     },
 
     async _laden() {
-        const pakete = await this._alle('pakete');
+        const [pakete, zustaende] = await Promise.all([this._alle('pakete'), this._zustaendeLesen()]);
+        pakete.forEach(paket => {
+            const z = zustaende.get(paket.id);
+            if (z && z.stand === (paket.aktualisiertAm || 0)) Object.assign(paket, { aktiv: z.aktiv, reihenfolge: z.reihenfolge });
+        });
         // Ladereihenfolge (Mod Loader): bestimmt Startreihenfolge und wer Ereignisse zuerst bekommt.
         pakete.sort((a, b) => (a.reihenfolge ?? a.installiertAm ?? 0) - (b.reihenfolge ?? b.installiertAm ?? 0));
         pakete.forEach((paket, index) => { paket.reihenfolge = index; this.mods.set(paket.id, this._eintrag(paket)); });
@@ -171,6 +176,8 @@ const AstrieMods = {
             flut: new Map(),      // Zähler für _zuViel: Art → { seit, zahl }
             toene: new Set(),     // laufende Töne aus dem Paket (Schalter „Töne abspielen“ hält sie an)
             abstuerze: 0,
+            laeuftSeit: 0,        // wann die Mod „bereit“ gemeldet hat (0 = noch nicht)
+            stopp: null,          // läuft gerade ein Stopp: { versprechen, fertig, … } (siehe _stoppen)
             halt: '',             // Grund, nicht von selbst neu zu starten: startfehler | abstuerze | ersetzt | entfernt
             naechsterStart: 0,    // nach einem Absturz: frühestens dann wieder starten
             startZeit: 0,
@@ -257,6 +264,7 @@ const AstrieMods = {
         await this._schreiben('pakete', paket);
         const eintrag = this._eintrag(paket);
         this.mods.set(paket.id, eintrag); // Update behält seinen Platz in der Map
+        await this._zustandSpeichern();
         this._starten(eintrag);
         return eintrag;
     },
@@ -601,14 +609,14 @@ const AstrieMods = {
         const eintrag = this.mods.get(id);
         if (!eintrag) return;
         eintrag.paket.aktiv = aktiv;
-        await this._schreiben('pakete', eintrag.paket);
+        await this._zustandSpeichern([eintrag]);
         if (aktiv) {
             eintrag.abstuerze = 0;
             eintrag.halt = '';
             this._starten(eintrag);
         } else {
             await this._stoppen(eintrag, 'Aus');
-            eintrag.zustand = 'aus';
+            if (!eintrag.paket.aktiv) eintrag.zustand = 'aus'; // inzwischen wieder eingeschaltet?
         }
         this._renderAlle();
     },
@@ -623,13 +631,9 @@ const AstrieMods = {
         const [eintrag] = liste.splice(von, 1);
         liste.splice(ziel, 0, eintrag);
         this.mods = new Map(liste.map(e => [e.id, e]));
-        const geaendert = liste.filter((e, index) => {
-            if (e.paket.reihenfolge === index) return false;
-            e.paket.reihenfolge = index;
-            return true;
-        });
+        liste.forEach((e, index) => { e.paket.reihenfolge = index; });
         this._renderAlle();
-        await this._tx('pakete', 'readwrite', store => { geaendert.forEach(e => store.put(e.paket)); });
+        await this._zustandSpeichern();
     },
 
     // Blob-URL des Covers aus dem Paket (oder '' ohne Cover).
@@ -645,6 +649,7 @@ const AstrieMods = {
         if (!eintrag) return;
         eintrag.halt = 'neustart';
         await this._stoppen(eintrag, 'Startet neu');
+        if (eintrag.halt !== 'neustart') return; // inzwischen entfernt, ersetzt oder schon neu gestartet
         eintrag.abstuerze = 0;
         eintrag.halt = '';
         if (eintrag.paket.aktiv) this._starten(eintrag);
@@ -660,6 +665,8 @@ const AstrieMods = {
         this.mods.delete(id);
         this.liste().forEach((e, index) => { e.paket.reihenfolge = index; });
         await this._loeschen('pakete', id);
+        await this._loeschen('daten', this.ZUSTAND + id);
+        await this._zustandSpeichern();
         await this._speicherLeeren(id);
         window.DebugMenu?.unregisterModule?.(`mod:${id}`);
         this._renderAlle();
@@ -836,6 +843,7 @@ const AstrieMods = {
         eintrag.pingsOffen = 0;
         eintrag.flut.clear();
         eintrag.startZeit = performance.now();
+        eintrag.laeuftSeit = 0;
         this._startend.set(eintrag.id, window.setTimeout(() => this._startFertig(eintrag), this.START_TIMEOUT_MS));
         worker.onmessage = event => this._nachricht(eintrag, worker, event.data || {});
         worker.onerror = event => {
@@ -885,17 +893,21 @@ const AstrieMods = {
             this._setStatus(eintrag, eintrag.paket.aktiv ? 'wartet' : 'aus', status);
             return Promise.resolve();
         }
+        // Stoppt sie schon (z. B. zweimal „Neu starten“)? Dann auf dasselbe Ende warten. Ein zweiter Timer würde
+        // später den frisch gestarteten Worker beenden. Für die Anzeige gilt der letzte Auftrag.
+        eintrag.stoppStatus = status;
+        if (eintrag.stopp) return eintrag.stopp.versprechen;
         // Der Mod kurz Zeit für astrie.on('stopp') geben, dann hart beenden.
-        return new Promise(resolve => {
-            const fertig = () => {
-                this._beenden(eintrag);
-                this._setStatus(eintrag, eintrag.paket.aktiv ? 'wartet' : 'aus', status);
-                resolve();
-            };
-            const timer = window.setTimeout(fertig, 400);
-            eintrag.beimStopp = () => { window.clearTimeout(timer); fertig(); };
-            try { worker.postMessage({ typ: 'stopp' }); } catch { fertig(); }
-        });
+        const stopp = eintrag.stopp = {};
+        stopp.versprechen = new Promise(resolve => { stopp.aufloesen = resolve; });
+        stopp.fertig = () => {
+            if (eintrag.stopp !== stopp) return;
+            this._beenden(eintrag);
+            this._setStatus(eintrag, eintrag.paket.aktiv ? 'wartet' : 'aus', eintrag.stoppStatus);
+        };
+        stopp.timer = window.setTimeout(stopp.fertig, 400);
+        try { worker.postMessage({ typ: 'stopp' }); } catch { stopp.fertig(); }
+        return stopp.versprechen;
     },
 
     _beenden(eintrag) {
@@ -907,8 +919,13 @@ const AstrieMods = {
         if (window.AstrieAvatar?.besitzer?.id === eintrag.id) AstrieAvatar.entfernen(eintrag.id);
         eintrag.worker?.terminate();
         eintrag.worker = null;
-        eintrag.beimStopp = null;
         eintrag.abos.clear();
+        this._schuettelnAnpassen();
+        if (eintrag.stopp) { // auch wenn sie beim Stoppen abstürzt
+            window.clearTimeout(eintrag.stopp.timer);
+            eintrag.stopp.aufloesen();
+            eintrag.stopp = null;
+        }
         this._startFertig(eintrag);
         this._hintergrundFreigeben(eintrag);
         if (lief) {
@@ -986,6 +1003,7 @@ const AstrieMods = {
     _absturz(eintrag, grund) {
         if (!eintrag.worker) return;
         this._beenden(eintrag);
+        if (eintrag.laeuftSeit && performance.now() - eintrag.laeuftSeit >= this.STABIL_MS) eintrag.abstuerze = 0;
         eintrag.abstuerze += 1;
         this._log(eintrag, 'fehler', `Beendet (${eintrag.abstuerze}. Absturz): ${grund}`);
         const name = eintrag.paket.manifest.name;
@@ -1039,6 +1057,7 @@ const AstrieMods = {
                 break;
             case 'bereit': {
                 eintrag.pingsOffen = 0;
+                eintrag.laeuftSeit = performance.now();
                 const sekunden = (performance.now() - eintrag.startZeit) / 1000;
                 this._setStatus(eintrag, 'laeuft', sekunden >= 0.05 ? `Läuft (Start ${sekunden.toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 })} s)` : 'Läuft');
                 this._startFertig(eintrag);
@@ -1067,12 +1086,13 @@ const AstrieMods = {
                 if (typeof msg.name !== 'string') return;
                 if (msg.an) eintrag.abos.add(msg.name);
                 else eintrag.abos.delete(msg.name);
+                if (msg.name === 'geschuettelt') this._schuettelnAnpassen();
                 break;
             case 'aufruf':
                 this._aufruf(eintrag, worker, msg);
                 break;
             case 'gestoppt':
-                eintrag.beimStopp?.();
+                eintrag.stopp?.fertig();
                 break;
         }
     },
@@ -1904,16 +1924,23 @@ const AstrieMods = {
         if (getroffen) event.preventDefault();
     },
 
-    /** Schütteln erkennen (nur wenn eine laufende Mod „geschuettelt“ abonniert hat) */
-    _schuettelnBeobachten() {
+    /**
+     * Schütteln erkennen. Der Sensor läuft nur, solange eine laufende Mod „geschuettelt“ abonniert hat – sonst weckt er
+     * am Handy die Seite bis zu 60-mal pro Sekunde für nichts. Nach jeder Änderung an Abos oder Workern aufrufen.
+     */
+    _schuettelnAnpassen() {
         if (!('DeviceMotionEvent' in window)) return;
+        const noetig = this.liste().some(e => e.worker && e.abos.has('geschuettelt'));
+        if (noetig === Boolean(this._schuettelHorcher)) return;
+        if (!noetig) {
+            window.removeEventListener('devicemotion', this._schuettelHorcher);
+            this._schuettelHorcher = null;
+            return;
+        }
         let letzte = null, zuletzt = 0;
-        window.addEventListener('devicemotion', event => {
+        this._schuettelHorcher = event => {
             const a = event.accelerationIncludingGravity;
             if (!a || a.x == null) return;
-            let abonniert = false;
-            this.mods.forEach(e => { if (e.worker && e.abos.has('geschuettelt')) abonniert = true; });
-            if (!abonniert) { letzte = null; return; }
             const jetzt = [a.x, a.y, a.z];
             if (letzte) {
                 const ruck = Math.hypot(jetzt[0] - letzte[0], jetzt[1] - letzte[1], jetzt[2] - letzte[2]);
@@ -1924,7 +1951,8 @@ const AstrieMods = {
                 }
             }
             letzte = jetzt;
-        });
+        };
+        window.addEventListener('devicemotion', this._schuettelHorcher);
     },
 
     /** Alle Mod-Instrumente für den Klangkasten: [{ modId, id, name, farbe, url | welle, mod }] */
@@ -2065,6 +2093,24 @@ const AstrieMods = {
     _lesen(store, key) { return this._tx(store, 'readonly', s => s.get(key)); },
     _schreiben(store, wert) { return this._tx(store, 'readwrite', s => s.put(wert)); },
     _loeschen(store, key) { return this._tx(store, 'readwrite', s => s.delete(key)); },
+
+    /**
+     * An/Aus und Reihenfolge liegen getrennt vom Paket: Sonst schriebe jeder Klick alle Dateien der Mod neu (bis 4 GB).
+     * Sie stehen in „daten“ unter einem Schlüssel, den keine Mod haben kann (ihre fangen mit der Mod-ID an). `stand`
+     * bindet sie an genau dieses Paket: Wird es ersetzt (Update, Setup, Sicherung), gilt wieder, was im Paket steht.
+     */
+    _zustandSpeichern(eintraege = this.liste()) {
+        return this._tx('daten', 'readwrite', store => {
+            eintraege.forEach(({ paket }) => store.put({
+                key: this.ZUSTAND + paket.id, id: paket.id, aktiv: paket.aktiv, reihenfolge: paket.reihenfolge, stand: paket.aktualisiertAm || 0
+            }));
+        });
+    },
+
+    async _zustaendeLesen() {
+        const liste = await this._tx('daten', 'readonly', s => s.getAll(IDBKeyRange.bound(this.ZUSTAND, `${this.ZUSTAND}\uffff`)));
+        return new Map(liste.map(z => [z.id, z]));
+    },
 
     _speicherAlle(id) {
         return this._tx('daten', 'readonly', s => s.getAll(IDBKeyRange.bound(`${id}\n`, `${id}\n￿`)));

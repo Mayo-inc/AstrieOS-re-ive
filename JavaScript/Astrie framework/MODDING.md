@@ -704,7 +704,7 @@ Reagiert eine Mod 6 Sekunden lang nicht (z. B. Endlosschleife, auch `while true 
 oder `while (true) {}` in Java, C# und C++),
 wird sie beendet und neu gestartet. In einem versteckten Tab dauert das länger, weil der Browser dort Timer bremst.
 Dasselbe passiert, wenn sie mehr als 2000 Nachrichten pro Sekunde an AstrieOS schickt (Aufrufe zählen mit).
-Nach 3 Abstürzen bleibt sie aus, bis du in der Mod-Karte auf **Neu starten** klickst.
+Nach 3 Abstürzen (ohne 10 Minuten stabilen Lauf dazwischen) bleibt sie aus, bis du in der Mod-Karte auf **Neu starten** klickst.
 
 ## Grenzen
 
