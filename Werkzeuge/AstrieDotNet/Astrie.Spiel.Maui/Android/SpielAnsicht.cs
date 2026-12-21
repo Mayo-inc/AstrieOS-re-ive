@@ -40,10 +40,15 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         Focusable = true;
         FocusableInTouchMode = true;
         _wecker = new Java.Lang.Runnable(RequestRender);
+        _zugang = new ZugangsHelfer(this, _dichte) { Gefragt = ZugangAnfragen };
+        AndroidX.Core.View.ViewCompat.SetAccessibilityDelegate(this, _zugang);
         SetEGLContextClientVersion(3);
         PreserveEGLContextOnPause = true;
         SetRenderer(this);
         RenderMode = Rendermode.Continuously;
+        // Erst nach SetRenderer: ZugangAnfragen ruft RequestRender
+        var dienste = (global::Android.Views.Accessibility.AccessibilityManager)context.GetSystemService(Context.AccessibilityService)!;
+        if (dienste.IsEnabled) ZugangAnfragen();
     }
 
     // ------------------------------------------------------------------ Vom UI-Thread
@@ -106,6 +111,26 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
     private static readonly Dictionary<Keycode, string> Codes = TastenCodes();
     private readonly SpannableStringBuilder _editierbar = new();
     private readonly Java.Lang.Runnable _wecker;
+    private readonly ZugangsHelfer _zugang;
+    private bool _zugangAn; // UI-Thread
+
+    /// <summary>Ein Vorleseprogramm fragt: ab jetzt sammelt die Engine die Liste nach jedem Bild.</summary>
+    private void ZugangAnfragen()
+    {
+        if (_zugangAn) return;
+        _zugangAn = true;
+        Auftrag(() => { if (_schleife != null) _schleife.ZugangGewuenscht = true; });
+    }
+
+    internal void ZugangAusfuehren(int id, ZugangsAktion aktion) => Auftrag(() => _schleife?.ZugangAusfuehren(id, aktion));
+
+    protected override bool DispatchHoverEvent(MotionEvent? e) => (e != null && _zugang.DispatchHoverEvent(e)) || base.DispatchHoverEvent(e);
+
+    protected override void OnFocusChanged(bool fokus, FocusSearchDirection richtung, global::Android.Graphics.Rect? vorher)
+    {
+        base.OnFocusChanged(fokus, richtung, vorher);
+        _zugang.OnFocusChanged(fokus, (int)richtung, vorher);
+    }
     private bool _tastaturAn;
     private int _imeVersion, _verarbeitet; // _verarbeitet nur auf dem Zeichen-Thread
 
@@ -272,6 +297,7 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         {
             _plattform = new GlPlattform(Context!, _flaeche);
             _plattform.Tastatur = an => Post(() => TastaturUmschalten(an));
+            _plattform.Zugang = knoten => Post(() => _zugang.Setzen(knoten));
             _plattform.Textstand = (text, a, b, k0, k1) =>
             {
                 var version = _verarbeitet; // auf dem Zeichen-Thread gelesen: so weit kennt die Engine die Tastatur
@@ -292,7 +318,7 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
     private void Starten()
     {
         var p = _plattform!;
-        _schleife = new Spielschleife(_flaeche.Erzeugen(), p, p.PixelBreite / _dichte, p.PixelHoehe / _dichte);
+        _schleife = new Spielschleife(_flaeche.Erzeugen(), p, p.PixelBreite / _dichte, p.PixelHoehe / _dichte) { ZugangGewuenscht = _zugangAn };
     }
 
     public void OnDrawFrame(IGL10? gl) => Sicher(() =>

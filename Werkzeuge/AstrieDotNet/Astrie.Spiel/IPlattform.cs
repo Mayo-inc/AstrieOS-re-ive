@@ -33,6 +33,9 @@ public interface IPlattform
     /// <summary>Was im Textfeld mit Fokus steht, damit die Bildschirmtastatur Vorschläge machen und löschen kann.</summary>
     void TextfeldStand(string text, int auswahlStart, int auswahlEnde, int kompStart, int kompEnde) { }
 
+    /// <summary>Die Liste für Vorleseprogramme hat sich geändert (nur wenn <see cref="Spielschleife.ZugangGewuenscht"/>).</summary>
+    void ZugangGeaendert(IReadOnlyList<ZugangsKnoten> knoten) { }
+
     string? ZwischenablageLesen() => null;
 
     void ZwischenablageSetzen(string text) { }

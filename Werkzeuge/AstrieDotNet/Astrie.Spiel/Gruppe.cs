@@ -246,6 +246,18 @@ public class Rolle : Gruppe
 
     protected override bool BrauchtBilder => InBewegung;
 
+    protected override Bedeutung Bedeutung => Bedeutung.Liste;
+
+    /// <summary>Eine Seite weiter (TalkBack: Wischen mit zwei Fingern).</summary>
+    protected override bool Blaettern(bool vor)
+    {
+        var ziel = Math.Clamp(Versatz + (vor ? 1 : -1) * Mass.Y * 0.8f, 0, MaxVersatz);
+        if (ziel == Versatz) return false;
+        _tempo = 0;
+        Versatz = ziel;
+        return true;
+    }
+
     public void NachOben() => (Versatz, _tempo) = (0, 0);
 
     protected override bool Beruehrt()

@@ -257,6 +257,30 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     Pruefen(ui.Fokus == null && g.Tastatur == false, $"Tippen daneben: Fokus weg, Tastatur zu ({ui.Fokus}, {g.Tastatur}, {ok})");
     ui.Wurzel.Leeren();
 
+    // Vorleseprogramme
+    sl.ZugangGewuenscht = true;
+    var vorlesen = ui.Wurzel.Hinzufuegen(new Rolle());
+    var vl = (Fluss)vorlesen.Inhalt;
+    vl.Hinzufuegen(new Schrift("Titel") { Ueberschrift = true });
+    var gedrueckt = 0;
+    vl.Hinzufuegen(new Knopf("Los", () => gedrueckt++) { Unterzeile = "jetzt" });
+    vl.Hinzufuegen(new Knopf("Aus", () => gedrueckt += 10) { Aktiv = false });
+    for (var i = 0; i < 20; i++) vl.Hinzufuegen(new Kasten { Groesse = new(10, 20) });
+    Bild();
+    var baum = g.Zugang;
+    Pruefen(baum is [{ Bedeutung: Bedeutung.Liste, Blaetterbar: true }, { Bedeutung: Bedeutung.Ueberschrift, Text: "Titel" }, { Bedeutung: Bedeutung.Knopf, Text: "Los, jetzt", Aktiv: true }, { Aktiv: false }],
+        $"Baum für Vorleseprogramme ({string.Join("; ", baum.Select(k => $"{k.Bedeutung} {k.Text}"))})");
+    Pruefen(baum[1].Eltern == baum[0].Id, "Einträge hängen an ihrer Liste");
+    sl.ZugangAusfuehren(baum[2].Id, ZugangsAktion.Aktivieren);
+    sl.ZugangAusfuehren(baum[3].Id, ZugangsAktion.Aktivieren);
+    Pruefen(gedrueckt == 1, "Doppeltippen löst nur aktive Knöpfe aus");
+    var vorher = g.ZugangMeldungen;
+    Bild();
+    Pruefen(g.ZugangMeldungen == vorher, "gleiche Liste wird nicht neu gemeldet");
+    Pruefen(sl.ZugangAusfuehren(baum[0].Id, ZugangsAktion.Vor) && vorlesen.Versatz > 0, "Blättern mit zwei Fingern scrollt");
+    ui.Wurzel.Leeren();
+    sl.ZugangGewuenscht = false;
+
     sl.ZurueckGedrueckt();
     Pruefen(!sl.Laeuft, "Zurück ohne eigene Antwort: Pause");
     sl.MenueKnopf(0);
@@ -300,6 +324,9 @@ internal sealed class OhneGrafik : IPlattform
     public Menue? Menue;
     public int Texte;
     public bool? Tastatur;
+    public ZugangsKnoten[] Zugang = [];
+    public int ZugangMeldungen;
+    public void ZugangGeaendert(IReadOnlyList<ZugangsKnoten> knoten) { Zugang = [.. knoten]; ZugangMeldungen++; }
     public void TastaturZeigen(bool an) => Tastatur = an;
     public Bild BildErstellen(int breite, int hoehe, ReadOnlySpan<byte> rgba) => new(7, breite, hoehe);
     public Bild TextErstellen(string text, float groesse) { Texte++; return new(8, text.Length * groesse, groesse); }

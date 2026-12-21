@@ -35,6 +35,8 @@ public class Symbol : Objekt
     public string Svg { get; set; }
     public Farbe Farbe { get; set; }
 
+    protected override Bedeutung Bedeutung => Beschreibung != null ? Bedeutung.Bild : Bedeutung.Keine;
+
     protected override void Malen(Pinsel p)
     {
         var g = Math.Min(Mass.X, Mass.Y);
@@ -95,6 +97,13 @@ public class Schrift : Objekt
 
     /// <summary>Wo der Text in einer festen Breite steht: 0 links, 0,5 Mitte, 1 rechts.</summary>
     public float Bund { get; set; }
+
+    /// <summary>Für Vorleseprogramme eine Überschrift (TalkBack springt von Überschrift zu Überschrift).</summary>
+    public bool Ueberschrift { get; set; }
+
+    protected override Bedeutung Bedeutung => _text.Length == 0 ? Bedeutung.Keine : Ueberschrift ? Bedeutung.Ueberschrift : Bedeutung.Text;
+
+    protected override string? Vorlesetext => _text;
 
     protected override Vector2 Eigengroesse(Stift s, Vector2 vorgabe)
     {
@@ -191,6 +200,17 @@ public class Knopf : Objekt
     public Farbe? Farbe { get; set; }
 
     public bool Gedrueckt => _gedrueckt;
+
+    protected override Bedeutung Bedeutung => Bedeutung.Knopf;
+    protected override string? Vorlesetext => Unterzeile is { Length: > 0 } u ? $"{Text}, {u}" : Text;
+    protected override bool Bedienbar => Aktiv;
+
+    protected override bool Aktivieren()
+    {
+        if (!Aktiv) return false;
+        Klick?.Invoke();
+        return true;
+    }
 
     protected override Vector2 Eigengroesse(Stift s, Vector2 vorgabe) =>
         new(s.TextMessen(Text, Schriftgroesse).X + 2 * Polster, Stil.KnopfHoehe);

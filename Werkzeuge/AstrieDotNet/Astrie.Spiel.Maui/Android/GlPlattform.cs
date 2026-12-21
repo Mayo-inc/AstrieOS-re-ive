@@ -27,12 +27,15 @@ out vec2 lokal;
 out vec4 ton;
 flat out vec4 form;   // halbe Größe, Eckenradius, Linienbreite
 flat out float istForm;
-flat out float weich; // Formen: Breite des weichen Rands (Schatten)
+flat out float kante;  // Formen: 1 / Breite des Übergangs in Spiel-Einheiten (1 Pixel, bei Schatten breiter)
+flat out float weich;  // 1 = weicher Rand (Schatten), sonst 0
 void main() {
     vec2 ecke = vec2(gl_VertexID & 1, gl_VertexID >> 1);
     istForm = ausschnitt.x < 0.0 ? 1.0 : 0.0;
-    weich = ausschnitt.y * istForm;
-    vec2 p = (ecke - 0.5) * (groesse + istForm * (2.0 / skala + weich));   // Formen: Platz für weiche Kanten
+    float w = ausschnitt.y * istForm;
+    kante = skala / max(w * skala, 1.0);
+    weich = w * skala > 1.0 ? 1.0 : 0.0;
+    vec2 p = (ecke - 0.5) * (groesse + istForm * (2.0 / skala + w));   // Formen: Platz für weiche Kanten
     lokal = p;
     form = vec4(groesse * 0.5, ausschnitt.zw);
     float c = cos(drehung), s = sin(drehung);
@@ -53,6 +56,7 @@ in vec2 lokal;
 in vec4 ton;
 flat in vec4 form;
 flat in float istForm;
+flat in float kante;
 flat in float weich;
 out vec4 ergebnis;
 void main() {
@@ -60,9 +64,9 @@ void main() {
     vec2 q = abs(lokal) - form.xy + form.z;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - form.z;
     if (form.w > 0.0) d = abs(d + form.w * 0.5) - form.w * 0.5;
-    float w = max(weich * skala, 1.0);
-    float a = clamp(0.5 - d * skala / w, 0.0, 1.0);
-    ergebnis = ton * (w > 1.0 ? a * a * (3.0 - 2.0 * a) : a);
+    float a = clamp(0.5 - d * kante, 0.0, 1.0);
+    if (weich > 0.5) a = a * a * (3.0 - 2.0 * a);
+    ergebnis = ton * a;
 }
 """;
 
@@ -270,6 +274,9 @@ void main() {
 
     /// <summary>Von SpielAnsicht gesetzt: Bildschirmtastatur und Textabgleich laufen dort (UI-Thread).</summary>
     public Action<bool>? Tastatur;
+    public Action<IReadOnlyList<ZugangsKnoten>>? Zugang;
+
+    public void ZugangGeaendert(IReadOnlyList<ZugangsKnoten> knoten) => Zugang?.Invoke(knoten);
     public Action<string, int, int, int, int>? Textstand;
 
     public void TastaturZeigen(bool an) => Tastatur?.Invoke(an);

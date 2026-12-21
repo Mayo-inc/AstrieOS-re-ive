@@ -64,6 +64,15 @@ public class Textfeld : Objekt
 
     protected internal override bool WillTastatur => true;
 
+    protected override Bedeutung Bedeutung => Bedeutung.Textfeld;
+    protected override string? Vorlesetext => _text.Length > 0 ? _text : Platzhalter;
+
+    protected override bool Aktivieren()
+    {
+        Fokussieren();
+        return true;
+    }
+
     private double Jetzt => Spiel?.Zeit ?? 0;
 
     /// <summary>Der Cursor blinkt, ohne dass dafür jedes Bild gezeichnet wird: Die Engine weckt nur zum Umschalten.</summary>

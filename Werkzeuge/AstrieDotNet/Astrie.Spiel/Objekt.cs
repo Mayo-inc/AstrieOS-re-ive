@@ -326,6 +326,47 @@ public class Objekt
     internal bool MeldeTaste(string taste) => TasteGedrueckt(taste);
     internal void MeldeText(TextAenderung a) => TextEmpfangen(a);
 
+    // ------------------------------------------------------------------ Vorleseprogramme (TalkBack)
+
+    /// <summary>Text für Vorleseprogramme, etwa bei einem Knopf nur mit Symbol. Ersetzt den eigenen Text.</summary>
+    public string? Beschreibung { get; set; }
+
+    /// <summary>Was es ist. Standard: interaktiv = Knopf, mit <see cref="Beschreibung"/> = Text, sonst unsichtbar für TalkBack.</summary>
+    protected virtual Bedeutung Bedeutung => Interaktiv ? Bedeutung.Knopf : Beschreibung != null ? Bedeutung.Text : Bedeutung.Keine;
+
+    /// <summary>Eigener Vorlesetext (Text eines Knopfs, einer Schrift).</summary>
+    protected virtual string? Vorlesetext => null;
+
+    /// <summary>Bei Schaltern: an oder aus.</summary>
+    protected virtual bool? Zustand => null;
+
+    protected virtual bool Bedienbar => true;
+
+    /// <summary>Doppeltippen mit TalkBack (oder eine andere Hilfe) löst es aus. Standard: wie ein Tippen in die Mitte.</summary>
+    protected virtual bool Aktivieren()
+    {
+        if (!Interaktiv) return false;
+        FingerRunter(Mass / 2);
+        FingerHoch(Mass / 2, true);
+        return true;
+    }
+
+    /// <summary>Vor- oder zurückblättern (Wischen mit zwei Fingern unter TalkBack). Nur Listen.</summary>
+    protected virtual bool Blaettern(bool vor) => false;
+
+    internal int ZugangsId;
+    internal Bedeutung ZugangsBedeutung => Bedeutung;
+    internal string? ZugangsText => Beschreibung ?? Vorlesetext;
+    internal bool? ZugangsAn => Zustand;
+    internal bool ZugangsAktiv => Bedienbar;
+
+    internal bool ZugangAusfuehren(ZugangsAktion aktion) => aktion switch
+    {
+        ZugangsAktion.Aktivieren => Aktivieren(),
+        ZugangsAktion.Vor => Blaettern(true),
+        _ => Blaettern(false)
+    };
+
     // ------------------------------------------------------------------ Größe von außen (Flex)
 
     /// <summary>In einer <see cref="Reihe"/> oder <see cref="Spalte"/>: Anteil am freien Platz, wie <c>flex-grow</c>.</summary>

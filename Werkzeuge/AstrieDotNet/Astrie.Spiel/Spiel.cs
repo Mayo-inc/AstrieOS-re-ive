@@ -176,6 +176,19 @@ public sealed class Spielschleife
         Neuzeichnen();
     }
 
+    private readonly Zugang _zugang = new();
+
+    /// <summary>Läuft ein Vorleseprogramm? Dann sammelt die Engine nach jedem Bild die Liste für <see cref="IPlattform.ZugangGeaendert"/>.</summary>
+    public bool ZugangGewuenscht { get; set; }
+
+    /// <summary>Vom Vorleseprogramm: Knopf auslösen, Liste blättern. Danach zeichnet es neu.</summary>
+    public bool ZugangAusfuehren(int id, ZugangsAktion aktion)
+    {
+        var ok = _zugang.Ausfuehren(id, aktion);
+        Neuzeichnen();
+        return ok;
+    }
+
     private bool _tastatur;
     private (string, int, int, int, int)? _textStand;
 
@@ -283,6 +296,7 @@ public sealed class Spielschleife
             w.Zeichnen(_stift, Lage.Eins, 1, new Flaeche(Vector2.Zero, flaeche));
         }
         TextStandMelden();
+        if (ZugangGewuenscht && _zugang.Sammeln(w, Spiel.Fokus) is { } knoten) Plattform.ZugangGeaendert(knoten);
         Leistung.Sprites = _stift.Sprites.Length;
         Leistung.Stapel = _stift.Stapel.Length;
         Leistung.Texte = _stift.TexteImSpeicher;

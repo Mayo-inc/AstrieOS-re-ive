@@ -21,6 +21,7 @@ Statt alles selbst in `Zeichnen` zu malen, kann ein Spiel Objekte in `Wurzel` le
 | `Bausteine.cs` | `Stil` (Farben und Maße wie `ui/Ui_css/Spiel.css`), `Kasten`, `Schrift` (bricht bei fester Breite um, vier `Schnitt`-Stärken), `Symbol` (SVG wie Material Symbols), `Knopf`. |
 | `Layout.cs` | `Reihe` und `Spalte` wie Flexbox: `Abstand`, `Verteilung` (Anfang, Mitte, Ende, Zwischen), `Quer` (… Strecken), `Objekt.Wachsen` wie `flex-grow`. |
 | `Textfeld.cs` | Eine Zeile zum Tippen: Cursor, Markieren (Ziehen, Doppeltippen, langes Drücken mit Kopieren/Ausschneiden/Einfügen), Komponieren der Bildschirmtastatur, Strg+A/C/X/V, Pfeile, Pos1/Ende, `Geaendert`, `Bestaetigt`. |
+| `Zugang.cs` | Für Vorleseprogramme (TalkBack): `Objekt.Beschreibung`, Bedeutung (Knopf, Text, Überschrift, Textfeld, Schalter, Bild, Liste), Aktivieren und Blättern. Die Engine meldet eine flache Liste, nur wenn sie sich ändert; auf Android macht `Android/Zugang.cs` daraus virtuelle Ansichten. |
 | `Kurve.cs` | Animationskurven wie easings.net. |
 | `Verteiler.cs` | Gibt Finger an das oberste Objekt; eine `Rolle` darf sie beim Wischen übernehmen, dann klickt der Knopf darunter nicht. |
 

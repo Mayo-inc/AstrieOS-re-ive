@@ -40,6 +40,9 @@
         <member name="P:AstrieOS.Spiele.Schrift.Bund">
             <summary>Wo der Text in einer festen Breite steht: 0 links, 0,5 Mitte, 1 rechts.</summary>
         </member>
+        <member name="P:AstrieOS.Spiele.Schrift.Ueberschrift">
+            <summary>Für Vorleseprogramme eine Überschrift (TalkBack springt von Überschrift zu Überschrift).</summary>
+        </member>
         <member name="M:AstrieOS.Spiele.Schrift.Umbrechen(AstrieOS.Spiele.Stift,System.Single)">
             <summary>Wörter auf Zeilen verteilen. Ein Wort, das allein zu breit ist, bekommt seine eigene Zeile.</summary>
         </member>
@@ -154,6 +157,9 @@
         <member name="P:AstrieOS.Spiele.Rolle.InBewegung">
             <summary>Läuft gerade ein Schwung oder Zurückfedern?</summary>
         </member>
+        <member name="M:AstrieOS.Spiele.Rolle.Blaettern(System.Boolean)">
+            <summary>Eine Seite weiter (TalkBack: Wischen mit zwei Fingern).</summary>
+        </member>
         <member name="T:AstrieOS.Spiele.IPlattform">
             <summary>Alles, was die Engine von außen braucht. Web: WebGL2 und DOM. Später nativ: OpenGL, Metal …</summary>
         </member>
@@ -180,6 +186,9 @@
         </member>
         <member name="M:AstrieOS.Spiele.IPlattform.TextfeldStand(System.String,System.Int32,System.Int32,System.Int32,System.Int32)">
             <summary>Was im Textfeld mit Fokus steht, damit die Bildschirmtastatur Vorschläge machen und löschen kann.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.ZugangGeaendert(System.Collections.Generic.IReadOnlyList{AstrieOS.Spiele.ZugangsKnoten})">
+            <summary>Die Liste für Vorleseprogramme hat sich geändert (nur wenn <see cref="P:AstrieOS.Spiele.Spielschleife.ZugangGewuenscht"/>).</summary>
         </member>
         <member name="M:AstrieOS.Spiele.IPlattform.Zeichnen(System.ReadOnlySpan{AstrieOS.Spiele.Sprite},System.ReadOnlySpan{AstrieOS.Spiele.Stapel},AstrieOS.Spiele.Farbe,System.Single,System.Single)">
             <summary>
@@ -405,6 +414,24 @@
         <member name="M:AstrieOS.Spiele.Objekt.TextEmpfangen(AstrieOS.Spiele.TextAenderung)">
             <summary>Getippter Text mit Fokus.</summary>
         </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Beschreibung">
+            <summary>Text für Vorleseprogramme, etwa bei einem Knopf nur mit Symbol. Ersetzt den eigenen Text.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Bedeutung">
+            <summary>Was es ist. Standard: interaktiv = Knopf, mit <see cref="P:AstrieOS.Spiele.Objekt.Beschreibung"/> = Text, sonst unsichtbar für TalkBack.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Vorlesetext">
+            <summary>Eigener Vorlesetext (Text eines Knopfs, einer Schrift).</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Zustand">
+            <summary>Bei Schaltern: an oder aus.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Aktivieren">
+            <summary>Doppeltippen mit TalkBack (oder eine andere Hilfe) löst es aus. Standard: wie ein Tippen in die Mitte.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Blaettern(System.Boolean)">
+            <summary>Vor- oder zurückblättern (Wischen mit zwei Fingern unter TalkBack). Nur Listen.</summary>
+        </member>
         <member name="P:AstrieOS.Spiele.Objekt.Wachsen">
             <summary>In einer <see cref="T:AstrieOS.Spiele.Reihe"/> oder <see cref="T:AstrieOS.Spiele.Spalte"/>: Anteil am freien Platz, wie <c>flex-grow</c>.</summary>
         </member>
@@ -512,6 +539,12 @@
         </member>
         <member name="M:AstrieOS.Spiele.Spielschleife.ZurueckGedrueckt">
             <summary>Zurück-Taste: erst das Spiel fragen, sonst anhalten. Ist schon ein Menü offen, macht die Plattform es zu.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spielschleife.ZugangGewuenscht">
+            <summary>Läuft ein Vorleseprogramm? Dann sammelt die Engine nach jedem Bild die Liste für <see cref="M:AstrieOS.Spiele.IPlattform.ZugangGeaendert(System.Collections.Generic.IReadOnlyList{AstrieOS.Spiele.ZugangsKnoten})"/>.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spielschleife.ZugangAusfuehren(System.Int32,AstrieOS.Spiele.ZugangsAktion)">
+            <summary>Vom Vorleseprogramm: Knopf auslösen, Liste blättern. Danach zeichnet es neu.</summary>
         </member>
         <member name="M:AstrieOS.Spiele.Spielschleife.TastenVerteilen">
             <summary>Tasten und Text an den Fokus, sonst Tab (weiter) und Escape (Fokus weg).</summary>
@@ -673,6 +706,24 @@
             Tippen auf ein Textfeld holt den Fokus, Tippen woanders gibt ihn ab (Tastatur zu) – außer auf Objekte mit
             <see cref="P:AstrieOS.Spiele.Objekt.FokusNeutral"/>, etwa die Knöpfe „Kopieren“ und „Einfügen“ eines Textfelds.
             </summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Bedeutung">
+            <summary>Was ein Objekt für Vorleseprogramme (TalkBack) ist.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.ZugangsKnoten">
+            <summary>Ein Eintrag für Vorleseprogramme: Ort in Spiel-Einheiten, Text, Zustand. Id bleibt für dasselbe Objekt gleich.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.ZugangsKnoten.#ctor(System.Int32,System.Int32,AstrieOS.Spiele.Flaeche,AstrieOS.Spiele.Bedeutung,System.String,System.Boolean,System.Nullable{System.Boolean},System.Boolean,System.Boolean)">
+            <summary>Ein Eintrag für Vorleseprogramme: Ort in Spiel-Einheiten, Text, Zustand. Id bleibt für dasselbe Objekt gleich.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Zugang">
+            <summary>
+            Baut aus den Objekten eine flache Liste für Vorleseprogramme. Selbst gezeichnete Oberflächen sind für TalkBack
+            sonst unsichtbar: Es sieht nur eine große Fläche.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Zugang.Sammeln(AstrieOS.Spiele.Gruppe,AstrieOS.Spiele.Objekt)">
+            <returns>Die neue Liste, oder null, wenn sie gleich geblieben ist.</returns>
         </member>
     </members>
 </doc>
