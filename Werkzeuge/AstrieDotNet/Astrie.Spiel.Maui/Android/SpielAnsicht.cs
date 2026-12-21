@@ -198,9 +198,29 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
             BaseInputConnection.GetComposingSpanStart(_editierbar) == k0) return;
         Selection.SetSelection(_editierbar, Math.Clamp(a, 0, text.Length), Math.Clamp(b, 0, text.Length));
         if (k0 < 0) BaseInputConnection.RemoveComposingSpans(_editierbar);
-        if (!_tastaturAn) return;
-        if (textAnders) Ime.RestartInput(this);
-        else Ime.UpdateSelection(this, a, b, k0, k1);
+        // Nur melden, nicht neu starten: Ein Neustart bricht ab, was die Tastatur gerade tut (etwa gehaltenes Löschen)
+        if (_tastaturAn) Ime.UpdateSelection(this, a, b, k0, k1);
+    }
+
+    /// <summary>
+    /// Löschtaste der Bildschirmtastatur (auch gehalten, dann kommt sie wiederholt): direkt in unserer Kopie löschen,
+    /// wie es ein Android-Textfeld tut, und den neuen Stand melden.
+    /// </summary>
+    private void Loeschen(bool rueckwaerts)
+    {
+        var (a, b) = (Selection.GetSelectionStart(_editierbar), Selection.GetSelectionEnd(_editierbar));
+        if (a < 0) return;
+        if (a > b) (a, b) = (b, a);
+        if (a == b)
+        {
+            if (rueckwaerts && a > 0) a -= a >= 2 && char.IsLowSurrogate(_editierbar.CharAt(a - 1)) && char.IsHighSurrogate(_editierbar.CharAt(a - 2)) ? 2 : 1;
+            else if (!rueckwaerts && b < _editierbar.Length()) b += b + 1 < _editierbar.Length() && char.IsHighSurrogate(_editierbar.CharAt(b)) ? 2 : 1;
+            else return;
+        }
+        _editierbar.Delete(a, b);
+        Selection.SetSelection(_editierbar, a);
+        TastaturGeaendert();
+        Ime.UpdateSelection(this, a, a, BaseInputConnection.GetComposingSpanStart(_editierbar), BaseInputConnection.GetComposingSpanEnd(_editierbar));
     }
 
     /// <summary>
@@ -224,6 +244,13 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         public override bool DeleteSurroundingText(int vor, int nach) => Danach(base.DeleteSurroundingText(vor, nach));
         public override bool DeleteSurroundingTextInCodePoints(int vor, int nach) => Danach(base.DeleteSurroundingTextInCodePoints(vor, nach));
         public override bool SetSelection(int start, int end) => Danach(base.SetSelection(start, end));
+
+        public override bool SendKeyEvent(KeyEvent? e)
+        {
+            if (e?.KeyCode is not (Keycode.Del or Keycode.ForwardDel)) return base.SendKeyEvent(e);
+            if (e.Action == KeyEventActions.Down) ansicht.Loeschen(e.KeyCode == Keycode.Del);
+            return true;
+        }
 
         public override bool PerformEditorAction(ImeAction aktion)
         {
