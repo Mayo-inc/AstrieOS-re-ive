@@ -119,8 +119,10 @@
             }
         });
 
+        // Versteckt (Tab im Hintergrund, WebView der nativen Hülle) kommt kein Bild: nicht darauf warten, sonst bleibt
+        // „astrie-bereit“ und alles in RenderKern.nachStart() bis zum ersten Zeigen liegen.
         const nextFrame = () => new Promise(resolve => {
-            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+            if (typeof requestAnimationFrame === 'function' && document.visibilityState !== 'hidden') requestAnimationFrame(() => resolve());
             else window.setTimeout(resolve, 16);
         });
 

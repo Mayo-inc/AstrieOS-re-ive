@@ -41,6 +41,8 @@
             const neu = oben && (oben.win?.id || oben.el) !== (vorher?.win?.id || vorher?.el);
             if (neu || (oben && !vorher)) {
                 offen.set(id, oben.win ? { win: oben.win.id } : { el: oben.el });
+                // Zum Messen: wie lange vom Zuruf der Hülle, bis das Fenster der App da ist
+                melden('offen', { id, ms: Math.round(performance.now() - start) });
                 return;
             }
             if (performance.now() - start < 4000) window.setTimeout(schauen, 60);
@@ -115,6 +117,18 @@
     };
 
     document.documentElement.classList.add('nativ');
+    // Zum Messen: wann der Ladebildschirm fertig ist (danach läuft RenderKern.nachStart)
+    window.addEventListener('astrie-bereit', () => melden('gestartet', { ms: Math.round(performance.now()) }), { once: true });
+
+    // Keine Controller-Abfrage: Schon ein Horcher auf „gamepadconnected“ oder ein Aufruf von getGamepads() hält in
+    // Chromium einen Abfrage-Thread am Laufen, auch wenn die Seite versteckt ist (am S10+ 11 % CPU auf der Startseite
+    // der Hülle). Am Handy gibt es selten Controller; kommen sie, meldet sie später die Hülle selbst.
+    delete Navigator.prototype.getGamepads;
+    const horchen = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (art, ...rest) {
+        if (art === 'gamepadconnected' || art === 'gamepaddisconnected') return;
+        return horchen.call(this, art, ...rest);
+    };
 
     const start = () => {
         const t = T();
@@ -144,7 +158,19 @@
         if (g?.initialized && !g.ausgeblendet()) {
             try { await g.startSession(); } catch (fehler) { console.warn('[Nativ] Anmelden:', fehler); }
         }
-        if (!bereit) { bereit = true; melden('bereit'); }
+        if (!bereit) {
+            bereit = true;
+            // Zum Messen (adb logcat -s AstrieWeb): Millisekunden seit Beginn des Ladens
+            const nav = performance.getEntriesByType('navigation')[0];
+            melden('bereit', {
+                html: Math.round(nav?.responseEnd || 0),
+                dom: Math.round(nav?.domContentLoadedEventEnd || 0),
+                load: Math.round(nav?.loadEventEnd || 0),
+                bereit: Math.round(performance.now()),
+                skripte: document.scripts.length,
+                stile: document.styleSheets.length
+            });
+        }
     };
     if (document.readyState === 'complete') window.setTimeout(start, 0);
     else window.addEventListener('load', () => window.setTimeout(start, 0), { once: true });
