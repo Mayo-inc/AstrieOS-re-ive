@@ -6,7 +6,7 @@ const MOD_WORKER = '/JavaScript/Astrie%20framework/Mod_worker.js';
 const MOD_WORKER_CSP = "default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'";
 
 // Dateien geändert, aber dieselbe Version? Zahl am Ende erhöhen – sonst behalten Browser die alten Dateien.
-const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v45`;
+const CACHE_NAME = `astrieos-${self.ASTRIEOS_VERSION}-account-progress-v46`;
 // Laufzeit-Cache für Res/ (Schriften, Bilder, Sounds). HTML/JS bleiben bewusst draußen, damit nach einem
 // Update nie eine alte UI-Datei zur neuen App-Shell passt.
 // Eigener Präfix, damit er ein Versions-Update überlebt – veraltete Dateien frischt stale-while-revalidate auf.

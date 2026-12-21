@@ -4,8 +4,15 @@
  * Die Apps selbst bleiben die aus dem Web: Die Hülle lädt diese Seite offline aus der App (?nativ=1) in ein WebView
  * und zeigt es, sobald eine App vorn ist. Diese Datei ist die Brücke dazwischen. Im Browser tut sie nichts.
  *
- * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema)
- * Web → Hülle (Abruf an /_nativ/…, den die Hülle abfängt):  bereit, zu {id}, zurueck {erledigt}
+ * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema),
+ *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten()
+ * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
+ *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
+ *
+ * Daten: Es gibt nur einen Speicher, den des Webs (Nutzerspeicher, IndexedDB). Im WebView liegt er im privaten Speicher
+ * der App. Die Hülle zeigt davon, was sie braucht („stand“: Konto, Fortschritte, Mitteilungen, Musik, Design), und
+ * schreibt über die Befehle oben zurück. Downloads (Sicherung exportieren) gehen in Stücken an die Hülle, die fragt,
+ * wohin damit.
  *
  * Im Nativ-Modus ist der Touch-Modus immer an, der Heimbalken gehört der Hülle (sie zeichnet ihn unter dem WebView),
  * und Updates kommen mit der App statt über den Service Worker. */
@@ -13,9 +20,27 @@
     const p = new URLSearchParams(location.search);
     if (!p.has('nativ')) return;
 
+    let port = null;
+    const antworten = new Map(); // id → resolve, für Antworten der Hülle (speichern)
     const melden = (befehl, daten = {}) => {
+        if (port) { port.postMessage(JSON.stringify({ befehl, daten })); return; }
         fetch(`/_nativ/${befehl}?d=${encodeURIComponent(JSON.stringify(daten))}`).catch(() => { /* Hülle weg: egal */ });
     };
+    // Die Hülle schickt nach jedem Laden einen Port: darüber gehen auch große Nachrichten (Bilder, Downloads)
+    window.addEventListener('message', event => {
+        if (event.data !== 'astrie-nativ-port' || !event.ports?.[0]) return;
+        port = event.ports[0];
+        port.onmessage = e => {
+            let n; try { n = JSON.parse(e.data); } catch { return; }
+            antworten.get(n.id)?.(n);
+        };
+        letzterStand = ''; letztesBild = ''; // alles noch einmal schicken
+    });
+    const frage = (befehl, daten) => new Promise(resolve => {
+        const id = `${befehl}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        antworten.set(id, n => { antworten.delete(id); resolve(n); });
+        melden(befehl, { ...daten, id });
+    });
 
     const T = () => window.Touch;
     const design = () => T()?._designs?.[T().design];
@@ -49,6 +74,84 @@
             else if (!T()?.appOffen?.()) melden('zu', { id }); // Die App hat nichts geöffnet (etwa eine Mod-Verknüpfung)
         };
         window.setTimeout(schauen, 0);
+    };
+
+    // ------------------------------------------------------------------ Stand für die Hülle
+
+    let letzterStand = '', letztesBild = '', bildLaeuft = false;
+    const stand = () => {
+        const bn = window.Benachrichtigungen;
+        const snap = window.UserStatus?.snapshot?.();
+        const konto = window.Menue?._konto?.() || { name: 'Gast!', bild: '' };
+        const lied = window.Menue?._lied?.();
+        const t = T();
+        return {
+            konto: { name: konto.name, bild: konto.bild || '' },
+            fortschritt: { frei: snap?.unlockedCount || 0, gesamt: snap?.totalCount || 0 },
+            ungelesen: bn?.ungelesen?.() || 0,
+            mitteilungen: (bn?.verlauf || []).slice(0, 20).map(e => ({ id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', zeit: e.zeit, gelesen: Boolean(e.gelesen) })),
+            lied: lied ? { titel: lied.titel, kuenstler: lied.kuenstler, pause: lied.pause, anteil: Math.round((lied.anteil || 0) * 1000) / 1000 } : null,
+            design: t ? { name: t.designWahl?.() || 'material', schema: t.schema?.() || 'system' } : null
+        };
+    };
+    /** Konto-Bild rund und klein (96 px) als PNG: Die Hülle kann noch nicht rund abschneiden. */
+    const bildSchicken = async url => {
+        if (bildLaeuft) return;
+        bildLaeuft = true;
+        try {
+            const img = new Image();
+            img.src = url || '/Res/Bild/Logo/AddText_07-03-07.27.32.png';
+            await img.decode();
+            const c = document.createElement('canvas');
+            c.width = c.height = 96;
+            const g = c.getContext('2d');
+            g.beginPath(); g.arc(48, 48, 48, 0, Math.PI * 2); g.clip();
+            const k = Math.max(96 / img.naturalWidth, 96 / img.naturalHeight); // wie object-fit: cover
+            g.drawImage(img, 48 - img.naturalWidth * k / 2, 48 - img.naturalHeight * k / 2, img.naturalWidth * k, img.naturalHeight * k);
+            melden('bild', { daten: c.toDataURL('image/png').split(',')[1] });
+            letztesBild = url;
+        } catch (fehler) {
+            console.warn('[Nativ] Konto-Bild:', fehler);
+            letztesBild = url; // nicht jede Sekunde neu versuchen
+        } finally { bildLaeuft = false; }
+    };
+    const standSchicken = () => {
+        if (!bereit) return;
+        const s = stand();
+        const json = JSON.stringify(s);
+        if (json !== letzterStand) { letzterStand = json; melden('stand', s); }
+        if (s.konto.bild !== letztesBild) bildSchicken(s.konto.bild);
+    };
+
+    // ------------------------------------------------------------------ Downloads
+
+    /** Ein Download (a.download mit blob: oder data:) geht an die Hülle: Sie fragt, wohin, und bekommt ihn in Stücken. */
+    const speichern = async (href, name) => {
+        try {
+            const blob = await (await fetch(href)).blob();
+            const los = await frage('speichern', { name: name || 'download', typ: blob.type || 'application/octet-stream', groesse: blob.size });
+            if (!los.ok) return;
+            const STUECK = 768 * 1024; // als Base64 rund 1 MB je Nachricht
+            for (let ab = 0; ab < blob.size || ab === 0; ab += STUECK) {
+                const teil = new Uint8Array(await blob.slice(ab, ab + STUECK).arrayBuffer());
+                let bin = '';
+                for (let i = 0; i < teil.length; i += 0x8000) bin += String.fromCharCode.apply(null, teil.subarray(i, i + 0x8000));
+                const r = await frage('stueck', { datei: los.datei, daten: btoa(bin) });
+                if (!r.ok) throw new Error(r.fehler || 'Schreiben fehlgeschlagen');
+                if (blob.size === 0) break;
+            }
+            const ende = await frage('fertig', { datei: los.datei });
+            if (!ende.ok) throw new Error(ende.fehler || 'Abschließen fehlgeschlagen');
+        } catch (fehler) {
+            console.error('[Nativ] Speichern:', fehler);
+            window.Benachrichtigungen?.zeigen?.({ titel: 'Speichern fehlgeschlagen', text: String(fehler.message || fehler), typ: 'fehler' });
+        }
+    };
+    const klicken = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+        const href = this.href || '';
+        if (this.hasAttribute('download') && /^(blob|data):/.test(href)) { speichern(href, this.download); return; }
+        return klicken.call(this);
     };
 
     window.AstrieNativ = {
@@ -107,6 +210,31 @@
             melden('zurueck', { erledigt });
         },
 
+        /** Die Hülle hat die Mitteilungen gezeigt: alle gelesen. */
+        gelesen() { window.Benachrichtigungen?._alleGelesen?.(); standSchicken(); },
+
+        mitteilungLoeschen(id) { window.Benachrichtigungen?.loeschen?.(id); standSchicken(); },
+
+        mitteilungenLeeren() {
+            const bn = window.Benachrichtigungen;
+            if (!bn) return;
+            bn.verlauf = [];
+            bn._speichern?.();
+            bn._glockeAktualisieren?.();
+            bn.render?.();
+            standSchicken();
+        },
+
+        /** Eine Mitteilung der Hülle kommt in dieselbe Liste wie die des Webs. */
+        melden(titel, text, typ = 'info') { window.Benachrichtigungen?.zeigen?.({ titel, text, typ, quelle: 'AstrieOS' }); },
+
+        /** Abspielen/Pause aus „Jetzt läuft“ der Hülle. */
+        musikUmschalten() {
+            const mp = window.Mediaplayer;
+            if (mp?.tracks?.[mp.currentIndex] && mp.togglePlayback) mp.togglePlayback();
+            window.setTimeout(standSchicken, 80);
+        },
+
         /** Design und Farbschema der Hülle übernehmen, damit Apps und Hülle gleich aussehen. */
         design(name, schema) {
             const t = T();
@@ -148,6 +276,15 @@
             }
         }, 300);
         anmelden();
+        window.setInterval(standSchicken, 1000);
+        for (const art of ['astrie-account-changed', 'astrie-benachrichtigung', 'astrie-touch']) {
+            (art === 'astrie-benachrichtigung' ? document : window).addEventListener(art, () => window.setTimeout(standSchicken, 0));
+        }
+        // Neue Mitteilung: Die Hülle zeigt sie als Banner, solange keine App vorn ist (sonst zeigt das Web sie selbst)
+        document.addEventListener('astrie-benachrichtigung', event => {
+            const e = event.detail || {};
+            melden('mitteilung', { id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info' });
+        });
     };
 
     /** Die Hülle ist schon der Startbildschirm: Ein Konto ohne Passwort startet gleich. Mit Passwort bleibt der
@@ -170,6 +307,7 @@
                 skripte: document.scripts.length,
                 stile: document.styleSheets.length
             });
+            standSchicken();
         }
     };
     if (document.readyState === 'complete') window.setTimeout(start, 0);
