@@ -204,6 +204,58 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     Pruefen(!sr.BrauchtBild && !k2.Animiert, "nach der Feder-Animation wieder Ruhe");
     ruhig.Neuzeichnen();
     Pruefen(sr.BrauchtBild, "Neuzeichnen weckt sie");
+    var ruhigFeld = ruhig.Wurzel.Hinzufuegen(new Textfeld());
+    for (var i = 0; i < 3; i++) sr.Bild(zr += 16);
+    ruhigFeld.Fokussieren();
+    for (var i = 0; i < 5; i++) sr.Bild(zr += 16);
+    Pruefen(!sr.BrauchtBild && sr.WeckenIn is > 0 and < 0.6, $"Cursor blinkt ohne Dauerzeichnen ({sr.WeckenIn})");
+
+    // Flex: Reihe und Spalte
+    var reihe = ui.Wurzel.Hinzufuegen(new Reihe { Abstand = 5, Quer = Quer.Strecken, AutoGroesse = Achsen.Keine, Groesse = new(1, 20) });
+    var r1 = reihe.Hinzufuegen(new Kasten { Groesse = new(20, 5) });
+    var r2 = reihe.Hinzufuegen(new Kasten { Groesse = new(0, 5), Wachsen = 1 });
+    var r3 = reihe.Hinzufuegen(new Kasten { Groesse = new(30, 5) });
+    Bild();
+    Pruefen(r2.Mass.X == 40 && r2.Bildschirm.Ecke.X == 25 && r3.Bildschirm.Ecke.X == 70, $"Reihe: Wachsen nimmt den Rest ({r2.Mass}, {r3.Bildschirm})");
+    Pruefen(r1.Mass.Y == 20, "Reihe: quer strecken");
+    ui.Wurzel.Leeren();
+    var spalte2 = ui.Wurzel.Hinzufuegen(new Spalte { Verteilung = Verteilung.Mitte, Quer = Quer.Ende, Relativ = Achsen.Beide, Groesse = Vector2.One, AutoGroesse = Achsen.Keine });
+    var s1 = spalte2.Hinzufuegen(new Kasten { Groesse = new(10, 20) });
+    spalte2.Hinzufuegen(new Kasten { Groesse = new(10, 20) });
+    Bild();
+    Pruefen(s1.Bildschirm.Ecke == new Vector2(90, 30), $"Spalte: mittig verteilt, rechts ({s1.Bildschirm.Ecke})");
+    ui.Wurzel.Leeren();
+
+    // Textfeld, Fokus, Tab
+    var feld = ui.Wurzel.Hinzufuegen(new Textfeld("Name") { Position = new(0, 10) });
+    var ok = 0;
+    var knopfOk = ui.Wurzel.Hinzufuegen(new Knopf("OK", () => ok++) { Position = new(0, 70) });
+    Bild();
+    Tippen(new(50, 30), new(50, 30));
+    Pruefen(feld.HatFokus && ui.Fokus == feld && g.Tastatur == true, "Tippen ins Textfeld: Fokus und Tastatur");
+    void Text(TextArt art, string t = "", int n = 0) { ui.Eingabe.TextMelden(new TextAenderung(art, t, n)); Bild(); }
+    Text(TextArt.Einfuegen, "Hallo");
+    Text(TextArt.Komponieren, " We");
+    Text(TextArt.Komponieren, " Welt");
+    Pruefen(feld.Text == "Hallo Welt" && feld.Stand.KompStart == 5, $"Komponieren ersetzt sich selbst ({feld.Text})");
+    Text(TextArt.Fertig);
+    ui.Eingabe.TasteMelden("Backspace", true); Bild(); ui.Eingabe.TasteMelden("Backspace", false);
+    Pruefen(feld.Text == "Hallo Wel", "Backspace");
+    ui.Eingabe.TasteMelden("ControlLeft", true); ui.Eingabe.TasteMelden("KeyA", true); Bild();
+    ui.Eingabe.TasteMelden("KeyA", false); ui.Eingabe.TasteMelden("ControlLeft", false);
+    Text(TextArt.Einfuegen, "x");
+    Pruefen(feld.Text == "x", "Strg+A und tippen ersetzt alles");
+    ui.Eingabe.TextMelden(new TextAenderung(TextArt.Alles, "Astrie", 2, 4, 0, 6)); Bild();
+    Pruefen(feld.Text == "Astrie" && feld.Markiert == "tr" && feld.Stand.KompEnde == 6, "ganzer Stand von der Bildschirmtastatur");
+    ui.Eingabe.TasteMelden("Tab", true); Bild(); ui.Eingabe.TasteMelden("Tab", false);
+    Pruefen(knopfOk.HatFokus && g.Tastatur == false, "Tab springt zum Knopf, Tastatur geht zu");
+    ui.Eingabe.TasteMelden("Enter", true); Bild(); ui.Eingabe.TasteMelden("Enter", false);
+    Pruefen(ok == 1, "Enter klickt den Knopf mit Fokus");
+    Bild(30); // sonst zählt das nächste Tippen als Doppeltippen (Wort markieren, Leiste geht auf)
+    Tippen(new(50, 30), new(50, 30));
+    Tippen(new(50, 98), new(50, 98));
+    Pruefen(ui.Fokus == null && g.Tastatur == false, $"Tippen daneben: Fokus weg, Tastatur zu ({ui.Fokus}, {g.Tastatur}, {ok})");
+    ui.Wurzel.Leeren();
 
     sl.ZurueckGedrueckt();
     Pruefen(!sl.Laeuft, "Zurück ohne eigene Antwort: Pause");
@@ -247,6 +299,8 @@ internal sealed class OhneGrafik : IPlattform
     public Stapel[] Stapel = [];
     public Menue? Menue;
     public int Texte;
+    public bool? Tastatur;
+    public void TastaturZeigen(bool an) => Tastatur = an;
     public Bild BildErstellen(int breite, int hoehe, ReadOnlySpan<byte> rgba) => new(7, breite, hoehe);
     public Bild TextErstellen(string text, float groesse) { Texte++; return new(8, text.Length * groesse, groesse); }
     public void BildFreigeben(Bild bild) => Texte--;

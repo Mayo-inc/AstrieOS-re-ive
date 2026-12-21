@@ -35,6 +35,28 @@ public abstract class Spiel
     /// <summary>Messwerte vom letzten Bild.</summary>
     public Leistung Leistung => Schleife.Leistung;
 
+    protected Spiel() => Wurzel.Besitzer = this;
+
+    /// <summary>Sekunden seit dem Start, echte Zeit (läuft auch in Ruhe und Pause weiter).</summary>
+    public double Zeit { get; internal set; }
+
+    public string? ZwischenablageLesen() => Plattform.ZwischenablageLesen();
+
+    public void ZwischenablageSetzen(string text) => Plattform.ZwischenablageSetzen(text);
+
+    /// <summary>Wer Tasten und getippten Text bekommt. Ein Textfeld mit Fokus holt die Bildschirmtastatur.</summary>
+    public Objekt? Fokus { get; private set; }
+
+    public void FokusSetzen(Objekt? objekt)
+    {
+        if (Fokus == objekt) return;
+        var alt = Fokus;
+        Fokus = objekt;
+        alt?.MeldeFokus(false);
+        objekt?.MeldeFokus(true);
+        Schleife?.FokusGewechselt(objekt);
+    }
+
     internal Spielschleife Schleife { get; set; } = null!;
 
     /// <summary>Einmal vor dem ersten Bild.</summary>
@@ -147,8 +169,68 @@ public sealed class Spielschleife
     /// <summary>Zurück-Taste: erst das Spiel fragen, sonst anhalten. Ist schon ein Menü offen, macht die Plattform es zu.</summary>
     public void ZurueckGedrueckt()
     {
-        if (Offen == null && !Spiel.Zurueck()) Pause();
+        if (Offen != null) return;
+        // Erst verliert ein Textfeld den Fokus (Tastatur zu), dann fragt es das Spiel
+        if (Spiel.Fokus?.WillTastatur == true) Spiel.FokusSetzen(null);
+        else if (!Spiel.Zurueck()) Pause();
+        Neuzeichnen();
     }
+
+    private bool _tastatur;
+    private (string, int, int, int, int)? _textStand;
+
+    internal void FokusGewechselt(Objekt? neu)
+    {
+        Neuzeichnen();
+        var tastatur = neu?.WillTastatur == true;
+        _textStand = null;
+        // Erst den Inhalt des neuen Felds, dann die Tastatur: Sonst übernimmt sie den Text des vorigen Felds
+        TextStandMelden();
+        if (tastatur == _tastatur && !tastatur) return;
+        _tastatur = tastatur;
+        Plattform.TastaturZeigen(tastatur);
+    }
+
+    /// <summary>Tasten und Text an den Fokus, sonst Tab (weiter) und Escape (Fokus weg).</summary>
+    private void TastenVerteilen()
+    {
+        var e = Spiel.Eingabe;
+        if (Spiel.Fokus is { } f && (f.Spiel != Spiel || !f.Gezeichnet)) Spiel.FokusSetzen(null);
+        foreach (var taste in e.Druecke)
+        {
+            if (Spiel.Fokus is { } fokus && fokus.MeldeTaste(taste)) continue;
+            if (taste == "Tab") FokusWeiter(rueckwaerts: e.Umschalt);
+            else if (taste == "Escape" && Spiel.Fokus != null) Spiel.FokusSetzen(null);
+        }
+        foreach (var t in e.Texte) Spiel.Fokus?.MeldeText(t);
+        if (e.Druecke.Count > 0 || e.Texte.Count > 0) Neuzeichnen();
+    }
+
+    private void FokusWeiter(bool rueckwaerts)
+    {
+        var alle = new List<Objekt>();
+        Spiel.Wurzel.Sammeln(alle, o => o.Fokussierbar);
+        if (alle.Count == 0) return;
+        var i = Spiel.Fokus is { } f ? alle.IndexOf(f) : -1;
+        i = i < 0 ? (rueckwaerts ? alle.Count - 1 : 0) : (i + (rueckwaerts ? -1 : 1) + alle.Count) % alle.Count;
+        Spiel.FokusSetzen(alle[i]);
+    }
+
+    /// <summary>Hat ein Textfeld den Fokus, erfährt die Bildschirmtastatur, was darin steht (für Vorschläge und Löschen).</summary>
+    private void TextStandMelden()
+    {
+        if (Spiel.Fokus is not Textfeld feld) return;
+        var stand = feld.Stand;
+        if (_textStand == stand) return;
+        _textStand = stand;
+        Plattform.TextfeldStand(stand.Text, stand.AuswahlStart, stand.AuswahlEnde, stand.KompStart, stand.KompEnde);
+    }
+
+    /// <summary>
+    /// Braucht es gerade kein Bild (<see cref="BrauchtBild"/>), aber in so vielen Sekunden wieder (etwa für einen
+    /// blinkenden Cursor)? Dann soll die Plattform zu diesem Zeitpunkt <see cref="Bild"/> aufrufen. null = erst nach einer Eingabe.
+    /// </summary>
+    public double? WeckenIn { get; private set; }
 
     public void MenueKnopf(int nummer)
     {
@@ -170,15 +252,19 @@ public sealed class Spielschleife
         // Nach einer Ruhe ist die Zeit seit dem letzten Bild keine Spielzeit: Eine Animation soll von vorn beginnen
         if (_ruhte) dt = Math.Min(dt, 1 / 60.0);
         _letzteZeit = zeitMs;
+        Spiel.Zeit = zeitMs / 1000;
         var start = Stopwatch.GetTimestamp();
         if (Spiel.Wurzel.Kinder.Count > 0) _verteiler.Verteilen(Spiel.Eingabe, Spiel.Wurzel);
+        TastenVerteilen();
         var hatteFinger = Spiel.Eingabe.Finger.Count > 0;
         Spiel.Update((float)dt);
-        var unruhig = Spiel.Wurzel.Schritt((float)dt);
+        var ruhe = Spiel.Wurzel.Schritt((float)dt);
+        var unruhig = ruhe <= 0;
         Spiel.Eingabe.BildEnde();
         if (unruhig || hatteFinger) _nochBilder = 2;
         else if (_nochBilder > 0) _nochBilder--;
         _ruhte = !BrauchtBild;
+        WeckenIn = _ruhte && float.IsFinite(ruhe) ? ruhe : null;
         Zeichnen();
         var gesamt = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         Leistung.Bild((float)dt, gesamt - _zeichenzeit, _zeichenzeit);
@@ -196,6 +282,7 @@ public sealed class Spielschleife
             w.Anordnen(flaeche, _stift);
             w.Zeichnen(_stift, Lage.Eins, 1, new Flaeche(Vector2.Zero, flaeche));
         }
+        TextStandMelden();
         Leistung.Sprites = _stift.Sprites.Length;
         Leistung.Stapel = _stift.Stapel.Length;
         Leistung.Texte = _stift.TexteImSpeicher;

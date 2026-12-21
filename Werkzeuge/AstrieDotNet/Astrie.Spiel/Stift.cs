@@ -171,6 +171,10 @@ public sealed class Stift
         Bild(bild, mitte, new Vector2(groesse * skala), 0, farbe);
     }
 
+    /// <summary>Breite ohne den Rand des Textbildes, nur gemessen (kein Bild). Für Cursor und Markierung.</summary>
+    public float TextBreite(string text, float groesse, Schnitt schnitt = Schnitt.Halbfett) =>
+        text.Length == 0 || _plattform == null ? 0 : _plattform.TextBreite(text, groesse, schnitt);
+
     /// <summary>So viele Textbilder liegen gerade bereit.</summary>
     public int TexteImSpeicher => _texte.Count;
 

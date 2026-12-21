@@ -61,12 +61,26 @@ public class Gruppe : Objekt
         if (Hintergrund is { } h) p.Rechteck(Vector2.Zero, Mass, h, Radius);
     }
 
-    internal override bool Schritt(float dt)
+    internal override float Schritt(float dt)
     {
-        var unruhig = base.Schritt(dt);
+        var ruhe = base.Schritt(dt);
         // Mit Zähler: Ein Kind darf beim Schritt Geschwister hinzufügen (etwa ein Klick, der eine neue Seite öffnet)
-        for (var i = 0; i < _kinder.Count; i++) unruhig |= _kinder[i].Schritt(dt);
-        return unruhig;
+        for (var i = 0; i < _kinder.Count; i++) ruhe = Math.Min(ruhe, _kinder[i].Schritt(dt));
+        return ruhe;
+    }
+
+    /// <summary>Nur bei <see cref="Spiel.Wurzel"/> gesetzt.</summary>
+    internal Spiel? Besitzer { get; set; }
+
+    /// <summary>Alle Objekte in Zeichen-Reihenfolge, die gerade sichtbar sind.</summary>
+    internal void Sammeln(List<Objekt> liste, Func<Objekt, bool> passt)
+    {
+        foreach (var k in _kinder)
+        {
+            if (!k.Gezeichnet) continue;
+            if (passt(k)) liste.Add(k);
+            if (k is Gruppe g) g.Sammeln(liste, passt);
+        }
     }
 
     internal override void Anordnen(Vector2 innen, Stift s)
@@ -79,13 +93,16 @@ public class Gruppe : Objekt
         else
         {
             // Auf den Achsen mit AutoGroesse ist noch kein Platz bekannt: Kinder dort nicht relativ machen.
+            // Gibt das Layout der Eltern eine Größe vor (Erzwungen), gilt die statt der aus dem Inhalt
+            var autoX = AutoGroesse.HasFlag(Achsen.X) && float.IsNaN(Erzwungen.X);
+            var autoY = AutoGroesse.HasFlag(Achsen.Y) && float.IsNaN(Erzwungen.Y);
             var platz = Mass - new Vector2(2 * Innen);
-            if (AutoGroesse.HasFlag(Achsen.X)) platz.X = 0;
-            if (AutoGroesse.HasFlag(Achsen.Y)) platz.Y = 0;
+            if (autoX) platz.X = 0;
+            if (autoY) platz.Y = 0;
             var ende = KinderAnordnen(Vector2.Max(platz, Vector2.Zero), s);
             var m = Mass;
-            if (AutoGroesse.HasFlag(Achsen.X)) m.X = ende.X + 2 * Innen;
-            if (AutoGroesse.HasFlag(Achsen.Y)) m.Y = ende.Y + 2 * Innen;
+            if (autoX) m.X = ende.X + 2 * Innen;
+            if (autoY) m.Y = ende.Y + 2 * Innen;
             Mass = m;
         }
         OrtAusrechnen(innen);

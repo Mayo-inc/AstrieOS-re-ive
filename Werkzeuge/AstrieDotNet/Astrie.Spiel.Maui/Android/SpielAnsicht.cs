@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 using System.Numerics;
 using Android.Content;
 using Android.Opengl;
+using Android.Text;
 using Android.Views;
+using Android.Views.InputMethods;
 using Javax.Microedition.Khronos.Egl;
 using Javax.Microedition.Khronos.Opengles;
 
@@ -35,6 +37,9 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         _dichte = context.Resources!.DisplayMetrics!.Density;
         // Einschalten: adb shell setprop log.tag.AstrieSpiel DEBUG, dann App neu starten und adb logcat -s AstrieSpiel
         if (global::Android.Util.Log.IsLoggable(Protokoll, global::Android.Util.LogPriority.Debug)) _messung = new Messung(Protokoll);
+        Focusable = true;
+        FocusableInTouchMode = true;
+        _wecker = new Java.Lang.Runnable(RequestRender);
         SetEGLContextClientVersion(3);
         PreserveEGLContextOnPause = true;
         SetRenderer(this);
@@ -96,12 +101,156 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         Auftrag(() => { if (!_gehalten) _schleife?.Spiel.Eingabe.FingerMelden(id, ort, phase); });
     }
 
+    // ------------------------------------------------------------------ Tasten und Bildschirmtastatur (UI-Thread)
+
+    private static readonly Dictionary<Keycode, string> Codes = TastenCodes();
+    private readonly SpannableStringBuilder _editierbar = new();
+    private readonly Java.Lang.Runnable _wecker;
+    private bool _tastaturAn;
+    private int _imeVersion, _verarbeitet; // _verarbeitet nur auf dem Zeichen-Thread
+
+    private InputMethodManager Ime => (InputMethodManager)Context!.GetSystemService(Context.InputMethodService)!;
+
+    /// <summary>Tasten heißen wie im Web (KeyboardEvent.code), damit Spiele überall dieselben Namen sehen.</summary>
+    private static Dictionary<Keycode, string> TastenCodes()
+    {
+        var d = new Dictionary<Keycode, string>
+        {
+            [Keycode.Space] = "Space", [Keycode.Enter] = "Enter", [Keycode.NumpadEnter] = "NumpadEnter", [Keycode.Del] = "Backspace",
+            [Keycode.ForwardDel] = "Delete", [Keycode.Tab] = "Tab", [Keycode.Escape] = "Escape",
+            [Keycode.DpadLeft] = "ArrowLeft", [Keycode.DpadRight] = "ArrowRight", [Keycode.DpadUp] = "ArrowUp", [Keycode.DpadDown] = "ArrowDown",
+            [Keycode.MoveHome] = "Home", [Keycode.MoveEnd] = "End", [Keycode.PageUp] = "PageUp", [Keycode.PageDown] = "PageDown",
+            [Keycode.ShiftLeft] = "ShiftLeft", [Keycode.ShiftRight] = "ShiftRight", [Keycode.CtrlLeft] = "ControlLeft", [Keycode.CtrlRight] = "ControlRight",
+            [Keycode.AltLeft] = "AltLeft", [Keycode.AltRight] = "AltRight", [Keycode.MetaLeft] = "MetaLeft", [Keycode.MetaRight] = "MetaRight"
+        };
+        for (var c = 'A'; c <= 'Z'; c++) d[Keycode.A + (c - 'A')] = $"Key{c}";
+        for (var n = 0; n <= 9; n++) d[Keycode.Num0 + n] = $"Digit{n}";
+        return d;
+    }
+
+    public override bool OnKeyDown(Keycode code, KeyEvent? e) => Taste(code, e, true) || base.OnKeyDown(code, e);
+
+    public override bool OnKeyUp(Keycode code, KeyEvent? e) => Taste(code, e, false) || base.OnKeyUp(code, e);
+
+    private bool Taste(Keycode code, KeyEvent? e, bool runter)
+    {
+        if (e == null || !Codes.TryGetValue(code, out var name)) return false;
+        // Getippte Zeichen kommen zusätzlich als Text, außer mit Strg (dann ist es ein Kürzel wie Strg+C)
+        var zeichen = runter && !e.IsCtrlPressed && e.UnicodeChar is var u and >= 32 ? char.ConvertFromUtf32(u) : null;
+        Auftrag(() =>
+        {
+            if (_schleife == null) return;
+            _schleife.Spiel.Eingabe.TasteMelden(name, runter);
+            if (zeichen != null) _schleife.Spiel.Eingabe.TextMelden(new TextAenderung(TextArt.Einfuegen, zeichen));
+        });
+        return true;
+    }
+
+    public override bool OnCheckIsTextEditor() => _tastaturAn;
+
+    public override IInputConnection? OnCreateInputConnection(EditorInfo? info)
+    {
+        if (info == null || !_tastaturAn) return null;
+        info.InputType = InputTypes.ClassText | InputTypes.TextFlagAutoCorrect;
+        info.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen | (ImeFlags)ImeAction.Done;
+        info.InitialSelStart = Selection.GetSelectionStart(_editierbar);
+        info.InitialSelEnd = Selection.GetSelectionEnd(_editierbar);
+        return new Verbindung(this);
+    }
+
+    private void TastaturUmschalten(bool an)
+    {
+        _tastaturAn = an;
+        if (an)
+        {
+            RequestFocus();
+            Ime.RestartInput(this);
+            Ime.ShowSoftInput(this, ShowFlags.Implicit);
+        }
+        else
+        {
+            Ime.HideSoftInputFromWindow(WindowToken, HideSoftInputFlags.None);
+            Ime.RestartInput(this);
+        }
+    }
+
+    /// <summary>Die Tastatur hat ihre Kopie geändert: ganzen Stand an die Engine.</summary>
+    private void TastaturGeaendert()
+    {
+        var version = ++_imeVersion;
+        var text = _editierbar.ToString();
+        var (a, b) = (Selection.GetSelectionStart(_editierbar), Selection.GetSelectionEnd(_editierbar));
+        var (k0, k1) = (BaseInputConnection.GetComposingSpanStart(_editierbar), BaseInputConnection.GetComposingSpanEnd(_editierbar));
+        Auftrag(() =>
+        {
+            _verarbeitet = version;
+            _schleife?.Spiel.Eingabe.TextMelden(new TextAenderung(TextArt.Alles, text, Math.Max(0, a), Math.Max(0, b), k0, k1));
+        });
+    }
+
+    /// <summary>Die Engine hat den Text geändert (Tippen auf eine Stelle, Einfügen, Hardware-Taste): Kopie der Tastatur nachziehen.</summary>
+    private void StandUebernehmen(int version, string text, int a, int b, int k0, int k1)
+    {
+        if (version != _imeVersion) return; // die Tastatur ist schon weiter, ihr nächster Stand kommt gleich
+        var textAnders = _editierbar.ToString() != text;
+        if (textAnders) _editierbar.Replace(0, _editierbar.Length(), text);
+        if (!textAnders && Selection.GetSelectionStart(_editierbar) == a && Selection.GetSelectionEnd(_editierbar) == b &&
+            BaseInputConnection.GetComposingSpanStart(_editierbar) == k0) return;
+        Selection.SetSelection(_editierbar, Math.Clamp(a, 0, text.Length), Math.Clamp(b, 0, text.Length));
+        if (k0 < 0) BaseInputConnection.RemoveComposingSpans(_editierbar);
+        if (!_tastaturAn) return;
+        if (textAnders) Ime.RestartInput(this);
+        else Ime.UpdateSelection(this, a, b, k0, k1);
+    }
+
+    /// <summary>
+    /// Verbindung zur Bildschirmtastatur. BaseInputConnection macht alle Arbeit (Komponieren, Löschen, Auswahl) auf
+    /// unserer Kopie, danach geht der ganze Stand an die Engine.
+    /// </summary>
+    private sealed class Verbindung(SpielAnsicht ansicht) : BaseInputConnection(ansicht, true)
+    {
+        public override IEditable? Editable => ansicht._editierbar;
+
+        private bool Danach(bool ok)
+        {
+            ansicht.TastaturGeaendert();
+            return ok;
+        }
+
+        public override bool CommitText(Java.Lang.ICharSequence? text, int pos) => Danach(base.CommitText(text, pos));
+        public override bool SetComposingText(Java.Lang.ICharSequence? text, int pos) => Danach(base.SetComposingText(text, pos));
+        public override bool SetComposingRegion(int start, int end) => Danach(base.SetComposingRegion(start, end));
+        public override bool FinishComposingText() => Danach(base.FinishComposingText());
+        public override bool DeleteSurroundingText(int vor, int nach) => Danach(base.DeleteSurroundingText(vor, nach));
+        public override bool DeleteSurroundingTextInCodePoints(int vor, int nach) => Danach(base.DeleteSurroundingTextInCodePoints(vor, nach));
+        public override bool SetSelection(int start, int end) => Danach(base.SetSelection(start, end));
+
+        public override bool PerformEditorAction(ImeAction aktion)
+        {
+            ansicht.Auftrag(() =>
+            {
+                ansicht._schleife?.Spiel.Eingabe.TasteMelden("Enter", true);
+                ansicht._schleife?.Spiel.Eingabe.TasteMelden("Enter", false);
+            });
+            return true;
+        }
+    }
+
     // ------------------------------------------------------------------ Auf dem Zeichen-Thread
 
     public void OnSurfaceCreated(IGL10? gl, Javax.Microedition.Khronos.Egl.EGLConfig? config) => Sicher(() =>
     {
         // Auch nach einem Grafikverlust: Dann legt der Zeichner alle Bilder neu an, das Spiel läuft weiter.
-        if (_plattform == null) _plattform = new GlPlattform(Context!, _flaeche);
+        if (_plattform == null)
+        {
+            _plattform = new GlPlattform(Context!, _flaeche);
+            _plattform.Tastatur = an => Post(() => TastaturUmschalten(an));
+            _plattform.Textstand = (text, a, b, k0, k1) =>
+            {
+                var version = _verarbeitet; // auf dem Zeichen-Thread gelesen: so weit kennt die Engine die Tastatur
+                Post(() => StandUebernehmen(version, text, a, b, k0, k1));
+            };
+        }
         _plattform.Aufbauen();
     });
 
@@ -133,6 +282,12 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         var modus = laeuft && _schleife.BrauchtBild ? Rendermode.Continuously : Rendermode.WhenDirty;
         if (RenderMode != modus) RenderMode = modus;
         if (modus == Rendermode.WhenDirty) _messung?.Unterbrechen();
+        // In Ruhe, aber gleich ändert sich etwas von selbst (blinkender Cursor): zu diesem Zeitpunkt ein Bild
+        if (modus == Rendermode.WhenDirty && laeuft && _schleife.WeckenIn is { } sekunden)
+        {
+            RemoveCallbacks(_wecker);
+            PostDelayed(_wecker, (long)(sekunden * 1000) + 1);
+        }
         if (laeuft && !_schleife.Spiel.MenueOffen) _messung?.Bild(start, global::Android.OS.Debug.ThreadCpuTimeNanos() - cpu);
         else _messung?.Unterbrechen();
         if (_gemeldet) return;

@@ -259,6 +259,35 @@ void main() {
 
     public int AtlasSeiten => _seiten.Count;
 
+    public float TextBreite(string text, float groesse, Schnitt schnitt)
+    {
+        if (text.Length == 0) return 0;
+        var px = Math.Clamp(groesse * _skala, 1, 512);
+        using var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias) { TextSize = px };
+        stift.SetTypeface(_schriften[(int)schnitt]);
+        return stift.MeasureText(text) * groesse / px;
+    }
+
+    /// <summary>Von SpielAnsicht gesetzt: Bildschirmtastatur und Textabgleich laufen dort (UI-Thread).</summary>
+    public Action<bool>? Tastatur;
+    public Action<string, int, int, int, int>? Textstand;
+
+    public void TastaturZeigen(bool an) => Tastatur?.Invoke(an);
+
+    public void TextfeldStand(string text, int auswahlStart, int auswahlEnde, int kompStart, int kompEnde) =>
+        Textstand?.Invoke(text, auswahlStart, auswahlEnde, kompStart, kompEnde);
+
+    private global::Android.Content.ClipboardManager Ablage =>
+        (global::Android.Content.ClipboardManager)context.GetSystemService(Context.ClipboardService)!;
+
+    public string? ZwischenablageLesen()
+    {
+        var clip = Ablage.PrimaryClip;
+        return clip is { ItemCount: > 0 } ? clip.GetItemAt(0)?.CoerceToText(context)?.ToString() : null;
+    }
+
+    public void ZwischenablageSetzen(string text) => Ablage.PrimaryClip = ClipData.NewPlainText("AstrieOS", text);
+
     public void BildFreigeben(Bild bild)
     {
         if (_imAtlas.Remove(bild, out var seite))

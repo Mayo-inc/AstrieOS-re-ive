@@ -28,7 +28,9 @@ internal sealed class Verteiler
             {
                 if (_zuege.Remove(f.Id, out var alt)) alt.Kette[alt.Besitzer].MeldeAbbruch();
                 var kette = new List<Objekt>();
-                if (!wurzel.Treffer(f.Position, kette)) continue;
+                var getroffen = wurzel.Treffer(f.Position, kette);
+                FokusNachTippen(wurzel.Besitzer, kette);
+                if (!getroffen) continue;
                 // Von außen nach innen fragen: Eine laufende Rolle hält an und nimmt den Finger, bevor ein Knopf darin auslöst
                 var besitzer = 0;
                 for (var i = kette.Count - 1; i >= 0; i--)
@@ -77,4 +79,16 @@ internal sealed class Verteiler
     }
 
     private static Vector2 Lokal(Objekt o, Vector2 bildschirm) => o.LetzteLage.Lokal(bildschirm);
+
+    /// <summary>
+    /// Tippen auf ein Textfeld holt den Fokus, Tippen woanders gibt ihn ab (Tastatur zu) – außer auf Objekte mit
+    /// <see cref="Objekt.FokusNeutral"/>, etwa die Knöpfe „Kopieren“ und „Einfügen“ eines Textfelds.
+    /// </summary>
+    private static void FokusNachTippen(Spiel? spiel, List<Objekt> kette)
+    {
+        if (spiel == null || kette.Exists(o => o.FokusNeutral)) return;
+        var ziel = kette.Find(o => o.Fokussierbar && o.WillTastatur);
+        if (ziel == null && spiel.Fokus is { } f && kette.Contains(f)) return;
+        spiel.FokusSetzen(ziel);
+    }
 }

@@ -18,6 +18,25 @@ public interface IPlattform
     /// </summary>
     Bild? SymbolErstellen(string svg, float groesse) => null;
 
+    /// <summary>Breite eines Textes ohne Rand, nur gemessen. Für Cursor und Markierung in Textfeldern.</summary>
+    float TextBreite(string text, float groesse, Schnitt schnitt)
+    {
+        if (text.Length == 0) return 0;
+        var bild = TextErstellen(text, groesse, schnitt);
+        BildFreigeben(bild);
+        return bild.Breite;
+    }
+
+    /// <summary>Bildschirmtastatur zeigen oder schließen (ein Textfeld hat den Fokus bekommen oder verloren).</summary>
+    void TastaturZeigen(bool an) { }
+
+    /// <summary>Was im Textfeld mit Fokus steht, damit die Bildschirmtastatur Vorschläge machen und löschen kann.</summary>
+    void TextfeldStand(string text, int auswahlStart, int auswahlEnde, int kompStart, int kompEnde) { }
+
+    string? ZwischenablageLesen() => null;
+
+    void ZwischenablageSetzen(string text) { }
+
     void BildFreigeben(Bild bild);
 
     /// <summary>

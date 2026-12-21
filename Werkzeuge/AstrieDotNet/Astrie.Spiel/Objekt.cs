@@ -259,8 +259,11 @@ public class Objekt
 
     // ------------------------------------------------------------------ Ablauf (von der Spielschleife)
 
-    /// <returns>Will es weitere Bilder (Animation läuft, <see cref="BrauchtBilder"/>)? Siehe <see cref="Spiel.NurBeiAenderung"/>.</returns>
-    internal virtual bool Schritt(float dt)
+    /// <returns>
+    /// In wie vielen Sekunden es wieder ein Bild braucht: 0 = sofort (Animation läuft, <see cref="BrauchtBilder"/>),
+    /// unendlich = erst nach einer Eingabe. Siehe <see cref="Spiel.NurBeiAenderung"/>.
+    /// </returns>
+    internal virtual float Schritt(float dt)
     {
         var unruhig = false;
         if (_animationen is { Count: > 0 } liste)
@@ -272,8 +275,64 @@ public class Objekt
             unruhig = liste.Count > 0;
         }
         Aktualisieren(dt);
-        return unruhig || BrauchtBilder;
+        return unruhig || BrauchtBilder ? 0 : NaechsteAenderung ?? float.PositiveInfinity;
     }
+
+    /// <summary>Ändert es sich von selbst in so vielen Sekunden (etwa ein blinkender Cursor)? Dann weckt die Engine es rechtzeitig.</summary>
+    protected virtual float? NaechsteAenderung => null;
+
+    // ------------------------------------------------------------------ Fokus und Tastatur
+
+    /// <summary>Kann den Fokus bekommen: mit Tab erreichbar, bekommt Tasten und getippten Text.</summary>
+    public bool Fokussierbar { get; set; }
+
+    public bool HatFokus { get; internal set; }
+
+    /// <summary>Tippen darauf lässt den Fokus, wo er ist (Werkzeugleisten eines Textfelds).</summary>
+    public bool FokusNeutral { get; set; }
+
+    /// <summary>Das Spiel, in dessen <see cref="Spiel.Wurzel"/> das Objekt liegt (null, solange es nirgends hängt).</summary>
+    public Spiel? Spiel
+    {
+        get
+        {
+            var o = this;
+            while (o.Eltern != null) o = o.Eltern;
+            return (o as Gruppe)?.Besitzer;
+        }
+    }
+
+    /// <summary>Den Fokus hierher holen (bei einem Textfeld kommt dann die Bildschirmtastatur).</summary>
+    public void Fokussieren() => Spiel?.FokusSetzen(this);
+
+    /// <summary>Soll mit dem Fokus die Bildschirmtastatur kommen? Und holt ein Tippen darauf den Fokus?</summary>
+    protected internal virtual bool WillTastatur => false;
+
+    protected virtual void FokusGeaendert() { }
+
+    /// <summary>Eine Taste mit Fokus. true = erledigt (sonst nutzt die Engine sie, etwa Tab zum Weiterspringen).</summary>
+    protected virtual bool TasteGedrueckt(string taste) => false;
+
+    /// <summary>Getippter Text mit Fokus.</summary>
+    protected virtual void TextEmpfangen(TextAenderung aenderung) { }
+
+    internal void MeldeFokus(bool an)
+    {
+        if (HatFokus == an) return;
+        HatFokus = an;
+        FokusGeaendert();
+    }
+
+    internal bool MeldeTaste(string taste) => TasteGedrueckt(taste);
+    internal void MeldeText(TextAenderung a) => TextEmpfangen(a);
+
+    // ------------------------------------------------------------------ Größe von außen (Flex)
+
+    /// <summary>In einer <see cref="Reihe"/> oder <see cref="Spalte"/>: Anteil am freien Platz, wie <c>flex-grow</c>.</summary>
+    public float Wachsen { get; set; }
+
+    /// <summary>Vom Layout der Eltern vorgegebene Größe je Achse (NaN = keine). Gilt nur für ein Anordnen.</summary>
+    internal Vector2 Erzwungen = new(float.NaN);
 
     /// <summary>
     /// Bewegt es sich gerade von selbst, ohne Animation (etwa eine Rolle im Schwung, ein Zähler)? Dann zeichnet die
@@ -294,10 +353,15 @@ public class Objekt
         var g = Groesse;
         if (Relativ.HasFlag(Achsen.X)) g.X = g.X * innen.X - RelativAbzug.X;
         if (Relativ.HasFlag(Achsen.Y)) g.Y = g.Y * innen.Y - RelativAbzug.Y;
-        if (AutoGroesse == Achsen.Keine) return g;
-        var e = Eigengroesse(s, g);
-        if (AutoGroesse.HasFlag(Achsen.X)) g.X = e.X;
-        if (AutoGroesse.HasFlag(Achsen.Y)) g.Y = e.Y;
+        if (AutoGroesse != Achsen.Keine)
+        {
+            var vorgabe = new Vector2(float.IsNaN(Erzwungen.X) ? g.X : Erzwungen.X, float.IsNaN(Erzwungen.Y) ? g.Y : Erzwungen.Y);
+            var e = Eigengroesse(s, vorgabe);
+            if (AutoGroesse.HasFlag(Achsen.X)) g.X = e.X;
+            if (AutoGroesse.HasFlag(Achsen.Y)) g.Y = e.Y;
+        }
+        if (!float.IsNaN(Erzwungen.X)) g.X = Erzwungen.X;
+        if (!float.IsNaN(Erzwungen.Y)) g.Y = Erzwungen.Y;
         return g;
     }
 

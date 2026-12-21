@@ -154,8 +154,18 @@ public class Knopf : Objekt
         Text = text;
         Klick = klick;
         Interaktiv = true;
+        Fokussierbar = true;
         Groesse = new Vector2(0, Stil.KnopfHoehe);
         AutoGroesse = Achsen.X;
+    }
+
+    /// <summary>Enter oder Leertaste mit Fokus (Tab) klickt.</summary>
+    protected override bool TasteGedrueckt(string taste)
+    {
+        if (taste is not ("Enter" or "NumpadEnter" or "Space") || !Aktiv) return false;
+        SkalierenAuf(0.94f, Stil.Schnell).Dann(() => SkalierenAuf(1, Stil.Langsam, Kurve.AusElastisch));
+        Klick?.Invoke();
+        return true;
     }
 
     public string Text { get; set; }
@@ -171,6 +181,9 @@ public class Knopf : Objekt
     public float Schriftgroesse { get; set; } = Stil.TextNormal;
     public float Radius { get; set; } = Stil.KnopfRadius;
 
+    /// <summary>Platz links und rechts vom Text, wenn der Knopf so breit wie sein Text ist.</summary>
+    public float Polster { get; set; } = Stil.KnopfRadius;
+
     /// <summary>Kleine zweite Zeile unter dem Text, etwa ein Messwert.</summary>
     public string? Unterzeile { get; set; }
 
@@ -180,7 +193,7 @@ public class Knopf : Objekt
     public bool Gedrueckt => _gedrueckt;
 
     protected override Vector2 Eigengroesse(Stift s, Vector2 vorgabe) =>
-        new(s.TextMessen(Text, Schriftgroesse).X + 2 * Stil.KnopfRadius, Stil.KnopfHoehe);
+        new(s.TextMessen(Text, Schriftgroesse).X + 2 * Polster, Stil.KnopfHoehe);
 
     protected override void Malen(Pinsel p)
     {
@@ -189,6 +202,8 @@ public class Knopf : Objekt
         var schrift = Haupt && Farbe == null ? Stil.AufAkzent : Stil.Text;
         if (!Leise) p.Rechteck(Vector2.Zero, Mass, grund.MalAlpha(aus), Radius);
         if (_licht > 0.001f) p.Rechteck(Vector2.Zero, Mass, (Haupt ? AstrieOS.Spiele.Farbe.Weiss : Stil.Akzent).MalAlpha(_licht * aus), Radius);
+        // Fokusring wie :focus-visible in AstrieOS, nur mit Tab erreichbar (Tippen gibt Knöpfen keinen Fokus)
+        if (HatFokus) p.Rechteck(new Vector2(-4), Mass + new Vector2(8), AstrieOS.Spiele.Farbe.Weiss, Radius + 4, 2.5f);
         if (Unterzeile is { Length: > 0 } unter)
         {
             p.Text(Text, new Vector2(Mass.X / 2, Mass.Y / 2 - 9), Schriftgroesse, schrift.MalAlpha(aus));

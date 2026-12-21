@@ -19,6 +19,8 @@ Statt alles selbst in `Zeichnen` zu malen, kann ein Spiel Objekte in `Wurzel` le
 | `Objekt.cs` | `Objekt`: `Position`, `Groesse`, `Relativ` (Anteil der Eltern, mit `RelativAbzug` wie `calc(100% - 64px)`), `AutoGroesse`, `Anker`/`Ursprung`, `Skalierung`, `Alpha`. Animationen: `Bewegen`, `AlphaAuf`, `SkalierenAuf`, `GroesseAuf`, eigene mit `Animieren`, danach `.Dann(…)`. Finger: `FingerRunter/Ziehen/Hoch/Abgebrochen` zum Überschreiben. |
 | `Gruppe.cs` | `Gruppe` (Kinder, `Innen`, `Hintergrund`), `Fluss` (untereinander oder Raster mit `Spalten`), `Rolle` (scrollen mit Schwung und Gummiband). |
 | `Bausteine.cs` | `Stil` (Farben und Maße wie `ui/Ui_css/Spiel.css`), `Kasten`, `Schrift` (bricht bei fester Breite um, vier `Schnitt`-Stärken), `Symbol` (SVG wie Material Symbols), `Knopf`. |
+| `Layout.cs` | `Reihe` und `Spalte` wie Flexbox: `Abstand`, `Verteilung` (Anfang, Mitte, Ende, Zwischen), `Quer` (… Strecken), `Objekt.Wachsen` wie `flex-grow`. |
+| `Textfeld.cs` | Eine Zeile zum Tippen: Cursor, Markieren (Ziehen, Doppeltippen, langes Drücken mit Kopieren/Ausschneiden/Einfügen), Komponieren der Bildschirmtastatur, Strg+A/C/X/V, Pfeile, Pos1/Ende, `Geaendert`, `Bestaetigt`. |
 | `Kurve.cs` | Animationskurven wie easings.net. |
 | `Verteiler.cs` | Gibt Finger an das oberste Objekt; eine `Rolle` darf sie beim Wischen übernehmen, dann klickt der Knopf darunter nicht. |
 
@@ -34,7 +36,10 @@ Für Oberflächen (native Hülle):
 - Weiche Kanten und Schatten: `V0` einer Form ist die Weichheit (`Stift.Schatten`, `Pinsel.Schatten`). Die Shader in `Spiel_zeichner.js` und `GlPlattform.cs` bleiben gleich (testen.py prüft das).
 - Formen lesen nie aus dem Bild, darum schließen sie sich jedem Stapel an. Mit dem Textatlas auf Android (Texte und Symbole teilen sich 1024er-Seiten) wird eine ganze Seite zu wenigen Zeichenaufrufen.
 - `Spiel.NurBeiAenderung`: zeichnet nur nach Eingaben, bei laufenden Animationen oder `Spiel.Neuzeichnen()`; in Ruhe steht die Ansicht (Akku).
-- Noch nicht: abgerundetes Abschneiden, sichere Ränder (Kamera-Aussparung), Symbole und Schriftstärken im Web (dort gilt weiter eine Schrift, Symbole bleiben leer).
+- Fokus: `Objekt.Fokussierbar`, `Spiel.Fokus`; Tab springt weiter, Enter/Leertaste klickt einen Knopf, Escape und Zurück geben den Fokus ab. Tippen auf ein Textfeld holt Fokus und Bildschirmtastatur, Tippen daneben schließt sie (außer auf Objekte mit `FokusNeutral`).
+- Tasten kommen in `Eingabe.Druecke` (in Reihenfolge, mit Wiederholung), Text in `Eingabe.Texte`. Auf Android gleicht `SpielAnsicht` ein echtes `Editable` mit der Bildschirmtastatur ab und schickt der Engine den ganzen Stand (`TextArt.Alles`).
+- Ein Objekt kann sagen, wann es sich wieder ändert (`NaechsteAenderung`): Der Cursor blinkt, ohne dass dauernd gezeichnet wird (`Spielschleife.WeckenIn`).
+- Noch nicht: Textfelder im Web (der Browser schickt nur Tasten, keinen Text), Platz für die Bildschirmtastatur (sie liegt über der Seite), abgerundetes Abschneiden, sichere Ränder (Kamera-Aussparung), Symbole und Schriftstärken im Web (dort gilt weiter eine Schrift, Symbole bleiben leer).
 Ausprobieren: der Prüfstand im nativen Client (`~/Projekte/Native/astrieos-re-ive-native/Pruefstand`).
 
 ## Messung vom 19.12.2026

@@ -4,6 +4,19 @@ namespace AstrieOS.Spiele;
 
 public enum Phase { Beginn, Gehalten, Ende }
 
+/// <summary>
+/// Was die Tastatur am Text ändert. <see cref="Komponieren"/>: Die Bildschirmtastatur schlägt ein Wort vor, das noch
+/// nicht fest ist (unterstrichen); es ersetzt das vorige Komponierte, bis <see cref="Einfuegen"/> oder
+/// <see cref="Fertig"/> kommt.
+/// </summary>
+/// <see cref="Bereich"/>: Die Tastatur macht Zeichen <see cref="TextAenderung.Anzahl"/> bis <see cref="TextAenderung.Bis"/> wieder zum Komponierten
+/// (etwa beim Löschen zurück in ein Wort). <see cref="Auswahl"/>: Cursor oder Markierung dorthin setzen.
+/// <see cref="Alles"/>: Der ganze Stand des Textfelds kommt von der Bildschirmtastatur (Text, Auswahl Anzahl bis Bis,
+/// komponiert KompStart bis KompEnde, -1 = nichts). So arbeitet Android: Die Tastatur ändert eine eigene Kopie.
+public enum TextArt { Einfuegen, Komponieren, Fertig, LoeschenVor, LoeschenNach, Bereich, Auswahl, Alles }
+
+public readonly record struct TextAenderung(TextArt Art, string Text = "", int Anzahl = 0, int Bis = 0, int KompStart = -1, int KompEnde = -1);
+
 /// <summary>Ein Finger auf dem Bildschirm. Die Maus ist auch einer, solange die Taste gedrückt ist.</summary>
 public readonly record struct Finger(int Id, Vector2 Position, Phase Phase);
 
@@ -14,6 +27,8 @@ public sealed class Eingabe
     private readonly HashSet<int> _endeFolgt = [];
     private readonly HashSet<string> _gehalten = [];
     private readonly HashSet<string> _gerade = [];
+    private readonly List<string> _druecke = [];
+    private readonly List<TextAenderung> _texte = [];
 
     public IReadOnlyList<Finger> Finger => _finger;
 
@@ -21,6 +36,15 @@ public sealed class Eingabe
     public Vector2? Maus { get; private set; }
 
     public bool Gehalten(string taste) => _gehalten.Contains(taste);
+
+    /// <summary>Alle Tastendrücke dieses Bildes in Reihenfolge, auch Wiederholungen beim Gedrückthalten. Für Textfelder.</summary>
+    public IReadOnlyList<string> Druecke => _druecke;
+
+    /// <summary>Getippter Text dieses Bildes (Hardware- und Bildschirmtastatur).</summary>
+    public IReadOnlyList<TextAenderung> Texte => _texte;
+
+    public bool Umschalt => Gehalten("ShiftLeft") || Gehalten("ShiftRight");
+    public bool Strg => Gehalten("ControlLeft") || Gehalten("ControlRight") || Gehalten("MetaLeft") || Gehalten("MetaRight");
 
     /// <summary>Nur in dem Bild wahr, in dem die Taste gedrückt wurde, auch wenn sie schon wieder los ist.</summary>
     public bool GeradeGedrueckt(string taste) => _gerade.Contains(taste);
@@ -43,11 +67,18 @@ public sealed class Eingabe
 
     public void TasteMelden(string taste, bool gedrueckt)
     {
-        if (!gedrueckt) _gehalten.Remove(taste);
-        else if (_gehalten.Add(taste)) _gerade.Add(taste); // Tastenwiederholung zählt nicht neu
+        if (!gedrueckt)
+        {
+            _gehalten.Remove(taste);
+            return;
+        }
+        _druecke.Add(taste);
+        if (_gehalten.Add(taste)) _gerade.Add(taste); // Tastenwiederholung zählt nicht neu
     }
 
     public void MausMelden(Vector2? position) => Maus = position;
+
+    public void TextMelden(TextAenderung aenderung) => _texte.Add(aenderung);
 
     public void FingerMelden(int id, Vector2 position, Phase phase)
     {
@@ -78,6 +109,8 @@ public sealed class Eingabe
     internal void BildEnde()
     {
         _gerade.Clear();
+        _druecke.Clear();
+        _texte.Clear();
         for (var i = _finger.Count - 1; i >= 0; i--)
         {
             var f = _finger[i];

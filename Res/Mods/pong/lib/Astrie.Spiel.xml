@@ -19,6 +19,9 @@
         <member name="F:AstrieOS.Spiele.Stil.Langsam">
             <summary>Wie lange Rückmeldungen dauern, in Sekunden.</summary>
         </member>
+        <member name="T:AstrieOS.Spiele.Symbol">
+            <summary>Ein Symbol aus einer SVG-Datei (Material Symbols), quadratisch und eingefärbt.</summary>
+        </member>
         <member name="T:AstrieOS.Spiele.Kasten">
             <summary>Ein Rechteck oder Kreis (großer <see cref="P:AstrieOS.Spiele.Kasten.Radius"/>), gefüllt oder nur als Linie.</summary>
         </member>
@@ -46,17 +49,34 @@
             Ein Klick zählt nur, wenn der Finger auf dem Knopf losgelassen wird.
             </summary>
         </member>
+        <member name="M:AstrieOS.Spiele.Knopf.TasteGedrueckt(System.String)">
+            <summary>Enter oder Leertaste mit Fokus (Tab) klickt.</summary>
+        </member>
         <member name="P:AstrieOS.Spiele.Knopf.Haupt">
             <summary>Hauptknopf: hell in der Akzentfarbe, wie der erste Knopf in Spielmenüs.</summary>
         </member>
         <member name="P:AstrieOS.Spiele.Knopf.Leise">
             <summary>Ohne Hintergrund, nur Text. Für „Zurück“ oder Nebensachen.</summary>
         </member>
+        <member name="P:AstrieOS.Spiele.Knopf.Polster">
+            <summary>Platz links und rechts vom Text, wenn der Knopf so breit wie sein Text ist.</summary>
+        </member>
         <member name="P:AstrieOS.Spiele.Knopf.Unterzeile">
             <summary>Kleine zweite Zeile unter dem Text, etwa ein Messwert.</summary>
         </member>
         <member name="P:AstrieOS.Spiele.Knopf.Farbe">
             <summary>Eigene Farbe statt der aus dem <see cref="T:AstrieOS.Spiele.Stil"/>.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.TextArt">
+            <summary>
+            Was die Tastatur am Text ändert. <see cref="F:AstrieOS.Spiele.TextArt.Komponieren"/>: Die Bildschirmtastatur schlägt ein Wort vor, das noch
+            nicht fest ist (unterstrichen); es ersetzt das vorige Komponierte, bis <see cref="F:AstrieOS.Spiele.TextArt.Einfuegen"/> oder
+            <see cref="F:AstrieOS.Spiele.TextArt.Fertig"/> kommt.
+            </summary>
+            <see cref="F:AstrieOS.Spiele.TextArt.Bereich"/>: Die Tastatur macht Zeichen <see cref="P:AstrieOS.Spiele.TextAenderung.Anzahl"/> bis <see cref="P:AstrieOS.Spiele.TextAenderung.Bis"/> wieder zum Komponierten
+            (etwa beim Löschen zurück in ein Wort). <see cref="F:AstrieOS.Spiele.TextArt.Auswahl"/>: Cursor oder Markierung dorthin setzen.
+            <see cref="F:AstrieOS.Spiele.TextArt.Alles"/>: Der ganze Stand des Textfelds kommt von der Bildschirmtastatur (Text, Auswahl Anzahl bis Bis,
+            komponiert KompStart bis KompEnde, -1 = nichts). So arbeitet Android: Die Tastatur ändert eine eigene Kopie.
         </member>
         <member name="T:AstrieOS.Spiele.Finger">
             <summary>Ein Finger auf dem Bildschirm. Die Maus ist auch einer, solange die Taste gedrückt ist.</summary>
@@ -69,6 +89,12 @@
         </member>
         <member name="P:AstrieOS.Spiele.Eingabe.Maus">
             <summary>Mauszeiger, auch ohne gedrückte Taste. null = keine Maus (Touch) oder außerhalb der Spielfläche.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Eingabe.Druecke">
+            <summary>Alle Tastendrücke dieses Bildes in Reihenfolge, auch Wiederholungen beim Gedrückthalten. Für Textfelder.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Eingabe.Texte">
+            <summary>Getippter Text dieses Bildes (Hardware- und Bildschirmtastatur).</summary>
         </member>
         <member name="M:AstrieOS.Spiele.Eingabe.GeradeGedrueckt(System.String)">
             <summary>Nur in dem Bild wahr, in dem die Taste gedrückt wurde, auch wenn sie schon wieder los ist.</summary>
@@ -93,6 +119,12 @@
         </member>
         <member name="M:AstrieOS.Spiele.Gruppe.AnzahlAlle">
             <summary>Alle Objekte darin, auch die Kinder der Kinder.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Gruppe.Besitzer">
+            <summary>Nur bei <see cref="P:AstrieOS.Spiele.Spiel.Wurzel"/> gesetzt.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Gruppe.Sammeln(System.Collections.Generic.List{AstrieOS.Spiele.Objekt},System.Func{AstrieOS.Spiele.Objekt,System.Boolean})">
+            <summary>Alle Objekte in Zeichen-Reihenfolge, die gerade sichtbar sind.</summary>
         </member>
         <member name="M:AstrieOS.Spiele.Gruppe.KinderAnordnen(System.Numerics.Vector2,AstrieOS.Spiele.Stift)">
             <summary>Kinder platzieren. Ihr Ort zählt ab der Innenkante, ohne <see cref="P:AstrieOS.Spiele.Gruppe.Innen"/>.</summary>
@@ -134,6 +166,21 @@
         <member name="M:AstrieOS.Spiele.IPlattform.TextErstellen(System.String,System.Single,AstrieOS.Spiele.Schnitt)">
             <summary>Wie oben, in einer bestimmten Stärke. Plattformen mit nur einer Schrift lassen es weg.</summary>
         </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.SymbolErstellen(System.String,System.Single)">
+            <summary>
+            Symbol aus einer SVG-Datei (Pfade wie bei Material Symbols), quadratisch, scharf in dieser Größe.
+            null = kann diese Plattform (noch) nicht.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.TextBreite(System.String,System.Single,AstrieOS.Spiele.Schnitt)">
+            <summary>Breite eines Textes ohne Rand, nur gemessen. Für Cursor und Markierung in Textfeldern.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.TastaturZeigen(System.Boolean)">
+            <summary>Bildschirmtastatur zeigen oder schließen (ein Textfeld hat den Fokus bekommen oder verloren).</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.TextfeldStand(System.String,System.Int32,System.Int32,System.Int32,System.Int32)">
+            <summary>Was im Textfeld mit Fokus steht, damit die Bildschirmtastatur Vorschläge machen und löschen kann.</summary>
+        </member>
         <member name="M:AstrieOS.Spiele.IPlattform.Zeichnen(System.ReadOnlySpan{AstrieOS.Spiele.Sprite},System.ReadOnlySpan{AstrieOS.Spiele.Stapel},AstrieOS.Spiele.Farbe,System.Single,System.Single)">
             <summary>
             Ein fertiges Bild zeichnen. Alles kommt in einem Aufruf, weil jeder Wechsel zwischen C# und
@@ -160,6 +207,30 @@
         </member>
         <member name="M:AstrieOS.Spiele.Kurven.Wert(AstrieOS.Spiele.Kurve,System.Single)">
             <summary>Fortschritt <paramref name="t"/> von 0 bis 1 → Wert der Kurve (bei „Zurueck“ und „Elastisch“ auch etwas darüber).</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Verteilung">
+            <summary>Wie Kinder auf der Hauptachse verteilt werden, wie <c>justify-content</c>.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Quer">
+            <summary>Wie Kinder quer zur Hauptachse stehen, wie <c>align-items</c>. Strecken macht sie so breit (hoch) wie die Gruppe.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Flex">
+            <summary>
+            Kinder nebeneinander (<see cref="T:AstrieOS.Spiele.Reihe"/>) oder untereinander (<see cref="T:AstrieOS.Spiele.Spalte"/>) wie Flexbox, ohne Umbruch
+            (dafür gibt es <see cref="T:AstrieOS.Spiele.Fluss"/>). Freier Platz geht an Kinder mit <see cref="P:AstrieOS.Spiele.Objekt.Wachsen"/>.
+            </summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Reihe">
+            <summary>Kinder nebeneinander, wie <c>display: flex</c>. Standard: volle Breite, Höhe aus dem Inhalt, quer mittig.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Reihe.#ctor">
+            <summary>Kinder nebeneinander, wie <c>display: flex</c>. Standard: volle Breite, Höhe aus dem Inhalt, quer mittig.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Spalte">
+            <summary>Kinder untereinander, wie <c>flex-direction: column</c>.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spalte.#ctor">
+            <summary>Kinder untereinander, wie <c>flex-direction: column</c>.</summary>
         </member>
         <member name="T:AstrieOS.Spiele.Menue">
             <summary>
@@ -305,7 +376,40 @@
             <summary>Soll dieses Objekt einem Kind den Finger abnehmen? <paramref name="weg"/>: so weit wurde schon gezogen.</summary>
         </member>
         <member name="M:AstrieOS.Spiele.Objekt.Schritt(System.Single)">
-            <returns>Will es weitere Bilder (Animation läuft, <see cref="P:AstrieOS.Spiele.Objekt.BrauchtBilder"/>)? Siehe <see cref="P:AstrieOS.Spiele.Spiel.NurBeiAenderung"/>.</returns>
+            <returns>
+            In wie vielen Sekunden es wieder ein Bild braucht: 0 = sofort (Animation läuft, <see cref="P:AstrieOS.Spiele.Objekt.BrauchtBilder"/>),
+            unendlich = erst nach einer Eingabe. Siehe <see cref="P:AstrieOS.Spiele.Spiel.NurBeiAenderung"/>.
+            </returns>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.NaechsteAenderung">
+            <summary>Ändert es sich von selbst in so vielen Sekunden (etwa ein blinkender Cursor)? Dann weckt die Engine es rechtzeitig.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Fokussierbar">
+            <summary>Kann den Fokus bekommen: mit Tab erreichbar, bekommt Tasten und getippten Text.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.FokusNeutral">
+            <summary>Tippen darauf lässt den Fokus, wo er ist (Werkzeugleisten eines Textfelds).</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Spiel">
+            <summary>Das Spiel, in dessen <see cref="P:AstrieOS.Spiele.Spiel.Wurzel"/> das Objekt liegt (null, solange es nirgends hängt).</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Fokussieren">
+            <summary>Den Fokus hierher holen (bei einem Textfeld kommt dann die Bildschirmtastatur).</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.WillTastatur">
+            <summary>Soll mit dem Fokus die Bildschirmtastatur kommen? Und holt ein Tippen darauf den Fokus?</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.TasteGedrueckt(System.String)">
+            <summary>Eine Taste mit Fokus. true = erledigt (sonst nutzt die Engine sie, etwa Tab zum Weiterspringen).</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.TextEmpfangen(AstrieOS.Spiele.TextAenderung)">
+            <summary>Getippter Text mit Fokus.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Wachsen">
+            <summary>In einer <see cref="T:AstrieOS.Spiele.Reihe"/> oder <see cref="T:AstrieOS.Spiele.Spalte"/>: Anteil am freien Platz, wie <c>flex-grow</c>.</summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Objekt.Erzwungen">
+            <summary>Vom Layout der Eltern vorgegebene Größe je Achse (NaN = keine). Gilt nur für ein Anordnen.</summary>
         </member>
         <member name="P:AstrieOS.Spiele.Objekt.BrauchtBilder">
             <summary>
@@ -352,6 +456,12 @@
         </member>
         <member name="P:AstrieOS.Spiele.Spiel.Leistung">
             <summary>Messwerte vom letzten Bild.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spiel.Zeit">
+            <summary>Sekunden seit dem Start, echte Zeit (läuft auch in Ruhe und Pause weiter).</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spiel.Fokus">
+            <summary>Wer Tasten und getippten Text bekommt. Ein Textfeld mit Fokus holt die Bildschirmtastatur.</summary>
         </member>
         <member name="M:AstrieOS.Spiele.Spiel.Start">
             <summary>Einmal vor dem ersten Bild.</summary>
@@ -402,6 +512,18 @@
         </member>
         <member name="M:AstrieOS.Spiele.Spielschleife.ZurueckGedrueckt">
             <summary>Zurück-Taste: erst das Spiel fragen, sonst anhalten. Ist schon ein Menü offen, macht die Plattform es zu.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spielschleife.TastenVerteilen">
+            <summary>Tasten und Text an den Fokus, sonst Tab (weiter) und Escape (Fokus weg).</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spielschleife.TextStandMelden">
+            <summary>Hat ein Textfeld den Fokus, erfährt die Bildschirmtastatur, was darin steht (für Vorschläge und Löschen).</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spielschleife.WeckenIn">
+            <summary>
+            Braucht es gerade kein Bild (<see cref="P:AstrieOS.Spiele.Spielschleife.BrauchtBild"/>), aber in so vielen Sekunden wieder (etwa für einen
+            blinkenden Cursor)? Dann soll die Plattform zu diesem Zeitpunkt <see cref="M:AstrieOS.Spiele.Spielschleife.Bild(System.Double)"/> aufrufen. null = erst nach einer Eingabe.
+            </summary>
         </member>
         <member name="M:AstrieOS.Spiele.Spielschleife.Zeichnen">
             <summary>Nur neu zeichnen, ohne dass Zeit vergeht (angehalten und Fenster gezogen).</summary>
@@ -496,6 +618,15 @@
         <member name="M:AstrieOS.Spiele.Stift.TextMessen(System.String,System.Single,AstrieOS.Spiele.Schnitt)">
             <summary>Wie groß wird dieser Text? Legt das Bild dafür schon an, das spätere Zeichnen kostet dann nichts mehr.</summary>
         </member>
+        <member name="M:AstrieOS.Spiele.Stift.Symbol(System.String,System.Numerics.Vector2,System.Single,AstrieOS.Spiele.Farbe,System.Single)">
+            <summary>
+            SVG-Symbol, an <paramref name="mitte"/> ausgerichtet, eingefärbt mit <paramref name="farbe"/> (am besten mit weißen
+            Symbolen). Liefert die Plattform keins, bleibt die Stelle leer.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Stift.TextBreite(System.String,System.Single,AstrieOS.Spiele.Schnitt)">
+            <summary>Breite ohne den Rand des Textbildes, nur gemessen (kein Bild). Für Cursor und Markierung.</summary>
+        </member>
         <member name="P:AstrieOS.Spiele.Stift.TexteImSpeicher">
             <summary>So viele Textbilder liegen gerade bereit.</summary>
         </member>
@@ -504,6 +635,28 @@
         </member>
         <member name="M:AstrieOS.Spiele.Stift.BildEnde">
             <summary>Nach dem Zeichnen: Ein Zähler erzeugt ständig neue Texte, die alten dürfen sich nicht stapeln.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Textfeld">
+            <summary>
+            Eine Zeile zum Tippen. Tippen setzt den Cursor und holt die Bildschirmtastatur, Ziehen markiert, Doppeltippen
+            markiert ein Wort, langes Drücken zeigt Kopieren, Ausschneiden und Einfügen. Mit Hardware-Tastatur: Pfeile,
+            Umschalt zum Markieren, Strg+A/C/X/V, Pos1/Ende, Enter = <see cref="P:AstrieOS.Spiele.Textfeld.Bestaetigt"/>.
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Textfeld.Geaendert">
+            <summary>Nach jeder Änderung am Text.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Textfeld.Bestaetigt">
+            <summary>Enter oder „Fertig“ auf der Bildschirmtastatur.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Textfeld.Stand">
+            <summary>Text, Auswahl und komponierter Bereich (-1 = keiner), wie ihn die Bildschirmtastatur kennt.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Textfeld.NaechsteAenderung">
+            <summary>Der Cursor blinkt, ohne dass dafür jedes Bild gezeichnet wird: Die Engine weckt nur zum Umschalten.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Textfeld.IndexBei(System.Single)">
+            <summary>Welche Stelle im Text liegt am nächsten an diesem Punkt?</summary>
         </member>
         <member name="T:AstrieOS.Spiele.Verteiler">
             <summary>
@@ -514,6 +667,12 @@
         </member>
         <member name="M:AstrieOS.Spiele.Verteiler.Abbrechen">
             <summary>Anhalten oder Fenster weg: Kein Knopf darf gedrückt hängen bleiben.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Verteiler.FokusNachTippen(AstrieOS.Spiele.Spiel,System.Collections.Generic.List{AstrieOS.Spiele.Objekt})">
+            <summary>
+            Tippen auf ein Textfeld holt den Fokus, Tippen woanders gibt ihn ab (Tastatur zu) – außer auf Objekte mit
+            <see cref="P:AstrieOS.Spiele.Objekt.FokusNeutral"/>, etwa die Knöpfe „Kopieren“ und „Einfügen“ eines Textfelds.
+            </summary>
         </member>
     </members>
 </doc>
