@@ -17,10 +17,7 @@ public class Gruppe : Objekt
 
     public float Radius { get; set; }
 
-    /// <summary>
-    /// Kinder außerhalb der eigenen Fläche weder zeichnen noch anklicken. Ragt eins nur halb hinaus, wird es
-    /// ganz gezeichnet: Echtes Abschneiden kann der Zeichner noch nicht.
-    /// </summary>
+    /// <summary>Kinder nur innerhalb der eigenen Fläche zeichnen und anklicken, wie <c>overflow: hidden</c>.</summary>
     public bool Beschneiden { get; set; }
 
     public T Hinzufuegen<T>(T kind) where T : Objekt
@@ -64,11 +61,12 @@ public class Gruppe : Objekt
         if (Hintergrund is { } h) p.Rechteck(Vector2.Zero, Mass, h, Radius);
     }
 
-    internal override void Schritt(float dt)
+    internal override bool Schritt(float dt)
     {
-        base.Schritt(dt);
+        var unruhig = base.Schritt(dt);
         // Mit Zähler: Ein Kind darf beim Schritt Geschwister hinzufügen (etwa ein Klick, der eine neue Seite öffnet)
-        for (var i = 0; i < _kinder.Count; i++) _kinder[i].Schritt(dt);
+        for (var i = 0; i < _kinder.Count; i++) unruhig |= _kinder[i].Schritt(dt);
+        return unruhig;
     }
 
     internal override void Anordnen(Vector2 innen, Stift s)
@@ -112,8 +110,16 @@ public class Gruppe : Objekt
         base.Zeichnen(s, eltern, alpha, sicht);
         if (!Gezeichnet) return;
         var lage = LetzteLage;
-        var innenSicht = Beschneiden ? sicht.Schnitt(Bildschirm) : sicht;
+        if (!Beschneiden)
+        {
+            foreach (var k in _kinder) k.Zeichnen(s, lage, alpha * Alpha, sicht);
+            return;
+        }
+        var innenSicht = sicht.Schnitt(Bildschirm);
+        var vorher = s.Ausschnitt;
+        s.Ausschnitt = vorher is { } v ? v.Schnitt(Bildschirm) : Bildschirm;
         foreach (var k in _kinder) k.Zeichnen(s, lage, alpha * Alpha, innenSicht);
+        s.Ausschnitt = vorher;
     }
 
     internal override bool Treffer(Vector2 punkt, List<Objekt> kette)
@@ -220,6 +226,8 @@ public class Rolle : Gruppe
 
     /// <summary>Läuft gerade ein Schwung oder Zurückfedern?</summary>
     public bool InBewegung => _zieht || MathF.Abs(_tempo) > 1 || Versatz < 0 || Versatz > MaxVersatz;
+
+    protected override bool BrauchtBilder => InBewegung;
 
     public void NachOben() => (Versatz, _tempo) = (0, 0);
 

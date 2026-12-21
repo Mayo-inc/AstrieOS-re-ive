@@ -31,7 +31,8 @@ Pruefen(merker.Menue?.Titel == "Zweites", "Knopf darf das nächste Menü öffnen
 schleife.MenueKnopf(0);
 schleife.Bild(99000);
 Pruefen(probe.Dt == 0, "Pause zählt nicht als Spielzeit");
-Pruefen(merker.Stapel is [{ Bild: 0, Anzahl: 2 }, { Bild: 7, Anzahl: 1 }, { Bild: 0, Anzahl: 1 }], "Stapel je Bild, Reihenfolge bleibt");
+Pruefen(merker.Stapel is [{ Bild: 7, Anzahl: 4, AusBreite: < 0 }], "Formen schließen sich dem Bild an: ein Stapel");
+Pruefen(Unsafe.SizeOf<Stapel>() == Stapel.Bytes, "Stapel ist 24 Byte groß");
 
 // Kurzes Tippen zwischen zwei Bildern: Beginn und Ende müssen beide ankommen.
 probe.Eingabe.FingerMelden(1, new Vector2(5, 5), Phase.Beginn);
@@ -176,6 +177,34 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     Pruefen(klicks == 2, "Klick trifft das skalierte Kind");
     ui.Wurzel.Leeren();
 
+    // Abschneiden: eine Rolle bekommt eigene Stapel mit Ausschnitt, danach geht es ohne weiter
+    var rolle2 = ui.Wurzel.Hinzufuegen(new Rolle { Relativ = Achsen.X, Groesse = new(1, 40), Position = new(0, 10) });
+    ((Fluss)rolle2.Inhalt).Hinzufuegen(new Kasten { Groesse = new(10, 100) });
+    ui.Wurzel.Hinzufuegen(new Kasten { Groesse = new(5), Position = new(0, 90) });
+    Bild();
+    Pruefen(g.Stapel is [{ AusBreite: 100, AusHoehe: 40, AusY: 10, Anzahl: 1 }, { AusBreite: < 0, Anzahl: 1 }], "Rolle schneidet ab, danach wieder alles");
+    ui.Wurzel.Leeren();
+    var weich = new Stift();
+    weich.Schatten(default, new(10), 2, 6, Farbe.Schwarz);
+    Pruefen(weich.Sprites[0] is { U0: -1, V0: 6, U1: 2 }, "Schatten: Weichheit steht in V0");
+
+    // Nur bei Änderung zeichnen
+    var ruhig = new Ruhig();
+    var sr = new Spielschleife(ruhig, new OhneGrafik(), 100, 100);
+    var k2 = ruhig.Wurzel.Hinzufuegen(new Knopf("x") { Ausrichtung = Anker.Mitte });
+    double zr = 0;
+    for (var i = 0; i < 5; i++) sr.Bild(zr += 16);
+    Pruefen(!sr.BrauchtBild, "Oberfläche in Ruhe braucht keine Bilder");
+    ruhig.Eingabe.FingerMelden(1, new(50, 50), Phase.Beginn);
+    sr.Bild(zr += 5000);
+    Pruefen(sr.BrauchtBild && k2.Gedrueckt, "Finger weckt sie");
+    Pruefen(sr.Leistung.Abstand <= 1 / 60f + 1e-4, $"nach der Ruhe kein Zeitsprung ({sr.Leistung.Abstand})");
+    ruhig.Eingabe.FingerMelden(1, new(50, 50), Phase.Ende);
+    for (var i = 0; i < 80; i++) sr.Bild(zr += 16);
+    Pruefen(!sr.BrauchtBild && !k2.Animiert, "nach der Feder-Animation wieder Ruhe");
+    ruhig.Neuzeichnen();
+    Pruefen(sr.BrauchtBild, "Neuzeichnen weckt sie");
+
     sl.ZurueckGedrueckt();
     Pruefen(!sl.Laeuft, "Zurück ohne eigene Antwort: Pause");
     sl.MenueKnopf(0);
@@ -261,4 +290,9 @@ internal sealed class Leer : Spiel
     public bool ZurueckErledigt;
     public int Zurueckgegangen;
     public override bool Zurueck() { if (ZurueckErledigt) Zurueckgegangen++; return ZurueckErledigt; }
+}
+
+internal sealed class Ruhig : Spiel
+{
+    public override bool NurBeiAenderung => true;
 }

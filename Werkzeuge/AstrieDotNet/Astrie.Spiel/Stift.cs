@@ -52,24 +52,37 @@ public struct Sprite
     public float X, Y;             // Mitte
     public float Breite, Hoehe;
     public float Drehung;          // Bogenmaß
-    public float U0, V0, U1, V1;   // Ausschnitt im Bild, 0 bis 1. Bei Formen: U0 = -1, U1 = Eckenradius, V1 = Linienbreite
+    public float U0, V0, U1, V1;   // Ausschnitt im Bild, 0 bis 1. Bei Formen: U0 = -1, V0 = Weichheit, U1 = Eckenradius, V1 = Linienbreite
     public uint Farbe;
 }
 
-/// <summary>Aufeinanderfolgende Sprites mit demselben Bild: ein Zeichenaufruf.</summary>
+/// <summary>
+/// Aufeinanderfolgende Sprites mit demselben Bild und Ausschnitt: ein Zeichenaufruf (24 Byte).
+/// Formen lesen nie aus dem Bild, darum schließen sie sich jedem Stapel an.
+/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 4)]
 public struct Stapel
 {
+    public const int Bytes = 24;
+
     public int Bild;
     public int Anzahl;
+
+    /// <summary>Nur innerhalb dieses Rechtecks zeichnen (Spiel-Einheiten). Breite unter 0: überall.</summary>
+    public float AusX, AusY, AusBreite, AusHoehe;
 }
+
+/// <summary>Schriftstärke von Google Sans.</summary>
+public enum Schnitt { Normal, Mittel, Halbfett, Fett }
 
 /// <summary>Sammelt alles, was in einem Bild gezeichnet wird. Später Gezeichnetes liegt oben.</summary>
 public sealed class Stift
 {
     private const int MaxTexte = 128;
 
-    private readonly Dictionary<(string, float), (Bild Bild, int Benutzt)> _texte = [];
+    private const int SymbolArt = -1; // statt eines Schnitts im Schlüssel: Symbole liegen mit den Texten zusammen
+    private readonly Dictionary<(string, float, int), (Bild? Bild, int Benutzt)> _texte = [];
+    private Flaeche? _ausschnitt;
     private IPlattform? _plattform;
     private int _bildNummer;
     private Sprite[] _sprites = new Sprite[1024];
@@ -78,6 +91,13 @@ public sealed class Stift
     private int _stapelAnzahl;
 
     public Farbe Hintergrund { get; set; } = Farbe.Schwarz;
+
+    /// <summary>Alles danach Gezeichnete nur innerhalb dieses Rechtecks (null = überall). Gilt bis zum nächsten Setzen.</summary>
+    public Flaeche? Ausschnitt
+    {
+        get => _ausschnitt;
+        set => _ausschnitt = value;
+    }
 
     public ReadOnlySpan<Sprite> Sprites => _sprites.AsSpan(0, _anzahl);
     public ReadOnlySpan<Stapel> Stapel => _stapel.AsSpan(0, _stapelAnzahl);
@@ -93,16 +113,17 @@ public sealed class Stift
         s.Breite = groesse.X;
         s.Hoehe = groesse.Y;
         s.Drehung = drehung;
-        s.U0 = 0;
-        s.V0 = 0;
-        s.U1 = 1;
-        s.V1 = 1;
+        s.U0 = bild.U0;
+        s.V0 = bild.V0;
+        s.U1 = bild.U1;
+        s.V1 = bild.V1;
         s.Farbe = farbe.Wert;
     }
 
     /// <param name="radius">Runde Ecken.</param>
     /// <param name="rand">Nur eine Linie in dieser Breite, 0 = gefüllt.</param>
-    public void Rechteck(Vector2 mitte, Vector2 groesse, Farbe farbe, float radius = 0, float rand = 0, float drehung = 0)
+    /// <param name="weich">So viele Einheiten weicher Übergang am Rand, etwa für Schatten. Die Form wird dafür außen um die Hälfte größer.</param>
+    public void Rechteck(Vector2 mitte, Vector2 groesse, Farbe farbe, float radius = 0, float rand = 0, float drehung = 0, float weich = 0)
     {
         ref var s = ref Naechster(0);
         s.X = mitte.X;
@@ -111,38 +132,55 @@ public sealed class Stift
         s.Hoehe = groesse.Y;
         s.Drehung = drehung;
         s.U0 = -1;
-        s.V0 = 0;
+        s.V0 = Math.Max(0, weich);
         s.U1 = Math.Min(radius, Math.Min(groesse.X, groesse.Y) / 2);
         s.V1 = rand;
         s.Farbe = farbe.Wert;
     }
 
-    public void Kreis(Vector2 mitte, float radius, Farbe farbe, float rand = 0) =>
-        Rechteck(mitte, new Vector2(radius * 2), farbe, radius, rand);
+    public void Kreis(Vector2 mitte, float radius, Farbe farbe, float rand = 0, float weich = 0) =>
+        Rechteck(mitte, new Vector2(radius * 2), farbe, radius, rand, 0, weich);
+
+    /// <summary>Weicher Schatten unter einem abgerundeten Rechteck.</summary>
+    public void Schatten(Vector2 mitte, Vector2 groesse, float radius, float weich, Farbe farbe) =>
+        Rechteck(mitte, groesse, farbe, radius, 0, 0, weich);
 
     /// <summary>Eine Zeile Text, an <paramref name="mitte"/> ausgerichtet.</summary>
     /// <param name="skala">
     /// Fertiges Textbild vergrößern oder verkleinern, etwa für einen Knopf, der beim Drücken schrumpft.
     /// Anders als eine neue <paramref name="groesse"/> legt das kein neues Bild an.
     /// </param>
-    public void Text(string text, Vector2 mitte, float groesse, Farbe farbe, float skala = 1)
+    public void Text(string text, Vector2 mitte, float groesse, Farbe farbe, float skala = 1, Schnitt schnitt = Schnitt.Halbfett)
     {
-        if (TextBild(text, groesse) is not { } bild) return;
+        if (TextBild(text, groesse, schnitt) is not { } bild) return;
         Bild(bild, mitte, new Vector2(bild.Breite, bild.Hoehe) * skala, 0, farbe);
     }
 
     /// <summary>Wie groß wird dieser Text? Legt das Bild dafür schon an, das spätere Zeichnen kostet dann nichts mehr.</summary>
-    public Vector2 TextMessen(string text, float groesse) =>
-        TextBild(text, groesse) is { } bild ? new Vector2(bild.Breite, bild.Hoehe) : Vector2.Zero;
+    public Vector2 TextMessen(string text, float groesse, Schnitt schnitt = Schnitt.Halbfett) =>
+        TextBild(text, groesse, schnitt) is { } bild ? new Vector2(bild.Breite, bild.Hoehe) : Vector2.Zero;
+
+    /// <summary>
+    /// SVG-Symbol, an <paramref name="mitte"/> ausgerichtet, eingefärbt mit <paramref name="farbe"/> (am besten mit weißen
+    /// Symbolen). Liefert die Plattform keins, bleibt die Stelle leer.
+    /// </summary>
+    public void Symbol(string svg, Vector2 mitte, float groesse, Farbe farbe, float skala = 1)
+    {
+        if (svg.Length == 0 || _plattform == null) return;
+        if (Holen(svg, groesse, SymbolArt, () => _plattform.SymbolErstellen(svg, groesse)) is not { } bild) return;
+        Bild(bild, mitte, new Vector2(groesse * skala), 0, farbe);
+    }
 
     /// <summary>So viele Textbilder liegen gerade bereit.</summary>
     public int TexteImSpeicher => _texte.Count;
 
-    private Bild? TextBild(string text, float groesse)
+    private Bild? TextBild(string text, float groesse, Schnitt schnitt) =>
+        text.Length == 0 || _plattform == null ? null : Holen(text, groesse, (int)schnitt, () => _plattform.TextErstellen(text, groesse, schnitt));
+
+    private Bild? Holen(string inhalt, float groesse, int art, Func<Bild?> erstellen)
     {
-        if (text.Length == 0 || _plattform == null) return null;
-        var schluessel = (text, groesse);
-        var bild = _texte.TryGetValue(schluessel, out var da) ? da.Bild : _plattform.TextErstellen(text, groesse);
+        var schluessel = (inhalt, groesse, art);
+        var bild = _texte.TryGetValue(schluessel, out var da) ? da.Bild : erstellen();
         _texte[schluessel] = (bild, _bildNummer);
         return bild;
     }
@@ -155,7 +193,7 @@ public sealed class Stift
         foreach (var (schluessel, (bild, benutzt)) in _texte.ToArray())
         {
             if (!alle && benutzt == _bildNummer) continue;
-            _plattform!.BildFreigeben(bild);
+            if (bild != null) _plattform!.BildFreigeben(bild);
             _texte.Remove(schluessel);
         }
     }
@@ -171,17 +209,29 @@ public sealed class Stift
     {
         _anzahl = 0;
         _stapelAnzahl = 0;
+        _ausschnitt = null;
     }
 
     private ref Sprite Naechster(int bild)
     {
         if (_anzahl == _sprites.Length) Array.Resize(ref _sprites, _anzahl * 2);
-        if (_stapelAnzahl == 0 || _stapel[_stapelAnzahl - 1].Bild != bild)
+        var aus = _ausschnitt is { } a ? a : new Flaeche(Vector2.Zero, new Vector2(-1));
+        ref var letzter = ref _stapelAnzahl > 0 ? ref _stapel[_stapelAnzahl - 1] : ref _leer;
+        var gleicherAusschnitt = _stapelAnzahl > 0 && letzter.AusX == aus.Ecke.X && letzter.AusY == aus.Ecke.Y &&
+            letzter.AusBreite == aus.Groesse.X && letzter.AusHoehe == aus.Groesse.Y;
+        // Bild 0 (Formen) passt zu jedem Stapel, und ein Stapel nur aus Formen nimmt das nächste Bild an
+        if (gleicherAusschnitt && (bild == 0 || letzter.Bild == bild || letzter.Bild == 0))
+        {
+            if (bild != 0) letzter.Bild = bild;
+        }
+        else
         {
             if (_stapelAnzahl == _stapel.Length) Array.Resize(ref _stapel, _stapelAnzahl * 2);
-            _stapel[_stapelAnzahl++] = new Stapel { Bild = bild };
+            _stapel[_stapelAnzahl++] = new Stapel { Bild = bild, AusX = aus.Ecke.X, AusY = aus.Ecke.Y, AusBreite = aus.Groesse.X, AusHoehe = aus.Groesse.Y };
         }
         _stapel[_stapelAnzahl - 1].Anzahl++;
         return ref _sprites[_anzahl++];
     }
+
+    private Stapel _leer;
 }

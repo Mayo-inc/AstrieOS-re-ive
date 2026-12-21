@@ -126,11 +126,13 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         while (_auftraege.TryDequeue(out var arbeit)) arbeit();
         if (_schleife == null) return;
         var laeuft = !_gehalten && _schleife.Laeuft;
-        // Im Pause-Menü muss nicht 60-mal pro Sekunde dasselbe gezeichnet werden
-        var modus = laeuft ? Rendermode.Continuously : Rendermode.WhenDirty;
-        if (RenderMode != modus) RenderMode = modus;
         if (laeuft) _schleife.Bild(Takt(start) / 1e6);
         else _schleife.Zeichnen();
+        // Im Pause-Menü und bei Oberflächen in Ruhe muss nicht 60-mal pro Sekunde dasselbe gezeichnet werden.
+        // Eine Eingabe oder ein Auftrag weckt die Ansicht wieder (RequestRender).
+        var modus = laeuft && _schleife.BrauchtBild ? Rendermode.Continuously : Rendermode.WhenDirty;
+        if (RenderMode != modus) RenderMode = modus;
+        if (modus == Rendermode.WhenDirty) _messung?.Unterbrechen();
         if (laeuft && !_schleife.Spiel.MenueOffen) _messung?.Bild(start, global::Android.OS.Debug.ThreadCpuTimeNanos() - cpu);
         else _messung?.Unterbrechen();
         if (_gemeldet) return;

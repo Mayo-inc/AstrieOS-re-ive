@@ -9,6 +9,15 @@ public interface IPlattform
     /// <summary>Eine Zeile Text in Weiß als Bild. Größe des Bildes in Spiel-Einheiten.</summary>
     Bild TextErstellen(string text, float groesse);
 
+    /// <summary>Wie oben, in einer bestimmten Stärke. Plattformen mit nur einer Schrift lassen es weg.</summary>
+    Bild TextErstellen(string text, float groesse, Schnitt schnitt) => TextErstellen(text, groesse);
+
+    /// <summary>
+    /// Symbol aus einer SVG-Datei (Pfade wie bei Material Symbols), quadratisch, scharf in dieser Größe.
+    /// null = kann diese Plattform (noch) nicht.
+    /// </summary>
+    Bild? SymbolErstellen(string svg, float groesse) => null;
+
     void BildFreigeben(Bild bild);
 
     /// <summary>
@@ -26,7 +35,15 @@ public sealed class Bild(int nummer, float breite, float hoehe)
 {
     public static readonly Bild Form = new(0, 1, 1);
 
+    /// <summary>Ein Teil eines größeren Bildes (Atlas), Ausschnitt von 0 bis 1.</summary>
+    public Bild(int nummer, float breite, float hoehe, float u0, float v0, float u1, float v1) : this(nummer, breite, hoehe) =>
+        (U0, V0, U1, V1) = (u0, v0, u1, v1);
+
     public int Nummer { get; } = nummer;
     public float Breite { get; } = breite;
     public float Hoehe { get; } = hoehe;
+    public float U0 { get; } = 0;
+    public float V0 { get; } = 0;
+    public float U1 { get; } = 1;
+    public float V1 { get; } = 1;
 }

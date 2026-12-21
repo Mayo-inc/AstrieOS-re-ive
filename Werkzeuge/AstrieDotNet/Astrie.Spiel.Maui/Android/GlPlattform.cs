@@ -27,10 +27,12 @@ out vec2 lokal;
 out vec4 ton;
 flat out vec4 form;   // halbe Größe, Eckenradius, Linienbreite
 flat out float istForm;
+flat out float weich; // Formen: Breite des weichen Rands (Schatten)
 void main() {
     vec2 ecke = vec2(gl_VertexID & 1, gl_VertexID >> 1);
     istForm = ausschnitt.x < 0.0 ? 1.0 : 0.0;
-    vec2 p = (ecke - 0.5) * (groesse + istForm * 2.0 / skala);   // Formen: ein Pixel Platz für weiche Kanten
+    weich = ausschnitt.y * istForm;
+    vec2 p = (ecke - 0.5) * (groesse + istForm * (2.0 / skala + weich));   // Formen: Platz für weiche Kanten
     lokal = p;
     form = vec4(groesse * 0.5, ausschnitt.zw);
     float c = cos(drehung), s = sin(drehung);
@@ -51,13 +53,16 @@ in vec2 lokal;
 in vec4 ton;
 flat in vec4 form;
 flat in float istForm;
+flat in float weich;
 out vec4 ergebnis;
 void main() {
     if (istForm < 0.5) { ergebnis = texture(bild, uv) * ton; return; }
     vec2 q = abs(lokal) - form.xy + form.z;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - form.z;
     if (form.w > 0.0) d = abs(d + form.w * 0.5) - form.w * 0.5;
-    ergebnis = ton * clamp(0.5 - d * skala, 0.0, 1.0);
+    float w = max(weich * skala, 1.0);
+    float a = clamp(0.5 - d * skala / w, 0.0, 1.0);
+    ergebnis = ton * (w > 1.0 ? a * a * (3.0 - 2.0 * a) : a);
 }
 """;
 
@@ -69,7 +74,18 @@ void main() {
 
     private readonly Dictionary<int, Textur> _bilder = [];
     private readonly int[] _eins = new int[1];
-    private readonly Typeface _schrift = Schrift(context);
+    /// <summary>Texte teilen sich große Bilder (Atlas): So passen viele Texte und Formen in einen Zeichenaufruf.</summary>
+    private sealed class AtlasSeite(int nummer, Bitmap bild)
+    {
+        public readonly int Nummer = nummer;
+        public readonly Bitmap Bild = bild;
+        public int X, Y, Zeile, Lebend;
+    }
+
+    private const int Atlas = 1024, Luecke = 2;
+    private readonly Typeface[] _schriften = Schriften(context);
+    private readonly List<AtlasSeite> _seiten = [];
+    private readonly Dictionary<Bild, AtlasSeite> _imAtlas = new(ReferenceEqualityComparer.Instance);
     private int _naechstes = 1;
     private int _uFlaeche, _uSkala;
     private float _skala = 1;
@@ -130,31 +146,137 @@ void main() {
         return new Bild(Anlegen(_naechstes++, Pixel(breite, hoehe, rgba)), breite, hoehe);
     }
 
-    /// <summary>„spiel.ttf“ in den Assets der App, sonst die Systemschrift.</summary>
-    private static Typeface Schrift(Context context)
+    /// <summary>
+    /// Je Schnitt „schrift-normal.ttf“, „schrift-mittel.ttf“, „schrift-halbfett.ttf“, „schrift-fett.ttf“ in den Assets.
+    /// Fehlt einer, gilt „spiel.ttf“, sonst die Systemschrift.
+    /// </summary>
+    private static Typeface[] Schriften(Context context)
     {
-        try { return Typeface.CreateFromAsset(context.Assets, "spiel.ttf")!; }
-        catch (Java.Lang.RuntimeException) { return Typeface.DefaultBold!; }
+        Typeface? Laden(string name)
+        {
+            try { return Typeface.CreateFromAsset(context.Assets, name); }
+            catch (Java.Lang.RuntimeException) { return null; }
+        }
+        var ersatz = Laden("spiel.ttf") ?? Typeface.DefaultBold!;
+        return [.. new[] { "normal", "mittel", "halbfett", "fett" }.Select(n => Laden($"schrift-{n}.ttf") ?? ersatz)];
     }
 
-    public Bild TextErstellen(string text, float groesse)
+    public Bild TextErstellen(string text, float groesse) => TextErstellen(text, groesse, Schnitt.Halbfett);
+
+    public Bild TextErstellen(string text, float groesse, Schnitt schnitt)
     {
         var px = Math.Clamp(groesse * _skala, 1, 512);
         using var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias) { TextSize = px, TextAlign = global::Android.Graphics.Paint.Align.Center };
-        stift.SetTypeface(_schrift);
+        stift.SetTypeface(_schriften[(int)schnitt]);
         stift.SetARGB(255, 255, 255, 255);
         var breite = Math.Min(4096, (int)MathF.Ceiling(stift.MeasureText(text)) + 4);
         var hoehe = (int)MathF.Ceiling(px * 1.3f) + 2;
         // Das Bild bleibt im Speicher, falls die Grafik verloren geht. Texte sind klein und werden wieder freigegeben.
         var bitmap = Bitmap.CreateBitmap(breite, hoehe, Bitmap.Config.Argb8888!)!;
         using (var flaeche = new Canvas(bitmap)) flaeche.DrawText(text, breite / 2f, hoehe / 2f - (stift.Ascent() + stift.Descent()) / 2, stift);
-        var nummer = Anlegen(_naechstes++, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
         var einheit = groesse / px;
-        return new Bild(nummer, breite * einheit, hoehe * einheit);
+        if (breite + Luecke > Atlas || hoehe + Luecke > Atlas)
+        {
+            var eigenes = Anlegen(_naechstes++, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
+            return new Bild(eigenes, breite * einheit, hoehe * einheit);
+        }
+        return InDenAtlas(bitmap, breite * einheit, hoehe * einheit);
     }
+
+    private Bild InDenAtlas(Bitmap bitmap, float breite, float hoehe)
+    {
+        var (b, h) = (bitmap.Width, bitmap.Height);
+        var seite = Platz(b, h, out var x, out var y);
+        using (var flaeche = new Canvas(seite.Bild)) flaeche.DrawBitmap(bitmap, x, y, null);
+        GLES30.GlBindTexture(GLES30.GlTexture2d, _bilder[seite.Nummer].Id);
+        GLUtils.TexSubImage2D(GLES30.GlTexture2d, 0, x, y, bitmap);
+        bitmap.Recycle();
+        seite.Lebend++;
+        var bild = new Bild(seite.Nummer, breite, hoehe, x / (float)Atlas, y / (float)Atlas, (x + b) / (float)Atlas, (y + h) / (float)Atlas);
+        _imAtlas[bild] = seite;
+        return bild;
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex SvgPfad = new("<path\\b([^>]*)>", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// SVG mit Pfaden (Material Symbols): viewBox, fill, fill-rule. Kreise, Verläufe und Gruppen-Verschiebungen
+    /// kann es nicht, dann wird das Symbol unvollständig.
+    /// </summary>
+    public Bild? SymbolErstellen(string svg, float groesse)
+    {
+        static string? Wert(string text, string name) =>
+            System.Text.RegularExpressions.Regex.Match(text, $"\\b{name}=\"([^\"]*)\"") is { Success: true } m ? m.Groups[1].Value : null;
+        var kopf = svg[..Math.Max(0, svg.IndexOf('>'))];
+        var box = (Wert(kopf, "viewBox") ?? "0 0 24 24").Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)
+            .Select(z => float.Parse(z, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        if (box.Length != 4 || box[2] <= 0 || box[3] <= 0) return null;
+        var px = (int)Math.Clamp(MathF.Ceiling(groesse * _skala), 1, 512);
+        var bitmap = Bitmap.CreateBitmap(px, px, Bitmap.Config.Argb8888!)!;
+        using (var flaeche = new Canvas(bitmap))
+        {
+            flaeche.Scale(px / box[2], px / box[3]);
+            flaeche.Translate(-box[0], -box[1]);
+            var grundFarbe = Wert(kopf, "fill") ?? "#ffffff";
+            foreach (System.Text.RegularExpressions.Match m in SvgPfad.Matches(svg))
+            {
+                if (Wert(m.Groups[1].Value, "d") is not { } d) continue;
+                var fuellung = Wert(m.Groups[1].Value, "fill") ?? grundFarbe;
+                if (fuellung == "none") continue;
+                using var pfad = AndroidX.Core.Graphics.PathParser.CreatePathFromPathData(d)!;
+                if (Wert(m.Groups[1].Value, "fill-rule") == "evenodd") pfad.SetFillType(global::Android.Graphics.Path.FillType.EvenOdd!);
+                using var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias);
+                try { stift.Color = global::Android.Graphics.Color.ParseColor(fuellung); }
+                catch (Java.Lang.IllegalArgumentException) { stift.Color = global::Android.Graphics.Color.White; }
+                flaeche.DrawPath(pfad, stift);
+            }
+        }
+        return InDenAtlas(bitmap, groesse, groesse);
+    }
+
+    /// <summary>Zeilenweise füllen. Frei wird eine Seite erst, wenn keiner ihrer Texte mehr gebraucht wird.</summary>
+    private AtlasSeite Platz(int breite, int hoehe, out int x, out int y)
+    {
+        var seite = _seiten.Count > 0 ? _seiten[^1] : null;
+        if (seite != null && seite.X + breite > Atlas)
+        {
+            seite.X = 0;
+            seite.Y += seite.Zeile + Luecke;
+            seite.Zeile = 0;
+        }
+        if (seite == null || seite.Y + hoehe > Atlas)
+        {
+            var bitmap = Bitmap.CreateBitmap(Atlas, Atlas, Bitmap.Config.Argb8888!)!;
+            seite = new AtlasSeite(_naechstes++, bitmap);
+            Anlegen(seite.Nummer, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
+            _seiten.Add(seite);
+        }
+        (x, y) = (seite.X, seite.Y);
+        seite.X += breite + Luecke;
+        seite.Zeile = Math.Max(seite.Zeile, hoehe);
+        return seite;
+    }
+
+    public int AtlasSeiten => _seiten.Count;
 
     public void BildFreigeben(Bild bild)
     {
+        if (_imAtlas.Remove(bild, out var seite))
+        {
+            if (--seite.Lebend > 0) return;
+            if (seite == _seiten[^1])
+            {
+                // Die Seite, die gerade gefüllt wird, bleibt und fängt leer von vorn an
+                (seite.X, seite.Y, seite.Zeile) = (0, 0, 0);
+                seite.Bild.EraseColor(0);
+                GLES30.GlBindTexture(GLES30.GlTexture2d, _bilder[seite.Nummer].Id);
+                GLUtils.TexImage2D(GLES30.GlTexture2d, 0, seite.Bild, 0);
+                return;
+            }
+            _seiten.Remove(seite);
+            seite.Bild.Recycle();
+            bild = new Bild(seite.Nummer, 1, 1);
+        }
         if (!_bilder.Remove(bild.Nummer, out var t)) return;
         _eins[0] = t.Id;
         GLES30.GlDeleteTextures(1, _eins, 0);
@@ -205,8 +327,10 @@ void main() {
         GLES30.GlViewport(0, 0, PixelBreite, PixelHoehe);
         var f = hintergrund.Wert;
         GLES30.GlClearColor((f & 255) / 255f, (f >> 8 & 255) / 255f, (f >> 16 & 255) / 255f, 1);
+        GLES30.GlDisable(GLES30.GlScissorTest);
         GLES30.GlClear(GLES30.GlColorBufferBit);
         if (sprites.IsEmpty) return;
+        var skala = PixelBreite / breite;
         var bytes = MemoryMarshal.AsBytes(sprites);
         if (_puffer.Capacity() < bytes.Length) _puffer = Puffer(bytes.Length * 2);
         Kopieren(bytes, _puffer);
@@ -216,6 +340,14 @@ void main() {
         var start = 0;
         foreach (var s in stapel)
         {
+            if (s.AusBreite < 0) GLES30.GlDisable(GLES30.GlScissorTest);
+            else
+            {
+                GLES30.GlEnable(GLES30.GlScissorTest);
+                int x = (int)MathF.Floor(s.AusX * skala), y = (int)MathF.Floor(s.AusY * skala);
+                int r = (int)MathF.Ceiling((s.AusX + s.AusBreite) * skala), u = (int)MathF.Ceiling((s.AusY + s.AusHoehe) * skala);
+                GLES30.GlScissor(x, PixelHoehe - u, Math.Max(0, r - x), Math.Max(0, u - y));
+            }
             var o = start * Sprite.Bytes;
             GLES30.GlVertexAttribPointer(0, 2, GLES30.GlFloat, false, Sprite.Bytes, o);
             GLES30.GlVertexAttribPointer(1, 2, GLES30.GlFloat, false, Sprite.Bytes, o + 8);

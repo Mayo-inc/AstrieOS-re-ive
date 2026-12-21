@@ -23,6 +23,15 @@ public abstract class Spiel
     /// </summary>
     public Gruppe Wurzel { get; } = new() { Relativ = Achsen.Beide, Groesse = Vector2.One };
 
+    /// <summary>
+    /// Nur zeichnen, wenn sich etwas ändert: nach Eingaben, solange Animationen laufen oder ein Objekt
+    /// <c>BrauchtBilder</c> meldet, und nach <see cref="Neuzeichnen"/>. Für Oberflächen; spart Akku. Spiele lassen es aus.
+    /// </summary>
+    public virtual bool NurBeiAenderung => false;
+
+    /// <summary>Bei <see cref="NurBeiAenderung"/>: Etwas hat sich ohne Eingabe oder Animation geändert, bitte neu zeichnen.</summary>
+    public void Neuzeichnen() => Schleife.Neuzeichnen();
+
     /// <summary>Messwerte vom letzten Bild.</summary>
     public Leistung Leistung => Schleife.Leistung;
 
@@ -95,12 +104,25 @@ public sealed class Spielschleife
 
     public Leistung Leistung { get; } = new();
 
+    private int _nochBilder = 2;
+    private bool _ruhte;
+
+    /// <summary>
+    /// Soll die Plattform weiter Bild für Bild zeichnen? false = erst wieder nach einer Eingabe oder
+    /// <see cref="Spiel.Neuzeichnen"/> (dann ruft sie <see cref="Bild"/> wieder auf).
+    /// </summary>
+    public bool BrauchtBild => !Spiel.NurBeiAenderung || _nochBilder > 0 || Spiel.Eingabe.Finger.Count > 0;
+
+    /// <summary>Kommt von außen eine Änderung (Eingabe, Größe), sollen noch ein paar Bilder folgen.</summary>
+    public void Neuzeichnen() => _nochBilder = Math.Max(_nochBilder, 2);
+
     public void Groesse(float breite, float hoehe)
     {
         Spiel.Breite = breite;
         Spiel.Hoehe = hoehe;
         _stift.TexteFreigeben(alle: true); // sonst unscharf: Textbilder gelten für eine Auflösung
         Spiel.GroesseGeaendert();
+        Neuzeichnen();
     }
 
     /// <summary>
@@ -133,6 +155,7 @@ public sealed class Spielschleife
         if (Offen is not { } offen || nummer < 0 || nummer >= offen.Menue.Knoepfe.Count) return;
         Zeigen(null, pause: false);
         offen.Menue.Knoepfe[nummer].Aktion();
+        Neuzeichnen();
     }
 
     internal void Zeigen(Menue? menue, bool pause)
@@ -144,12 +167,18 @@ public sealed class Spielschleife
     public void Bild(double zeitMs)
     {
         var dt = _letzteZeit is { } letzte ? Math.Clamp((zeitMs - letzte) / 1000, 0, MaxSchritt) : 0;
+        // Nach einer Ruhe ist die Zeit seit dem letzten Bild keine Spielzeit: Eine Animation soll von vorn beginnen
+        if (_ruhte) dt = Math.Min(dt, 1 / 60.0);
         _letzteZeit = zeitMs;
         var start = Stopwatch.GetTimestamp();
         if (Spiel.Wurzel.Kinder.Count > 0) _verteiler.Verteilen(Spiel.Eingabe, Spiel.Wurzel);
+        var hatteFinger = Spiel.Eingabe.Finger.Count > 0;
         Spiel.Update((float)dt);
-        Spiel.Wurzel.Schritt((float)dt);
+        var unruhig = Spiel.Wurzel.Schritt((float)dt);
         Spiel.Eingabe.BildEnde();
+        if (unruhig || hatteFinger) _nochBilder = 2;
+        else if (_nochBilder > 0) _nochBilder--;
+        _ruhte = !BrauchtBild;
         Zeichnen();
         var gesamt = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         Leistung.Bild((float)dt, gesamt - _zeichenzeit, _zeichenzeit);

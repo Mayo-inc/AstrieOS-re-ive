@@ -4,6 +4,60 @@
         <name>Astrie.Spiel</name>
     </assembly>
     <members>
+        <member name="T:AstrieOS.Spiele.Stil">
+            <summary>
+            Gemeinsame Design-Werte, dieselben wie das Spielfenster in AstrieOS (ui/Ui_css/Spiel.css).
+            Später kommen sie aus einer Liste, die auch das CSS liest (PLAN.md des nativen Clients, Schritt „Design-Werte teilen“).
+            </summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Stil.Schnell">
+            <summary>Wie lange Rückmeldungen dauern, in Sekunden.</summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Stil.Mittel">
+            <summary>Wie lange Rückmeldungen dauern, in Sekunden.</summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Stil.Langsam">
+            <summary>Wie lange Rückmeldungen dauern, in Sekunden.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Kasten">
+            <summary>Ein Rechteck oder Kreis (großer <see cref="P:AstrieOS.Spiele.Kasten.Radius"/>), gefüllt oder nur als Linie.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Kasten.Rand">
+            <summary>Linienbreite, 0 = gefüllt.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Kasten.Drehung">
+            <summary>Drehung um die Mitte, Bogenmaß.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Schrift">
+            <summary>
+            Text. Ist so groß wie der Text, außer man setzt <see cref="P:AstrieOS.Spiele.Objekt.AutoGroesse"/> anders. Mit fester oder relativer
+            Breite (etwa <c>Relativ = Achsen.X, Groesse = new(1, 0), AutoGroesse = Achsen.Y</c>) bricht er zwischen Wörtern um.
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Schrift.Bund">
+            <summary>Wo der Text in einer festen Breite steht: 0 links, 0,5 Mitte, 1 rechts.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Schrift.Umbrechen(AstrieOS.Spiele.Stift,System.Single)">
+            <summary>Wörter auf Zeilen verteilen. Ein Wort, das allein zu breit ist, bekommt seine eigene Zeile.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Knopf">
+            <summary>
+            Knopf im Stil von AstrieOS: schrumpft beim Drücken, federt beim Loslassen zurück und leuchtet unter der Maus.
+            Ein Klick zählt nur, wenn der Finger auf dem Knopf losgelassen wird.
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Knopf.Haupt">
+            <summary>Hauptknopf: hell in der Akzentfarbe, wie der erste Knopf in Spielmenüs.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Knopf.Leise">
+            <summary>Ohne Hintergrund, nur Text. Für „Zurück“ oder Nebensachen.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Knopf.Unterzeile">
+            <summary>Kleine zweite Zeile unter dem Text, etwa ein Messwert.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Knopf.Farbe">
+            <summary>Eigene Farbe statt der aus dem <see cref="T:AstrieOS.Spiele.Stil"/>.</summary>
+        </member>
         <member name="T:AstrieOS.Spiele.Finger">
             <summary>Ein Finger auf dem Bildschirm. Die Maus ist auch einer, solange die Taste gedrückt ist.</summary>
         </member>
@@ -25,6 +79,49 @@
         <member name="M:AstrieOS.Spiele.Eingabe.AllesLoslassen">
             <summary>Fenster verliert den Fokus: Nichts darf gedrückt hängen bleiben.</summary>
         </member>
+        <member name="T:AstrieOS.Spiele.Gruppe">
+            <summary>Hält andere Objekte. Was später hinzukommt, liegt oben.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Gruppe.Innen">
+            <summary>Abstand vom Rand zu den Kindern, rundum.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Gruppe.Hintergrund">
+            <summary>Gefüllter Hintergrund, mit <see cref="P:AstrieOS.Spiele.Gruppe.Radius"/> abgerundet.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Gruppe.Beschneiden">
+            <summary>Kinder nur innerhalb der eigenen Fläche zeichnen und anklicken, wie <c>overflow: hidden</c>.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Gruppe.AnzahlAlle">
+            <summary>Alle Objekte darin, auch die Kinder der Kinder.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Gruppe.KinderAnordnen(System.Numerics.Vector2,AstrieOS.Spiele.Stift)">
+            <summary>Kinder platzieren. Ihr Ort zählt ab der Innenkante, ohne <see cref="P:AstrieOS.Spiele.Gruppe.Innen"/>.</summary>
+            <returns>Unterste rechte Ecke aller Kinder, für die AutoGroesse.</returns>
+        </member>
+        <member name="T:AstrieOS.Spiele.Fluss">
+            <summary>Ordnet Kinder nacheinander an: untereinander, oder nebeneinander mit Umbruch.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Fluss.Waagrecht">
+            <summary>Nebeneinander mit Umbruch statt untereinander.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Fluss.Spalten">
+            <summary>
+            Nur waagrecht: so viele gleich breite Spalten wie ein Raster. Ein Kind mit <c>Relativ = Achsen.X</c> und
+            Breite 1 füllt seine Spalte. 0 = jedes Kind so breit, wie es selbst ist.
+            </summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Rolle">
+            <summary>
+            Senkrecht scrollbarer Bereich, mit Schwung und Gummiband am Ende wie auf dem Handy.
+            Inhalt kommt in <see cref="P:AstrieOS.Spiele.Rolle.Inhalt"/>; Knöpfe darin lösen nicht aus, wenn gewischt wird.
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Rolle.Versatz">
+            <summary>So weit ist nach unten gescrollt.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Rolle.InBewegung">
+            <summary>Läuft gerade ein Schwung oder Zurückfedern?</summary>
+        </member>
         <member name="T:AstrieOS.Spiele.IPlattform">
             <summary>Alles, was die Engine von außen braucht. Web: WebGL2 und DOM. Später nativ: OpenGL, Metal …</summary>
         </member>
@@ -33,6 +130,9 @@
         </member>
         <member name="M:AstrieOS.Spiele.IPlattform.TextErstellen(System.String,System.Single)">
             <summary>Eine Zeile Text in Weiß als Bild. Größe des Bildes in Spiel-Einheiten.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.TextErstellen(System.String,System.Single,AstrieOS.Spiele.Schnitt)">
+            <summary>Wie oben, in einer bestimmten Stärke. Plattformen mit nur einer Schrift lassen es weg.</summary>
         </member>
         <member name="M:AstrieOS.Spiele.IPlattform.Zeichnen(System.ReadOnlySpan{AstrieOS.Spiele.Sprite},System.ReadOnlySpan{AstrieOS.Spiele.Stapel},AstrieOS.Spiele.Farbe,System.Single,System.Single)">
             <summary>
@@ -48,6 +148,18 @@
         </member>
         <member name="M:AstrieOS.Spiele.Bild.#ctor(System.Int32,System.Single,System.Single)">
             <summary>Ein geladenes Bild. Nummer 0 steht für Formen (Rechteck, Kreis) ohne eigenes Bild.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Bild.#ctor(System.Int32,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single)">
+            <summary>Ein Teil eines größeren Bildes (Atlas), Ausschnitt von 0 bis 1.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Kurve">
+            <summary>
+            Wie eine Animation verläuft. Die Namen folgen easings.net: „Ein“ fängt langsam an, „Aus“ kommt sanft an,
+            „EinAus“ macht beides. „Zurueck“ schießt kurz über das Ziel hinaus, „Elastisch“ federt nach.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Kurven.Wert(AstrieOS.Spiele.Kurve,System.Single)">
+            <summary>Fortschritt <paramref name="t"/> von 0 bis 1 → Wert der Kurve (bei „Zurueck“ und „Elastisch“ auch etwas darüber).</summary>
         </member>
         <member name="T:AstrieOS.Spiele.Menue">
             <summary>
@@ -66,6 +178,154 @@
         <member name="M:AstrieOS.Spiele.Menue.Knopf(System.String,System.Action)">
             <summary>Der erste Knopf ist der wichtigste. Nach dem Klick geht das Menü zu.</summary>
         </member>
+        <member name="T:AstrieOS.Spiele.Anker">
+            <summary>Ein Punkt in einem Rechteck, (0, 0) oben links bis (1, 1) unten rechts.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Anker.#ctor(System.Single,System.Single)">
+            <summary>Ein Punkt in einem Rechteck, (0, 0) oben links bis (1, 1) unten rechts.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Flaeche">
+            <summary>Rechteck in Spiel-Einheiten.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Flaeche.#ctor(System.Numerics.Vector2,System.Numerics.Vector2)">
+            <summary>Rechteck in Spiel-Einheiten.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Lage">
+            <summary>Wie ein Objekt auf dem Bildschirm liegt: Bildschirm = Versatz + lokal × Skala.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Lage.#ctor(System.Numerics.Vector2,System.Single)">
+            <summary>Wie ein Objekt auf dem Bildschirm liegt: Bildschirm = Versatz + lokal × Skala.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Pinsel">
+            <summary>Zeichnet in den eigenen Koordinaten eines Objekts: (0, 0) ist seine Ecke oben links, <see cref="P:AstrieOS.Spiele.Objekt.Mass"/> unten rechts.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Pinsel.Alpha">
+            <summary>Deckkraft aller Eltern zusammen. Jede Farbe wird damit verrechnet.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Pinsel.Schatten(System.Numerics.Vector2,System.Numerics.Vector2,System.Single,System.Single,System.Single,System.Nullable{AstrieOS.Spiele.Farbe})">
+            <summary>Weicher Schatten unter einem Rechteck, nach unten versetzt wie in CSS <c>box-shadow: 0 versatz weich</c>.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Animation">
+            <summary>Eine laufende Animation. Den Startwert liest sie erst, wenn sie wirklich beginnt (nach <c>warten</c>).</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Animation.Art">
+            <summary>Eine neue Animation derselben Art ersetzt diese (etwa zweimal „Position“).</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Animation.Dann(System.Action)">
+            <summary>Danach noch etwas tun, etwa die nächste Animation starten.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Animation.Schritt(System.Single)">
+            <returns>Ist sie fertig?</returns>
+        </member>
+        <member name="M:AstrieOS.Spiele.Animation.Abbrechen">
+            <summary>Sofort ans Ziel, etwa weil eine neue derselben Art kommt.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Objekt">
+            <summary>
+            Etwas auf dem Bildschirm, mit Ort, Größe und Animationen, angelehnt an das osu!framework.
+            Liegt in einer <see cref="T:AstrieOS.Spiele.Gruppe"/>; ganz oben steht <see cref="P:AstrieOS.Spiele.Spiel.Wurzel"/>.
+            Ort und Größe beziehen sich auf das Innere der Eltern. Mit <see cref="P:AstrieOS.Spiele.Objekt.Anker"/> und <see cref="P:AstrieOS.Spiele.Objekt.Relativ"/>
+            passt sich alles von selbst an, wenn das Fenster oder Handy die Größe ändert.
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Position">
+            <summary>Verschiebung vom Anker-Punkt der Eltern aus.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Groesse">
+            <summary>Größe in Spiel-Einheiten. Auf den Achsen in <see cref="P:AstrieOS.Spiele.Objekt.Relativ"/> ein Anteil der Eltern (1 = ganz).</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.RelativAbzug">
+            <summary>Bei relativer Größe so viele Einheiten weniger, wie <c>calc(100% - 64px)</c> im CSS.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.AutoGroesse">
+            <summary>Auf diesen Achsen bestimmt der Inhalt die Größe (Text, Kinder einer Gruppe).</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Anker">
+            <summary>Welcher Punkt der Eltern der Ausgangspunkt ist.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Ursprung">
+            <summary>Welcher eigene Punkt dort liegt. Meist gleich dem <see cref="P:AstrieOS.Spiele.Objekt.Anker"/>.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Ausrichtung">
+            <summary>Anker und Ursprung zusammen setzen, der häufigste Fall.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Skalierung">
+            <summary>Vergrößern um die Mitte, mit allen Kindern.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Interaktiv">
+            <summary>Fängt Finger und Maus. Sonst gehen sie hindurch zu dem, was darunter liegt.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Mass">
+            <summary>Ausgerechnete Größe im letzten Bild.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Ort">
+            <summary>Ausgerechnete Ecke oben links im letzten Bild, in Koordinaten der Eltern.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Bildschirm">
+            <summary>Wo es zuletzt auf dem Bildschirm war.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Ueber">
+            <summary>Steht der Mauszeiger darüber?</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.Gezeichnet">
+            <summary>Wurde es im letzten Bild gezeichnet (sichtbar und nicht außerhalb einer <see cref="T:AstrieOS.Spiele.Rolle"/>)?</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Animieren(System.String,System.Single,AstrieOS.Spiele.Kurve,System.Func{System.Action{System.Single}},System.Single)">
+            <summary>Eigene Animation. <paramref name="beginnen"/> läuft beim Start und gibt zurück, was für t (0 bis 1) zu tun ist.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.AnimationenStoppen">
+            <summary>Alle Animationen anhalten, wo sie gerade sind.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Aktualisieren(System.Single)">
+            <summary>Einmal pro Bild, nach den Animationen.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Malen(AstrieOS.Spiele.Pinsel)">
+            <summary>Zeichnen in eigenen Koordinaten, siehe <see cref="T:AstrieOS.Spiele.Pinsel"/>.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Eigengroesse(AstrieOS.Spiele.Stift,System.Numerics.Vector2)">
+            <summary>Größe aus dem Inhalt, für die Achsen in <see cref="P:AstrieOS.Spiele.Objekt.AutoGroesse"/>.</summary>
+            <param name="vorgabe">Größe ohne AutoGroesse, etwa die Breite bei <c>Relativ = Achsen.X</c>. Text bricht dort um.</param>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.FingerRunter(System.Numerics.Vector2)">
+            <summary>Ein Finger (oder die gedrückte Maus) setzt hier auf. Ort in eigenen Koordinaten.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.FingerHoch(System.Numerics.Vector2,System.Boolean)">
+            <param name="drin">Ist der Finger noch über dem Objekt? Nur dann zählt es als Klick.</param>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.FingerAbgebrochen">
+            <summary>Ein Elternteil hat den Finger übernommen, etwa eine <see cref="T:AstrieOS.Spiele.Rolle"/> beim Wischen.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Beruehrt">
+            <summary>
+            Ein Finger setzt auf diesem Objekt oder einem Kind davon auf. true = selbst nehmen, etwa um eine laufende
+            Rolle anzuhalten, ohne dass darunter ein Knopf auslöst.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Uebernehmen(System.Numerics.Vector2)">
+            <summary>Soll dieses Objekt einem Kind den Finger abnehmen? <paramref name="weg"/>: so weit wurde schon gezogen.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Schritt(System.Single)">
+            <returns>Will es weitere Bilder (Animation läuft, <see cref="P:AstrieOS.Spiele.Objekt.BrauchtBilder"/>)? Siehe <see cref="P:AstrieOS.Spiele.Spiel.NurBeiAenderung"/>.</returns>
+        </member>
+        <member name="P:AstrieOS.Spiele.Objekt.BrauchtBilder">
+            <summary>
+            Bewegt es sich gerade von selbst, ohne Animation (etwa eine Rolle im Schwung, ein Zähler)? Dann zeichnet die
+            Engine weiter, auch wenn das Spiel nur bei Änderung zeichnet. Ändert ein Objekt sich auf andere Weise von
+            außen, ruft man <see cref="M:AstrieOS.Spiele.Spiel.Neuzeichnen"/>.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Anordnen(System.Numerics.Vector2,AstrieOS.Spiele.Stift)">
+            <param name="innen">Platz im Inneren der Eltern.</param>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.LageIn(AstrieOS.Spiele.Lage)">
+            <summary>Lage der eigenen Koordinaten, wenn die Eltern bei <paramref name="eltern"/> liegen.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Zeichnen(AstrieOS.Spiele.Stift,AstrieOS.Spiele.Lage,System.Single,AstrieOS.Spiele.Flaeche)">
+            <param name="sicht">Nur was hier hineinragt, wird gezeichnet.</param>
+        </member>
+        <member name="M:AstrieOS.Spiele.Objekt.Treffer(System.Numerics.Vector2,System.Collections.Generic.List{AstrieOS.Spiele.Objekt})">
+            <summary>Welches Objekt liegt an diesem Punkt ganz oben? Füllt <paramref name="kette"/> vom Treffer bis zur Wurzel.</summary>
+        </member>
         <member name="T:AstrieOS.Spiele.Spiel">
             <summary>Grundlage für jedes Spiel: ableiten, Update und Zeichnen überschreiben.</summary>
         </member>
@@ -75,6 +335,24 @@
         <member name="P:AstrieOS.Spiele.Spiel.MenueOffen">
             <summary>Ist gerade ein eigenes Menü offen? Das Spiel läuft dahinter weiter.</summary>
         </member>
+        <member name="P:AstrieOS.Spiele.Spiel.Wurzel">
+            <summary>
+            Oberste Gruppe für Objekte (Knöpfe, Texte, Animationen). Sie füllt die ganze Spielfläche und wird nach
+            <see cref="M:AstrieOS.Spiele.Spiel.Zeichnen(AstrieOS.Spiele.Stift)"/> obendrauf gezeichnet. Bleibt sie leer, kostet sie nichts.
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spiel.NurBeiAenderung">
+            <summary>
+            Nur zeichnen, wenn sich etwas ändert: nach Eingaben, solange Animationen laufen oder ein Objekt
+            <c>BrauchtBilder</c> meldet, und nach <see cref="M:AstrieOS.Spiele.Spiel.Neuzeichnen"/>. Für Oberflächen; spart Akku. Spiele lassen es aus.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spiel.Neuzeichnen">
+            <summary>Bei <see cref="P:AstrieOS.Spiele.Spiel.NurBeiAenderung"/>: Etwas hat sich ohne Eingabe oder Animation geändert, bitte neu zeichnen.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spiel.Leistung">
+            <summary>Messwerte vom letzten Bild.</summary>
+        </member>
         <member name="M:AstrieOS.Spiele.Spiel.Start">
             <summary>Einmal vor dem ersten Bild.</summary>
         </member>
@@ -83,6 +361,11 @@
         </member>
         <member name="M:AstrieOS.Spiele.Spiel.GroesseGeaendert">
             <summary>Die Spielfläche hat eine neue Größe (Fenster gezogen, Handy gedreht).</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spiel.Zurueck">
+            <summary>
+            Zurück-Taste oder -Geste. true = selbst erledigt (etwa eine Seite zurück). Sonst hält das Spiel an wie bisher.
+            </summary>
         </member>
         <member name="M:AstrieOS.Spiele.Spiel.PauseMenue">
             <summary>Menü, wenn AstrieOS das Spiel anhält. „Weiterspielen“ steht immer als Erstes davor.</summary>
@@ -99,6 +382,15 @@
         <member name="F:AstrieOS.Spiele.Spielschleife.MaxSchritt">
             <summary>Nach einem Hänger soll nichts durch Wände springen.</summary>
         </member>
+        <member name="P:AstrieOS.Spiele.Spielschleife.BrauchtBild">
+            <summary>
+            Soll die Plattform weiter Bild für Bild zeichnen? false = erst wieder nach einer Eingabe oder
+            <see cref="M:AstrieOS.Spiele.Spiel.Neuzeichnen"/> (dann ruft sie <see cref="M:AstrieOS.Spiele.Spielschleife.Bild(System.Double)"/> wieder auf).
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Spielschleife.Neuzeichnen">
+            <summary>Kommt von außen eine Änderung (Eingabe, Größe), sollen noch ein paar Bilder folgen.</summary>
+        </member>
         <member name="M:AstrieOS.Spiele.Spielschleife.Pause">
             <summary>
             Anhalten: Fenster nicht mehr aktiv oder Pause-Knopf. Hat das Spiel selbst gerade ein Menü offen, bleibt es dabei.
@@ -108,14 +400,50 @@
         <member name="P:AstrieOS.Spiele.Spielschleife.Laeuft">
             <summary>Darf das Spiel laufen, oder wartet es im Pause-Menü auf einen Klick?</summary>
         </member>
+        <member name="M:AstrieOS.Spiele.Spielschleife.ZurueckGedrueckt">
+            <summary>Zurück-Taste: erst das Spiel fragen, sonst anhalten. Ist schon ein Menü offen, macht die Plattform es zu.</summary>
+        </member>
         <member name="M:AstrieOS.Spiele.Spielschleife.Zeichnen">
             <summary>Nur neu zeichnen, ohne dass Zeit vergeht (angehalten und Fenster gezogen).</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Leistung">
+            <summary>Was das letzte Bild gekostet hat. Für Anzeigen im Spiel und den Prüfstand.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Leistung.Rechenzeit">
+            <summary>Millisekunden für Eingabe, Update, Objekte und das Sammeln der Sprites: die Arbeit der Engine.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Leistung.Zeichenzeit">
+            <summary>
+            Millisekunden im Zeichner der Plattform (OpenGL, WebGL). Darin steckt auch, wie lange der Treiber wartet,
+            bis die Grafikkarte das vorige Bild fertig hat: bei 60 FPS oft der Großteil eines Bildes, ohne dass es etwas kostet.
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Leistung.Abstand">
+            <summary>Sekunden seit dem Bild davor.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Leistung.Stapel">
+            <summary>Zeichenaufrufe: ein Stapel je Wechsel des Bildes.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Leistung.Texte">
+            <summary>Textbilder im Speicher.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Leistung.Verlauf">
+            <summary>Abstände der letzten 120 Bilder in Sekunden, das neueste bei <see cref="P:AstrieOS.Spiele.Leistung.Neuestes"/>.</summary>
         </member>
         <member name="T:AstrieOS.Spiele.Farbe">
             <summary>Farbe als RGBA, je 8 Bit. Im Speicher liegt Rot zuerst.</summary>
         </member>
         <member name="M:AstrieOS.Spiele.Farbe.#ctor(System.Byte,System.Byte,System.Byte,System.Byte)">
             <summary>Farbe als RGBA, je 8 Bit. Im Speicher liegt Rot zuerst.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Farbe.Hex(System.String)">
+            <summary>Aus „#rrggbb“ oder „#rrggbbaa“, wie im CSS.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Farbe.MalAlpha(System.Single)">
+            <summary>Gleiche Farbe, Deckkraft mal <paramref name="faktor"/> (0 bis 1).</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Farbe.Mischen(AstrieOS.Spiele.Farbe,AstrieOS.Spiele.Farbe,System.Single)">
+            <summary>Zwischen zwei Farben, t = 0 ist <paramref name="a"/>.</summary>
         </member>
         <member name="T:AstrieOS.Spiele.Sprite">
             <summary>
@@ -124,23 +452,68 @@
             </summary>
         </member>
         <member name="T:AstrieOS.Spiele.Stapel">
-            <summary>Aufeinanderfolgende Sprites mit demselben Bild: ein Zeichenaufruf.</summary>
+            <summary>
+            Aufeinanderfolgende Sprites mit demselben Bild und Ausschnitt: ein Zeichenaufruf (24 Byte).
+            Formen lesen nie aus dem Bild, darum schließen sie sich jedem Stapel an.
+            </summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Stapel.AusX">
+            <summary>Nur innerhalb dieses Rechtecks zeichnen (Spiel-Einheiten). Breite unter 0: überall.</summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Stapel.AusY">
+            <summary>Nur innerhalb dieses Rechtecks zeichnen (Spiel-Einheiten). Breite unter 0: überall.</summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Stapel.AusBreite">
+            <summary>Nur innerhalb dieses Rechtecks zeichnen (Spiel-Einheiten). Breite unter 0: überall.</summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Stapel.AusHoehe">
+            <summary>Nur innerhalb dieses Rechtecks zeichnen (Spiel-Einheiten). Breite unter 0: überall.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Schnitt">
+            <summary>Schriftstärke von Google Sans.</summary>
         </member>
         <member name="T:AstrieOS.Spiele.Stift">
             <summary>Sammelt alles, was in einem Bild gezeichnet wird. Später Gezeichnetes liegt oben.</summary>
         </member>
-        <member name="M:AstrieOS.Spiele.Stift.Rechteck(System.Numerics.Vector2,System.Numerics.Vector2,AstrieOS.Spiele.Farbe,System.Single,System.Single,System.Single)">
+        <member name="P:AstrieOS.Spiele.Stift.Ausschnitt">
+            <summary>Alles danach Gezeichnete nur innerhalb dieses Rechtecks (null = überall). Gilt bis zum nächsten Setzen.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Stift.Rechteck(System.Numerics.Vector2,System.Numerics.Vector2,AstrieOS.Spiele.Farbe,System.Single,System.Single,System.Single,System.Single)">
             <param name="radius">Runde Ecken.</param>
             <param name="rand">Nur eine Linie in dieser Breite, 0 = gefüllt.</param>
+            <param name="weich">So viele Einheiten weicher Übergang am Rand, etwa für Schatten. Die Form wird dafür außen um die Hälfte größer.</param>
         </member>
-        <member name="M:AstrieOS.Spiele.Stift.Text(System.String,System.Numerics.Vector2,System.Single,AstrieOS.Spiele.Farbe)">
+        <member name="M:AstrieOS.Spiele.Stift.Schatten(System.Numerics.Vector2,System.Numerics.Vector2,System.Single,System.Single,AstrieOS.Spiele.Farbe)">
+            <summary>Weicher Schatten unter einem abgerundeten Rechteck.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Stift.Text(System.String,System.Numerics.Vector2,System.Single,AstrieOS.Spiele.Farbe,System.Single,AstrieOS.Spiele.Schnitt)">
             <summary>Eine Zeile Text, an <paramref name="mitte"/> ausgerichtet.</summary>
+            <param name="skala">
+            Fertiges Textbild vergrößern oder verkleinern, etwa für einen Knopf, der beim Drücken schrumpft.
+            Anders als eine neue <paramref name="groesse"/> legt das kein neues Bild an.
+            </param>
+        </member>
+        <member name="M:AstrieOS.Spiele.Stift.TextMessen(System.String,System.Single,AstrieOS.Spiele.Schnitt)">
+            <summary>Wie groß wird dieser Text? Legt das Bild dafür schon an, das spätere Zeichnen kostet dann nichts mehr.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Stift.TexteImSpeicher">
+            <summary>So viele Textbilder liegen gerade bereit.</summary>
         </member>
         <member name="M:AstrieOS.Spiele.Stift.TexteFreigeben(System.Boolean)">
             <summary>Textbilder wegwerfen: alle (neue Auflösung) oder nur die gerade unbenutzten.</summary>
         </member>
         <member name="M:AstrieOS.Spiele.Stift.BildEnde">
             <summary>Nach dem Zeichnen: Ein Zähler erzeugt ständig neue Texte, die alten dürfen sich nicht stapeln.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Verteiler">
+            <summary>
+            Gibt Finger und Maus an die Objekte unter <see cref="P:AstrieOS.Spiele.Spiel.Wurzel"/> weiter. Ein Finger gehört dem Objekt,
+            auf dem er aufsetzt, bis er losgelassen wird, auch wenn er hinausrutscht. Ein Elternteil darf ihn übernehmen
+            (<see cref="M:AstrieOS.Spiele.Objekt.Uebernehmen(System.Numerics.Vector2)"/>), dann bekommt das Kind <see cref="M:AstrieOS.Spiele.Objekt.FingerAbgebrochen"/>.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Verteiler.Abbrechen">
+            <summary>Anhalten oder Fenster weg: Kein Knopf darf gedrückt hängen bleiben.</summary>
         </member>
     </members>
 </doc>

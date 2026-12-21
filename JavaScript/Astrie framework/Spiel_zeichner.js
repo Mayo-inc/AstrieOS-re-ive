@@ -18,10 +18,12 @@ out vec2 lokal;
 out vec4 ton;
 flat out vec4 form;   // halbe Größe, Eckenradius, Linienbreite
 flat out float istForm;
+flat out float weich; // Formen: Breite des weichen Rands (Schatten)
 void main() {
     vec2 ecke = vec2(gl_VertexID & 1, gl_VertexID >> 1);
     istForm = ausschnitt.x < 0.0 ? 1.0 : 0.0;
-    vec2 p = (ecke - 0.5) * (groesse + istForm * 2.0 / skala);   // Formen: ein Pixel Platz für weiche Kanten
+    weich = ausschnitt.y * istForm;
+    vec2 p = (ecke - 0.5) * (groesse + istForm * (2.0 / skala + weich));   // Formen: Platz für weiche Kanten
     lokal = p;
     form = vec4(groesse * 0.5, ausschnitt.zw);
     float c = cos(drehung), s = sin(drehung);
@@ -40,13 +42,16 @@ in vec2 lokal;
 in vec4 ton;
 flat in vec4 form;
 flat in float istForm;
+flat in float weich;
 out vec4 ergebnis;
 void main() {
     if (istForm < 0.5) { ergebnis = texture(bild, uv) * ton; return; }
     vec2 q = abs(lokal) - form.xy + form.z;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - form.z;
     if (form.w > 0.0) d = abs(d + form.w * 0.5) - form.w * 0.5;
-    ergebnis = ton * clamp(0.5 - d * skala, 0.0, 1.0);
+    float w = max(weich * skala, 1.0);
+    float a = clamp(0.5 - d * skala / w, 0.0, 1.0);
+    ergebnis = ton * (w > 1.0 ? a * a * (3.0 - 2.0 * a) : a);
 }`;
 
 /** Schrift für stift.Text. Muss vor der Sperre des Workers laufen. Ohne sie gilt die Systemschrift. */
@@ -70,7 +75,8 @@ export function erstelleZeichner(canvas, beiKontext = () => {}) {
     let weg = false;
     let skala = 1;              // Pixel pro Spiel-Einheit
     let puffer = new Uint8Array(1024 * SPRITE_BYTES);
-    let stapelPuffer = new Int32Array(32);
+    let stapelPuffer = new Int32Array(64);
+    let stapelZahlen = new Float32Array(stapelPuffer.buffer); // dieselben Bytes: Ausschnitt als Kommazahlen
 
     function aufbauen() {
         const programm = gl.createProgram();
@@ -157,18 +163,31 @@ export function erstelleZeichner(canvas, beiKontext = () => {}) {
         gl.vertexAttribPointer(4, 4, gl.UNSIGNED_BYTE, true, SPRITE_BYTES, o + 36);
     }
 
-    /** sprites: Uint8Array, stapel: Int32Array mit (Bild, Anzahl)-Paaren */
+    /**
+     * sprites: Uint8Array. stapel: Int32Array mit je 6 Zahlen (Bild, Anzahl, Ausschnitt x, y, Breite, Höhe; der
+     * Ausschnitt als float32 in denselben Bytes, Breite < 0 = keiner), siehe struct Stapel in Astrie.Spiel/Stift.cs.
+     */
     function zeichnenRoh(sprites, spriteBytes, stapel, stapelLaenge, hintergrund, breite, hoehe) {
         if (weg) return;
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.clearColor((hintergrund & 255) / 255, (hintergrund >> 8 & 255) / 255, (hintergrund >> 16 & 255) / 255, 1);
+        gl.disable(gl.SCISSOR_TEST);
         gl.clear(gl.COLOR_BUFFER_BIT);
         if (!spriteBytes) return;
+        const zahlen = stapel.buffer === stapelPuffer.buffer ? stapelZahlen : new Float32Array(stapel.buffer, stapel.byteOffset, stapel.length);
         gl.uniform2f(uniforms.flaeche, breite, hoehe);
         gl.uniform1f(uniforms.skala, canvas.width / breite);
         gl.bufferData(gl.ARRAY_BUFFER, sprites, gl.STREAM_DRAW, 0, spriteBytes);
         let start = 0;
-        for (let i = 0; i < stapelLaenge; i += 2) {
+        const s = canvas.width / breite;
+        for (let i = 0; i < stapelLaenge; i += 6) {
+            if (zahlen[i + 4] < 0) gl.disable(gl.SCISSOR_TEST);
+            else {
+                gl.enable(gl.SCISSOR_TEST);
+                const x = Math.floor(zahlen[i + 2] * s), y = Math.floor(zahlen[i + 3] * s);
+                const r = Math.ceil((zahlen[i + 2] + zahlen[i + 4]) * s), u = Math.ceil((zahlen[i + 3] + zahlen[i + 5]) * s);
+                gl.scissor(x, canvas.height - u, Math.max(0, r - x), Math.max(0, u - y));
+            }
             abSprite(start);
             gl.bindTexture(gl.TEXTURE_2D, bilder.get(stapel[i])?.textur ?? null);
             gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, stapel[i + 1]);
@@ -204,7 +223,10 @@ export function erstelleZeichner(canvas, beiKontext = () => {}) {
             },
             zeichnen(sprites, stapel, hintergrund, breite, hoehe) {
                 if (puffer.length < sprites.byteLength) puffer = new Uint8Array(sprites.byteLength * 2);
-                if (stapelPuffer.length < stapel.length) stapelPuffer = new Int32Array(stapel.length * 2);
+                if (stapelPuffer.length < stapel.length) {
+                    stapelPuffer = new Int32Array(stapel.length * 2);
+                    stapelZahlen = new Float32Array(stapelPuffer.buffer);
+                }
                 sprites.copyTo(puffer);
                 stapel.copyTo(stapelPuffer);
                 zeichnenRoh(puffer, sprites.byteLength, stapelPuffer, stapel.length, hintergrund, breite, hoehe);

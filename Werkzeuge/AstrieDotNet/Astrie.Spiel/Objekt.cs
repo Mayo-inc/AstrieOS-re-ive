@@ -58,14 +58,18 @@ public readonly struct Pinsel
     /// <summary>Deckkraft aller Eltern zusammen. Jede Farbe wird damit verrechnet.</summary>
     public float Alpha { get; }
 
-    public void Rechteck(Vector2 ecke, Vector2 groesse, Farbe farbe, float radius = 0, float rand = 0) =>
-        Stift.Rechteck(Lage.Abbilden(ecke + groesse / 2), groesse * Lage.Skala, farbe.MalAlpha(Alpha), radius * Lage.Skala, rand * Lage.Skala);
+    public void Rechteck(Vector2 ecke, Vector2 groesse, Farbe farbe, float radius = 0, float rand = 0, float weich = 0) =>
+        Stift.Rechteck(Lage.Abbilden(ecke + groesse / 2), groesse * Lage.Skala, farbe.MalAlpha(Alpha), radius * Lage.Skala, rand * Lage.Skala, 0, weich * Lage.Skala);
 
-    public void Kreis(Vector2 mitte, float radius, Farbe farbe, float rand = 0) =>
-        Stift.Kreis(Lage.Abbilden(mitte), radius * Lage.Skala, farbe.MalAlpha(Alpha), rand * Lage.Skala);
+    public void Kreis(Vector2 mitte, float radius, Farbe farbe, float rand = 0, float weich = 0) =>
+        Stift.Kreis(Lage.Abbilden(mitte), radius * Lage.Skala, farbe.MalAlpha(Alpha), rand * Lage.Skala, weich * Lage.Skala);
 
-    public void Text(string text, Vector2 mitte, float groesse, Farbe farbe) =>
-        Stift.Text(text, Lage.Abbilden(mitte), groesse, farbe.MalAlpha(Alpha), Lage.Skala);
+    /// <summary>Weicher Schatten unter einem Rechteck, nach unten versetzt wie in CSS <c>box-shadow: 0 versatz weich</c>.</summary>
+    public void Schatten(Vector2 ecke, Vector2 groesse, float radius, float weich, float versatz = 0, Farbe? farbe = null) =>
+        Rechteck(ecke + new Vector2(0, versatz), groesse, farbe ?? new Farbe(0, 0, 0, 90), radius, 0, weich);
+
+    public void Text(string text, Vector2 mitte, float groesse, Farbe farbe, Schnitt schnitt = Schnitt.Halbfett) =>
+        Stift.Text(text, Lage.Abbilden(mitte), groesse, farbe.MalAlpha(Alpha), Lage.Skala, schnitt);
 
     public void Bild(Bild bild, Vector2 mitte, Vector2 groesse, float drehung, Farbe farbe) =>
         Stift.Bild(bild, Lage.Abbilden(mitte), groesse * Lage.Skala, drehung, farbe.MalAlpha(Alpha));
@@ -255,17 +259,28 @@ public class Objekt
 
     // ------------------------------------------------------------------ Ablauf (von der Spielschleife)
 
-    internal virtual void Schritt(float dt)
+    /// <returns>Will es weitere Bilder (Animation läuft, <see cref="BrauchtBilder"/>)? Siehe <see cref="Spiel.NurBeiAenderung"/>.</returns>
+    internal virtual bool Schritt(float dt)
     {
+        var unruhig = false;
         if (_animationen is { Count: > 0 } liste)
         {
             // Mit Zähler statt foreach: „Dann“ darf eine neue Animation anhängen, die gleich mitläuft
             for (var i = 0; i < liste.Count; i++)
                 if (!liste[i].Fertig) liste[i].Schritt(dt);
             liste.RemoveAll(a => a.Fertig);
+            unruhig = liste.Count > 0;
         }
         Aktualisieren(dt);
+        return unruhig || BrauchtBilder;
     }
+
+    /// <summary>
+    /// Bewegt es sich gerade von selbst, ohne Animation (etwa eine Rolle im Schwung, ein Zähler)? Dann zeichnet die
+    /// Engine weiter, auch wenn das Spiel nur bei Änderung zeichnet. Ändert ein Objekt sich auf andere Weise von
+    /// außen, ruft man <see cref="Spiel.Neuzeichnen"/>.
+    /// </summary>
+    protected virtual bool BrauchtBilder => false;
 
     /// <param name="innen">Platz im Inneren der Eltern.</param>
     internal virtual void Anordnen(Vector2 innen, Stift s)

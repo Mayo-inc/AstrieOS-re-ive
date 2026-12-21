@@ -129,7 +129,10 @@ function jsSpiel(anzahl, zeichner, jsZeitMelden) {
     const floats = new Float32Array(anzahl * 10);
     const uints = new Uint32Array(floats.buffer);
     const bytes = new Uint8Array(floats.buffer);
-    const stapel = new Int32Array([1, anzahl]); // Bild 1: der Kreis aus dem ersten C#-Lauf
+    const stapel = new Int32Array(6); // Bild 1: der Kreis aus dem ersten C#-Lauf, ohne Ausschnitt
+    stapel[0] = 1;
+    stapel[1] = anzahl;
+    new Float32Array(stapel.buffer).set([0, 0, -1, -1], 2);
     let letzte = 0;
     return t => {
         const dt = Math.min((t - letzte) / 1000, 0.1);
@@ -137,7 +140,7 @@ function jsSpiel(anzahl, zeichner, jsZeitMelden) {
         for (const d of dinge) d.update(dt);
         for (let i = 0; i < anzahl; i++) dinge[i].zeichnen(floats, uints, i * 10);
         const start = performance.now();
-        zeichner.zeichnenRoh(bytes, bytes.length, stapel, 2, 0x1c1212, BREITE, HOEHE);
+        zeichner.zeichnenRoh(bytes, bytes.length, stapel, 6, 0x1c1212, BREITE, HOEHE);
         jsZeitMelden(performance.now() - start);
     };
 }

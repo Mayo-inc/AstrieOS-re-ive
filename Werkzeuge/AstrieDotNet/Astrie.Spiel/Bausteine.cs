@@ -22,6 +22,26 @@ public static class Stil
     public const float Schnell = 0.12f, Mittel = 0.3f, Langsam = 0.5f;
 }
 
+/// <summary>Ein Symbol aus einer SVG-Datei (Material Symbols), quadratisch und eingefärbt.</summary>
+public class Symbol : Objekt
+{
+    public Symbol(string svg, float groesse = 24, Farbe? farbe = null)
+    {
+        Svg = svg;
+        Groesse = new Vector2(groesse);
+        Farbe = farbe ?? Stil.Text;
+    }
+
+    public string Svg { get; set; }
+    public Farbe Farbe { get; set; }
+
+    protected override void Malen(Pinsel p)
+    {
+        var g = Math.Min(Mass.X, Mass.Y);
+        p.Stift.Symbol(Svg, p.Lage.Abbilden(Mass / 2), g, Farbe.MalAlpha(p.Alpha), p.Lage.Skala);
+    }
+}
+
 /// <summary>Ein Rechteck oder Kreis (großer <see cref="Radius"/>), gefüllt oder nur als Linie.</summary>
 public class Kasten : Objekt
 {
@@ -71,6 +91,7 @@ public class Schrift : Objekt
 
     public float Schriftgroesse { get; set; }
     public Farbe Farbe { get; set; }
+    public Schnitt Schnitt { get; set; } = Schnitt.Halbfett;
 
     /// <summary>Wo der Text in einer festen Breite steht: 0 links, 0,5 Mitte, 1 rechts.</summary>
     public float Bund { get; set; }
@@ -79,7 +100,7 @@ public class Schrift : Objekt
     {
         Umbrechen(s, AutoGroesse.HasFlag(Achsen.X) ? float.PositiveInfinity : vorgabe.X);
         var max = 0f;
-        foreach (var z in _zeilen) max = Math.Max(max, s.TextMessen(z, Schriftgroesse).X);
+        foreach (var z in _zeilen) max = Math.Max(max, s.TextMessen(z, Schriftgroesse, Schnitt).X);
         return new Vector2(max, _zeilen.Count * _zeilenHoehe);
     }
 
@@ -87,8 +108,8 @@ public class Schrift : Objekt
     private void Umbrechen(Stift s, float breite)
     {
         _zeilen.Clear();
-        _zeilenHoehe = s.TextMessen("Ag", Schriftgroesse).Y;
-        if (s.TextMessen(_text, Schriftgroesse).X <= breite || !_text.Contains(' '))
+        _zeilenHoehe = s.TextMessen("Ag", Schriftgroesse, Schnitt).Y;
+        if (s.TextMessen(_text, Schriftgroesse, Schnitt).X <= breite || !_text.Contains(' '))
         {
             _zeilen.Add(_text);
             return;
@@ -97,7 +118,7 @@ public class Schrift : Objekt
         foreach (var wort in _text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             var probe = zeile.Length == 0 ? wort : zeile + " " + wort;
-            if (zeile.Length > 0 && s.TextMessen(probe, Schriftgroesse).X > breite)
+            if (zeile.Length > 0 && s.TextMessen(probe, Schriftgroesse, Schnitt).X > breite)
             {
                 _zeilen.Add(zeile);
                 zeile = wort;
@@ -113,8 +134,8 @@ public class Schrift : Objekt
         var oben = (Mass.Y - _zeilen.Count * _zeilenHoehe) / 2;
         for (var i = 0; i < _zeilen.Count; i++)
         {
-            var g = p.Stift.TextMessen(_zeilen[i], Schriftgroesse);
-            p.Text(_zeilen[i], new Vector2(g.X / 2 + (Mass.X - g.X) * Bund, oben + (i + 0.5f) * _zeilenHoehe), Schriftgroesse, Farbe);
+            var g = p.Stift.TextMessen(_zeilen[i], Schriftgroesse, Schnitt);
+            p.Text(_zeilen[i], new Vector2(g.X / 2 + (Mass.X - g.X) * Bund, oben + (i + 0.5f) * _zeilenHoehe), Schriftgroesse, Farbe, Schnitt);
         }
     }
 }
