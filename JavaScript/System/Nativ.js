@@ -5,7 +5,7 @@
  * und zeigt es, sobald eine App vorn ist. Diese Datei ist die Brücke dazwischen. Im Browser tut sie nichts.
  *
  * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema),
- *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten()
+ *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten(), .medien(was, wert)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -34,7 +34,7 @@
             let n; try { n = JSON.parse(e.data); } catch { return; }
             antworten.get(n.id)?.(n);
         };
-        letzterStand = ''; letztesBild = ''; // alles noch einmal schicken
+        letzterStand = ''; letztesBild = ''; letztesCover = null; // alles noch einmal schicken
     });
     const frage = (befehl, daten) => new Promise(resolve => {
         const id = `${befehl}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -76,6 +76,20 @@
         window.setTimeout(schauen, 0);
     };
 
+    // ------------------------------------------------------------------ Medientasten
+
+    // navigator.mediaSession kommt im WebView nicht bei Android an (in Chrome schon). Die Hülle hat dafür einen
+    // Musik-Dienst mit Benachrichtigung und Sperrbildschirm; dessen Tasten rufen dieselben Befehle wie im Browser.
+    const medienTasten = new Map();
+    const ms = navigator.mediaSession;
+    if (ms?.setActionHandler) {
+        const setzen = ms.setActionHandler.bind(ms);
+        ms.setActionHandler = (was, fn) => {
+            if (fn) medienTasten.set(was, fn); else medienTasten.delete(was);
+            try { setzen(was, fn); } catch { /* kennt das WebView nicht */ }
+        };
+    }
+
     // ------------------------------------------------------------------ Stand für die Hülle
 
     let letzterStand = '', letztesBild = '', bildLaeuft = false;
@@ -90,10 +104,42 @@
             fortschritt: { frei: snap?.unlockedCount || 0, gesamt: snap?.totalCount || 0 },
             ungelesen: bn?.ungelesen?.() || 0,
             mitteilungen: (bn?.verlauf || []).slice(0, 20).map(e => ({ id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', zeit: e.zeit, gelesen: Boolean(e.gelesen) })),
-            lied: lied ? { titel: lied.titel, kuenstler: lied.kuenstler, pause: lied.pause, anteil: Math.round((lied.anteil || 0) * 1000) / 1000 } : null,
+            lied: lied ? liedStand(lied) : null,
             design: t ? { name: t.designWahl?.() || 'material', schema: t.schema?.() || 'system' } : null
         };
     };
+    const liedStand = lied => {
+        const a = window.Mediaplayer?.audio, md = navigator.mediaSession?.metadata;
+        return {
+            titel: lied.titel, kuenstler: lied.kuenstler, album: md?.album || '', pause: lied.pause,
+            anteil: Math.round((lied.anteil || 0) * 1000) / 1000,
+            dauer: Number.isFinite(a?.duration) ? Math.round(a.duration * 1000) : 0,
+            position: Math.round((a?.currentTime || 0) * 1000),
+            cover: md?.artwork?.[0]?.src || lied.cover || ''
+        };
+    };
+
+    /** Cover für Benachrichtigung und Sperrbildschirm: quadratisch, 256 px, PNG. */
+    let letztesCover = null, coverLaeuft = false;
+    const coverSchicken = async url => {
+        if (coverLaeuft) return;
+        coverLaeuft = true;
+        letztesCover = url;
+        try {
+            if (!url) { melden('cover', { daten: '' }); return; }
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            const c = document.createElement('canvas');
+            c.width = c.height = 256;
+            const k = Math.max(256 / img.naturalWidth, 256 / img.naturalHeight);
+            c.getContext('2d').drawImage(img, 128 - img.naturalWidth * k / 2, 128 - img.naturalHeight * k / 2, img.naturalWidth * k, img.naturalHeight * k);
+            melden('cover', { daten: c.toDataURL('image/png').split(',')[1] });
+        } catch {
+            melden('cover', { daten: '' });
+        } finally { coverLaeuft = false; }
+    };
+
     /** Konto-Bild rund und klein (96 px) als PNG: Die Hülle kann noch nicht rund abschneiden. */
     const bildSchicken = async url => {
         if (bildLaeuft) return;
@@ -121,6 +167,8 @@
         const json = JSON.stringify(s);
         if (json !== letzterStand) { letzterStand = json; melden('stand', s); }
         if (s.konto.bild !== letztesBild) bildSchicken(s.konto.bild);
+        const cover = s.lied?.cover || '';
+        if (cover !== letztesCover) coverSchicken(cover);
     };
 
     // ------------------------------------------------------------------ Downloads
@@ -227,6 +275,14 @@
 
         /** Eine Mitteilung der Hülle kommt in dieselbe Liste wie die des Webs. */
         melden(titel, text, typ = 'info') { window.Benachrichtigungen?.zeigen?.({ titel, text, typ, quelle: 'AstrieOS' }); },
+
+        /** Taste aus Benachrichtigung, Sperrbildschirm oder Kopfhörer: play, pause, nexttrack, previoustrack, seekto (ms). */
+        medien(was, wert) {
+            const fn = medienTasten.get(was);
+            if (fn) fn({ action: was, seekTime: (wert || 0) / 1000 });
+            else if (was === 'play' || was === 'pause') this.musikUmschalten();
+            window.setTimeout(standSchicken, 100);
+        },
 
         /** Abspielen/Pause aus „Jetzt läuft“ der Hülle. */
         musikUmschalten() {
