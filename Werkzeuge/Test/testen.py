@@ -105,6 +105,9 @@ def sdk_abgleich():
     js_shader = [s.strip() for s in re.findall(r'`(#version 300 es.*?)`', zeichner, re.S)]
     cs_shader = [s.strip() for s in re.findall(r'"""\n(#version 300 es.*?)"""', android, re.S)]
     ergebnis.append({'name': 'Spiele: gleiche Shader im Web und auf Android', 'fehler': None if len(js_shader) == 2 and js_shader == cs_shader else 'Spiel_zeichner.js und GlPlattform.cs sind verschieden'})
+    # Die Engine färbt mit den Werten der Touch-Designs. Ändert sich das CSS, muss Designs.g.cs neu erzeugt werden.
+    werte = subprocess.run([sys.executable, str(astrie_server.WURZEL / 'Werkzeuge/AstrieDotNet/design_werte.py'), '--pruefen'], capture_output=True, text=True)
+    ergebnis.append({'name': 'Engine: Design-Werte passen zum Touch-CSS', 'fehler': None if werte.returncode == 0 else werte.stdout.strip() or werte.stderr.strip()})
     return ergebnis
 
 

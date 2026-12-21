@@ -18,7 +18,8 @@ Statt alles selbst in `Zeichnen` zu malen, kann ein Spiel Objekte in `Wurzel` le
 |---|---|
 | `Objekt.cs` | `Objekt`: `Position`, `Groesse`, `Relativ` (Anteil der Eltern, mit `RelativAbzug` wie `calc(100% - 64px)`), `AutoGroesse`, `Anker`/`Ursprung`, `Skalierung`, `Alpha`. Animationen: `Bewegen`, `AlphaAuf`, `SkalierenAuf`, `GroesseAuf`, eigene mit `Animieren`, danach `.Dann(…)`. Finger: `FingerRunter/Ziehen/Hoch/Abgebrochen` zum Überschreiben. |
 | `Gruppe.cs` | `Gruppe` (Kinder, `Innen`, `Hintergrund`), `Fluss` (untereinander oder Raster mit `Spalten`), `Rolle` (scrollen mit Schwung und Gummiband). |
-| `Bausteine.cs` | `Stil` (Farben und Maße wie `ui/Ui_css/Spiel.css`), `Kasten`, `Schrift` (bricht bei fester Breite um, vier `Schnitt`-Stärken), `Symbol` (SVG wie Material Symbols), `Knopf`. |
+| `Design.cs`, `Designs.g.cs` | Farben der Touch-Designs (Material, Expressive, Orbit, Sticker; hell/dunkel; eigene Farbe per OKLCH wie im Browser). `Designs.g.cs` erzeugt `../design_werte.py` aus `ui/Ui_css/Touch_*.css`, testen.py prüft, dass beides zusammenpasst. |
+| `Bausteine.cs` | `Stil` (liest die Farben aus `Stil.Design`, dazu feste Maße), `Kasten`, `Schrift` (bricht bei fester Breite um, vier `Schnitt`-Stärken), `Symbol` (SVG wie Material Symbols), `Knopf`. |
 | `Layout.cs` | `Reihe` und `Spalte` wie Flexbox: `Abstand`, `Verteilung` (Anfang, Mitte, Ende, Zwischen), `Quer` (… Strecken), `Objekt.Wachsen` wie `flex-grow`. |
 | `Textfeld.cs` | Eine Zeile zum Tippen: Cursor, Markieren (Ziehen, Doppeltippen, langes Drücken mit Kopieren/Ausschneiden/Einfügen), Komponieren der Bildschirmtastatur, Strg+A/C/X/V, Pfeile, Pos1/Ende, `Geaendert`, `Bestaetigt`. |
 | `Zugang.cs` | Für Vorleseprogramme (TalkBack): `Objekt.Beschreibung`, Bedeutung (Knopf, Text, Überschrift, Textfeld, Schalter, Bild, Liste), Aktivieren und Blättern. Die Engine meldet eine flache Liste, nur wenn sie sich ändert; auf Android macht `Android/Zugang.cs` daraus virtuelle Ansichten. |

@@ -3,17 +3,32 @@ using System.Numerics;
 namespace AstrieOS.Spiele;
 
 /// <summary>
-/// Gemeinsame Design-Werte, dieselben wie das Spielfenster in AstrieOS (ui/Ui_css/Spiel.css).
-/// Später kommen sie aus einer Liste, die auch das CSS liest (PLAN.md des nativen Clients, Schritt „Design-Werte teilen“).
+/// Gemeinsame Design-Werte: die Farben des gewählten Touch-Designs von AstrieOS (<see cref="Design"/>, aus dem CSS
+/// erzeugt) und feste Maße. <see cref="Design"/> umstellen färbt alles beim nächsten Bild um.
 /// </summary>
 public static class Stil
 {
-    public static readonly Farbe Grund = Farbe.Hex("#1b122b"), Tief = Farbe.Hex("#140c22"),
-        Flaeche = Farbe.Hex("#251a3a"), Flaeche2 = Farbe.Hex("#2f2149"), Linie = Farbe.Hex("#43325f"),
-        Knopf = Farbe.Hex("#43325f"), KnopfUeber = Farbe.Hex("#54407a"),
-        Akzent = Farbe.Hex("#e2b7ff"), AkzentUeber = Farbe.Hex("#eed3ff"), AufAkzent = Farbe.Hex("#321a42"),
-        Text = Farbe.Weiss, TextLeise = Farbe.Hex("#e0d3ee"), TextSchwach = Farbe.Hex("#a996c0"),
-        Blau = Farbe.Hex("#9dc9ee"), Gruen = Farbe.Hex("#9fe0b4"), Gelb = Farbe.Hex("#f3d58a"), Rot = Farbe.Hex("#ff9aa8");
+    /// <summary>Aktuelles Design. Standard: Material, dunkel, feste Farben.</summary>
+    public static Design Design { get; set; } = Design.Laden();
+
+    public static Farbe Grund => Design.S;
+    public static Farbe Tief => Farbe.Mischen(Design.S, Design.Dunkel ? Farbe.Schwarz : Design.T, Design.Dunkel ? 0.35f : 0.06f);
+    public static Farbe Flaeche => Design.S1;
+    public static Farbe Flaeche2 => Design.S2;
+    public static Farbe Linie => Design.S3;
+    public static Farbe Knopf => Design.Pc;
+    public static Farbe AufKnopf => Design.OnPc;
+    public static Farbe KnopfUeber => Farbe.Mischen(Design.Pc, Design.OnPc, 0.08f);
+    public static Farbe Akzent => Design.P;
+    public static Farbe AkzentUeber => Farbe.Mischen(Design.P, Farbe.Weiss, 0.2f);
+    public static Farbe AufAkzent => Design.OnP;
+    public static Farbe Text => Design.T;
+    public static Farbe TextLeise => Design.T2;
+    public static Farbe TextSchwach => Design.T2.MalAlpha(0.75f);
+    public static Farbe Blau => Design.Info;
+    public static Farbe Gruen => Design.Ok;
+    public static Farbe Gelb => Design.Warnung;
+    public static Farbe Rot => Design.Fehler;
 
     public const float KnopfHoehe = 52, KnopfRadius = 26, Rundung = 18, Abstand = 12;
     public const float TextKlein = 14, TextNormal = 16, TextGross = 22, Titel = 32;
@@ -29,11 +44,19 @@ public class Symbol : Objekt
     {
         Svg = svg;
         Groesse = new Vector2(groesse);
-        Farbe = farbe ?? Stil.Text;
+        _farbe = farbe;
     }
 
+    private Farbe? _farbe;
+
     public string Svg { get; set; }
-    public Farbe Farbe { get; set; }
+
+    /// <summary>Ohne eigene Farbe folgt es dem Text des aktuellen Designs.</summary>
+    public Farbe Farbe
+    {
+        get => _farbe ?? Stil.Text;
+        set => _farbe = value;
+    }
 
     protected override Bedeutung Bedeutung => Beschreibung != null ? Bedeutung.Bild : Bedeutung.Keine;
 
@@ -81,9 +104,11 @@ public class Schrift : Objekt
     {
         _text = text;
         Schriftgroesse = groesse;
-        Farbe = farbe ?? Stil.Text;
+        _farbe = farbe;
         AutoGroesse = Achsen.Beide;
     }
+
+    private Farbe? _farbe;
 
     public string Text
     {
@@ -92,7 +117,14 @@ public class Schrift : Objekt
     }
 
     public float Schriftgroesse { get; set; }
-    public Farbe Farbe { get; set; }
+
+    /// <summary>Ohne eigene Farbe folgt sie dem Text des aktuellen Designs.</summary>
+    public Farbe Farbe
+    {
+        get => _farbe ?? Stil.Text;
+        set => _farbe = value;
+    }
+
     public Schnitt Schnitt { get; set; } = Schnitt.Halbfett;
 
     /// <summary>Wo der Text in einer festen Breite steht: 0 links, 0,5 Mitte, 1 rechts.</summary>
@@ -219,15 +251,15 @@ public class Knopf : Objekt
     {
         var aus = Aktiv ? 1 : 0.4f;
         var grund = Farbe ?? (Haupt ? Stil.Akzent : Stil.Knopf);
-        var schrift = Haupt && Farbe == null ? Stil.AufAkzent : Stil.Text;
+        var schrift = Farbe == null ? (Haupt ? Stil.AufAkzent : Stil.AufKnopf) : Stil.Text;
         if (!Leise) p.Rechteck(Vector2.Zero, Mass, grund.MalAlpha(aus), Radius);
         if (_licht > 0.001f) p.Rechteck(Vector2.Zero, Mass, (Haupt ? AstrieOS.Spiele.Farbe.Weiss : Stil.Akzent).MalAlpha(_licht * aus), Radius);
         // Fokusring wie :focus-visible in AstrieOS, nur mit Tab erreichbar (Tippen gibt Knöpfen keinen Fokus)
-        if (HatFokus) p.Rechteck(new Vector2(-4), Mass + new Vector2(8), AstrieOS.Spiele.Farbe.Weiss, Radius + 4, 2.5f);
+        if (HatFokus) p.Rechteck(new Vector2(-4), Mass + new Vector2(8), Stil.Text, Radius + 4, 2.5f);
         if (Unterzeile is { Length: > 0 } unter)
         {
             p.Text(Text, new Vector2(Mass.X / 2, Mass.Y / 2 - 9), Schriftgroesse, schrift.MalAlpha(aus));
-            p.Text(unter, new Vector2(Mass.X / 2, Mass.Y / 2 + 12), Stil.TextKlein - 2, (Haupt ? Stil.AufAkzent : Stil.TextSchwach).MalAlpha(aus));
+            p.Text(unter, new Vector2(Mass.X / 2, Mass.Y / 2 + 12), Stil.TextKlein - 2, schrift.MalAlpha(0.75f * aus));
         }
         else p.Text(Text, Mass / 2, Schriftgroesse, (Leise ? Stil.Akzent : schrift).MalAlpha(aus));
     }

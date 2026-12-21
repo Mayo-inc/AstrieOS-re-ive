@@ -6,9 +6,12 @@
     <members>
         <member name="T:AstrieOS.Spiele.Stil">
             <summary>
-            Gemeinsame Design-Werte, dieselben wie das Spielfenster in AstrieOS (ui/Ui_css/Spiel.css).
-            Später kommen sie aus einer Liste, die auch das CSS liest (PLAN.md des nativen Clients, Schritt „Design-Werte teilen“).
+            Gemeinsame Design-Werte: die Farben des gewählten Touch-Designs von AstrieOS (<see cref="P:AstrieOS.Spiele.Stil.Design"/>, aus dem CSS
+            erzeugt) und feste Maße. <see cref="P:AstrieOS.Spiele.Stil.Design"/> umstellen färbt alles beim nächsten Bild um.
             </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Stil.Design">
+            <summary>Aktuelles Design. Standard: Material, dunkel, feste Farben.</summary>
         </member>
         <member name="F:AstrieOS.Spiele.Stil.Schnell">
             <summary>Wie lange Rückmeldungen dauern, in Sekunden.</summary>
@@ -21,6 +24,9 @@
         </member>
         <member name="T:AstrieOS.Spiele.Symbol">
             <summary>Ein Symbol aus einer SVG-Datei (Material Symbols), quadratisch und eingefärbt.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Symbol.Farbe">
+            <summary>Ohne eigene Farbe folgt es dem Text des aktuellen Designs.</summary>
         </member>
         <member name="T:AstrieOS.Spiele.Kasten">
             <summary>Ein Rechteck oder Kreis (großer <see cref="P:AstrieOS.Spiele.Kasten.Radius"/>), gefüllt oder nur als Linie.</summary>
@@ -36,6 +42,9 @@
             Text. Ist so groß wie der Text, außer man setzt <see cref="P:AstrieOS.Spiele.Objekt.AutoGroesse"/> anders. Mit fester oder relativer
             Breite (etwa <c>Relativ = Achsen.X, Groesse = new(1, 0), AutoGroesse = Achsen.Y</c>) bricht er zwischen Wörtern um.
             </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Schrift.Farbe">
+            <summary>Ohne eigene Farbe folgt sie dem Text des aktuellen Designs.</summary>
         </member>
         <member name="P:AstrieOS.Spiele.Schrift.Bund">
             <summary>Wo der Text in einer festen Breite steht: 0 links, 0,5 Mitte, 1 rechts.</summary>
@@ -69,6 +78,34 @@
         </member>
         <member name="P:AstrieOS.Spiele.Knopf.Farbe">
             <summary>Eigene Farbe statt der aus dem <see cref="T:AstrieOS.Spiele.Stil"/>.</summary>
+        </member>
+        <member name="T:AstrieOS.Spiele.Design">
+            <summary>
+            Farben eines Touch-Designs von AstrieOS (Material, Expressive, Orbit, Sticker), hell oder dunkel, auf Wunsch aus
+            einer eigenen Farbe (Material You). Die Werte kommen aus dem CSS (Designs.g.cs, erzeugt von design_werte.py),
+            so sehen Web und Engine gleich aus. Namen wie im CSS ohne „--tm-“: p, onp, pc, onpc, s, s1–s3, t, t2, tert …
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Design.Quelle">
+            <summary>Eigene Farbe (Material You), aus der die Regeln mit oklch rechnen. null = feste Farben.</summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Design.Item(System.String)">
+            <summary>Ein Wert nach Namen. Unbekannt: grell pink, damit es auffällt.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Design.Oklch(AstrieOS.Spiele.Farbe)">
+            <summary>sRGB → Helligkeit (0–1), Buntheit, Farbton in Grad.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Design.AusOklch(System.Single,System.Single,System.Single,System.Byte)">
+            <summary>OKLCH → sRGB. Liegt die Farbe außerhalb von sRGB, wird wie im Browser die Buntheit verringert.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Design.Rgb(System.Double,System.Double,System.Double)">
+            <summary>Lineares sRGB, oder null, wenn es außerhalb liegt.</summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Design.Fest">
+            <summary>Feste Farben je Design und Schema (--tm-Name ohne „--tm-“).</summary>
+        </member>
+        <member name="F:AstrieOS.Spiele.Design.AusQuelle">
+            <summary>Mit eigener Farbe (Material You): oklch(from Quelle L C h + Drehung).</summary>
         </member>
         <member name="T:AstrieOS.Spiele.TextArt">
             <summary>

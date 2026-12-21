@@ -281,6 +281,31 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     ui.Wurzel.Leeren();
     sl.ZugangGewuenscht = false;
 
+    // Design-Werte aus dem CSS der Touch-Designs
+    var dunkel = Design.Laden("material", dunkel: true);
+    Pruefen(dunkel.P.Wert == Farbe.Hex("#dcb8ff").Wert && dunkel.S.Wert == Farbe.Hex("#151218").Wert, "Material dunkel wie im CSS");
+    Pruefen(Design.Laden("orbit", false).S.Wert == Farbe.Hex("#f6f1fb").Wert && Design.Laden("sticker", false).P.Wert == Farbe.Hex("#d63a7d").Wert, "Orbit und Sticker wie im CSS");
+    Pruefen(Design.Laden("gibtsnicht").Name == "material", "unbekanntes Design: Material");
+    foreach (var farbProbe in new[] { "#7a4fa3", "#1b122b", "#e2b7ff", "#ffffff", "#9dc9ee" })
+    {
+        var (l, c, h) = Design.Oklch(Farbe.Hex(farbProbe));
+        var zurueck = Design.AusOklch(l, c, h);
+        var original = Farbe.Hex(farbProbe);
+        Pruefen(Math.Abs(zurueck.R - original.R) <= 1 && Math.Abs(zurueck.G - original.G) <= 1 && Math.Abs(zurueck.B - original.B) <= 1, $"OKLCH hin und zurück: {farbProbe}");
+    }
+    // Vom Browser gerechnet (Helium, oklch(from #2e7d32 L C h) auf eine Canvas gemalt), 21.12.2026
+    var (_, _, gruen) = Design.Oklch(Farbe.Hex("#2e7d32"));
+    foreach (var (l, c, dreh, r, gg, b) in new[] { (0.82f, 0.1f, 0f, 156, 213, 155), (0.38f, 0.09f, 0f, 31, 78, 33), (0.17f, 0.02f, 0f, 10, 18, 10),
+                 (0.91f, 0.055f, 70f, 184, 235, 247), (0.47f, 0.13f, 0f, 31, 109, 37), (0.75f, 0.1f, -30f, 173, 181, 105), (0.72f, 0.15f, 0f, 99, 188, 101) })
+    {
+        var f = Design.AusOklch(l, c, gruen + dreh);
+        Pruefen(Math.Abs(f.R - r) <= 2 && Math.Abs(f.G - gg) <= 2 && Math.Abs(f.B - b) <= 2, $"oklch({l} {c} h{dreh:+0;-0}) wie im Browser: {f.R},{f.G},{f.B} statt {r},{gg},{b}");
+    }
+    var eigen = Design.Laden("material", true, Farbe.Hex("#2e7d32"));
+    var (_, _, tonQuelle) = Design.Oklch(Farbe.Hex("#2e7d32"));
+    var (lp, _, tonP) = Design.Oklch(eigen.P);
+    Pruefen(Math.Abs(lp - 0.82f) < 0.01f && Math.Abs(tonP - tonQuelle) < 3, $"eigene Farbe: oklch(from Quelle 0.82 0.1 h) ({lp:0.000}, {tonP:0} statt {tonQuelle:0})");
+
     sl.ZurueckGedrueckt();
     Pruefen(!sl.Laeuft, "Zurück ohne eigene Antwort: Pause");
     sl.MenueKnopf(0);
