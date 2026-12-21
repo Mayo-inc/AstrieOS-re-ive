@@ -86,6 +86,9 @@
         /** Element (oder alle passenden darin) neu prüfen – gebündelt, gleich nach dem nächsten Bild. Vorher würde das Messen eine App beim Öffnen aufhalten. */
         vormerken(el) {
             if (!el?.isConnected) return;
+            // Hover-Texte erst messen, wenn der Zeiger kommt (_hover). Vorab kostet das in langen Listen jede Zeile ein
+            // Layout: Ein Ordner mit 500 Dateien brauchte am Handy dafür rund 250 ms. Läuft er schon, neu messen.
+            if (!el.classList.contains('is-lauftext') && this.regel(el)?.modus === 'hover') return;
             this.wartend.add(el);
             if (this.geplant) return;
             this.geplant = true;
@@ -153,6 +156,8 @@
             if (!an && event.relatedTarget && start.closest(this._bereichSelektor())?.contains(event.relatedTarget)) return;
             const bereich = start.closest(this._bereichSelektor()) || (start.matches('.lauftext-hover') ? start.parentElement : null);
             if (!bereich) return;
+            // Jetzt erst messen, ob die Texte darin überhaupt zu lang sind (siehe vormerken)
+            if (an) [bereich, ...bereich.querySelectorAll(ALLE)].forEach(el => { if (el.matches(ALLE) && this.regel(el)?.modus === 'hover') this.pruefen(el); });
             bereich.querySelectorAll('.is-lauftext.lauftext-hover').forEach(el => el.classList.toggle('is-laufend', an));
             if (bereich.matches('.is-lauftext.lauftext-hover')) bereich.classList.toggle('is-laufend', an);
         },

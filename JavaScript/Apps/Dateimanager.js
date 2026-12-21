@@ -495,7 +495,21 @@ const Dateinmanager = {
         if (!size) return '0 B';
         const units = ['B', 'KB', 'MB', 'GB'];
         const index = Math.min(Math.floor(Math.log(size) / Math.log(1024)), units.length - 1);
-        return `${(size / 1024 ** index).toLocaleString((window.Sprache?.locale || 'de-DE'), { maximumFractionDigits: 1 })} ${units[index]}`;
+        // Ein Format für alle Zeilen: toLocaleString baut sonst für jede Zeile ein neues (500 Dateien: 31 ms am Handy)
+        const sprache = window.Sprache?.locale || 'de-DE';
+        if (this._zahlSprache !== sprache) { this._zahlSprache = sprache; this._zahl = new Intl.NumberFormat(sprache, { maximumFractionDigits: 1 }); }
+        return `${this._zahl.format(size / 1024 ** index)} ${units[index]}`;
+    },
+
+    /** Zurück-Taste (Touch): erst einen Ordner hoch oder aus dem Papierkorb, erst dann geht die App zu. */
+    zurueck(win) {
+        if (!this.root || (win && !win.content?.contains(this.root))) return false;
+        if (this.inTrash) { this.goHome(); return true; }
+        if (!this.folderId) return false;
+        const ordner = this.entries.find(item => item.id === this.folderId);
+        this.folderId = this.entries.some(item => item.id === ordner?.parentId) ? ordner.parentId : null;
+        this.render();
+        return true;
     },
 
     render() {
@@ -537,7 +551,19 @@ const Dateinmanager = {
             const up = document.createElement('button'); up.type = 'button'; up.className = 'Datein-row Datein-up'; up.innerHTML = '<span class="Datein-item-icon">↰</span><span class="Datein-item-name">Übergeordneter Ordner</span>';
             up.addEventListener('click', () => { this.folderId = back?.id || null; this.render(); }); list.append(up);
         }
-        visible.forEach(entry => list.append(this.makeRow(entry)));
+        // Lange Ordner in Stücken: die ersten Zeilen sofort, der Rest in den nächsten Bildern. Alle 500 Zeilen eines
+        // großen Ordners auf einmal hielten am Handy die Seite rund 300 ms an; so kommt das erste Bild gleich.
+        const stand = this._zeilenStand = (this._zeilenStand || 0) + 1;
+        const SOFORT = 40, STUECK = 60;
+        visible.slice(0, SOFORT).forEach(entry => list.append(this.makeRow(entry)));
+        const weiter = ab => {
+            if (stand !== this._zeilenStand || ab >= visible.length || !list.isConnected) return;
+            const teil = document.createDocumentFragment();
+            visible.slice(ab, ab + STUECK).forEach(entry => teil.append(this.makeRow(entry)));
+            list.append(teil);
+            requestAnimationFrame(() => window.setTimeout(() => weiter(ab + STUECK), 0));
+        };
+        if (visible.length > SOFORT) requestAnimationFrame(() => window.setTimeout(() => weiter(SOFORT), 0));
         if (!visible.length) {
             const empty = document.createElement('div'); empty.className = 'Datein-empty';
             empty.textContent = this.search ? 'Keine passenden Einträge gefunden.' : this.inTrash ? 'Der Papierkorb ist leer.' : 'Dieser Ordner ist leer. Erstelle einen Ordner oder lade Dateien hoch.';

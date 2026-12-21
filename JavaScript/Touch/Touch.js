@@ -415,6 +415,8 @@ const Touch = {
         // Musik: erst Menü, Blatt oder Album zu, dann der große Player, dann die App
         if (oben.el?.matches('.Mediaplayer-placeholder') && window.TouchMusik?.zurueck()) return true;
         if (oben.win?.id === 'musik' && window.Musik?.offen?.zurueck()) return true;
+        // Dateien: erst einen Ordner hoch
+        if (oben.win && window.Dateinmanager?.zurueck?.(oben.win)) return true;
         // Spiel: erst Pause, sonst beendet ein Wischen vom Rand mitten im Spiel alles
         if (oben.win && window.AstrieSpiel?.zurueck(oben.win.id)) return true;
         if (this._designs[this.design]?.appZurueck?.(oben)) return true;
