@@ -167,7 +167,17 @@ void main() {
 
     public Bild TextErstellen(string text, float groesse) => TextErstellen(text, groesse, Schnitt.Halbfett);
 
+    /// <summary>Zum Messen des Starts: Zeit (ms) und Anzahl für Texte, Symbole und Fotos seit dem Start.</summary>
+    internal static readonly double[] Messung = new double[6];
+
     public Bild TextErstellen(string text, float groesse, Schnitt schnitt)
+    {
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
+        try { return TextErstellenEcht(text, groesse, schnitt); }
+        finally { Messung[0] += uhr.Elapsed.TotalMilliseconds; Messung[1]++; }
+    }
+
+    private Bild TextErstellenEcht(string text, float groesse, Schnitt schnitt)
     {
         var px = Math.Clamp(groesse * _skala, 1, 512);
         using var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias) { TextSize = px, TextAlign = global::Android.Graphics.Paint.Align.Center };
@@ -201,11 +211,45 @@ void main() {
         return bild;
     }
 
+    // Je Attribut ein fertiger Ausdruck: Neu gebaut kostete das Lesen am Handy 4 ms pro Symbol
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Text.RegularExpressions.Regex> Attribute = new();
+
+    private static System.Text.RegularExpressions.Regex Attribut(string name) =>
+        Attribute.GetOrAdd(name, n => new System.Text.RegularExpressions.Regex($"\\b{n}=\"([^\"]*)\""));
+
     private static readonly System.Text.RegularExpressions.Regex SvgForm = new("<(path|circle|rect)\\b([^>]*)>", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     public Bild? BildLaden(ReadOnlySpan<byte> datei, int maxPixel = 2048)
     {
-        var bytes = datei.ToArray();
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
+        try { return BildLadenEcht(datei, maxPixel); }
+        finally { Messung[4] += uhr.Elapsed.TotalMilliseconds; Messung[5]++; }
+    }
+
+    public void BildLadenNebenbei(byte[] datei, int maxPixel, Action<Bild?> fertig)
+    {
+        Task.Run(() =>
+        {
+            Bitmap? bitmap = null;
+            try { bitmap = Dekodieren(datei, maxPixel); }
+            catch (Exception fehler) { global::Android.Util.Log.Warn("AstrieSpiel", $"Bild nebenbei: {fehler.Message}"); }
+            // Hochladen geht nur im Zeichen-Thread; fehlt die Ansicht (beendet), bleibt es eben weg
+            if (flaeche.Ansicht is not { } ansicht) { bitmap?.Recycle(); return; }
+            ansicht.Auftrag(_ => fertig(bitmap == null ? null : Hochladen(bitmap)));
+        });
+    }
+
+    private Bild Hochladen(Bitmap bitmap)
+    {
+        var nummer = Anlegen(_naechstes++, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
+        return new Bild(nummer, bitmap.Width, bitmap.Height);
+    }
+
+    private Bild? BildLadenEcht(ReadOnlySpan<byte> datei, int maxPixel) =>
+        Dekodieren(datei.ToArray(), maxPixel) is { } bitmap ? Hochladen(bitmap) : null;
+
+    private static Bitmap? Dekodieren(byte[] bytes, int maxPixel)
+    {
         // Erst nur die Größe lesen, dann so verkleinert laden, dass es nicht unnötig Speicher frisst
         using var masse = new BitmapFactory.Options { InJustDecodeBounds = true };
         BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, masse);
@@ -222,8 +266,7 @@ void main() {
             bitmap.Recycle();
             bitmap = kleiner;
         }
-        var nummer = Anlegen(_naechstes++, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
-        return new Bild(nummer, bitmap.Width, bitmap.Height);
+        return bitmap;
     }
 
     /// <summary>
@@ -232,8 +275,15 @@ void main() {
     /// </summary>
     public Bild? SymbolErstellen(string svg, float groesse)
     {
+        var uhr = System.Diagnostics.Stopwatch.StartNew();
+        try { return SymbolErstellenEcht(svg, groesse); }
+        finally { Messung[2] += uhr.Elapsed.TotalMilliseconds; Messung[3]++; }
+    }
+
+    private Bild? SymbolErstellenEcht(string svg, float groesse)
+    {
         static string? Wert(string text, string name) =>
-            System.Text.RegularExpressions.Regex.Match(text, $"\\b{name}=\"([^\"]*)\"") is { Success: true } m ? m.Groups[1].Value : null;
+            Attribut(name).Match(text) is { Success: true } m ? m.Groups[1].Value : null;
         var kopf = svg[..Math.Max(0, svg.IndexOf('>'))];
         var box = (Wert(kopf, "viewBox") ?? "0 0 24 24").Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)
             .Select(z => float.Parse(z, System.Globalization.CultureInfo.InvariantCulture)).ToArray();

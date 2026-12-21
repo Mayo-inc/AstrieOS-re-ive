@@ -277,7 +277,7 @@
         const BASIS = '/Res/Laufzeit/DotNet/';
         // Stempel von dotnet.js, setzt bauen.sh. Die Datei heißt immer gleich und liegt lange im Browser-Cache: Ohne ihn
         // träfe dieser Code nach einem Update auf die alte Laufzeit.
-        const STAND = 'cc595b95';
+        const STAND = '47aa4484';
         let host = null;
 
         // astrie.speicher.lesen → astrie.speicher.lesen(...args)

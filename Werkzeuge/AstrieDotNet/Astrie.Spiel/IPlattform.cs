@@ -24,6 +24,13 @@ public interface IPlattform
     /// </summary>
     Bild? BildLaden(ReadOnlySpan<byte> datei, int maxPixel = 2048) => null;
 
+    /// <summary>
+    /// Wie <see cref="BildLaden"/>, aber ohne das Spiel aufzuhalten: Wo es geht, dekodiert die Plattform nebenbei und ruft
+    /// <paramref name="fertig"/> später im Spiel-Thread (vor einem Bild) auf. Ein großes Foto kostet am Handy sonst ein
+    /// Drittel Sekunde, in der kein Bild kommt. Ohne Unterstützung lädt es sofort.
+    /// </summary>
+    void BildLadenNebenbei(byte[] datei, int maxPixel, Action<Bild?> fertig) => fertig(BildLaden(datei, maxPixel));
+
     /// <summary>Breite eines Textes ohne Rand, nur gemessen. Für Cursor und Markierung in Textfeldern.</summary>
     float TextBreite(string text, float groesse, Schnitt schnitt)
     {

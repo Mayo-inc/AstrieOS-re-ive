@@ -313,7 +313,17 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
             };
         }
         _plattform.Aufbauen();
+        Startzeit("Grafik bereit");
     });
+
+    private bool _erstesBild;
+
+    /// <summary>Für den Start: Millisekunden seit dem Start des App-Prozesses, einmal ins Logcat (adb logcat -s AstrieSpiel).</summary>
+    private static void Startzeit(string was)
+    {
+        var ms = global::Android.OS.SystemClock.ElapsedRealtime() - global::Android.OS.Process.StartElapsedRealtime;
+        global::Android.Util.Log.Info(Protokoll, $"Start {ms} ms: {was}");
+    }
 
     public void OnSurfaceChanged(IGL10? gl, int breite, int hoehe) => Sicher(() =>
     {
@@ -326,7 +336,9 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
     private void Starten()
     {
         var p = _plattform!;
+        Startzeit("Spiel wird angelegt");
         _schleife = new Spielschleife(_flaeche.Erzeugen(), p, p.PixelBreite / _dichte, p.PixelHoehe / _dichte) { ZugangGewuenscht = _zugangAn };
+        Startzeit("Spiel gestartet");
     }
 
     public void OnDrawFrame(IGL10? gl) => Sicher(() =>
@@ -338,6 +350,12 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         var laeuft = !_gehalten && _schleife.Laeuft;
         if (laeuft) _schleife.Bild(Takt(start) / 1e6);
         else _schleife.Zeichnen();
+        if (!_erstesBild)
+        {
+            _erstesBild = true;
+            var m = GlPlattform.Messung;
+            Startzeit($"erstes Bild gezeichnet (Rechnen {_schleife.Leistung.Rechenzeit:0} ms, Zeichnen {_schleife.Leistung.Zeichenzeit:0} ms; bis hier Texte {m[1]}× {m[0]:0} ms, Symbole {m[3]}× {m[2]:0} ms, Fotos {m[5]}× {m[4]:0} ms)");
+        }
         // Im Pause-Menü und bei Oberflächen in Ruhe muss nicht 60-mal pro Sekunde dasselbe gezeichnet werden.
         // Eine Eingabe oder ein Auftrag weckt die Ansicht wieder (RequestRender).
         var modus = laeuft && _schleife.BrauchtBild ? Rendermode.Continuously : Rendermode.WhenDirty;
