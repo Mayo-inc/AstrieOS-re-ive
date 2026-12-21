@@ -45,6 +45,8 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
 
     public void Pause() => Auftrag(() => _schleife?.Pause());
 
+    public void Zurueck() => Auftrag(() => _schleife?.ZurueckGedrueckt());
+
     public void MenueKnopf(int nummer) => Auftrag(() => _schleife?.MenueKnopf(nummer));
 
     public void Halten() => Auftrag(() =>

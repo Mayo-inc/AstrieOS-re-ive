@@ -10,6 +10,27 @@
 
 C# füllt pro Bild einen Puffer mit allen Sprites (je 40 Byte), JavaScript zeichnet ihn in einem Rutsch.
 
+## Objekte (angelehnt an das osu!framework)
+
+Statt alles selbst in `Zeichnen` zu malen, kann ein Spiel Objekte in `Wurzel` legen. Sie werden nach `Zeichnen` obendrauf gezeichnet; bleibt `Wurzel` leer, kostet es nichts (Pong nutzt es nicht).
+
+| Datei | Was |
+|---|---|
+| `Objekt.cs` | `Objekt`: `Position`, `Groesse`, `Relativ` (Anteil der Eltern, mit `RelativAbzug` wie `calc(100% - 64px)`), `AutoGroesse`, `Anker`/`Ursprung`, `Skalierung`, `Alpha`. Animationen: `Bewegen`, `AlphaAuf`, `SkalierenAuf`, `GroesseAuf`, eigene mit `Animieren`, danach `.Dann(…)`. Finger: `FingerRunter/Ziehen/Hoch/Abgebrochen` zum Überschreiben. |
+| `Gruppe.cs` | `Gruppe` (Kinder, `Innen`, `Hintergrund`), `Fluss` (untereinander oder Raster mit `Spalten`), `Rolle` (scrollen mit Schwung und Gummiband). |
+| `Bausteine.cs` | `Stil` (Farben und Maße wie `ui/Ui_css/Spiel.css`), `Kasten`, `Schrift` (bricht bei fester Breite um), `Knopf`. |
+| `Kurve.cs` | Animationskurven wie easings.net. |
+| `Verteiler.cs` | Gibt Finger an das oberste Objekt; eine `Rolle` darf sie beim Wischen übernehmen, dann klickt der Knopf darunter nicht. |
+
+```csharp
+public override void Start() =>
+    Wurzel.Hinzufuegen(new Knopf("Los!", Starten) { Haupt = true, Ausrichtung = Anker.Mitte });
+```
+
+Dazu: `Spiel.Zurueck()` (true = Zurück selbst erledigt, sonst Pause) und `Spiel.Leistung` (Rechen- und Zeichenzeit, Sprites, Verlauf der Bildabstände).
+Noch nicht da: echtes Abschneiden (Scissor) für halb sichtbare Teile einer `Rolle`, ein Textatlas (jeder Text ist ein eigener Zeichenaufruf), sichere Ränder (Kamera-Aussparung).
+Ausprobieren: der Prüfstand im nativen Client (`~/Projekte/Native/astrieos-re-ive-native/Pruefstand`).
+
 ## Messung vom 19.12.2026
 
 Intel Celeron N4500 mit UHD Graphics, 1280×720, .NET 10 ohne AOT, Spiel wie eine Mod zur Laufzeit geladen.

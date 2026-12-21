@@ -1,0 +1,327 @@
+using System.Numerics;
+
+namespace AstrieOS.Spiele;
+
+/// <summary>Ein Punkt in einem Rechteck, (0, 0) oben links bis (1, 1) unten rechts.</summary>
+public readonly record struct Anker(float X, float Y)
+{
+    public static readonly Anker ObenLinks = new(0, 0), Oben = new(0.5f, 0), ObenRechts = new(1, 0),
+        Links = new(0, 0.5f), Mitte = new(0.5f, 0.5f), Rechts = new(1, 0.5f),
+        UntenLinks = new(0, 1), Unten = new(0.5f, 1), UntenRechts = new(1, 1);
+
+    public Vector2 Vektor => new(X, Y);
+}
+
+[Flags]
+public enum Achsen { Keine = 0, X = 1, Y = 2, Beide = X | Y }
+
+/// <summary>Rechteck in Spiel-Einheiten.</summary>
+public readonly record struct Flaeche(Vector2 Ecke, Vector2 Groesse)
+{
+    public Vector2 Ende => Ecke + Groesse;
+    public Vector2 Mitte => Ecke + Groesse / 2;
+
+    public bool Enthaelt(Vector2 p) => p.X >= Ecke.X && p.Y >= Ecke.Y && p.X < Ende.X && p.Y < Ende.Y;
+
+    public bool Schneidet(Flaeche f) => f.Ecke.X < Ende.X && f.Ende.X > Ecke.X && f.Ecke.Y < Ende.Y && f.Ende.Y > Ecke.Y;
+
+    public Flaeche Schnitt(Flaeche f)
+    {
+        var ecke = Vector2.Max(Ecke, f.Ecke);
+        return new(ecke, Vector2.Max(Vector2.Zero, Vector2.Min(Ende, f.Ende) - ecke));
+    }
+}
+
+/// <summary>Wie ein Objekt auf dem Bildschirm liegt: Bildschirm = Versatz + lokal × Skala.</summary>
+public readonly record struct Lage(Vector2 Versatz, float Skala)
+{
+    public static readonly Lage Eins = new(Vector2.Zero, 1);
+
+    public Vector2 Abbilden(Vector2 lokal) => Versatz + lokal * Skala;
+
+    public Vector2 Lokal(Vector2 bildschirm) => (bildschirm - Versatz) / Skala;
+}
+
+/// <summary>Zeichnet in den eigenen Koordinaten eines Objekts: (0, 0) ist seine Ecke oben links, <see cref="Objekt.Mass"/> unten rechts.</summary>
+public readonly struct Pinsel
+{
+    internal Pinsel(Stift stift, Lage lage, float alpha)
+    {
+        Stift = stift;
+        Lage = lage;
+        Alpha = alpha;
+    }
+
+    public Stift Stift { get; }
+    public Lage Lage { get; }
+
+    /// <summary>Deckkraft aller Eltern zusammen. Jede Farbe wird damit verrechnet.</summary>
+    public float Alpha { get; }
+
+    public void Rechteck(Vector2 ecke, Vector2 groesse, Farbe farbe, float radius = 0, float rand = 0) =>
+        Stift.Rechteck(Lage.Abbilden(ecke + groesse / 2), groesse * Lage.Skala, farbe.MalAlpha(Alpha), radius * Lage.Skala, rand * Lage.Skala);
+
+    public void Kreis(Vector2 mitte, float radius, Farbe farbe, float rand = 0) =>
+        Stift.Kreis(Lage.Abbilden(mitte), radius * Lage.Skala, farbe.MalAlpha(Alpha), rand * Lage.Skala);
+
+    public void Text(string text, Vector2 mitte, float groesse, Farbe farbe) =>
+        Stift.Text(text, Lage.Abbilden(mitte), groesse, farbe.MalAlpha(Alpha), Lage.Skala);
+
+    public void Bild(Bild bild, Vector2 mitte, Vector2 groesse, float drehung, Farbe farbe) =>
+        Stift.Bild(bild, Lage.Abbilden(mitte), groesse * Lage.Skala, drehung, farbe.MalAlpha(Alpha));
+}
+
+/// <summary>Eine laufende Animation. Den Startwert liest sie erst, wenn sie wirklich beginnt (nach <c>warten</c>).</summary>
+public sealed class Animation
+{
+    internal Animation(string? art, float warten, float dauer, Kurve kurve, Func<Action<float>> beginnen)
+    {
+        Art = art;
+        Warten = warten;
+        Dauer = Math.Max(dauer, 0);
+        Kurve = kurve;
+        _beginnen = beginnen;
+    }
+
+    private readonly Func<Action<float>> _beginnen;
+    private Action<float>? _anwenden;
+    private Action? _dann;
+    private float _zeit;
+
+    /// <summary>Eine neue Animation derselben Art ersetzt diese (etwa zweimal „Position“).</summary>
+    public string? Art { get; }
+    public float Warten { get; }
+    public float Dauer { get; }
+    public Kurve Kurve { get; }
+    public bool Fertig { get; private set; }
+
+    /// <summary>Danach noch etwas tun, etwa die nächste Animation starten.</summary>
+    public Animation Dann(Action aktion)
+    {
+        _dann += aktion;
+        return this;
+    }
+
+    /// <returns>Ist sie fertig?</returns>
+    internal bool Schritt(float dt)
+    {
+        _zeit += dt;
+        if (_zeit < Warten) return false;
+        _anwenden ??= _beginnen();
+        var t = Dauer <= 0 ? 1 : (_zeit - Warten) / Dauer;
+        _anwenden(Kurve.Wert(Math.Min(t, 1)));
+        if (t < 1) return false;
+        Fertig = true;
+        _dann?.Invoke();
+        return true;
+    }
+
+    /// <summary>Sofort ans Ziel, etwa weil eine neue derselben Art kommt.</summary>
+    internal void Abbrechen() => Fertig = true;
+}
+
+/// <summary>
+/// Etwas auf dem Bildschirm, mit Ort, Größe und Animationen, angelehnt an das osu!framework.
+/// Liegt in einer <see cref="Gruppe"/>; ganz oben steht <see cref="Spiel.Wurzel"/>.
+/// Ort und Größe beziehen sich auf das Innere der Eltern. Mit <see cref="Anker"/> und <see cref="Relativ"/>
+/// passt sich alles von selbst an, wenn das Fenster oder Handy die Größe ändert.
+/// </summary>
+public class Objekt
+{
+    private List<Animation>? _animationen;
+
+    /// <summary>Verschiebung vom Anker-Punkt der Eltern aus.</summary>
+    public Vector2 Position { get; set; }
+
+    /// <summary>Größe in Spiel-Einheiten. Auf den Achsen in <see cref="Relativ"/> ein Anteil der Eltern (1 = ganz).</summary>
+    public Vector2 Groesse { get; set; }
+
+    public Achsen Relativ { get; set; }
+
+    /// <summary>Bei relativer Größe so viele Einheiten weniger, wie <c>calc(100% - 64px)</c> im CSS.</summary>
+    public Vector2 RelativAbzug { get; set; }
+
+    /// <summary>Auf diesen Achsen bestimmt der Inhalt die Größe (Text, Kinder einer Gruppe).</summary>
+    public Achsen AutoGroesse { get; set; }
+
+    /// <summary>Welcher Punkt der Eltern der Ausgangspunkt ist.</summary>
+    public Anker Anker { get; set; } = Anker.ObenLinks;
+
+    /// <summary>Welcher eigene Punkt dort liegt. Meist gleich dem <see cref="Anker"/>.</summary>
+    public Anker Ursprung { get; set; } = Anker.ObenLinks;
+
+    /// <summary>Anker und Ursprung zusammen setzen, der häufigste Fall.</summary>
+    public Anker Ausrichtung
+    {
+        set => (Anker, Ursprung) = (value, value);
+    }
+
+    /// <summary>Vergrößern um die Mitte, mit allen Kindern.</summary>
+    public float Skalierung { get; set; } = 1;
+
+    public float Alpha { get; set; } = 1;
+    public bool Sichtbar { get; set; } = true;
+
+    /// <summary>Fängt Finger und Maus. Sonst gehen sie hindurch zu dem, was darunter liegt.</summary>
+    public bool Interaktiv { get; set; }
+
+    public Gruppe? Eltern { get; internal set; }
+
+    /// <summary>Ausgerechnete Größe im letzten Bild.</summary>
+    public Vector2 Mass { get; internal set; }
+
+    /// <summary>Ausgerechnete Ecke oben links im letzten Bild, in Koordinaten der Eltern.</summary>
+    public Vector2 Ort { get; internal set; }
+
+    /// <summary>Wo es zuletzt auf dem Bildschirm war.</summary>
+    public Flaeche Bildschirm { get; private set; }
+
+    /// <summary>Steht der Mauszeiger darüber?</summary>
+    public bool Ueber { get; private set; }
+
+    internal Lage LetzteLage { get; private set; } = Lage.Eins;
+
+    /// <summary>Wurde es im letzten Bild gezeichnet (sichtbar und nicht außerhalb einer <see cref="Rolle"/>)?</summary>
+    public bool Gezeichnet { get; private set; }
+
+    // ------------------------------------------------------------------ Animationen
+
+    public bool Animiert => _animationen is { Count: > 0 };
+
+    /// <summary>Eigene Animation. <paramref name="beginnen"/> läuft beim Start und gibt zurück, was für t (0 bis 1) zu tun ist.</summary>
+    public Animation Animieren(string? art, float dauer, Kurve kurve, Func<Action<float>> beginnen, float warten = 0)
+    {
+        _animationen ??= [];
+        if (art != null)
+            foreach (var a in _animationen)
+                if (a.Art == art) a.Abbrechen();
+        var neu = new Animation(art, warten, dauer, kurve, beginnen);
+        _animationen.Add(neu);
+        return neu;
+    }
+
+    public Animation Bewegen(Vector2 ziel, float dauer, Kurve kurve = Kurve.AusQuint, float warten = 0) =>
+        Animieren(nameof(Position), dauer, kurve, () => { var von = Position; return t => Position = Vector2.Lerp(von, ziel, t); }, warten);
+
+    public Animation AlphaAuf(float ziel, float dauer, Kurve kurve = Kurve.AusQuint, float warten = 0) =>
+        Animieren(nameof(Alpha), dauer, kurve, () => { var von = Alpha; return t => Alpha = von + (ziel - von) * t; }, warten);
+
+    public Animation Einblenden(float dauer = 0.25f, Kurve kurve = Kurve.AusQuint, float warten = 0) => AlphaAuf(1, dauer, kurve, warten);
+
+    public Animation Ausblenden(float dauer = 0.25f, Kurve kurve = Kurve.AusQuint, float warten = 0) => AlphaAuf(0, dauer, kurve, warten);
+
+    public Animation SkalierenAuf(float ziel, float dauer, Kurve kurve = Kurve.AusQuint, float warten = 0) =>
+        Animieren(nameof(Skalierung), dauer, kurve, () => { var von = Skalierung; return t => Skalierung = von + (ziel - von) * t; }, warten);
+
+    public Animation GroesseAuf(Vector2 ziel, float dauer, Kurve kurve = Kurve.AusQuint, float warten = 0) =>
+        Animieren(nameof(Groesse), dauer, kurve, () => { var von = Groesse; return t => Groesse = Vector2.Lerp(von, ziel, t); }, warten);
+
+    /// <summary>Alle Animationen anhalten, wo sie gerade sind.</summary>
+    public void AnimationenStoppen() => _animationen?.Clear();
+
+    // ------------------------------------------------------------------ Zum Überschreiben
+
+    /// <summary>Einmal pro Bild, nach den Animationen.</summary>
+    protected virtual void Aktualisieren(float dt) { }
+
+    /// <summary>Zeichnen in eigenen Koordinaten, siehe <see cref="Pinsel"/>.</summary>
+    protected virtual void Malen(Pinsel p) { }
+
+    /// <summary>Größe aus dem Inhalt, für die Achsen in <see cref="AutoGroesse"/>.</summary>
+    /// <param name="vorgabe">Größe ohne AutoGroesse, etwa die Breite bei <c>Relativ = Achsen.X</c>. Text bricht dort um.</param>
+    protected virtual Vector2 Eigengroesse(Stift s, Vector2 vorgabe) => Vector2.Zero;
+
+    /// <summary>Ein Finger (oder die gedrückte Maus) setzt hier auf. Ort in eigenen Koordinaten.</summary>
+    protected virtual void FingerRunter(Vector2 ort) { }
+
+    protected virtual void FingerZiehen(Vector2 ort) { }
+
+    /// <param name="drin">Ist der Finger noch über dem Objekt? Nur dann zählt es als Klick.</param>
+    protected virtual void FingerHoch(Vector2 ort, bool drin) { }
+
+    /// <summary>Ein Elternteil hat den Finger übernommen, etwa eine <see cref="Rolle"/> beim Wischen.</summary>
+    protected virtual void FingerAbgebrochen() { }
+
+    /// <summary>
+    /// Ein Finger setzt auf diesem Objekt oder einem Kind davon auf. true = selbst nehmen, etwa um eine laufende
+    /// Rolle anzuhalten, ohne dass darunter ein Knopf auslöst.
+    /// </summary>
+    protected virtual bool Beruehrt() => false;
+
+    /// <summary>Soll dieses Objekt einem Kind den Finger abnehmen? <paramref name="weg"/>: so weit wurde schon gezogen.</summary>
+    protected virtual bool Uebernehmen(Vector2 weg) => false;
+
+    protected virtual void UeberGeaendert() { }
+
+    // ------------------------------------------------------------------ Ablauf (von der Spielschleife)
+
+    internal virtual void Schritt(float dt)
+    {
+        if (_animationen is { Count: > 0 } liste)
+        {
+            // Mit Zähler statt foreach: „Dann“ darf eine neue Animation anhängen, die gleich mitläuft
+            for (var i = 0; i < liste.Count; i++)
+                if (!liste[i].Fertig) liste[i].Schritt(dt);
+            liste.RemoveAll(a => a.Fertig);
+        }
+        Aktualisieren(dt);
+    }
+
+    /// <param name="innen">Platz im Inneren der Eltern.</param>
+    internal virtual void Anordnen(Vector2 innen, Stift s)
+    {
+        Mass = MassAusrechnen(innen, s);
+        OrtAusrechnen(innen);
+    }
+
+    private protected Vector2 MassAusrechnen(Vector2 innen, Stift s)
+    {
+        var g = Groesse;
+        if (Relativ.HasFlag(Achsen.X)) g.X = g.X * innen.X - RelativAbzug.X;
+        if (Relativ.HasFlag(Achsen.Y)) g.Y = g.Y * innen.Y - RelativAbzug.Y;
+        if (AutoGroesse == Achsen.Keine) return g;
+        var e = Eigengroesse(s, g);
+        if (AutoGroesse.HasFlag(Achsen.X)) g.X = e.X;
+        if (AutoGroesse.HasFlag(Achsen.Y)) g.Y = e.Y;
+        return g;
+    }
+
+    private protected void OrtAusrechnen(Vector2 innen) => Ort = Anker.Vektor * innen + Position - Ursprung.Vektor * Mass;
+
+    /// <summary>Lage der eigenen Koordinaten, wenn die Eltern bei <paramref name="eltern"/> liegen.</summary>
+    internal Lage LageIn(Lage eltern) =>
+        new(eltern.Versatz + eltern.Skala * (Ort + Mass * (1 - Skalierung) / 2), eltern.Skala * Skalierung);
+
+    /// <param name="sicht">Nur was hier hineinragt, wird gezeichnet.</param>
+    internal virtual void Zeichnen(Stift s, Lage eltern, float alpha, Flaeche sicht)
+    {
+        var lage = LageIn(eltern);
+        LetzteLage = lage;
+        Bildschirm = new Flaeche(lage.Versatz, Mass * lage.Skala);
+        Gezeichnet = Sichtbar && Alpha > 0 && Bildschirm.Schneidet(sicht);
+        if (Gezeichnet) Malen(new Pinsel(s, lage, alpha * Alpha));
+    }
+
+    /// <summary>Welches Objekt liegt an diesem Punkt ganz oben? Füllt <paramref name="kette"/> vom Treffer bis zur Wurzel.</summary>
+    internal virtual bool Treffer(Vector2 punkt, List<Objekt> kette)
+    {
+        if (!Gezeichnet || !Interaktiv || !Bildschirm.Enthaelt(punkt)) return false;
+        kette.Add(this);
+        return true;
+    }
+
+    // Für den Verteiler: Die Methoden oben sind protected, damit Spiele sie überschreiben können.
+    internal void MeldeRunter(Vector2 ort) => FingerRunter(ort);
+    internal void MeldeZiehen(Vector2 ort) => FingerZiehen(ort);
+    internal void MeldeHoch(Vector2 ort, bool drin) => FingerHoch(ort, drin);
+    internal void MeldeAbbruch() => FingerAbgebrochen();
+    internal bool FragBeruehrt() => Beruehrt();
+    internal bool FragUebernehmen(Vector2 weg) => Uebernehmen(weg);
+
+    internal void UeberSetzen(bool ueber)
+    {
+        if (Ueber == ueber) return;
+        Ueber = ueber;
+        UeberGeaendert();
+    }
+}

@@ -66,6 +66,124 @@ for (var i = 0; i < 500; i++) { probe.Anzeige = $"{i}"; schleife.Bild(100000 + i
 Pruefen(merker.Texte is > 0 and <= 129, $"alte Texte werden freigegeben ({merker.Texte})");
 schleife.Groesse(50, 50);
 Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
+
+// ---------------------------------------------------------------- Objekte, Gruppen, Animationen
+{
+    var ui = new Leer();
+    var g = new OhneGrafik();
+    var sl = new Spielschleife(ui, g, 100, 100);
+    double z = 0;
+    void Bild(int n = 1) { for (var i = 0; i < n; i++) sl.Bild(z += 16); }
+    void Tippen(Vector2 von, Vector2 bis, int id = 5)
+    {
+        ui.Eingabe.FingerMelden(id, von, Phase.Beginn); Bild();
+        for (var i = 1; i <= 4; i++) { ui.Eingabe.FingerMelden(id, Vector2.Lerp(von, bis, i / 4f), Phase.Gehalten); Bild(); }
+        ui.Eingabe.FingerMelden(id, bis, Phase.Ende); Bild(2);
+    }
+
+    var mitte = ui.Wurzel.Hinzufuegen(new Kasten { Groesse = new(20, 10), Ausrichtung = Anker.Mitte });
+    var halb = ui.Wurzel.Hinzufuegen(new Kasten { Relativ = Achsen.X, Groesse = new(0.5f, 4), Ausrichtung = Anker.UntenRechts });
+    Bild();
+    Pruefen(mitte.Bildschirm == new Flaeche(new(40, 45), new(20, 10)), $"Anker Mitte ({mitte.Bildschirm})");
+    Pruefen(halb.Bildschirm == new Flaeche(new(50, 96), new(50, 4)), $"relative Breite unten rechts ({halb.Bildschirm})");
+    Pruefen(g.Stapel is [{ Bild: 0, Anzahl: 2 }], "Objekte landen im selben Stapel");
+    sl.Groesse(200, 100);
+    Bild();
+    Pruefen(mitte.Bildschirm.Ecke == new Vector2(90, 45) && halb.Mass.X == 100, "passt sich der neuen Größe an");
+    ui.Wurzel.Leeren();
+    sl.Groesse(100, 100);
+
+    var spalte = ui.Wurzel.Hinzufuegen(new Fluss { Abstand = 4, Innen = 2 });
+    spalte.Hinzufuegen(new Kasten { Groesse = new(10, 10) }, new Kasten { Groesse = new(10, 20) }, new Kasten { Groesse = new(10, 10), Anker = Anker.Rechts, Ursprung = Anker.Rechts });
+    Bild();
+    Pruefen(spalte.Mass == new Vector2(100, 52), $"Fluss: Höhe aus dem Inhalt ({spalte.Mass})");
+    Pruefen(spalte.Kinder[1].Bildschirm.Ecke == new Vector2(2, 16) && spalte.Kinder[2].Bildschirm.Ecke == new Vector2(88, 40), "Fluss: untereinander, Anker quer");
+    ui.Wurzel.Leeren();
+
+    var raster = ui.Wurzel.Hinzufuegen(new Fluss { Waagrecht = true, Spalten = 3, Abstand = 5 });
+    for (var i = 0; i < 4; i++) raster.Hinzufuegen(new Kasten { Relativ = Achsen.X, Groesse = new(1, 10) });
+    Bild();
+    Pruefen(raster.Kinder[1].Bildschirm == new Flaeche(new(35, 0), new(30, 10)) && raster.Kinder[3].Bildschirm.Ecke == new Vector2(0, 15), "Raster mit 3 Spalten bricht um");
+    ui.Wurzel.Leeren();
+
+    var klicks = 0;
+    var knopf = ui.Wurzel.Hinzufuegen(new Knopf("OK", () => klicks++) { Ausrichtung = Anker.Mitte });
+    Bild();
+    Pruefen(knopf.Mass.X == 2 * 16 + 2 * Stil.KnopfRadius, $"Knopf so breit wie sein Text ({knopf.Mass})");
+    ui.Eingabe.FingerMelden(1, new(50, 50), Phase.Beginn);
+    Bild(3);
+    Pruefen(knopf.Gedrueckt && knopf.Skalierung < 1, "gedrückter Knopf schrumpft");
+    ui.Eingabe.FingerMelden(1, new(50, 50), Phase.Ende);
+    Bild();
+    Pruefen(klicks == 1, "Tippen klickt");
+    Bild(60);
+    Pruefen(Math.Abs(knopf.Skalierung - 1) < 1e-3 && !knopf.Animiert, "Knopf federt zurück");
+    Tippen(new(50, 50), new(50, 95));
+    Pruefen(klicks == 1, "hinausgezogen: kein Klick");
+    ui.Eingabe.FingerMelden(1, new(50, 50), Phase.Beginn);
+    Bild();
+    sl.Pause();
+    sl.MenueKnopf(0);
+    Bild(30);
+    Pruefen(!knopf.Gedrueckt && klicks == 1, "Pause lässt den Knopf los");
+    ui.Wurzel.Leeren();
+
+    // Knopf in einer Rolle: Wischen scrollt und klickt nicht, Tippen klickt
+    var rolle = ui.Wurzel.Hinzufuegen(new Rolle());
+    var inRolle = 0;
+    for (var i = 0; i < 20; i++) ((Fluss)rolle.Inhalt).Hinzufuegen(new Knopf($"K{i}", () => inRolle++) { Relativ = Achsen.X, Groesse = new(1, 20), AutoGroesse = Achsen.Keine });
+    Bild();
+    Pruefen(Math.Abs(rolle.MaxVersatz - 300) < 1e-3, $"Rolle: so weit lässt sich scrollen ({rolle.MaxVersatz})");
+    Tippen(new(50, 30), new(50, 30));
+    Pruefen(inRolle == 1, "Rolle: Tippen klickt den Knopf");
+    Tippen(new(50, 80), new(50, 20));
+    Pruefen(inRolle == 1 && rolle.Versatz > 50, $"Rolle: Wischen scrollt ohne Klick ({rolle.Versatz})");
+    Bild(200);
+    Pruefen(rolle.Versatz is >= 0 and <= 300 && !rolle.InBewegung, $"Rolle kommt zur Ruhe ({rolle.Versatz})");
+    Tippen(new(50, 20), new(50, 99));
+    Tippen(new(50, 20), new(50, 99));
+    Bild(200);
+    Pruefen(rolle.Versatz == 0, $"Rolle federt oben zurück ({rolle.Versatz})");
+    ui.Wurzel.Leeren();
+
+    // Animationen
+    var k = ui.Wurzel.Hinzufuegen(new Kasten { Groesse = new(10) });
+    var fertig = 0;
+    k.Bewegen(new(80, 0), 0.16f, Kurve.Linear).Dann(() => fertig++);
+    Bild(6);
+    Pruefen(k.Position.X is > 30 and < 60, $"Bewegen: unterwegs ({k.Position.X})");
+    Bild(10);
+    Pruefen(k.Position == new Vector2(80, 0) && fertig == 1 && !k.Animiert, "Bewegen: am Ziel, Dann läuft einmal");
+    k.Bewegen(new(0, 0), 1);
+    Bild(2);
+    k.Bewegen(new(0, 50), 0.05f);
+    Bild(10);
+    Pruefen(k.Position == new Vector2(0, 50), "neue Animation ersetzt die alte derselben Art");
+    k.AlphaAuf(0.5f, 0, warten: 0.1f);
+    Bild(3);
+    Pruefen(k.Alpha == 1, "Animation wartet");
+    Bild(5);
+    Pruefen(k.Alpha == 0.5f, "danach sofort");
+    ui.Wurzel.Leeren();
+
+    // Deckkraft und Skalierung gelten für Kinder mit
+    var eltern = ui.Wurzel.Hinzufuegen(new Gruppe { Groesse = new(40), Alpha = 0.5f, Skalierung = 2, Position = new(30, 30) });
+    var kind = eltern.Hinzufuegen(new Knopf("x", () => klicks++) { Groesse = new(10), AutoGroesse = Achsen.Keine, Position = new(30, 30) });
+    Bild();
+    Pruefen(kind.Bildschirm == new Flaeche(new(70, 70), new(20, 20)), $"Skalierung wirkt auf Kinder ({kind.Bildschirm})");
+    Pruefen(Kurven.Wert(Kurve.AusQuint, 0) == 0 && Enum.GetValues<Kurve>().All(c => Math.Abs(c.Wert(1) - 1) < 1e-5 && Math.Abs(c.Wert(0)) < 1e-5), "alle Kurven gehen von 0 nach 1");
+    Tippen(new(80, 80), new(80, 80));
+    Pruefen(klicks == 2, "Klick trifft das skalierte Kind");
+    ui.Wurzel.Leeren();
+
+    sl.ZurueckGedrueckt();
+    Pruefen(!sl.Laeuft, "Zurück ohne eigene Antwort: Pause");
+    sl.MenueKnopf(0);
+    ui.ZurueckErledigt = true;
+    sl.ZurueckGedrueckt();
+    Pruefen(sl.Laeuft && ui.Zurueckgegangen == 1, "Zurück: Spiel erledigt es selbst");
+    Pruefen(sl.Leistung.Bilder > 0 && sl.Leistung.Rechenzeit >= 0, "Leistung wird gemessen");
+}
 Console.WriteLine("Alle Prüfungen bestanden.");
 
 // ---------------------------------------------------------------- Tempo ohne Grafik
@@ -136,4 +254,11 @@ internal sealed class Probe : Spiel
         s.Text(Anzeige, default, 10, Farbe.Weiss);
         s.Rechteck(default, Vector2.One, Farbe.Weiss);
     }
+}
+
+internal sealed class Leer : Spiel
+{
+    public bool ZurueckErledigt;
+    public int Zurueckgegangen;
+    public override bool Zurueck() { if (ZurueckErledigt) Zurueckgegangen++; return ZurueckErledigt; }
 }

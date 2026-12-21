@@ -40,9 +40,12 @@ public sealed class SpielSeite : ContentPage
     private readonly Button _pause;
     private Menue? _menue;
     private bool _istPause;
+    private readonly bool _mitPauseKnopf;
 
-    public SpielSeite(Func<Spiel> erzeugen)
+    /// <param name="pauseKnopf">Den runden Pause-Knopf oben rechts zeigen. Apps mit eigener Bedienung lassen ihn weg.</param>
+    public SpielSeite(Func<Spiel> erzeugen, bool pauseKnopf = true)
     {
+        _mitPauseKnopf = pauseKnopf;
         BackgroundColor = Color.FromArgb("#1b122b");
         // Das Spielfeld spiegelt sich nie, also darf es die Bedienung auch nicht: Sonst steht der Pause-Knopf links und
         // „0 : 3“ erscheint als „3 : 0“, sobald das Handy von rechts nach links eingestellt ist.
@@ -58,7 +61,7 @@ public sealed class SpielSeite : ContentPage
         {
             Text = "II", FontAttributes = FontAttributes.Bold, FontSize = 18, TextColor = Colors.White, BackgroundColor = Knopf,
             CornerRadius = 16, WidthRequest = 48, HeightRequest = 48, Padding = 0,
-            HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.Start, Margin = 12
+            HorizontalOptions = LayoutOptions.End, VerticalOptions = LayoutOptions.Start, Margin = 12, IsVisible = pauseKnopf
         };
         SemanticProperties.SetDescription(_pause, "Pause");
         _pause.Clicked += (_, _) => _flaeche.Ansicht?.Pause();
@@ -76,11 +79,11 @@ public sealed class SpielSeite : ContentPage
 
     public void Weiter() => _flaeche.Ansicht?.Weiter();
 
-    /// <summary>Zurück: im Spiel erst Pause, aus einem Menü heraus verlässt es die App.</summary>
+    /// <summary>Zurück: erst fragt es das Spiel (<see cref="Spiel.Zurueck"/>), sonst Pause; aus einem Menü heraus verlässt es die App.</summary>
     protected override bool OnBackButtonPressed()
     {
         if (_menue != null || _schicht.IsVisible) return base.OnBackButtonPressed();
-        _flaeche.Ansicht?.Pause();
+        _flaeche.Ansicht?.Zurueck(); // das Spiel darf selbst zurückgehen, sonst Pause
         return true;
     }
 
@@ -88,7 +91,7 @@ public sealed class SpielSeite : ContentPage
     {
         _menue = menue;
         _istPause = pause;
-        _pause.IsVisible = menue == null;
+        _pause.IsVisible = menue == null && _mitPauseKnopf;
         _schicht.IsVisible = menue != null;
         _schicht.Children.Clear();
         if (menue == null) return;
