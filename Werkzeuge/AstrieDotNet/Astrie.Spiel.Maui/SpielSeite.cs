@@ -79,6 +79,12 @@ public sealed class SpielSeite : ContentPage
 
     public void Weiter() => _flaeche.Ansicht?.Weiter();
 
+    /// <summary>
+    /// Arbeit für das Spiel von außen, etwa aus einem WebView oder einem anderen Thread. Sie läuft vor dem nächsten Bild auf
+    /// dem Zeichen-Thread, wo das Spiel sonst auch läuft; danach zeichnet es neu. Vor dem Start geht sie verloren.
+    /// </summary>
+    public void Auftrag(Action<Spiel> arbeit) => _flaeche.Ansicht?.Auftrag(arbeit);
+
     /// <summary>Zurück: erst fragt es das Spiel (<see cref="Spiel.Zurueck"/>), sonst Pause; aus einem Menü heraus verlässt es die App.</summary>
     protected override bool OnBackButtonPressed()
     {

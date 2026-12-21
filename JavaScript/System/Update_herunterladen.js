@@ -11,7 +11,8 @@ const AppUpdater = {
     seenVersionKey: 'astrieos-changelog-seen-version',
 
     init() {
-        if (!('serviceWorker' in navigator)) return;
+        // In der nativen Hülle (Nativ.js) kommen Updates mit der App
+        if (!('serviceWorker' in navigator) || new URLSearchParams(location.search).has('nativ')) return;
         document.addEventListener('app-update-request', event => {
             event.preventDefault();
             this.checkVersion(true);

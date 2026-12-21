@@ -11,7 +11,7 @@ ASTRIE_WERKZEUGE=/pfad/AstrieWerkzeuge ./bauen.sh --installieren      # bin/pong
 |---|---|
 | Spiel | `Res/Mods/pong/Pong.cs` (unverändert) |
 | Engine-Kern | `../Astrie.Spiel` (unverändert) |
-| Seite, Menüs, Pause-Knopf | `../Astrie.Spiel.Maui/SpielSeite.cs` (MAUI) |
+| Seite, Menüs, Pause-Knopf | `../Astrie.Spiel.Maui/SpielSeite.cs` (MAUI). `Auftrag(spiel => …)` bringt Arbeit von anderen Threads (etwa einem WebView) auf den Zeichen-Thread. |
 | Zeichnen und Finger | `../Astrie.Spiel.Maui/Android` (OpenGL ES 3, eigener Zeichen-Thread, gleiche Shader wie im Web) |
 | `Astrie.Audio`, `Astrie.Speicher` | `AndroidWirt.cs` – alle anderen `Astrie.*`-Funktionen gibt es nur in AstrieOS |
 

@@ -75,6 +75,14 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         Starten();
     });
 
+    /// <summary>Von einem beliebigen Thread: läuft vor dem nächsten Bild auf dem Zeichen-Thread, danach zeichnet es neu.</summary>
+    public void Auftrag(Action<Spiel> arbeit) => Auftrag(() =>
+    {
+        if (_schleife == null) return;
+        arbeit(_schleife.Spiel);
+        _schleife.Neuzeichnen();
+    });
+
     private void Auftrag(Action arbeit)
     {
         _auftraege.Enqueue(arbeit);
