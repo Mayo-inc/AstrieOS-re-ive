@@ -29,6 +29,12 @@ public abstract class Spiel
     /// </summary>
     public virtual bool NurBeiAenderung => false;
 
+    /// <summary>
+    /// Zeigt Anhalten (App im Hintergrund, Pause-Knopf) das Pause-Menü? Oberflächen wie ein Startbildschirm lassen es
+    /// aus: Dann steht nur die Zeit still, und es geht beim Zurückkommen einfach weiter.
+    /// </summary>
+    public virtual bool PauseMitMenue => true;
+
     /// <summary>Bei <see cref="NurBeiAenderung"/>: Etwas hat sich ohne Eingabe oder Animation geändert, bitte neu zeichnen.</summary>
     public void Neuzeichnen() => Schleife.Neuzeichnen();
 
@@ -156,7 +162,7 @@ public sealed class Spielschleife
         _letzteZeit = null;
         Spiel.Eingabe.AllesLoslassen();
         _verteiler.Abbrechen();
-        if (Offen != null) return;
+        if (Offen != null || !Spiel.PauseMitMenue) return;
         var eigenes = Spiel.PauseMenue();
         var menue = new Menue(eigenes.Titel, eigenes.Text).Knopf("Weiterspielen", () => { });
         foreach (var (text, aktion) in eigenes.Knoepfe) menue.Knopf(text, aktion);

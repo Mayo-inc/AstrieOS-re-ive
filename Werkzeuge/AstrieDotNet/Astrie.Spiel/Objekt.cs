@@ -183,7 +183,8 @@ public class Objekt
     /// <summary>Steht der Mauszeiger darüber?</summary>
     public bool Ueber { get; private set; }
 
-    internal Lage LetzteLage { get; private set; } = Lage.Eins;
+    /// <summary>Wie die eigenen Koordinaten zuletzt auf dem Bildschirm lagen (zum Umrechnen, etwa beim Ziehen).</summary>
+    public Lage LetzteLage { get; private set; } = Lage.Eins;
 
     /// <summary>Wurde es im letzten Bild gezeichnet (sichtbar und nicht außerhalb einer <see cref="Rolle"/>)?</summary>
     public bool Gezeichnet { get; private set; }

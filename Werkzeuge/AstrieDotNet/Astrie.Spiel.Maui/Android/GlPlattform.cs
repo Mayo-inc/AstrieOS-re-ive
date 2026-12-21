@@ -201,7 +201,30 @@ void main() {
         return bild;
     }
 
-    private static readonly System.Text.RegularExpressions.Regex SvgPfad = new("<path\\b([^>]*)>", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly System.Text.RegularExpressions.Regex SvgForm = new("<(path|circle|rect)\\b([^>]*)>", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    public Bild? BildLaden(ReadOnlySpan<byte> datei, int maxPixel = 2048)
+    {
+        var bytes = datei.ToArray();
+        // Erst nur die Größe lesen, dann so verkleinert laden, dass es nicht unnötig Speicher frisst
+        using var masse = new BitmapFactory.Options { InJustDecodeBounds = true };
+        BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, masse);
+        if (masse.OutWidth <= 0 || masse.OutHeight <= 0) return null;
+        var faktor = 1;
+        while (Math.Max(masse.OutWidth, masse.OutHeight) / (faktor * 2) >= maxPixel) faktor *= 2;
+        using var laden = new BitmapFactory.Options { InSampleSize = faktor, InPreferredConfig = Bitmap.Config.Argb8888 };
+        var bitmap = BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, laden);
+        if (bitmap == null) return null;
+        if (Math.Max(bitmap.Width, bitmap.Height) > maxPixel)
+        {
+            var s = maxPixel / (float)Math.Max(bitmap.Width, bitmap.Height);
+            var kleiner = Bitmap.CreateScaledBitmap(bitmap, Math.Max(1, (int)(bitmap.Width * s)), Math.Max(1, (int)(bitmap.Height * s)), true)!;
+            bitmap.Recycle();
+            bitmap = kleiner;
+        }
+        var nummer = Anlegen(_naechstes++, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
+        return new Bild(nummer, bitmap.Width, bitmap.Height);
+    }
 
     /// <summary>
     /// SVG mit Pfaden (Material Symbols): viewBox, fill, fill-rule. Kreise, Verläufe und Gruppen-Verschiebungen
@@ -222,20 +245,54 @@ void main() {
             flaeche.Scale(px / box[2], px / box[3]);
             flaeche.Translate(-box[0], -box[1]);
             var grundFarbe = Wert(kopf, "fill") ?? "#ffffff";
-            foreach (System.Text.RegularExpressions.Match m in SvgPfad.Matches(svg))
+            static float Zahl(string? z) => float.TryParse(z, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : 0;
+            foreach (System.Text.RegularExpressions.Match m in SvgForm.Matches(svg))
             {
-                if (Wert(m.Groups[1].Value, "d") is not { } d) continue;
-                var fuellung = Wert(m.Groups[1].Value, "fill") ?? grundFarbe;
-                if (fuellung == "none") continue;
-                using var pfad = AndroidX.Core.Graphics.PathParser.CreatePathFromPathData(d)!;
-                if (Wert(m.Groups[1].Value, "fill-rule") == "evenodd") pfad.SetFillType(global::Android.Graphics.Path.FillType.EvenOdd!);
-                using var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias);
-                try { stift.Color = global::Android.Graphics.Color.ParseColor(fuellung); }
-                catch (Java.Lang.IllegalArgumentException) { stift.Color = global::Android.Graphics.Color.White; }
-                flaeche.DrawPath(pfad, stift);
+                var a = m.Groups[2].Value;
+                using var pfad = m.Groups[1].Value switch
+                {
+                    "path" when Wert(a, "d") is { } d => AndroidX.Core.Graphics.PathParser.CreatePathFromPathData(d)!,
+                    "circle" => Kreis(Zahl(Wert(a, "cx")), Zahl(Wert(a, "cy")), Zahl(Wert(a, "r"))),
+                    "rect" => Eckig(Zahl(Wert(a, "x")), Zahl(Wert(a, "y")), Zahl(Wert(a, "width")), Zahl(Wert(a, "height")), Zahl(Wert(a, "rx"))),
+                    _ => null
+                };
+                if (pfad == null) continue;
+                if (Wert(a, "fill-rule") == "evenodd") pfad.SetFillType(global::Android.Graphics.Path.FillType.EvenOdd!);
+                var fuellung = Wert(a, "fill") ?? grundFarbe;
+                if (fuellung != "none") flaeche.DrawPath(pfad, Farbstift(fuellung, null));
+                if (Wert(a, "stroke") is { } linie && linie != "none")
+                    flaeche.DrawPath(pfad, Farbstift(linie, Wert(a, "stroke-width") is { } w ? Zahl(w) : 1));
             }
         }
         return InDenAtlas(bitmap, groesse, groesse);
+    }
+
+    private static global::Android.Graphics.Path Kreis(float x, float y, float r)
+    {
+        var p = new global::Android.Graphics.Path();
+        p.AddCircle(x, y, r, global::Android.Graphics.Path.Direction.Cw!);
+        return p;
+    }
+
+    private static global::Android.Graphics.Path Eckig(float x, float y, float b, float h, float r)
+    {
+        var p = new global::Android.Graphics.Path();
+        p.AddRoundRect(new global::Android.Graphics.RectF(x, y, x + b, y + h), r, r, global::Android.Graphics.Path.Direction.Cw!);
+        return p;
+    }
+
+    /// <summary>Füllen (linie = null) oder Linie zeichnen, Farbe wie im SVG.</summary>
+    private static global::Android.Graphics.Paint Farbstift(string farbe, float? linie)
+    {
+        var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias);
+        try { stift.Color = global::Android.Graphics.Color.ParseColor(farbe); }
+        catch (Java.Lang.IllegalArgumentException) { stift.Color = global::Android.Graphics.Color.White; }
+        if (linie is { } breite)
+        {
+            stift.SetStyle(global::Android.Graphics.Paint.Style.Stroke);
+            stift.StrokeWidth = breite;
+        }
+        return stift;
     }
 
     /// <summary>Zeilenweise füllen. Frei wird eine Seite erst, wenn keiner ihrer Texte mehr gebraucht wird.</summary>

@@ -206,6 +206,8 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     Pruefen(sr.BrauchtBild, "Neuzeichnen weckt sie");
     var ruhigFeld = ruhig.Wurzel.Hinzufuegen(new Textfeld());
     for (var i = 0; i < 3; i++) sr.Bild(zr += 16);
+    sr.Pause();
+    Pruefen(sr.Laeuft && g.Menue == null || ruhig.PauseMitMenue, "Pause ohne Menü, wenn das Spiel es so will");
     ruhigFeld.Fokussieren();
     for (var i = 0; i < 5; i++) sr.Bild(zr += 16);
     Pruefen(!sr.BrauchtBild && sr.WeckenIn is > 0 and < 0.6, $"Cursor blinkt ohne Dauerzeichnen ({sr.WeckenIn})");
@@ -306,6 +308,24 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     var (lp, _, tonP) = Design.Oklch(eigen.P);
     Pruefen(Math.Abs(lp - 0.82f) < 0.01f && Math.Abs(tonP - tonQuelle) < 3, $"eigene Farbe: oklch(from Quelle 0.82 0.1 h) ({lp:0.000}, {tonP:0} statt {tonQuelle:0})");
 
+    // Bilder: Ausschnitt und „abdeckend“ wie object-fit: cover
+    var foto = new Bild(9, 400, 200);
+    var quer = foto.Abdeckend(100, 100);
+    Pruefen(quer.Nummer == 9 && Math.Abs(quer.U0 - 0.25f) < 1e-5 && Math.Abs(quer.U1 - 0.75f) < 1e-5 && quer.V0 == 0 && quer.V1 == 1, "Bild abdeckend: Mitte eines breiten Fotos");
+    var hoch = foto.Abdeckend(400, 100);
+    Pruefen(Math.Abs(hoch.V0 - 0.25f) < 1e-5 && Math.Abs(hoch.V1 - 0.75f) < 1e-5, "Bild abdeckend: Mitte eines hohen Ausschnitts");
+
+    // Rolle oben: Runterziehen geht an die Eltern (App-Liste schließen)
+    var schublade = ui.Wurzel.Hinzufuegen(new Nimmt());
+    var oben = schublade.Hinzufuegen(new Rolle { ObenFreigeben = true });
+    for (var i = 0; i < 20; i++) ((Fluss)oben.Inhalt).Hinzufuegen(new Knopf($"{i}") { Relativ = Achsen.X, Groesse = new(1, 20), AutoGroesse = Achsen.Keine });
+    Bild();
+    Tippen(new(50, 20), new(50, 80));
+    Pruefen(oben.Versatz == 0 && schublade.Genommen, $"ObenFreigeben: Runterziehen geht an die Eltern ({oben.Versatz}, {schublade.Genommen})");
+    Tippen(new(50, 80), new(50, 20));
+    Pruefen(oben.Versatz > 30, "ObenFreigeben: nach oben scrollt sie weiter");
+    ui.Wurzel.Leeren();
+
     sl.ZurueckGedrueckt();
     Pruefen(!sl.Laeuft, "Zurück ohne eigene Antwort: Pause");
     sl.MenueKnopf(0);
@@ -401,4 +421,14 @@ internal sealed class Leer : Spiel
 internal sealed class Ruhig : Spiel
 {
     public override bool NurBeiAenderung => true;
+    public override bool PauseMitMenue => false;
+}
+
+/// <summary>Nimmt Finger, die nach unten ziehen (wie eine App-Liste, die sich so schließt).</summary>
+internal sealed class Nimmt : Gruppe
+{
+    public bool Genommen;
+    public Nimmt() { Relativ = Achsen.Beide; Groesse = Vector2.One; Interaktiv = true; }
+    protected override bool Uebernehmen(Vector2 weg) => weg.Y > 12;
+    protected override void FingerRunter(Vector2 ort) => Genommen = true;
 }

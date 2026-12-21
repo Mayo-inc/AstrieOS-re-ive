@@ -18,6 +18,12 @@ public interface IPlattform
     /// </summary>
     Bild? SymbolErstellen(string svg, float groesse) => null;
 
+    /// <summary>
+    /// Ein Foto (JPEG, PNG, WebP) laden, etwa ein Hintergrundbild. Größer als <paramref name="maxPixel"/> auf der
+    /// längeren Seite wird es beim Laden verkleinert. null = kann diese Plattform nicht oder die Datei ist kaputt.
+    /// </summary>
+    Bild? BildLaden(ReadOnlySpan<byte> datei, int maxPixel = 2048) => null;
+
     /// <summary>Breite eines Textes ohne Rand, nur gemessen. Für Cursor und Markierung in Textfeldern.</summary>
     float TextBreite(string text, float groesse, Schnitt schnitt)
     {
@@ -68,4 +74,23 @@ public sealed class Bild(int nummer, float breite, float hoehe)
     public float V0 { get; } = 0;
     public float U1 { get; } = 1;
     public float V1 { get; } = 1;
+
+    /// <summary>Ein Teil dieses Bildes, ohne es zu kopieren (Koordinaten 0 bis 1 innerhalb des Bildes).</summary>
+    public Bild Ausschnitt(float u0, float v0, float u1, float v1) =>
+        new(Nummer, Breite * (u1 - u0), Hoehe * (v1 - v0), U0 + (U1 - U0) * u0, V0 + (V1 - V0) * v0, U0 + (U1 - U0) * u1, V0 + (V1 - V0) * v1);
+
+    /// <summary>Der Ausschnitt, der eine Fläche dieses Seitenverhältnisses ganz füllt, mittig (wie <c>object-fit: cover</c>).</summary>
+    public Bild Abdeckend(float breite, float hoehe)
+    {
+        if (breite <= 0 || hoehe <= 0 || Breite <= 0 || Hoehe <= 0) return this;
+        var ziel = breite / hoehe;
+        var eigen = Breite / Hoehe;
+        if (eigen > ziel)
+        {
+            var anteil = ziel / eigen;
+            return Ausschnitt((1 - anteil) / 2, 0, (1 + anteil) / 2, 1);
+        }
+        var hoch = eigen / ziel;
+        return Ausschnitt(0, (1 - hoch) / 2, 1, (1 + hoch) / 2);
+    }
 }

@@ -197,6 +197,12 @@
         <member name="M:AstrieOS.Spiele.Rolle.Blaettern(System.Boolean)">
             <summary>Eine Seite weiter (TalkBack: Wischen mit zwei Fingern).</summary>
         </member>
+        <member name="P:AstrieOS.Spiele.Rolle.ObenFreigeben">
+            <summary>
+            Ganz oben nach unten ziehen gibt die Rolle an ihre Eltern weiter, statt am Gummiband zu ziehen: So schließt sich
+            etwa eine App-Liste, die von unten hereingeschoben wurde.
+            </summary>
+        </member>
         <member name="T:AstrieOS.Spiele.IPlattform">
             <summary>Alles, was die Engine von außen braucht. Web: WebGL2 und DOM. Später nativ: OpenGL, Metal …</summary>
         </member>
@@ -213,6 +219,12 @@
             <summary>
             Symbol aus einer SVG-Datei (Pfade wie bei Material Symbols), quadratisch, scharf in dieser Größe.
             null = kann diese Plattform (noch) nicht.
+            </summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.IPlattform.BildLaden(System.ReadOnlySpan{System.Byte},System.Int32)">
+            <summary>
+            Ein Foto (JPEG, PNG, WebP) laden, etwa ein Hintergrundbild. Größer als <paramref name="maxPixel"/> auf der
+            längeren Seite wird es beim Laden verkleinert. null = kann diese Plattform nicht oder die Datei ist kaputt.
             </summary>
         </member>
         <member name="M:AstrieOS.Spiele.IPlattform.TextBreite(System.String,System.Single,AstrieOS.Spiele.Schnitt)">
@@ -244,6 +256,12 @@
         </member>
         <member name="M:AstrieOS.Spiele.Bild.#ctor(System.Int32,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single)">
             <summary>Ein Teil eines größeren Bildes (Atlas), Ausschnitt von 0 bis 1.</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Bild.Ausschnitt(System.Single,System.Single,System.Single,System.Single)">
+            <summary>Ein Teil dieses Bildes, ohne es zu kopieren (Koordinaten 0 bis 1 innerhalb des Bildes).</summary>
+        </member>
+        <member name="M:AstrieOS.Spiele.Bild.Abdeckend(System.Single,System.Single)">
+            <summary>Der Ausschnitt, der eine Fläche dieses Seitenverhältnisses ganz füllt, mittig (wie <c>object-fit: cover</c>).</summary>
         </member>
         <member name="T:AstrieOS.Spiele.Kurve">
             <summary>
@@ -384,6 +402,9 @@
         <member name="P:AstrieOS.Spiele.Objekt.Ueber">
             <summary>Steht der Mauszeiger darüber?</summary>
         </member>
+        <member name="P:AstrieOS.Spiele.Objekt.LetzteLage">
+            <summary>Wie die eigenen Koordinaten zuletzt auf dem Bildschirm lagen (zum Umrechnen, etwa beim Ziehen).</summary>
+        </member>
         <member name="P:AstrieOS.Spiele.Objekt.Gezeichnet">
             <summary>Wurde es im letzten Bild gezeichnet (sichtbar und nicht außerhalb einer <see cref="T:AstrieOS.Spiele.Rolle"/>)?</summary>
         </member>
@@ -513,6 +534,12 @@
             <summary>
             Nur zeichnen, wenn sich etwas ändert: nach Eingaben, solange Animationen laufen oder ein Objekt
             <c>BrauchtBilder</c> meldet, und nach <see cref="M:AstrieOS.Spiele.Spiel.Neuzeichnen"/>. Für Oberflächen; spart Akku. Spiele lassen es aus.
+            </summary>
+        </member>
+        <member name="P:AstrieOS.Spiele.Spiel.PauseMitMenue">
+            <summary>
+            Zeigt Anhalten (App im Hintergrund, Pause-Knopf) das Pause-Menü? Oberflächen wie ein Startbildschirm lassen es
+            aus: Dann steht nur die Zeit still, und es geht beim Zurückkommen einfach weiter.
             </summary>
         </member>
         <member name="M:AstrieOS.Spiele.Spiel.Neuzeichnen">

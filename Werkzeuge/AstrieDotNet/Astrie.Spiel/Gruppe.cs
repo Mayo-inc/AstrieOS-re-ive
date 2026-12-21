@@ -268,7 +268,14 @@ public class Rolle : Gruppe
         return halten;
     }
 
-    protected override bool Uebernehmen(Vector2 weg) => MathF.Abs(weg.Y) > Schwelle && MathF.Abs(weg.Y) > MathF.Abs(weg.X);
+    /// <summary>
+    /// Ganz oben nach unten ziehen gibt die Rolle an ihre Eltern weiter, statt am Gummiband zu ziehen: So schließt sich
+    /// etwa eine App-Liste, die von unten hereingeschoben wurde.
+    /// </summary>
+    public bool ObenFreigeben { get; set; }
+
+    protected override bool Uebernehmen(Vector2 weg) =>
+        MathF.Abs(weg.Y) > Schwelle && MathF.Abs(weg.Y) > MathF.Abs(weg.X) && !(ObenFreigeben && weg.Y > 0 && Versatz <= 0.5f);
 
     protected override void FingerRunter(Vector2 ort)
     {
