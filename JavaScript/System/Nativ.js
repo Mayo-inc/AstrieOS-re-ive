@@ -10,7 +10,8 @@
  *                                          .musikHerz(id), .musikNativ(spielt), .dateienListe(), .dateiAktion(art, daten),
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
- *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe()
+ *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
+ *                                          .kontoStand(), .kontoAktion(art, daten)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -756,6 +757,51 @@
                 };
             });
             melden('erfolgeliste', { erfolge });
+        },
+
+        // ------------------------------------------------------------------ Konto und Rückblick nativ (Huelle/Nativ/Konto)
+
+        /** Konto, alle Konten auf dem Gerät und die Zahlen von UserStatus (Rohdaten; Konto und Rückblick rechnen selbst). */
+        kontoStand(fehler = '') {
+            const n = ns(), us = window.UserStatus;
+            const aktiv = n?.getAktivesKonto?.() || { id: 'gast', username: 'Gast!' };
+            const d = us?.data || us?._createDefaults?.() || {};
+            const zahl = k => Number(d[k]) || 0;
+            melden('kontostand', {
+                fehler,
+                konto: { id: String(aktiv.id), name: aktiv.username || 'Gast!', farbe: aktiv.farbe || '' },
+                konten: (n?.getAlleKonten?.() || []).map(k => ({ id: String(k.id), name: k.username || 'Gast!', passwort: Boolean(k.passwordHash), farbe: k.farbe || '' })),
+                daten: {
+                    besuche: zahl('visits'), aktivMs: zahl('activeMilliseconds'), laengsteMs: zahl('longestSessionMilliseconds'), lieder: zahl('musicStarts'),
+                    geworfen: zahl('bnGeworfen'), fensterWuerfe: zahl('orbitFensterWuerfe'), kiaiSterne: zahl('kiaiStars'),
+                    aktivProTag: d.aktivProTag || {}, musikTitel: d.musikTitel || {}, rbMonate: d.rbMonate || {}, rbTitel: d.rbTitel || {},
+                    erfolge: Object.fromEntries(Object.entries(d.achievements || {}).map(([id, w]) => [id, typeof w === 'number' ? w : 1]))
+                }
+            });
+        },
+
+        /** wechseln {id} (nur ohne Passwort), neu {name}, name {name}. Danach kommt der neue Stand. */
+        kontoAktion(art, daten = {}) {
+            const n = ns();
+            let fehler = '';
+            const auffrischen = () => { window.Nutzerkonto?.aktualisiereKontoDashboard?.(); window.Nutzerkonto?.ladeUndZeigeBenutzerdaten?.(); };
+            const name = String(daten.name || '').trim().slice(0, 24);
+            if (art === 'wechseln') {
+                if (n?.kontoHatPasswort?.(daten.id)) fehler = 'Dieses Konto hat ein Passwort. Wechsle über die Anmeldung im Web.';
+                else if (n?.wechsleKonto?.(daten.id)) auffrischen();
+                else fehler = 'Das Konto gibt es nicht mehr.';
+            } else if (art === 'neu') {
+                const konto = name && n?.erstelleKonto?.(name);
+                if (!konto) fehler = 'Den Namen gibt es schon, oder er ist leer.';
+                else { n.wechsleKonto(konto.id); auffrischen(); }
+            } else if (art === 'name') {
+                const konten = n?.getAlleKonten?.() || [], id = n?.getAktiveKontoId?.();
+                if (!name) fehler = 'Der Name ist leer.';
+                else if (konten.some(k => k.id !== id && k.username === name)) fehler = `„${name}“ heißt schon ein anderes Konto.`;
+                else { n.aktualisiereKonto(id, { username: name }); n.aktualisiereUIMitKonto?.(n.getAktivesKonto()); auffrischen(); }
+            }
+            this.kontoStand(fehler);
+            standSchicken();
         },
 
         medien(was, wert) {
