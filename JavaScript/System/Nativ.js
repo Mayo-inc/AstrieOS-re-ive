@@ -11,7 +11,7 @@
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
- *                                          .kontoStand(), .kontoAktion(art, daten)
+ *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner()
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -301,6 +301,12 @@
         signal?.addEventListener('abort', () => { window.clearTimeout(uhr); k.warten.delete(id); nein(new window.KonsoleShell.Abbruch()); }, { once: true });
         konsoleMelden(nr, art, { id, ...daten });
     });
+
+    /** Kurzer Schlüssel für das Banner eines Kontos: Ändert es sich, holt die Hülle es neu. */
+    const bannerSchluessel = konto => {
+        const url = String(konto?.bannerUrl || 'standard');
+        return `${konto?.id || ''}:${url.length}:${url.slice(-48)}`;
+    };
 
     const extras = async () => {
         if (!window.MusikExtras) try { await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Musik_extras.js'); } catch { /* ohne Cover */ }
@@ -769,7 +775,7 @@
             const zahl = k => Number(d[k]) || 0;
             melden('kontostand', {
                 fehler,
-                konto: { id: String(aktiv.id), name: aktiv.username || 'Gast!', farbe: aktiv.farbe || '' },
+                konto: { id: String(aktiv.id), name: aktiv.username || 'Gast!', farbe: aktiv.farbe || '', banner: bannerSchluessel(aktiv) },
                 konten: (n?.getAlleKonten?.() || []).map(k => ({ id: String(k.id), name: k.username || 'Gast!', passwort: Boolean(k.passwordHash), farbe: k.farbe || '' })),
                 daten: {
                     besuche: zahl('visits'), aktivMs: zahl('activeMilliseconds'), laengsteMs: zahl('longestSessionMilliseconds'), lieder: zahl('musicStarts'),
@@ -778,6 +784,24 @@
                     erfolge: Object.fromEntries(Object.entries(d.achievements || {}).map(([id, w]) => [id, typeof w === 'number' ? w : 1]))
                 }
             });
+        },
+
+        /** Banner des Kontos als JPEG (höchstens 1280 px breit); die Hülle legt den Verlauf selbst darüber. */
+        async kontoBanner() {
+            const konto = ns()?.getAktivesKonto?.() || {};
+            let daten = '';
+            try {
+                const img = new Image();
+                img.src = konto.bannerUrl || '/Res/Bild/Hintergrund/Default-Banner.png';
+                await img.decode();
+                const k = Math.min(1, 1280 / img.naturalWidth);
+                const c = document.createElement('canvas');
+                c.width = Math.round(img.naturalWidth * k);
+                c.height = Math.round(img.naturalHeight * k);
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                daten = c.toDataURL('image/jpeg', 0.88).split(',')[1];
+            } catch (fehler) { console.warn('[Nativ] Banner:', fehler); }
+            melden('kontobanner', { schluessel: bannerSchluessel(konto), daten });
         },
 
         /** wechseln {id} (nur ohne Passwort), neu {name}, name {name}. Danach kommt der neue Stand. */
