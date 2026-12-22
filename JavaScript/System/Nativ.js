@@ -11,7 +11,7 @@
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
- *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .modsListe(),
+ *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .klangToene(skin), .werkstatt(art, projekt), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
@@ -217,7 +217,11 @@
         }),
         inactiveVolume: lautstaerke('inactiveVolume', () => window.Mediaplayer?.updateVolume?.()),
         effectVolume: lautstaerke('effectVolume', w => window.Sound?.setVolume?.(w / 100)),
-        playerVolume: lautstaerke('playerVolume', () => window.Mediaplayer?.updateVolume?.())
+        playerVolume: lautstaerke('playerVolume', () => window.Mediaplayer?.updateVolume?.()),
+        // Das Projekt des Klangkastens (Muster, BPM, Lautstärken); die native App schreibt es ganz zurück
+        klangkasten: { lesen: einstellung('klangkasten', null), setzen: w => ns()?.setSetting?.('klangkasten', w) },
+        // Projekte der Mod-Werkstatt ({ projekte, aktiv }); die native App schreibt sie ganz zurück
+        modwerkstatt: { lesen: einstellung('modwerkstatt', null), setzen: w => ns()?.setSetting?.('modwerkstatt', w) }
     };
     const einstellungenStand = () => Object.fromEntries(Object.entries(EINSTELLUNGEN).map(([k, e]) => {
         try { return [k, e.lesen() ?? null]; } catch { return [k, null]; }
@@ -863,6 +867,56 @@
             this.modsListe();
         },
 
+        // ------------------------------------------------------------------ Klangkasten nativ (Huelle/Nativ/Klangkasten)
+        // Die Töne baut das Web (Synthesizer, Skin-Hitsounds, eigene Aufnahme) wie bisher und schickt sie als WAV; die
+        // Hülle spielt sie selbst im Takt. Speichern als …, Beatmap und Mikro-Aufnahme bleiben im Web-Klangkasten.
+
+        /** Alle Töne für den Skin <skin> ('' = Standard): je Spur 'klangton', am Ende 'klangtoene' mit den Skins. */
+        async klangToene(skin) {
+            try {
+                if (!window.KlangkastenKlang) await window.AstrieRuntime?.loadScript?.('/JavaScript/Apps/Klangkasten_klang.js');
+                const K = window.KlangkastenKlang;
+                if (!K) throw new Error('Klangkasten fehlt');
+                let skins = [];
+                try {
+                    if (!window.Mediaplayer) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
+                    const mp = window.Mediaplayer;
+                    skins = ((mp?.skinsLoaded ? mp.skins : await mp?.readOsuSkins?.()) || []).filter(x => Object.keys(x.assets?.hitSounds || {}).length);
+                } catch { /* ohne Skins */ }
+                let aufnahme = null;
+                try {
+                    const db = await new Promise((ok, nein) => {
+                        const a = indexedDB.open('astrie-klangkasten', 1);
+                        a.onupgradeneeded = () => a.result.createObjectStore('aufnahmen');
+                        a.onsuccess = () => ok(a.result);
+                        a.onerror = () => nein(a.error);
+                    });
+                    const blob = await new Promise(ok => {
+                        const a = db.transaction('aufnahmen').objectStore('aufnahmen').get(ns()?.getAktiveKontoId?.() || 'gast');
+                        a.onsuccess = () => ok(a.result || null);
+                        a.onerror = () => ok(null);
+                    });
+                    if (blob) aufnahme = await K.dekodieren(await blob.arrayBuffer());
+                } catch { /* ohne Aufnahme */ }
+                const gewaehlt = skins.find(x => x.id === skin) || null;
+                const puffer = await K.puffer(K.INSTRUMENTE, { skin: gewaehlt, aufnahme });
+                for (const [spur, ton] of puffer) {
+                    if (!ton) continue;
+                    const blob = K.wav(ton);
+                    const daten = await new Promise(ok => {
+                        const leser = new FileReader();
+                        leser.onload = () => ok(String(leser.result).split(',')[1] || '');
+                        leser.readAsDataURL(blob);
+                    });
+                    melden('klangton', { spur, daten });
+                }
+                melden('klangtoene', { skins: skins.map(x => ({ id: x.id, name: x.name })), skin: gewaehlt?.id || '', aufnahme: aufnahme ? aufnahme.duration : 0 });
+            } catch (fehler) {
+                console.error('[Nativ] Klangkasten-Töne:', fehler);
+                melden('klangtoene', { skins: [], skin: '', aufnahme: 0, fehler: String(fehler?.message || fehler) });
+            }
+        },
+
         async modCover(id) {
             let daten = '';
             try { const url = window.AstrieMods?.coverUrl?.(id); if (url) daten = await alsBase64(url); } catch { /* ohne Cover */ }
@@ -876,14 +930,7 @@
             const m = window.AstrieMods;
             if (!h || !m) return;
             const datei = new File(h.teile, h.name, { type: h.mime });
-            const popup = window.Popup;
-            // Rückfragen (installieren? aktualisieren?) gehen während der Installation an die Hülle
-            const fragen = (text, optionen = {}) => new Promise(ok => {
-                const id = ++modFrageNr;
-                modFragen.set(id, ok);
-                melden('modfrage', { id, titel: optionen.title || 'Mod', text: String(text), knopf: optionen.confirmLabel || 'OK' });
-            });
-            window.Popup = { ...(popup || {}), confirm: fragen };
+            const popup = this._fragenAnHuelle();
             let titel = 'Mod installiert', text = '', typ = 'erfolg';
             try {
                 await m.init?.();
@@ -898,6 +945,75 @@
             } finally { window.Popup = popup; }
             melden('modergebnis', { titel, text, fehler: typ === 'fehler' });
             this.modsListe();
+        },
+
+        /** Rückfragen (installieren? aktualisieren?) gehen an die Hülle, bis Popup wieder auf das Ergebnis gesetzt wird. */
+        _fragenAnHuelle() {
+            const popup = window.Popup;
+            const fragen = (text, optionen = {}) => new Promise(ok => {
+                const id = ++modFrageNr;
+                modFragen.set(id, ok);
+                melden('modfrage', { id, titel: optionen.title || 'Mod', text: String(text), knopf: optionen.confirmLabel || 'OK' });
+            });
+            window.Popup = { ...(popup || {}), confirm: fragen };
+            return popup;
+        },
+
+        // ------------------------------------------------------------------ Mod-Werkstatt nativ (Huelle/Nativ/Werkstatt)
+        // Die Hülle bearbeitet die Projekte (Einstellung „modwerkstatt“) selbst. Lua erzeugen, testen und installieren
+        // macht weiter das Web (Modwerkstatt_bloecke.js, Modwerkstatt.js), damit es nur eine Übersetzung nach Lua gibt.
+
+        async _werkstattLaden() {
+            if (!window.ModwerkstattBloecke) await window.AstrieRuntime?.loadScript?.('/JavaScript/Apps/Modwerkstatt_bloecke.js');
+            if (!window.Modwerkstatt) await window.AstrieRuntime?.loadScript?.('/JavaScript/Apps/Modwerkstatt.js');
+            if (!window.ModwerkstattBloecke || !window.Modwerkstatt) throw new Error('Die Mod-Werkstatt ist nicht geladen.');
+            await window.AstrieMods?.init?.();
+            return [window.ModwerkstattBloecke, window.Modwerkstatt, window.AstrieMods];
+        },
+
+        /**
+         * art: code (Lua ansehen), test (als Test-Mod starten), testaus, installieren. projekt = ein Projekt als JSON.
+         * Antwort als 'werkstatt' { art, ok, text, code?, modId?, version?, aktualisiert? }.
+         */
+        async werkstatt(art, json) {
+            let antwort = { art, ok: true, text: '' };
+            try {
+                const [B, W, mods] = await this._werkstattLaden();
+                const p = JSON.parse(json);
+                const s = { p };
+                if (art === 'code') antwort.code = B.luaCode(p);
+                else if (art === 'test' || art === 'testaus') {
+                    const testId = W._manifest(s, true).id;
+                    if (!mods?._paketSpeichern) throw new Error('Das Mod-Framework ist nicht geladen.');
+                    await mods.entfernen(testId).catch?.(() => {});
+                    if (art === 'test') {
+                        const dateien = Object.fromEntries(Object.entries(W._dateien(s, true)).map(([pfad, inhalt]) => [pfad, new Blob([inhalt], { type: pfad.endsWith('.json') ? 'application/json' : 'text/plain' })]));
+                        const manifest = mods._pruefeManifest(JSON.parse(await dateien['mod.json'].text()), dateien);
+                        await mods._paketSpeichern(manifest, dateien);
+                        mods._renderAlle?.();
+                        antwort.text = `„${p.name}“ läuft als Test-Mod.`;
+                    }
+                } else if (art === 'installieren') {
+                    if (!p.knoten?.some(k => k.typ === 'wenn')) throw new Error('Leg zuerst einen WENN-Block an und hänge Aktionen daran.');
+                    const slug = String(p.name).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+                        .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'mod';
+                    p.modId = p.modId || `werkstatt.${slug}`;
+                    const da = mods.mods?.get(p.modId);
+                    p.version = W._naechsteVersion(p, da);
+                    await mods.entfernen(W._manifest(s, true).id).catch?.(() => {});
+                    const datei = new File([W._paket(s)], `${slug}.astriemod`, { type: 'application/zip' });
+                    const popup = this._fragenAnHuelle();
+                    let id;
+                    try { id = await mods.installieren(datei, { quelle: null }); } finally { window.Popup = popup; }
+                    if (!id) antwort = { art, ok: false, text: '' }; // abgebrochen
+                    else Object.assign(antwort, { modId: p.modId, version: p.version, aktualisiert: Boolean(da), text: `„${p.name}“ läuft jetzt – an- und ausschalten im Mod Loader.` });
+                    this.modsListe();
+                }
+            } catch (fehler) {
+                console.error('[Nativ] Werkstatt:', fehler);
+                antwort = { art, ok: false, text: String(fehler?.message || fehler) };
+            }
+            melden('werkstatt', antwort);
         },
 
         modAntwort(id, ok) {
