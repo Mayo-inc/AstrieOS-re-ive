@@ -5,7 +5,8 @@
  * und zeigt es, sobald eine App vorn ist. Diese Datei ist die Brücke dazwischen. Im Browser tut sie nichts.
  *
  * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema),
- *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten(), .medien(was, wert)
+ *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten(), .medien(was, wert),
+ *                                          .einstellung(schlüssel, wert)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -92,6 +93,47 @@
 
     // ------------------------------------------------------------------ Stand für die Hülle
 
+    // Einstellungen, die native Apps der Hülle zeigen (Huelle/Nativ/EinstellungenApp.cs): Schlüssel wie im
+    // Nutzerspeicher. lesen = Wert samt Standard, setzen = speichern und anwenden wie die Bedienelemente im Web.
+    const ns = () => window.Nutzerspeicher;
+    const lautstaerke = (schluessel, anwenden) => ({
+        lesen: () => ns()?.audioSetting?.(schluessel),
+        setzen: w => {
+            const wert = Math.max(0, Math.min(100, Math.round(Number(w) || 0)));
+            ns()?.setSetting?.(schluessel, wert);
+            anwenden(wert);
+            // Regler im Web (falls die Einstellungen dort schon gebaut sind) zeigen den neuen Wert
+            const regler = document.getElementById({ musicVolume: 'Musik-volume-id', inactiveVolume: 'Musik-involume-id', effectVolume: 'Musik-effekt-id', playerVolume: 'Audio-slider-id' }[schluessel]);
+            if (regler) {
+                regler.value = String(wert);
+                const anzeige = regler.parentElement?.querySelector('p span');
+                if (anzeige) anzeige.textContent = `${wert}%`;
+            }
+            window.dispatchEvent(new CustomEvent('astrie-volume-change', { detail: { key: schluessel, value: wert } }));
+        }
+    });
+    const EINSTELLUNGEN = {
+        animationen: { lesen: () => window.Animationen?.stufe?.(), setzen: w => window.Animationen?.setzen?.(w) },
+        benachrichtigungen: {
+            lesen: () => window.Benachrichtigungen?.einstellungen?.(),
+            setzen: w => {
+                const bn = window.Benachrichtigungen;
+                if (!bn || !w || typeof w !== 'object') return;
+                Object.entries(w).forEach(([k, v]) => { if (k in bn.SCHALTER && bn.einstellungen()[k] !== Boolean(v)) bn.setEinstellung(k, v); });
+            }
+        },
+        musicVolume: lautstaerke('musicVolume', w => {
+            document.querySelectorAll('audio[data-music-player]').forEach(a => { a.volume = w / 100; });
+            window.Mediaplayer?.updateVolume?.();
+        }),
+        inactiveVolume: lautstaerke('inactiveVolume', () => window.Mediaplayer?.updateVolume?.()),
+        effectVolume: lautstaerke('effectVolume', w => window.Sound?.setVolume?.(w / 100)),
+        playerVolume: lautstaerke('playerVolume', () => window.Mediaplayer?.updateVolume?.())
+    };
+    const einstellungenStand = () => Object.fromEntries(Object.entries(EINSTELLUNGEN).map(([k, e]) => {
+        try { return [k, e.lesen() ?? null]; } catch { return [k, null]; }
+    }));
+
     let letzterStand = '', letztesBild = '', bildLaeuft = false;
     const stand = () => {
         const bn = window.Benachrichtigungen;
@@ -105,7 +147,8 @@
             ungelesen: bn?.ungelesen?.() || 0,
             mitteilungen: (bn?.verlauf || []).slice(0, 20).map(e => ({ id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', zeit: e.zeit, gelesen: Boolean(e.gelesen) })),
             lied: lied ? liedStand(lied) : null,
-            design: t ? { name: t.designWahl?.() || 'material', schema: t.schema?.() || 'system' } : null
+            design: t ? { name: t.designWahl?.() || 'material', schema: t.schema?.() || 'system' } : null,
+            einstellungen: einstellungenStand()
         };
     };
     const liedStand = lied => {
@@ -277,6 +320,14 @@
         melden(titel, text, typ = 'info') { window.Benachrichtigungen?.zeigen?.({ titel, text, typ, quelle: 'AstrieOS' }); },
 
         /** Taste aus Benachrichtigung, Sperrbildschirm oder Kopfhörer: play, pause, nexttrack, previoustrack, seekto (ms). */
+        /** Eine Einstellung aus einer nativen App der Hülle. Gleich danach geht der Stand zurück. */
+        einstellung(schluessel, wert) {
+            const e = EINSTELLUNGEN[schluessel];
+            if (!e) { console.warn('[Nativ] Unbekannte Einstellung:', schluessel); return; }
+            try { e.setzen(wert); } catch (fehler) { console.error('[Nativ] Einstellung:', schluessel, fehler); }
+            standSchicken();
+        },
+
         medien(was, wert) {
             const fn = medienTasten.get(was);
             if (fn) fn({ action: was, seekTime: (wert || 0) / 1000 });
