@@ -7,7 +7,8 @@
  * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema),
  *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten(), .medien(was, wert),
  *                                          .einstellung(schlüssel, wert), .musikListe(), .musikDatei(id), .musikCover(id),
- *                                          .musikHerz(id), .musikNativ(spielt)
+ *                                          .musikHerz(id), .musikNativ(spielt), .dateienListe(), .dateiAktion(art, daten),
+ *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -241,6 +242,38 @@
         });
         return eigeneLieder;
     };
+    // Dateien (Apps/Dateimanager.js, IndexedDB „astrieos_dateien“): gehören in der Übergangszeit dem Web, denn Code,
+    // Studio, Mods und Sicherung lesen sie dort. Die native Dateien-App arbeitet über diese Funktionen.
+    const ORDNER_START = ['Dokumente', 'Downloads', 'Videos', 'Audio', 'Bilder'];
+    const dateienDb = () => new Promise((ok, nein) => {
+        const a = indexedDB.open('astrieos_dateien', 1);
+        a.onupgradeneeded = () => {
+            const db = a.result;
+            if (!db.objectStoreNames.contains('eintraege')) db.createObjectStore('eintraege', { keyPath: 'id' }).createIndex('accountId', 'accountId', { unique: false });
+        };
+        a.onsuccess = () => ok(a.result);
+        a.onerror = () => nein(a.error);
+    });
+    const dateiTx = async (art, arbeit) => {
+        const db = await dateienDb();
+        try {
+            return await new Promise((ok, nein) => {
+                const tx = db.transaction('eintraege', art);
+                const anfrage = arbeit(tx.objectStore('eintraege'));
+                tx.oncomplete = () => ok(anfrage?.result);
+                tx.onerror = () => nein(tx.error);
+                tx.onabort = () => nein(tx.error);
+            });
+        } finally { db.close(); }
+    };
+    const konto = () => window.Nutzerspeicher?.getAktiveKontoId?.() || 'gast';
+    const alleDateien = async () => (await dateiTx('readonly', st => st.getAll()) || []).filter(e => e.accountId === konto());
+    const dateiSchreiben = eintraege => dateiTx('readwrite', st => { eintraege.forEach(e => st.put(e)); });
+    const neueId = () => `datei_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    const sauber = name => String(name || '').trim().replace(/[\/\\]/g, '').replace(/\0/g, '').slice(0, 180);
+    const nachkommen = (alle, id) => alle.filter(e => e.parentId === id).flatMap(k => [k, ...nachkommen(alle, k.id)]);
+    const hochladen = new Map(); // Nummer → { name, mime, eltern, teile }
+
     const extras = async () => {
         if (!window.MusikExtras) try { await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Musik_extras.js'); } catch { /* ohne Cover */ }
         return window.MusikExtras;
@@ -523,6 +556,97 @@
             nativSpielt = Boolean(spielt);
             const a = window.Mediaplayer?.audio;
             if (nativSpielt && a && !a.paused) a.pause();
+        },
+
+        // ------------------------------------------------------------------ Dateien nativ (Huelle/Nativ/Dateien)
+
+        /** Alle Einträge des Kontos ohne Inhalt. Fehlen die Startordner, legt sie an (wie der Dateimanager). */
+        async dateienListe(fehler = '') {
+            let alle = await alleDateien();
+            if (!alle.some(e => e.parentId === null)) {
+                await dateiSchreiben(ORDNER_START.map(name => ({ id: neueId(), accountId: konto(), parentId: null, name, kind: 'folder', size: 0, modifiedAt: Date.now(), trashedAt: null })));
+                alle = await alleDateien();
+            }
+            melden('dateienliste', {
+                konto: window.Nutzerspeicher?.getAktivesKonto?.()?.username || 'Gast!', fehler,
+                eintraege: alle.map(e => ({ id: e.id, eltern: e.parentId, name: e.name, ordner: e.kind === 'folder', mime: e.mime || '', groesse: e.size || 0, geaendert: e.modifiedAt || 0, papierkorb: Boolean(e.trashedAt), privat: Boolean(e.privat) }))
+            });
+            window.Dateinmanager?.refresh?.(); // falls er im Web gerade offen ist
+        },
+
+        /** Ordner anlegen, umbenennen, Papierkorb, wiederherstellen, endgültig löschen, privat, Papierkorb leeren. */
+        async dateiAktion(art, d = {}) {
+            let fehler = '';
+            try {
+                const alle = await alleDateien(), jetzt = Date.now();
+                const e = alle.find(x => x.id === d.id);
+                const belegt = (name, eltern, ausser) => alle.some(x => x.id !== ausser && x.parentId === eltern && !x.trashedAt && x.name.toLocaleLowerCase('de') === name.toLocaleLowerCase('de'));
+                if (art === 'ordner' || art === 'umbenennen') {
+                    const name = sauber(d.name);
+                    const eltern = art === 'ordner' ? d.eltern ?? null : e?.parentId ?? null;
+                    if (!name) fehler = 'Der Name ist leer.';
+                    else if (belegt(name, eltern, e?.id)) fehler = `„${name}“ gibt es in diesem Ordner schon.`;
+                    else if (art === 'ordner') await dateiSchreiben([{ id: neueId(), accountId: konto(), parentId: eltern, name, kind: 'folder', size: 0, modifiedAt: jetzt, trashedAt: null }]);
+                    else if (e) await dateiSchreiben([{ ...e, name, modifiedAt: jetzt }]);
+                } else if (art === 'papierkorb' && e) {
+                    await dateiSchreiben([e, ...nachkommen(alle, e.id).filter(k => !k.trashedAt)].map(x => ({ ...x, trashedAt: jetzt, modifiedAt: jetzt })));
+                } else if (art === 'zurueck' && e) {
+                    const eltern = alle.some(x => x.id === e.parentId && !x.trashedAt) ? e.parentId : null;
+                    await dateiSchreiben([{ ...e, parentId: eltern, trashedAt: null, modifiedAt: jetzt }, ...nachkommen(alle, e.id).map(k => ({ ...k, trashedAt: null, modifiedAt: jetzt }))]);
+                } else if (art === 'loeschen' && e) {
+                    const weg = [e, ...nachkommen(alle, e.id)].map(x => x.id);
+                    await dateiTx('readwrite', st => { weg.forEach(id => st.delete(id)); });
+                } else if (art === 'leeren') {
+                    const weg = alle.filter(x => x.trashedAt).map(x => x.id);
+                    await dateiTx('readwrite', st => { weg.forEach(id => st.delete(id)); });
+                } else if (art === 'privat' && e) {
+                    const neu = { ...e, privat: !e.privat };
+                    if (!neu.privat) delete neu.privat;
+                    await dateiSchreiben([neu]);
+                }
+            } catch (f) { fehler = String(f?.message || f); }
+            await this.dateienListe(fehler);
+        },
+
+        /** Inhalt einer Datei in Stücken über den Port (zum Öffnen, Teilen, Ansehen in der Hülle). */
+        async dateiHolen(id) {
+            const e = (await alleDateien()).find(x => x.id === id);
+            const blob = e?.blob;
+            if (!blob) { melden('dateistueck', { datei: id, fehler: 'Der Inhalt fehlt.' }); return; }
+            const STUECK = 768 * 1024;
+            for (let ab = 0, nr = 0; ab < blob.size || nr === 0; ab += STUECK, nr++) {
+                const teil = new Uint8Array(await blob.slice(ab, ab + STUECK).arrayBuffer());
+                let bin = '';
+                for (let i = 0; i < teil.length; i += 0x8000) bin += String.fromCharCode.apply(null, teil.subarray(i, i + 0x8000));
+                const r = await frage('dateistueck', { datei: id, nr, daten: btoa(bin), letzte: ab + STUECK >= blob.size });
+                if (!r.ok) return;
+            }
+        },
+
+        /** Hochladen aus der Hülle (Dateiauswahl von Android): Anfang, Teile als Base64, Ende. Die Nummer vergibt die Hülle. */
+        dateiAnfang(nr, name, mime, eltern) {
+            hochladen.set(nr, { name: sauber(name) || 'Datei', mime: mime || 'application/octet-stream', eltern: eltern ?? null, teile: [] });
+            return nr;
+        },
+        dateiTeil(nr, daten) {
+            const h = hochladen.get(nr);
+            if (!h) return;
+            const bin = atob(daten), teil = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) teil[i] = bin.charCodeAt(i);
+            h.teile.push(teil);
+        },
+        async dateiEnde(nr) {
+            const h = hochladen.get(nr);
+            hochladen.delete(nr);
+            if (!h) return;
+            const alle = await alleDateien();
+            // Gibt es den Namen schon, wie am Handy üblich: „Name (2).txt“
+            let name = h.name;
+            const punkt = name.lastIndexOf('.'), stamm = punkt > 0 ? name.slice(0, punkt) : name, endung = punkt > 0 ? name.slice(punkt) : '';
+            for (let i = 2; alle.some(x => x.parentId === h.eltern && !x.trashedAt && x.name.toLocaleLowerCase('de') === name.toLocaleLowerCase('de')); i++) name = `${stamm} (${i})${endung}`;
+            const blob = new File(h.teile, name, { type: h.mime });
+            await dateiSchreiben([{ id: neueId(), accountId: konto(), parentId: h.eltern, name, kind: 'file', mime: h.mime, size: blob.size, blob, modifiedAt: Date.now(), trashedAt: null }]);
+            await this.dateienListe();
         },
 
         medien(was, wert) {
