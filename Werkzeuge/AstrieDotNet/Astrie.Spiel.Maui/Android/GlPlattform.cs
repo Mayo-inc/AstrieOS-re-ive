@@ -152,7 +152,8 @@ void main() {
 
     /// <summary>
     /// Je Schnitt „schrift-normal.ttf“, „schrift-mittel.ttf“, „schrift-halbfett.ttf“, „schrift-fett.ttf“ in den Assets.
-    /// Fehlt einer, gilt „spiel.ttf“, sonst die Systemschrift.
+    /// Fehlt einer, gilt „spiel.ttf“, sonst die Systemschrift. Dazu als fünfte (Schnitt 4, nur hier auf Android, etwa für
+    /// die Konsole der Hülle) „schrift-mono.ttf“, sonst die Monospace-Schrift von Android.
     /// </summary>
     private static Typeface[] Schriften(Context context)
     {
@@ -162,7 +163,7 @@ void main() {
             catch (Java.Lang.RuntimeException) { return null; }
         }
         var ersatz = Laden("spiel.ttf") ?? Typeface.DefaultBold!;
-        return [.. new[] { "normal", "mittel", "halbfett", "fett" }.Select(n => Laden($"schrift-{n}.ttf") ?? ersatz)];
+        return [.. new[] { "normal", "mittel", "halbfett", "fett" }.Select(n => Laden($"schrift-{n}.ttf") ?? ersatz), Laden("schrift-mono.ttf") ?? Typeface.Monospace!];
     }
 
     public Bild TextErstellen(string text, float groesse) => TextErstellen(text, groesse, Schnitt.Halbfett);

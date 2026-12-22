@@ -8,7 +8,9 @@
  *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten(), .medien(was, wert),
  *                                          .einstellung(schlüssel, wert), .musikListe(), .musikDatei(id), .musikCover(id),
  *                                          .musikHerz(id), .musikNativ(spielt), .dateienListe(), .dateiAktion(art, daten),
- *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr)
+ *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
+ *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
+ *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -273,6 +275,31 @@
     const sauber = name => String(name || '').trim().replace(/[\/\\]/g, '').replace(/\0/g, '').slice(0, 180);
     const nachkommen = (alle, id) => alle.filter(e => e.parentId === id).flatMap(k => [k, ...nachkommen(alle, k.id)]);
     const hochladen = new Map(); // Nummer → { name, mime, eltern, teile }
+
+    // Konsole (Apps/Konsole_befehle.js, die Shell „ash“): Die Hülle zeichnet das Terminal, die Befehle laufen hier, denn
+    // sie arbeiten mit Dateien, Mods und Paketen des Webs. Ausgaben gehen als „konsole“-Nachrichten an die Hülle.
+    const konsolen = new Map(); // Nummer → { sitzung, abbruch, warten: Map(id → ok) }
+    let konsoleFrage = 0;
+    const shell = async () => {
+        if (!window.KonsoleShell) await window.AstrieRuntime?.loadScript?.('/JavaScript/Apps/Konsole_befehle.js');
+        return window.KonsoleShell;
+    };
+    /** Segmente wie in Konsole.js: Text oder [[text, klasse], …] → [[text, klasse], …] */
+    const segmente = seg => (Array.isArray(seg) ? seg : [[String(seg ?? ''), '']]).map(([t, k]) => [String(t ?? ''), String(k || '')]);
+    const promptVon = (sh, sz) => [
+        [`${sz.vars.USER || 'gast'}@astrie`, 'Ks-pl'], [sh.FS.text(sz.cwd), 'Ks-pl2'], [' ', ''],
+        [sz.code === 0 || sz.code === 130 ? '› ' : `${sz.code} › `, sz.code === 0 || sz.code === 130 ? 'k-rosa fett' : 'k-rot fett']
+    ];
+    const konsoleMelden = (nr, art, daten = {}) => melden('konsole', { nr, art, ...daten });
+    const konsoleWarten = (k, nr, art, daten, signal, ms = 0) => new Promise((ok, nein) => {
+        const id = ++konsoleFrage;
+        let uhr = 0;
+        const fertig = wert => { window.clearTimeout(uhr); k.warten.delete(id); ok(wert); };
+        k.warten.set(id, fertig);
+        if (ms > 0) uhr = window.setTimeout(() => fertig(null), ms);
+        signal?.addEventListener('abort', () => { window.clearTimeout(uhr); k.warten.delete(id); nein(new window.KonsoleShell.Abbruch()); }, { once: true });
+        konsoleMelden(nr, art, { id, ...daten });
+    });
 
     const extras = async () => {
         if (!window.MusikExtras) try { await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Musik_extras.js'); } catch { /* ohne Cover */ }
@@ -647,6 +674,66 @@
             const blob = new File(h.teile, name, { type: h.mime });
             await dateiSchreiben([{ id: neueId(), accountId: konto(), parentId: h.eltern, name, kind: 'file', mime: h.mime, size: blob.size, blob, modifiedAt: Date.now(), trashedAt: null }]);
             await this.dateienListe();
+        },
+
+        // ------------------------------------------------------------------ Konsole nativ (Huelle/Nativ/Konsole)
+
+        /** Neue Sitzung; danach kommt der Prompt. */
+        async konsoleStart(nr) {
+            const sh = await shell();
+            const k = { sitzung: sh.sitzung(), abbruch: null, warten: new Map() };
+            konsolen.set(nr, k);
+            konsoleMelden(nr, 'prompt', { prompt: promptVon(sh, k.sitzung) });
+        },
+
+        async konsoleAusfuehren(nr, zeile) {
+            const sh = await shell(), k = konsolen.get(nr);
+            if (!k) return;
+            k.abbruch = new AbortController();
+            const signal = k.abbruch.signal;
+            let bloecke = 0;
+            const io = {
+                signal, stdin: null,
+                zeile: (seg, klasse) => konsoleMelden(nr, 'zeile', { seg: segmente(seg), klasse: klasse || '' }),
+                fehler: text => konsoleMelden(nr, 'zeile', { seg: [[String(text), 'k-rot']], klasse: '' }),
+                raster: eintraege => konsoleMelden(nr, 'raster', { eintraege: segmente(eintraege) }),
+                block: () => {
+                    const id = ++bloecke;
+                    konsoleMelden(nr, 'block', { block: id });
+                    return { setzen: zeilen => konsoleMelden(nr, 'blocksetzen', { block: id, zeilen: zeilen.map(segmente) }) };
+                },
+                frage: text => konsoleWarten(k, nr, 'frage', { prompt: [[String(text), 'fett']] }, signal),
+                taste: ms => konsoleWarten(k, nr, 'taste', {}, signal, ms),
+                ui: {
+                    leeren: () => konsoleMelden(nr, 'leeren'),
+                    schliessen: () => konsoleMelden(nr, 'schliessen'),
+                    lua: async () => konsoleMelden(nr, 'zeile', { seg: [['Lua gibt es in der nativen Konsole noch nicht. Die Konsole im Web kann es.', 'k-gelb']], klasse: '' }),
+                    oeffneDatein: () => konsoleMelden(nr, 'dateien')
+                }
+            };
+            try { await sh.ausfuehren(k.sitzung, zeile, io); }
+            catch (fehler) { if (!(fehler instanceof sh.Abbruch)) io.fehler(`ash: ${fehler?.message || fehler}`); }
+            k.abbruch = null;
+            k.warten.clear();
+            konsoleMelden(nr, 'fertig', { prompt: promptVon(sh, k.sitzung) });
+        },
+
+        /** Antwort auf eine Frage (J/n) oder eine Taste (top: q). */
+        konsoleAntwort(nr, id, text) { konsolen.get(nr)?.warten.get(id)?.(text); },
+
+        /** Strg+C: laufenden Befehl abbrechen. */
+        konsoleAbbruch(nr) {
+            const k = konsolen.get(nr);
+            if (!k) return;
+            if (k.abbruch) k.abbruch.abort();
+            else { k.sitzung.code = 130; }
+        },
+
+        async konsoleVervollstaendigen(nr, vor) {
+            const sh = await shell(), k = konsolen.get(nr);
+            let antwort = { start: vor.length, kandidaten: [] };
+            if (k) try { antwort = await sh.vervollstaendigen(k.sitzung, vor); } catch { /* keine */ }
+            konsoleMelden(nr, 'vervollstaendigen', { vor, start: antwort.start, kandidaten: antwort.kandidaten.slice(0, 200) });
         },
 
         medien(was, wert) {
