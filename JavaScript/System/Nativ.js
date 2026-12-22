@@ -6,7 +6,8 @@
  *
  * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema),
  *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten(), .medien(was, wert),
- *                                          .einstellung(schlüssel, wert)
+ *                                          .einstellung(schlüssel, wert), .musikListe(), .musikDatei(id), .musikCover(id),
+ *                                          .musikHerz(id), .musikNativ(spielt)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -188,6 +189,11 @@
                 Object.entries(w).forEach(([k, v]) => { if (k in m.ERLAUBNISSE && jetzt[k] !== Boolean(v)) m.setSchalter(k, Boolean(v)); });
             }
         },
+        mediaplayerShuffle: { lesen: () => Boolean(einstellung('mediaplayerShuffle', false)()), setzen: w => ns()?.setSetting?.('mediaplayerShuffle', Boolean(w)) },
+        mediaplayerWiederholen: {
+            lesen: () => { const w = einstellung('mediaplayerWiederholen', 1)(); return [0, 1, 2].includes(w) ? w : 1; },
+            setzen: w => { if ([0, 1, 2].includes(w)) ns()?.setSetting?.('mediaplayerWiederholen', w); }
+        },
         materialYouEnabled: { lesen: () => Boolean(einstellung('materialYouEnabled', false)()), setzen: w => ns()?.setMaterialYouEnabled?.(Boolean(w)) },
         materialYouSource: { lesen: () => einstellung('materialYouSource', 'wallpaper')() === 'cover' ? 'cover' : 'wallpaper', setzen: w => ns()?.setMaterialYouSource?.(w) },
         materialYouPaletteName: { lesen: einstellung('materialYouPaletteName', 'Farbenfroh'), setzen: w => ns()?.setMaterialYouPalette?.(String(w)) },
@@ -213,6 +219,39 @@
     }));
 
     let letzterStand = '', letztesBild = '', bildLaeuft = false;
+    let musikAbo = false, nativSpielt = false, listeWarten = 0, eigeneLieder = null;
+    // Die Lieder: vom Mediaplayer, sonst direkt aus seiner Datenbank. Er lädt erst mit seinem Panel, und das soll im
+    // Nativ-Modus nicht aufgehen, nur weil die native Musik ihre Liste will.
+    const bibliothek = async () => {
+        const mp = window.Mediaplayer;
+        if (mp?.libraryReady) {
+            try { await mp.libraryReady; } catch { /* dann eben leer */ }
+            return mp.tracks || [];
+        }
+        eigeneLieder ??= new Promise(ok => {
+            const anfrage = indexedDB.open('astrieos_mediaplayer');
+            anfrage.onerror = () => ok([]);
+            anfrage.onsuccess = () => {
+                const db = anfrage.result;
+                if (!db.objectStoreNames.contains('tracks')) { db.close(); ok([]); return; }
+                const alle = db.transaction('tracks').objectStore('tracks').getAll();
+                alle.onsuccess = () => { db.close(); ok(alle.result || []); };
+                alle.onerror = () => { db.close(); ok([]); };
+            };
+        });
+        return eigeneLieder;
+    };
+    const extras = async () => {
+        if (!window.MusikExtras) try { await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Musik_extras.js'); } catch { /* ohne Cover */ }
+        return window.MusikExtras;
+    };
+    // Bibliothek geändert (neues Lied, osu!-Download, Favorit): der Hülle die Liste neu schicken, wenn sie sie haben will
+    window.addEventListener('astrie-musik', event => {
+        if (!musikAbo || !['bibliothek', 'daten'].includes(event.detail?.art)) return;
+        eigeneLieder = null;
+        window.clearTimeout(listeWarten);
+        listeWarten = window.setTimeout(() => window.AstrieNativ?.musikListe(), 400);
+    });
     const stand = () => {
         const bn = window.Benachrichtigungen;
         const snap = window.UserStatus?.snapshot?.();
@@ -406,6 +445,71 @@
             standSchicken();
         },
 
+        // ------------------------------------------------------------------ Musik nativ (Huelle/Nativ/Musik)
+        // Die Lieder gehören in der Übergangszeit dem Web (Mediaplayer, IndexedDB): osu!, Sicherung und Lyrics schreiben
+        // dorthin. Die native Musik-App holt sich die Liste, jedes Lied einmal als Datei und die Cover, und spielt selbst.
+
+        /** Alle Lieder ohne die Dateien. Danach kommt die Liste nach jeder Änderung von selbst wieder. */
+        async musikListe() {
+            musikAbo = true;
+            const ex = await extras();
+            const fav = new Set(ex?.daten?.fav || []);
+            const lieder = (await bibliothek()).filter(t => t?.blob).map(t => ({
+                id: t.id, titel: t.title || '', kuenstler: t.artist || '', album: t.album || '', typ: t.type || 'audio',
+                dauer: Number(t.dauer) || 0, hinzu: t.addedAt || 0, fav: fav.has(t.id), groesse: t.blob.size || 0,
+                endung: (/\.([a-z0-9]{1,5})$/i.exec(t.blob.name || '')?.[1] || (t.blob.type || 'audio/mpeg').split('/')[1] || 'mp3').toLowerCase(),
+                cover: Boolean(ex?._bildDatei?.(t))
+            }));
+            melden('musikliste', { lieder });
+        },
+
+        /** Ein Lied als Datei, in Stücken über den Port. */
+        async musikDatei(id) {
+            const t = (await bibliothek()).find(x => x.id === id);
+            if (!t?.blob) { melden('musikdatei', { id, fehler: 'nicht da' }); return; }
+            const STUECK = 768 * 1024;
+            for (let ab = 0, nr = 0; ab < t.blob.size; ab += STUECK, nr++) {
+                const teil = new Uint8Array(await t.blob.slice(ab, ab + STUECK).arrayBuffer());
+                let bin = '';
+                for (let i = 0; i < teil.length; i += 0x8000) bin += String.fromCharCode.apply(null, teil.subarray(i, i + 0x8000));
+                const r = await frage('musikdatei', { id, nr, daten: btoa(bin), letzte: ab + STUECK >= t.blob.size });
+                if (!r.ok) return; // die Hülle will es nicht mehr
+            }
+        },
+
+        /** Cover eines Lieds, quadratisch 320 px als PNG (leer = keins). */
+        async musikCover(id) {
+            const t = (await bibliothek()).find(x => x.id === id);
+            let daten = '';
+            try {
+                const url = t && await (await extras())?.bild?.(t, 'klein');
+                if (url) {
+                    const img = new Image();
+                    img.src = url;
+                    await img.decode();
+                    const c = document.createElement('canvas');
+                    c.width = c.height = 320;
+                    const k = Math.max(320 / img.naturalWidth, 320 / img.naturalHeight);
+                    c.getContext('2d').drawImage(img, 160 - img.naturalWidth * k / 2, 160 - img.naturalHeight * k / 2, img.naturalWidth * k, img.naturalHeight * k);
+                    daten = c.toDataURL('image/png').split(',')[1];
+                }
+            } catch (fehler) { console.warn('[Nativ] Cover:', fehler); }
+            melden('musikcover', { id, daten });
+        },
+
+        async musikHerz(id) {
+            const ex = await extras();
+            ex?.herz?.(id);
+            if (!window.Mediaplayer) this.musikListe(); // ohne Mediaplayer meldet niemand die Änderung
+        },
+
+        /** Spielt die native Musik? Dann schweigt der Mediaplayer im Web. Fängt er wieder an, meldet er es der Hülle. */
+        musikNativ(spielt) {
+            nativSpielt = Boolean(spielt);
+            const a = window.Mediaplayer?.audio;
+            if (nativSpielt && a && !a.paused) a.pause();
+        },
+
         medien(was, wert) {
             const fn = medienTasten.get(was);
             if (fn) fn({ action: was, seekTime: (wert || 0) / 1000 });
@@ -462,6 +566,11 @@
         }, 300);
         anmelden();
         window.setInterval(standSchicken, 1000);
+        window.Mediaplayer?.audio?.addEventListener('play', () => {
+            if (!nativSpielt) return;
+            nativSpielt = false;
+            melden('webmusik');
+        });
         for (const art of ['astrie-account-changed', 'astrie-benachrichtigung', 'astrie-touch']) {
             (art === 'astrie-benachrichtigung' ? document : window).addEventListener(art, () => window.setTimeout(standSchicken, 0));
         }
