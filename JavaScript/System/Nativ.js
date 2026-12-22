@@ -11,7 +11,7 @@
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
- *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .klangToene(skin), .werkstatt(art, projekt), .modsListe(),
+ *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuImport(nr), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
@@ -865,6 +865,47 @@
                 else if (art === 'verschieben') await m.verschieben(d.id, Number(d.ziel) || 0);
             } catch (fehler) { melden('modergebnis', { titel: 'Mod', text: String(fehler?.message || fehler), fehler: true }); }
             this.modsListe();
+        },
+
+        // ------------------------------------------------------------------ osu! nativ (Huelle/Nativ/Osu)
+        // Beatmaps bleiben Titel der Musik-Bibliothek (Song = blob, alle Dateien der .osz in files). Die Hülle liest die
+        // .osu-Dateien selbst (eigener Parser), spielt den Song selbst und zeichnet das Spiel mit der Engine.
+
+        /** Alle .osu-Dateien (jede Schwierigkeit) eines Titels als Text: 'osudateien' { lied, karten: [{ name, text }] }. */
+        async osuDateien(id) {
+            const t = (await bibliothek()).find(x => x.id === id);
+            const karten = [];
+            for (const f of t?.files || []) {
+                const name = String(f.name || '');
+                if (!/\.osu$/i.test(name)) continue;
+                try { karten.push({ name: name.split('/').pop(), text: await (f.blob || f).text() }); } catch { /* kaputt */ }
+            }
+            melden('osudateien', { lied: id, karten });
+        },
+
+        /** Eine .osz aus der Hülle importieren (vorher dateiAnfang/dateiTeil): wird ein Titel im Mediaplayer. */
+        async osuImport(nr) {
+            const h = hochladen.get(nr);
+            hochladen.delete(nr);
+            if (!h) return;
+            let antwort = { ok: true, text: '' };
+            try {
+                if (!window.Mediaplayer) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
+                const mp = window.Mediaplayer;
+                if (!mp?.importFiles) throw new Error('Der Mediaplayer ist gerade nicht verfügbar.');
+                await mp.libraryReady;
+                const vorher = mp.tracks.length;
+                await mp.importFiles([new File(h.teile, h.name, { type: h.mime || 'application/zip' })], { leise: true });
+                const neu = mp.tracks.slice(vorher).filter(t => t.type === 'osu');
+                if (!neu.length) throw new Error('In der Datei war keine Beatmap mit Song.');
+                antwort.text = `„${neu[0].title}“ ist jetzt in deiner Bibliothek.`;
+                antwort.lied = neu[0].id;
+            } catch (fehler) {
+                antwort = { ok: false, text: String(fehler?.message || fehler) };
+            }
+            eigeneLieder = null;
+            melden('osuimport', antwort);
+            if (musikAbo) this.musikListe();
         },
 
         // ------------------------------------------------------------------ Klangkasten nativ (Huelle/Nativ/Klangkasten)
