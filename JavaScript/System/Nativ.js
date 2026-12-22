@@ -11,7 +11,7 @@
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
- *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
+ *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
@@ -888,10 +888,27 @@
             const karten = [];
             for (const f of t?.files || []) {
                 const name = String(f.name || '');
-                if (!/\.osu$/i.test(name)) continue;
+                if (!/\.(osu|osb)$/i.test(name)) continue;
                 try { karten.push({ name: name.split('/').pop(), text: await (f.blob || f).text() }); } catch { /* kaputt */ }
             }
             melden('osudateien', { lied: id, karten });
+        },
+
+        /**
+         * Dateien einer Beatmap für Storyboard und Video der Hülle: je Pfad (wie in der .osb, Groß/Klein egal) ein
+         * 'osubild' { lied, pfad, daten }, am Ende 'osubilderfertig' { lied }.
+         */
+        async osuBilder(id, pfade) {
+            const t = (await bibliothek()).find(x => x.id === id);
+            const norm = p => String(p || '').trim().replace(/^"|"$/g, '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+            const dateien = new Map((t?.files || []).map(f => [norm(f.name), f]));
+            for (const pfad of pfade || []) {
+                const f = dateien.get(norm(pfad));
+                if (!f) continue;
+                const url = URL.createObjectURL(f.blob || f);
+                try { melden('osubild', { lied: id, pfad: norm(pfad), daten: await alsBase64(url) }); } finally { URL.revokeObjectURL(url); }
+            }
+            melden('osubilderfertig', { lied: id });
         },
 
         /** Alle osu!-Skins (ohne Dateien): 'osuskins' { skins: [{ id, name }] }. */
