@@ -91,7 +91,7 @@ void main() {
     private readonly List<AtlasSeite> _seiten = [];
     private readonly Dictionary<Bild, AtlasSeite> _imAtlas = new(ReferenceEqualityComparer.Instance);
     private int _naechstes = 1;
-    private int _uFlaeche, _uSkala;
+    private int _uFlaeche, _uSkala, _programm, _puffernummer;
     private float _skala = 1;
     private ByteBuffer _puffer = Puffer(1024 * Sprite.Bytes);
 
@@ -108,10 +108,13 @@ void main() {
         GLES30.GlGetProgramiv(programm, GLES30.GlLinkStatus, _eins, 0);
         if (_eins[0] == 0) throw new InvalidOperationException($"Shader: {GLES30.GlGetProgramInfoLog(programm)}");
         GLES30.GlUseProgram(programm);
+        _programm = programm;
+        Kontext++;
         _uFlaeche = GLES30.GlGetUniformLocation(programm, "flaeche");
         _uSkala = GLES30.GlGetUniformLocation(programm, "skala");
         GLES30.GlGenBuffers(1, _eins, 0);
         GLES30.GlBindBuffer(GLES30.GlArrayBuffer, _eins[0]);
+        _puffernummer = _eins[0];
         for (var i = 0; i < 5; i++)
         {
             GLES30.GlEnableVertexAttribArray(i);
@@ -122,6 +125,25 @@ void main() {
         if (_bilder.Count == 0) Anlegen(0, Pixel(1, 1, [255, 255, 255, 255])); // Nummer 0: Formen, das Bild wird nie gelesen
         else foreach (var t in _bilder.Values) Laden(t);
     }
+
+    /// <summary>Zählt jeden neuen Grafik-Kontext: Wer eigene GL-Dinge hat (Video), legt sie danach neu an.</summary>
+    internal int Kontext { get; private set; }
+
+    /// <summary>Nach eigenem Zeichnen (Video in seine Textur): Programm, Puffer und Mischen wie zum Zeichnen der Sprites.</summary>
+    internal void ZustandZurueck()
+    {
+        GLES30.GlBindFramebuffer(GLES30.GlFramebuffer, 0);
+        GLES30.GlUseProgram(_programm);
+        GLES30.GlBindBuffer(GLES30.GlArrayBuffer, _puffernummer);
+        GLES30.GlEnable(GLES30.GlBlend);
+    }
+
+    /// <summary>Ein leeres Bild, in das man selbst zeichnet (Video). Bleibt nach einem Grafikverlust leer erhalten.</summary>
+    internal Bild LeeresBild(int breite, int hoehe) =>
+        new(Anlegen(_naechstes++, () => GLES30.GlTexImage2D(GLES30.GlTexture2d, 0, GLES30.GlRgba, breite, hoehe, 0, GLES30.GlRgba, GLES30.GlUnsignedByte, null)), breite, hoehe);
+
+    /// <summary>Die GL-Nummer der Textur hinter einem Bild (0 = gibt es nicht).</summary>
+    internal int TexturVon(Bild bild) => _bilder.TryGetValue(bild.Nummer, out var t) ? t.Id : 0;
 
     /// <returns>Hat sich etwas geändert?</returns>
     public bool Groesse(int breite, int hoehe, float dichte)

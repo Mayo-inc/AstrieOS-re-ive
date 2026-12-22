@@ -905,8 +905,14 @@
             for (const pfad of pfade || []) {
                 const f = dateien.get(norm(pfad));
                 if (!f) continue;
-                const url = URL.createObjectURL(f.blob || f);
-                try { melden('osubild', { lied: id, pfad: norm(pfad), daten: await alsBase64(url) }); } finally { URL.revokeObjectURL(url); }
+                // Große Dateien (Videos) in Stücken zu 2 MB, damit keine Nachricht riesig wird
+                const blob = f.blob || f, stueck = 2 * 1024 * 1024;
+                for (let start = 0; start === 0 || start < blob.size; start += stueck) {
+                    const url = URL.createObjectURL(blob.size > stueck ? blob.slice(start, start + stueck) : blob);
+                    try {
+                        melden('osubild', { lied: id, pfad: norm(pfad), daten: await alsBase64(url), anhaengen: start > 0, letztes: start + stueck >= blob.size });
+                    } finally { URL.revokeObjectURL(url); }
+                }
             }
             melden('osubilderfertig', { lied: id });
         },
