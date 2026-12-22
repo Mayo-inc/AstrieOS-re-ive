@@ -2767,10 +2767,26 @@ const Mediaplayer = {
                 hitSounds[basename] = entry.blob;
             }
         });
+        // Alle Bilder und Töne für osu!standard (ohne taiko/mania/catch) samt skin.ini: Die native App zeichnet daraus
+        // Slider-Ball, Umkehrpfeil, Urteile, Spinner, Score-Ziffern, HP-Leiste, Noten … Pfad klein, mit „/“.
+        const dateien = {};
+        entries.forEach(entry => {
+            const pfad = entry.name.toLowerCase().replace(/\\/g, '/').replace(/^\.?\//, '');
+            const name = pfad.split('/').pop();
+            if (!/\.(png|jpg|jpeg|wav|ogg|mp3)$/.test(name) || /^(taiko|mania|fruit|lighting-l|pippidon)/.test(name)) return;
+            dateien[pfad] = entry.blob;
+        });
+        // Derselbe Skin noch einmal importiert: der alte geht (die native App holt den neuen dann ganz)
+        const gleich = this.skins.filter(alt => alt.name === (configuredName || file.name.replace(/\.(osk|zip)$/i, '')));
+        for (const alt of gleich) {
+            try { await this.deleteOsuSkin(alt.id); } catch { /* egal */ }
+            this.skins = this.skins.filter(x => x.id !== alt.id);
+        }
         const skin = {
             id: crypto.randomUUID(),
             name: configuredName || file.name.replace(/\.(osk|zip)$/i, ''),
             config: skinConfig,
+            ini: configText,
             assets: {
                 hitcircle,
                 approachcircle: findImage('approachcircle'),
@@ -2779,7 +2795,8 @@ const Mediaplayer = {
                 cursor: findImage('cursor'),
                 numbers: numbers.map(item => item?.blob || null),
                 numberScales: numbers.map(item => item?.scale || 1),
-                hitSounds
+                hitSounds,
+                dateien
             },
             addedAt: Date.now()
         };
