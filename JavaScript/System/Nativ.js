@@ -466,35 +466,50 @@
         /** Ein Lied als Datei, in Stücken über den Port. */
         async musikDatei(id) {
             const t = (await bibliothek()).find(x => x.id === id);
-            if (!t?.blob) { melden('musikdatei', { id, fehler: 'nicht da' }); return; }
+            if (!t?.blob) { melden('musikdatei', { lied: id, fehler: 'nicht da' }); return; }
             const STUECK = 768 * 1024;
             for (let ab = 0, nr = 0; ab < t.blob.size; ab += STUECK, nr++) {
                 const teil = new Uint8Array(await t.blob.slice(ab, ab + STUECK).arrayBuffer());
                 let bin = '';
                 for (let i = 0; i < teil.length; i += 0x8000) bin += String.fromCharCode.apply(null, teil.subarray(i, i + 0x8000));
-                const r = await frage('musikdatei', { id, nr, daten: btoa(bin), letzte: ab + STUECK >= t.blob.size });
+                const r = await frage('musikdatei', { lied: id, nr, daten: btoa(bin), letzte: ab + STUECK >= t.blob.size }); // id ist die der Frage
                 if (!r.ok) return; // die Hülle will es nicht mehr
             }
         },
 
-        /** Cover eines Lieds, quadratisch 320 px als PNG (leer = keins). */
-        async musikCover(id) {
+        /** Cover eines Lieds: „klein“ quadratisch 320 px als PNG für Listen, „gross“ bis 1024 px als JPEG für „Jetzt läuft“. */
+        async musikCover(id, art = 'klein') {
             const t = (await bibliothek()).find(x => x.id === id);
             let daten = '';
             try {
-                const url = t && await (await extras())?.bild?.(t, 'klein');
-                if (url) {
-                    const img = new Image();
-                    img.src = url;
-                    await img.decode();
-                    const c = document.createElement('canvas');
-                    c.width = c.height = 320;
-                    const k = Math.max(320 / img.naturalWidth, 320 / img.naturalHeight);
-                    c.getContext('2d').drawImage(img, 160 - img.naturalWidth * k / 2, 160 - img.naturalHeight * k / 2, img.naturalWidth * k, img.naturalHeight * k);
-                    daten = c.toDataURL('image/png').split(',')[1];
+                const ex = await extras();
+                if (art === 'gross') {
+                    const datei = t && ex?._bildDatei?.(t);
+                    if (datei) {
+                        const bild = await createImageBitmap(datei);
+                        const k = Math.min(1, 1024 / Math.max(bild.width, bild.height));
+                        const c = document.createElement('canvas');
+                        c.width = Math.round(bild.width * k);
+                        c.height = Math.round(bild.height * k);
+                        c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
+                        bild.close();
+                        daten = c.toDataURL('image/jpeg', 0.9).split(',')[1];
+                    }
+                } else {
+                    const url = t && await ex?.bild?.(t, 'klein');
+                    if (url) {
+                        const img = new Image();
+                        img.src = url;
+                        await img.decode();
+                        const c = document.createElement('canvas');
+                        c.width = c.height = 320;
+                        const k = Math.max(320 / img.naturalWidth, 320 / img.naturalHeight);
+                        c.getContext('2d').drawImage(img, 160 - img.naturalWidth * k / 2, 160 - img.naturalHeight * k / 2, img.naturalWidth * k, img.naturalHeight * k);
+                        daten = c.toDataURL('image/png').split(',')[1];
+                    }
                 }
             } catch (fehler) { console.warn('[Nativ] Cover:', fehler); }
-            melden('musikcover', { id, daten });
+            melden('musikcover', { lied: id, art, daten });
         },
 
         async musikHerz(id) {
@@ -566,11 +581,13 @@
         }, 300);
         anmelden();
         window.setInterval(standSchicken, 1000);
-        window.Mediaplayer?.audio?.addEventListener('play', () => {
-            if (!nativSpielt) return;
+        // Spielt im Web etwas (Mediaplayer, osu!, ein Video), gibt die native Musik ab. Der Mediaplayer kommt erst später
+        // dazu, darum hier am Dokument (play steigt nicht auf, aber es kommt beim Einfangen vorbei).
+        document.addEventListener('play', event => {
+            if (!nativSpielt || event.target?.muted) return;
             nativSpielt = false;
             melden('webmusik');
-        });
+        }, true);
         for (const art of ['astrie-account-changed', 'astrie-benachrichtigung', 'astrie-touch']) {
             (art === 'astrie-benachrichtigung' ? document : window).addEventListener(art, () => window.setTimeout(standSchicken, 0));
         }
