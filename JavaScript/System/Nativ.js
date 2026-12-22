@@ -11,7 +11,7 @@
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
- *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuImport(nr), .modsListe(),
+ *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
@@ -220,6 +220,17 @@
         playerVolume: lautstaerke('playerVolume', () => window.Mediaplayer?.updateVolume?.()),
         // Das Projekt des Klangkastens (Muster, BPM, Lautstärken); die native App schreibt es ganz zurück
         klangkasten: { lesen: einstellung('klangkasten', null), setzen: w => ns()?.setSetting?.('klangkasten', w) },
+        // osu! (native App): Lautstärke der Hitsounds, Kiai-Blitz, eigene Hitsounds der Beatmaps, gewählter Skin
+        osuHitsoundVolume: { lesen: einstellung('osuHitsoundVolume', 24), setzen: w => { ns()?.setSetting?.('osuHitsoundVolume', Number(w) || 0); window.Osu?.setHitsoundVolume?.(Number(w) || 0); } },
+        osuKiaiFlash: { lesen: einstellung('osuKiaiFlash', 40), setzen: w => { ns()?.setSetting?.('osuKiaiFlash', Number(w) || 0); window.Osu?.setKiaiFlash?.(Number(w) || 0); } },
+        osuBeatmapHitsounds: { lesen: () => einstellung('osuBeatmapHitsounds', true)() !== false, setzen: w => ns()?.setSetting?.('osuBeatmapHitsounds', Boolean(w)) },
+        osuSkinId: {
+            lesen: einstellung('osuSkinId', ''),
+            setzen: w => {
+                ns()?.setSetting?.('osuSkinId', String(w || ''));
+                if (window.Mediaplayer?.skinsLoaded) window.Mediaplayer.selectOsuSkin?.(String(w || ''));
+            }
+        },
         // Projekte der Mod-Werkstatt ({ projekte, aktiv }); die native App schreibt sie ganz zurück
         modwerkstatt: { lesen: einstellung('modwerkstatt', null), setzen: w => ns()?.setSetting?.('modwerkstatt', w) }
     };
@@ -881,6 +892,79 @@
                 try { karten.push({ name: name.split('/').pop(), text: await (f.blob || f).text() }); } catch { /* kaputt */ }
             }
             melden('osudateien', { lied: id, karten });
+        },
+
+        /** Alle osu!-Skins (ohne Dateien): 'osuskins' { skins: [{ id, name }] }. */
+        async osuSkins() {
+            let skins = [];
+            try {
+                if (!window.Mediaplayer) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
+                const mp = window.Mediaplayer;
+                skins = (mp?.skinsLoaded ? mp.skins : await mp?.readOsuSkins?.()) || [];
+            } catch { /* keine */ }
+            melden('osuskins', { skins: skins.map(x => ({ id: x.id, name: x.name })) });
+        },
+
+        /**
+         * Ein Skin für die Hülle: jedes Bild und jeder Hitsound einzeln als 'osuskinteil' { skin, name, daten }, am Ende
+         * 'osuskin' { skin, config, zahlenSkala }. Bilder: hitcircle, hitcircleoverlay, approachcircle, sliderfollowcircle,
+         * cursor, default-0 … default-9 (als zahl-0 …).
+         */
+        async osuSkin(id) {
+            try {
+                if (!window.Mediaplayer) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
+                const mp = window.Mediaplayer;
+                const skins = (mp?.skinsLoaded ? mp.skins : await mp?.readOsuSkins?.()) || [];
+                const skin = skins.find(x => x.id === id);
+                if (!skin) { melden('osuskin', { skin: id, fehler: 'nicht da' }); return; }
+                const a = skin.assets || {};
+                const teil = async (name, blob) => {
+                    if (!blob) return;
+                    const url = URL.createObjectURL(blob);
+                    try { melden('osuskinteil', { skin: id, name, daten: await alsBase64(url) }); } finally { URL.revokeObjectURL(url); }
+                };
+                for (const name of ['hitcircle', 'hitcircleoverlay', 'approachcircle', 'sliderfollowcircle', 'cursor']) await teil(name, a[name]);
+                for (let z = 0; z < 10; z++) await teil(`zahl-${z}`, a.numbers?.[z]);
+                for (const [name, blob] of Object.entries(a.hitSounds || {})) await teil(`ton:${name}`, blob);
+                melden('osuskin', { skin: id, name: skin.name, config: skin.config || {}, zahlenSkala: a.numberScales || [] });
+            } catch (fehler) {
+                melden('osuskin', { skin: id, fehler: String(fehler?.message || fehler) });
+            }
+        },
+
+        /** Einen Skin entfernen (die Hülle fragt vorher selbst). Danach kommt die Liste neu. */
+        async osuSkinEntfernen(id) {
+            try {
+                if (!window.Mediaplayer) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
+                const mp = window.Mediaplayer;
+                await mp.deleteOsuSkin(id);
+                mp.skins = (mp.skins || []).filter(x => x.id !== id);
+                if (ns()?.getSetting?.('osuSkinId', '') === id) { ns()?.setSetting?.('osuSkinId', ''); if (mp.activeSkin?.id === id) mp.activeSkin = null; }
+            } catch (fehler) { console.error('[Nativ] Skin entfernen:', fehler); }
+            standSchicken();
+            this.osuSkins();
+        },
+
+        /** Einen Skin (.osk) aus der Hülle importieren (vorher dateiAnfang/dateiTeil): 'osuskinimport' { ok, text, skin }. */
+        async osuSkinImport(nr) {
+            const h = hochladen.get(nr);
+            hochladen.delete(nr);
+            if (!h) return;
+            let antwort;
+            try {
+                if (!window.Mediaplayer) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
+                const mp = window.Mediaplayer;
+                if (!mp?.importOsuSkin) throw new Error('Der Mediaplayer ist gerade nicht verfügbar.');
+                if (!mp.skinsLoaded) { mp.skins = await mp.readOsuSkins(); mp.skinsLoaded = true; }
+                await mp.importOsuSkin(new File(h.teile, h.name, { type: 'application/zip' }));
+                const skin = mp.activeSkin;
+                antwort = { ok: true, text: `„${skin?.name || h.name}“ ist installiert und gewählt.`, skin: skin?.id || '' };
+            } catch (fehler) {
+                antwort = { ok: false, text: String(fehler?.message || fehler) };
+            }
+            melden('osuskinimport', antwort);
+            standSchicken();
+            this.osuSkins();
         },
 
         /** Eine .osz aus der Hülle importieren (vorher dateiAnfang/dateiTeil): wird ein Titel im Mediaplayer. */
