@@ -367,21 +367,23 @@
         } finally { coverLaeuft = false; }
     };
 
-    /** Konto-Bild rund und klein (96 px) als PNG: Die Hülle kann noch nicht rund abschneiden. */
+    /** Eine Bilddatei unverändert als Base64 (für die Hülle: Profilbild und Banner in voller Auflösung). */
+    const alsBase64 = async url => {
+        const blob = await (await fetch(url)).blob();
+        return await new Promise((ok, nein) => {
+            const leser = new FileReader();
+            leser.onload = () => ok(String(leser.result).split(',')[1] || '');
+            leser.onerror = () => nein(leser.error);
+            leser.readAsDataURL(blob);
+        });
+    };
+
+    /** Konto-Bild im Original (die Hülle schneidet es selbst rund, groß fürs Konto und klein für die Startseite). */
     const bildSchicken = async url => {
         if (bildLaeuft) return;
         bildLaeuft = true;
         try {
-            const img = new Image();
-            img.src = url || '/Res/Bild/Logo/AddText_07-03-07.27.32.png';
-            await img.decode();
-            const c = document.createElement('canvas');
-            c.width = c.height = 96;
-            const g = c.getContext('2d');
-            g.beginPath(); g.arc(48, 48, 48, 0, Math.PI * 2); g.clip();
-            const k = Math.max(96 / img.naturalWidth, 96 / img.naturalHeight); // wie object-fit: cover
-            g.drawImage(img, 48 - img.naturalWidth * k / 2, 48 - img.naturalHeight * k / 2, img.naturalWidth * k, img.naturalHeight * k);
-            melden('bild', { daten: c.toDataURL('image/png').split(',')[1] });
+            melden('bild', { daten: await alsBase64(url || '/Res/Bild/Logo/AddText_07-03-07.27.32.png') });
             letztesBild = url;
         } catch (fehler) {
             console.warn('[Nativ] Konto-Bild:', fehler);
@@ -786,21 +788,12 @@
             });
         },
 
-        /** Banner des Kontos als JPEG (höchstens 1280 px breit); die Hülle legt den Verlauf selbst darüber. */
+        /** Banner des Kontos im Original (volle Auflösung); die Hülle legt den Verlauf selbst darüber. */
         async kontoBanner() {
             const konto = ns()?.getAktivesKonto?.() || {};
             let daten = '';
-            try {
-                const img = new Image();
-                img.src = konto.bannerUrl || '/Res/Bild/Hintergrund/Default-Banner.png';
-                await img.decode();
-                const k = Math.min(1, 1280 / img.naturalWidth);
-                const c = document.createElement('canvas');
-                c.width = Math.round(img.naturalWidth * k);
-                c.height = Math.round(img.naturalHeight * k);
-                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-                daten = c.toDataURL('image/jpeg', 0.88).split(',')[1];
-            } catch (fehler) { console.warn('[Nativ] Banner:', fehler); }
+            try { daten = await alsBase64(konto.bannerUrl || '/Res/Bild/Hintergrund/Default-Banner.png'); }
+            catch (fehler) { console.warn('[Nativ] Banner:', fehler); }
             melden('kontobanner', { schluessel: bannerSchluessel(konto), daten });
         },
 
