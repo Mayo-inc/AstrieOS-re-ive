@@ -10,7 +10,7 @@
  *                                          .musikHerz(id), .musikNativ(spielt), .dateienListe(), .dateiAktion(art, daten),
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
- *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor)
+ *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe()
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -734,6 +734,28 @@
             let antwort = { start: vor.length, kandidaten: [] };
             if (k) try { antwort = await sh.vervollstaendigen(k.sitzung, vor); } catch { /* keine */ }
             konsoleMelden(nr, 'vervollstaendigen', { vor, start: antwort.start, kandidaten: antwort.kandidaten.slice(0, 200) });
+        },
+
+        // ------------------------------------------------------------------ Erfolge nativ (Huelle/Nativ/Erfolge)
+
+        /** Alle Erfolge mit Stand: frei (und wann), sonst der Fortschritt als Zahl und als Text wie im Web. */
+        erfolgeListe() {
+            const us = window.UserStatus;
+            if (!us) { melden('erfolgeliste', { erfolge: [] }); return; }
+            const daten = us.data || us._createDefaults?.() || {};
+            const erfolge = (us.achievementDefinitions || []).map(d => {
+                let f = null;
+                try { f = d.progress?.(daten) || null; } catch { /* ohne Fortschritt */ }
+                const zeit = daten.achievements?.[d.id];
+                const text = w => (f?.format ? f.format(w) : String(Math.round(w)));
+                return {
+                    id: d.id, titel: d.title, beschreibung: d.description, kategorie: d.category || '',
+                    frei: Boolean(zeit), wann: typeof zeit === 'number' ? zeit : 0,
+                    aktuell: Number(f?.current) || 0, ziel: Number(f?.target) || 0,
+                    fortschritt: f ? `${text(Math.min(f.current, f.target))} / ${text(f.target)}` : ''
+                };
+            });
+            melden('erfolgeliste', { erfolge });
         },
 
         medien(was, wert) {
