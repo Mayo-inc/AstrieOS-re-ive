@@ -112,7 +112,85 @@
             window.dispatchEvent(new CustomEvent('astrie-volume-change', { detail: { key: schluessel, value: wert } }));
         }
     });
+    const einstellung = (schluessel, standard) => () => ns()?.getSetting?.(schluessel, standard);
+    // Schalter, deren Logik im Web in einem Klick-Handler steckt: den Knopf drücken, wenn es ihn schon gibt. Hat das nichts
+    // geändert (Knopf noch nicht verbunden oder gesperrt), selbst setzen.
+    const klickOder = (selektor, jetzt, ziel, sonst) => {
+        if (jetzt() === ziel) return;
+        const knopf = document.querySelector(selektor);
+        if (knopf && !knopf.disabled) knopf.click();
+        if (jetzt() !== ziel) sonst();
+    };
+    const OSU = ['enabled', 'autoEffects', 'video', 'storyboard', 'gameplay_standard', 'starFountains', 'kiaiFlash', 'kiaiSound', 'gameplay_autoplay_standard', 'wallpaper-override'];
     const EINSTELLUNGEN = {
+        sprache: { lesen: () => window.Sprache?.wahl, setzen: w => window.Sprache?.setzen?.(w) },
+        untertitelModus: {
+            lesen: () => window.Untertitel?.modus,
+            setzen: w => { const u = window.Untertitel; if (!u) return; u.modus = w; u._renderEinstellungen?.(); }
+        },
+        crossfadeEnabled: {
+            lesen: () => Boolean(einstellung('crossfadeEnabled', false)()),
+            setzen: w => klickOder('[data-crossfade-toggle]', () => Boolean(einstellung('crossfadeEnabled', false)()), Boolean(w), () => {
+                ns()?.setSetting?.('crossfadeEnabled', Boolean(w));
+                const p = window.Mediaplayer;
+                if (!w && p) { p.cancelCrossfade?.(); p.stopFadeOutPlayers?.(); p.updateVolume?.(); }
+            })
+        },
+        crossfadeSeconds: {
+            lesen: () => Math.max(1, Math.min(15, Number(einstellung('crossfadeSeconds', 8)()) || 8)),
+            setzen: w => {
+                const wert = Math.max(1, Math.min(15, Math.round(Number(w) || 8)));
+                ns()?.setSetting?.('crossfadeSeconds', wert);
+                const regler = document.getElementById('crossfaded-id');
+                if (regler) regler.value = String(wert);
+                const anzeige = document.getElementById('crossfaded-nummer');
+                if (anzeige) anzeige.textContent = `${wert} Sekunden`;
+            }
+        },
+        inactiveEffect: {
+            lesen: () => einstellung('inactiveEffect', 'keine')() === 'gedaempft' ? 'gedaempft' : 'keine',
+            setzen: w => klickOder('[data-inactive-effect-toggle]', () => EINSTELLUNGEN.inactiveEffect.lesen(), w === 'gedaempft' ? 'gedaempft' : 'keine', () => {
+                ns()?.setSetting?.('inactiveEffect', w === 'gedaempft' ? 'gedaempft' : 'keine');
+                window.AudioMuffle?.syncInactive?.();
+            })
+        },
+        visualizerEnabled: {
+            lesen: () => Boolean(einstellung('visualizerEnabled', false)()),
+            setzen: w => klickOder('[data-visualizer-toggle]', () => Boolean(einstellung('visualizerEnabled', false)()), Boolean(w), () => {
+                ns()?.setSetting?.('visualizerEnabled', Boolean(w));
+                window.Mediaplayer?.applyVisualizerSettings?.();
+            })
+        },
+        osuOptions: {
+            lesen: () => Object.fromEntries(OSU.map(k => [k, Boolean((einstellung('osuOptions', {})() || {})[k])])),
+            setzen: w => {
+                if (!w || typeof w !== 'object') return;
+                const neu = { ...(einstellung('osuOptions', {})() || {}) };
+                OSU.forEach(k => { if (k in w) neu[k] = Boolean(w[k]); });
+                if (!neu.enabled) OSU.forEach(k => { neu[k] = false; }); // wie im Web: ohne osu! ist alles aus
+                ns()?.setSetting?.('osuOptions', neu);
+                window.Osu?.invalidateOptions?.();
+                document.querySelectorAll('[data-osu-setting]').forEach(knopf => {
+                    const k = knopf.dataset.osuSetting, an = Boolean(neu[k]);
+                    knopf.disabled = (k !== 'enabled' && !neu.enabled) || (k === 'gameplay_autoplay_standard' && !neu.gameplay_standard);
+                    knopf.setAttribute('aria-pressed', String(an));
+                    const span = knopf.querySelector('span');
+                    if (span) span.textContent = an ? 'An' : 'Aus';
+                });
+            }
+        },
+        moddingErlaubnisse: {
+            lesen: () => window.AstrieMods?.schalter?.(),
+            setzen: w => {
+                const m = window.AstrieMods;
+                if (!m || !w || typeof w !== 'object') return;
+                const jetzt = m.schalter();
+                Object.entries(w).forEach(([k, v]) => { if (k in m.ERLAUBNISSE && jetzt[k] !== Boolean(v)) m.setSchalter(k, Boolean(v)); });
+            }
+        },
+        materialYouEnabled: { lesen: () => Boolean(einstellung('materialYouEnabled', false)()), setzen: w => ns()?.setMaterialYouEnabled?.(Boolean(w)) },
+        materialYouSource: { lesen: () => einstellung('materialYouSource', 'wallpaper')() === 'cover' ? 'cover' : 'wallpaper', setzen: w => ns()?.setMaterialYouSource?.(w) },
+        materialYouPaletteName: { lesen: einstellung('materialYouPaletteName', 'Farbenfroh'), setzen: w => ns()?.setMaterialYouPalette?.(String(w)) },
         animationen: { lesen: () => window.Animationen?.stufe?.(), setzen: w => window.Animationen?.setzen?.(w) },
         benachrichtigungen: {
             lesen: () => window.Benachrichtigungen?.einstellungen?.(),
