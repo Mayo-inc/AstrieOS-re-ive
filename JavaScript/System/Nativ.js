@@ -11,7 +11,8 @@
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
- *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner()
+ *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .modsListe(),
+ *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -300,6 +301,15 @@
         if (ms > 0) uhr = window.setTimeout(() => fertig(null), ms);
         signal?.addEventListener('abort', () => { window.clearTimeout(uhr); k.warten.delete(id); nein(new window.KonsoleShell.Abbruch()); }, { once: true });
         konsoleMelden(nr, art, { id, ...daten });
+    });
+
+    // Mod Loader (Astrie framework/Mod_kern.js): Die Mods laufen weiter in der Sandbox des Webs, die Hülle verwaltet sie.
+    let modsAbo = false, modListeWarten = 0, modFrageNr = 0;
+    const modFragen = new Map(); // id → ok
+    window.addEventListener('astrie-mods-changed', () => {
+        if (!modsAbo) return;
+        window.clearTimeout(modListeWarten);
+        modListeWarten = window.setTimeout(() => window.AstrieNativ?.modsListe(), 250);
     });
 
     /** Kurzer Schlüssel für das Banner eines Kontos: Ändert es sich, holt die Hülle es neu. */
@@ -819,6 +829,81 @@
             }
             this.kontoStand(fehler);
             standSchicken();
+        },
+
+        // ------------------------------------------------------------------ Mod Loader nativ (Huelle/Nativ/Mods)
+
+        /** Installierte Mods in Ladereihenfolge. Danach kommt die Liste nach jeder Änderung von selbst. */
+        async modsListe() {
+            modsAbo = true;
+            const m = window.AstrieMods;
+            try { await m?.init?.(); } catch { /* ohne Mods */ }
+            const mods = (m?.liste?.() || []).map(e => {
+                const man = e.paket.manifest;
+                return {
+                    id: e.id, name: man.name || e.id, version: man.version || '', sprache: m.SPRACHEN?.[man.sprache] || man.sprache || '',
+                    autor: man.autor || '', beschreibung: man.beschreibung || '', status: e.status || '', zustand: e.zustand || '',
+                    aktiv: Boolean(e.paket.aktiv), spiel: Boolean(man.spiel), modpack: e.paket.modpack?.name || '', cover: Boolean(man.cover),
+                    erlaubnisse: (man.erlaubnisse || []).map(x => m.ERLAUBNISSE?.[x]?.name || x)
+                };
+            });
+            melden('modsliste', { mods });
+        },
+
+        /** an, aus, neustart, entfernen, verschieben {ziel}. Die neue Liste kommt über „astrie-mods-changed“. */
+        async modAktion(art, d = {}) {
+            const m = window.AstrieMods;
+            if (!m || !d.id) return;
+            try {
+                if (art === 'an' || art === 'aus') await m.setAktiv(d.id, art === 'an');
+                else if (art === 'neustart') await m.neuStarten(d.id);
+                else if (art === 'entfernen') await m.entfernen(d.id);
+                else if (art === 'verschieben') await m.verschieben(d.id, Number(d.ziel) || 0);
+            } catch (fehler) { melden('modergebnis', { titel: 'Mod', text: String(fehler?.message || fehler), fehler: true }); }
+            this.modsListe();
+        },
+
+        async modCover(id) {
+            let daten = '';
+            try { const url = window.AstrieMods?.coverUrl?.(id); if (url) daten = await alsBase64(url); } catch { /* ohne Cover */ }
+            melden('modcover', { mod: id, daten });
+        },
+
+        /** Eine Mod aus der Hülle installieren (vorher dateiAnfang/dateiTeil). Die Rückfrage stellt die Hülle. */
+        async modInstallieren(nr) {
+            const h = hochladen.get(nr);
+            hochladen.delete(nr);
+            const m = window.AstrieMods;
+            if (!h || !m) return;
+            const datei = new File(h.teile, h.name, { type: h.mime });
+            const popup = window.Popup;
+            // Rückfragen (installieren? aktualisieren?) gehen während der Installation an die Hülle
+            const fragen = (text, optionen = {}) => new Promise(ok => {
+                const id = ++modFrageNr;
+                modFragen.set(id, ok);
+                melden('modfrage', { id, titel: optionen.title || 'Mod', text: String(text), knopf: optionen.confirmLabel || 'OK' });
+            });
+            window.Popup = { ...(popup || {}), confirm: fragen };
+            let titel = 'Mod installiert', text = '', typ = 'erfolg';
+            try {
+                await m.init?.();
+                const id = await m.installieren(datei);
+                if (!id) { melden('modergebnis', { titel: '', text: '' }); this.modsListe(); return; } // abgebrochen
+                text = `„${m.installiertName?.(id) || id}“ ist installiert.`;
+                if (!m.mods?.has?.(id)) titel = 'Modpack installiert';
+            } catch (fehler) {
+                titel = 'Mod nicht installiert';
+                text = String(fehler?.message || fehler);
+                typ = 'fehler';
+            } finally { window.Popup = popup; }
+            melden('modergebnis', { titel, text, fehler: typ === 'fehler' });
+            this.modsListe();
+        },
+
+        modAntwort(id, ok) {
+            const fertig = modFragen.get(id);
+            modFragen.delete(id);
+            fertig?.(Boolean(ok));
         },
 
         medien(was, wert) {
