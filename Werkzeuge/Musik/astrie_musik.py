@@ -11,6 +11,7 @@ Nur für Linux: Er fragt „playerctl“ (MPRIS). Sonst braucht er nichts außer
 
 Sicherheit: Er hört nur auf 127.0.0.1, andere Geräte erreichen ihn nicht. Er antwortet nur AstrieOS (Origin) und
 schickt selbst nichts ins Internet. Außer Auskunft kann er nur eines: im laufenden Lied an eine Stelle springen.
+Spielt LiMusic, liest er aus dessen Datenbank den Liedtext zum laufenden Lied, sonst nichts daraus, und er ändert nichts daran.
 """
 import argparse
 import http.server
@@ -18,16 +19,18 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, quote, urlsplit
 
 PORT = 47810                                     # steht auch in JavaScript/Medien/Musik_helfer.js
 ERLAUBT = {'https://astrieos.netlify.app'}
 EIGENES_GERAET = re.compile(r'^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$')
-FELDER = ['playerName', 'playerInstance', 'status', 'position', 'mpris:length', 'title', 'artist', 'album']
+FELDER = ['playerName', 'playerInstance', 'status', 'position', 'mpris:length', 'title', 'artist', 'album', 'mpris:artUrl']
 TRENNER, ENDE = '\x1f', '\x1e'
 FORMAT = TRENNER.join('{{%s}}' % f for f in FELDER) + ENDE
 
@@ -112,9 +115,10 @@ class Spieler:
         self.sperre = threading.Condition()
         self.liste, self.uhren = {}, {}
         self.gefragt, self.laeuft, self.runde = 0.0, False, 0
+        self.wechsel, self.gemessen = {}, 0.0    # Uhrzeit, zu der noch das Lied davor lief; Uhrzeit der letzten Messung
 
     def messen(self):
-        vor = time.monotonic()
+        vor, wand = time.monotonic(), time.time()
         antwort = playerctl('-a', 'metadata', '--format', FORMAT)
         jetzt = (vor + time.monotonic()) / 2
         neu = {x['id']: x for x in map(self.eintrag, (antwort.stdout if antwort else '').split(ENDE)) if x}
@@ -122,13 +126,17 @@ class Spieler:
             for k, x in neu.items():
                 alt, uhr = self.liste.get(k), self.uhren.get(k)
                 anders = alt is not None and (alt['titel'], alt['kuenstler']) != (x['titel'], x['kuenstler'])
+                if anders:
+                    self.wechsel[k] = self.gemessen
+                elif uhr is None:
+                    self.wechsel.pop(k, None)    # mitten im Lied dazugekommen: Wann es anfing, wissen wir nicht
                 if uhr is None or anders:
                     # Beim Liedwechsel steht manchmal noch die Position des alten Lieds da.
                     self.uhren[k] = Uhr(x['roh'], jetzt, x['spielt'], neu=anders and (abs(x['roh'] - uhr.roh) < 0.05 or x['roh'] > 5))
                 else:
                     uhr.messen(x['roh'], jetzt, x['spielt'])
             self.uhren = {k: u for k, u in self.uhren.items() if k in neu}
-            self.liste = neu
+            self.liste, self.gemessen = neu, wand
             self.runde += 1
             self.sperre.notify_all()
             return min((u.pause for u in self.uhren.values()), default=0.8)
@@ -163,11 +171,17 @@ class Spieler:
         teile = satz.lstrip('\n').split(TRENNER)
         if len(teile) != len(FELDER):
             return None
-        name, instanz, status, zeit, dauer, titel, kuenstler, album = teile
+        name, instanz, status, zeit, dauer, titel, kuenstler, album, bild = teile
         if name == 'playerctld' or not titel.strip():
             return None
         return {'id': instanz, 'name': name, 'spielt': status == 'Playing', 'roh': zahl(zeit), 'dauer': round(zahl(dauer), 3),
-                'titel': titel.strip()[:300], 'kuenstler': kuenstler.strip()[:300], 'album': album.strip()[:300]}
+                'titel': titel.strip()[:300], 'kuenstler': kuenstler.strip()[:300], 'album': album.strip()[:300],
+                # Nur Bilder aus dem Netz. Dateien auf dem PC (file://) gibt der Helfer nicht weiter.
+                'bild': bild.strip() if bild.strip().startswith('https://') and len(bild) <= 1000 else ''}
+
+    def gewechselt(self, instanz):
+        with self.sperre:
+            return self.wechsel.get(instanz)
 
     def springen(self, instanz, sekunden):
         if not any(x['id'] == instanz for x in self.lesen()):      # nur, was playerctl gerade selbst nennt
@@ -181,6 +195,60 @@ class Spieler:
 
 
 SPIELER = Spieler()
+
+
+def limusic_text(lied, wechsel=None):
+    """Der Text, den LiMusic selbst zum Lied gefunden hat, oft mit Zeiten für jedes Wort. Nichts da → None.
+
+    LiMusic nennt über MPRIS keine Video-ID. Darum suchen wir das Lied über Titel und Länge, bei mehreren zählt der Künstler.
+    Den Text findet LiMusic nach etwa einer Sekunde, den Titel trägt es aber erst nach 30 Sekunden ein. So lange zählt der
+    Text, der direkt nach dem Liedwechsel dazukam (wechsel: Uhrzeit), und die Antwort sagt „sicher“: False.
+    Die Datenbank gehört LiMusic: nur lesend öffnen, und nur die Tabellen mit Liedern und Texten.
+    """
+    datei = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local/share') / 'com.limusic.desktop' / 'limusic.sqlite'
+    if not datei.is_file():
+        return None
+    db = None
+    try:
+        db = sqlite3.connect(f'file:{quote(str(datei))}?mode=ro', uri=True, timeout=1)
+        zeilen = db.execute('SELECT s.song_json, l.lyrics FROM listen_songs s JOIN lyrics_cache l USING (video_id) '
+                            "WHERE l.lyrics IS NOT NULL AND json_extract(s.song_json, '$.title') = ?", (lied['titel'],)).fetchall()
+        beste, punkte = None, -1
+        for song, text in zeilen:
+            song = json.loads(song)
+            laenge = 0
+            for teil in str(song.get('duration') or '').split(':'):
+                laenge = laenge * 60 + (int(teil) if teil.isdigit() else 0)
+            if laenge and lied['dauer'] and abs(laenge - lied['dauer']) > 3:
+                continue
+            namen = [set(re.findall(r'\w+', str(n).lower())) for n in (song.get('artists') or '', lied['kuenstler'])]
+            p = len(namen[0] & namen[1])
+            if p > punkte and (p or not all(namen)):
+                beste, punkte = text, p
+        sicher = beste is not None
+        if not sicher and wechsel and not zeilen:
+            # Der neueste Eintrag ohne Titel. Alles ältere gehört zu einem Lied davor. fetched_at: Sekunden oder Millisekunden
+            neu = db.execute('SELECT l.lyrics FROM lyrics_cache l WHERE NOT EXISTS (SELECT 1 FROM listen_songs s WHERE s.video_id = l.video_id) '
+                             'AND (CASE WHEN l.fetched_at > 100000000000 THEN l.fetched_at / 1000.0 ELSE l.fetched_at + 0.999 END) BETWEEN ? AND ? '
+                             'ORDER BY (CASE WHEN l.fetched_at > 100000000000 THEN l.fetched_at / 1000.0 ELSE l.fetched_at END) DESC LIMIT 1', (wechsel, wechsel + 20)).fetchone()
+            beste = neu[0] if neu else None
+        x = json.loads(beste) if beste else None
+    except (sqlite3.Error, ValueError, TypeError, AttributeError) as fehler:      # andere LiMusic-Version: dann eben ohne
+        print('LiMusic-Text:', fehler, file=sys.stderr, flush=True)
+        return None
+    finally:
+        if db:
+            db.close()
+    if not isinstance(x, dict):
+        return None
+    if not sicher and lied['dauer'] and max((z.get('time_ms') or 0 for z in x.get('lines') or []), default=0) / 1000 > lied['dauer'] + 2:
+        return None                              # länger als das Lied: gehört zu einem anderen
+    aus = []
+    for z in (x.get('lines') or [])[:3000]:
+        if isinstance(z, dict):
+            aus.append({'zeit': z.get('time_ms'), 'ende': z.get('end_time_ms'), 'text': str(z.get('text') or '')[:300],
+                        'worte': [[w.get('start_ms'), w.get('end_ms'), str(w.get('text') or '')] for w in (z.get('words') or [])[:200] if isinstance(w, dict)]})
+    return {'sicher': sicher, 'quelle': str(x.get('source') or '')[:60], 'synchron': x.get('synced') is True, 'instrumental': x.get('instrumental') is True, 'zeilen': aus}
 
 
 class Anfrage(http.server.BaseHTTPRequestHandler):
@@ -225,9 +293,16 @@ class Anfrage(http.server.BaseHTTPRequestHandler):
         herkunft = self.herkunft()
         if not herkunft:
             return self.ablehnen(403)
+        adresse = urlsplit(self.path)
+        if adresse.path == '/text':
+            instanz = parse_qs(adresse.query).get('id', [''])[0]
+            lied = next((x for x in SPIELER.lesen() if x['id'] == instanz and x['name'].lower() == 'limusic'), None)
+            text = limusic_text(lied, SPIELER.gewechselt(instanz)) if lied else None
+            # Titel mitschicken: Hat das Lied inzwischen gewechselt, merkt AstrieOS es daran.
+            return self.antworten(200, {'titel': lied['titel'] if lied else '', 'kuenstler': lied['kuenstler'] if lied else '', 'text': text}, herkunft)
         if self.path != '/musik':
             return self.ablehnen(404)
-        self.antworten(200, {'astrie': 'musik', 'v': 3, 'spieler': SPIELER.lesen()}, herkunft)
+        self.antworten(200, {'astrie': 'musik', 'v': 4, 'spieler': SPIELER.lesen()}, herkunft)
 
     def do_POST(self):
         herkunft = self.herkunft()

@@ -24,6 +24,12 @@ Eine Webseite darf nicht sehen, was andere Programme spielen. Darum läuft diese
 
 `--autostart` legt eine Kopie nach `~/.local/share/astrieos/`. Nach einem Update also den alten Helfer beenden und den Befehl einmal neu ausführen.
 
+## Texte aus LiMusic
+
+LiMusic sucht selbst nach Liedtexten, oft mit Zeiten für jedes Wort. Spielt LiMusic, nimmt AstrieOS diesen Text und fragt LRCLIB
+nur, wenn es keinen gibt. Der Helfer liest dafür `~/.local/share/com.limusic.desktop/limusic.sqlite`: nur lesend, und nur die
+Tabellen mit Liedern und Texten (`listen_songs`, `lyrics_cache`). Geprüft mit LiMusic 1.5.0. In LiMusic müssen Songtexte an sein.
+
 ## Der Text kommt zu früh oder zu spät?
 
 Viele Programme melden ihre Position nur ab und zu, LiMusic etwa alle 3 Sekunden. Der Helfer rechnet dazwischen selbst weiter.
@@ -33,7 +39,8 @@ stellst du ihn in AstrieOS unter Lyrics → **Programme** → Zeit für alle Lie
 ## Was er darf
 
 - Er hört nur auf `127.0.0.1:47810`. Andere Geräte erreichen ihn nicht, und andere Webseiten bekommen keine Antwort.
-- Er schickt selbst nichts ins Internet. AstrieOS fragt mit Titel, Künstler und Länge bei LRCLIB nach dem Text.
+- Er nennt AstrieOS auch die Adresse des Covers. Das Bild lädt der Browser dann direkt vom Anbieter (bei LiMusic: Google).
+- Er schickt selbst nichts ins Internet. AstrieOS fragt mit Titel, Künstler und Länge bei LRCLIB nach dem Text, außer LiMusic hat schon einen.
 - Er kann im laufenden Lied an eine Stelle springen, wenn du in AstrieOS auf eine Zeile klickst. Sonst steuert er nichts.
 - Browser sind in AstrieOS anfangs aus, weil dort auch jedes Video als „Lied“ zählt.
 

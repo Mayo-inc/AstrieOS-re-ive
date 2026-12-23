@@ -96,7 +96,8 @@ html.touch :is(.Mu, .Mh) { --mu-f: var(--tm-s); --mu-k: var(--tm-s1); --mu-k2: v
 .Mu-wolke { position: absolute; inset: -1px; background: linear-gradient(160deg, hsl(var(--ton, 270) 34% 34%), hsl(calc(var(--ton, 270) + 50) 38% 18%)) center / cover; }
 .Mu-wolke::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgb(23 18 31 / 0.5), rgb(23 18 31 / 0.82)); }
 .Mu-innen { position: relative; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; height: 100%; padding: 18px 16px 0; }
-.Mu-cover { flex: none; }
+.Mu-cover { flex: none; position: relative; }
+.Mu-fernbild { position: absolute; inset: 0; z-index: 2; border-radius: 20px; background: linear-gradient(135deg, hsl(var(--ton, 270) 42% 42%), hsl(calc(var(--ton, 270) + 50) 46% 24%)) center / cover; }
 .Mu-cover .Mediaplayer-cover { overflow: hidden; border-radius: 20px; box-shadow: 0 14px 34px rgb(0 0 0 / 0.4); }
 .Mu-titel { position: relative; flex: none; display: flex; align-items: center; gap: 10px; }
 .Mu-titel > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }

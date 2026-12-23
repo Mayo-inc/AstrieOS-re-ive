@@ -45,7 +45,7 @@
                 t('null').textContent = s.versatz ? `${s.versatz > 0 ? '+' : '−'}${komma(Math.abs(s.versatz))} s` : T('Passt');
                 t('null').disabled = !s.versatz;
                 t('hinweis').textContent = { laenge: T('Dieser Text gehört zu einer anderen Fassung des Lieds. Darum ohne Zeiten.'), ungefaehr: T('Die Länge passt nicht ganz. Verschiebe die Zeit, falls der Text daneben liegt.') }[s.hinweis]
-                    || (mitZeit || s.art === 'text' ? { lrclib: T('Text von LRCLIB'), datei: T('Text aus der Musikdatei'), lrc: T('Text aus deiner Datei') }[s.von] || '' : '');
+                    || (mitZeit || s.art === 'text' ? { lrclib: T('Text von LRCLIB'), datei: T('Text aus der Musikdatei'), lrc: T('Text aus deiner Datei'), limusic: s.quelle ? T('Text aus LiMusic ({1})', s.quelle) : T('Text aus LiMusic') }[s.von] || '' : '');
                 const neu = s.zeilen.length ? s.zeilen : s.art + s.text + (lied?.titel || '');
                 if (gezeichnet !== neu) {
                     gezeichnet = neu;
@@ -93,7 +93,7 @@
                 for (const k of sucht ? [] : s.auswahl) {
                     const b = knopf('Ly-fassung', '', () => { L.waehlen(k); zu(); }), dazu = [k.album, k.dauer ? dauer(k.dauer) : '', k.lrc ? T('mit Zeiten') : k.instrumental ? T('instrumental') : T('nur Text')].filter(Boolean).join(' · ');
                     b.append(fremd(el('span', '', `${k.titel} – ${k.kuenstler}`)), el('small', '', dazu));
-                    b.setAttribute('aria-pressed', String(k.id === s.id));
+                    b.setAttribute('aria-pressed', String(k.limusic ? s.von === 'limusic' : s.von === 'lrclib' && k.id === s.id));
                     teile.push(b);
                 }
                 auf('fassung', ...teile);
@@ -149,6 +149,11 @@
                         const laden = el('a', 'knopf', T('Musik-Helfer laden'));
                         laden.href = '/Werkzeuge/Musik/astrie_musik.py'; laden.download = 'astrie_musik.py';
                         teile.push(el('p', '', T('Dein Musik-Helfer ist eine ältere Fassung, damit kommt der Text oft zu spät. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.')), laden);
+                    }
+                    if (H.ohneText) {
+                        const laden = el('a', 'knopf', T('Musik-Helfer laden'));
+                        laden.href = '/Werkzeuge/Musik/astrie_musik.py'; laden.download = 'astrie_musik.py';
+                        teile.push(el('p', '', T('Neu: Der Musik-Helfer kann die Texte direkt aus LiMusic nehmen, oft mit Zeiten für jedes Wort. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.')), laden);
                     }
                     for (const x of p) {
                         teile.push(schalter(x.anzeige, x.an, y => H.erlauben(x.name, y), x.browser ? T('Auch Titel von Videos gehen dann an LRCLIB.') : x.spielt ? T('spielt gerade') : ''));

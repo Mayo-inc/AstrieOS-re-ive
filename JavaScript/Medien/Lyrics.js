@@ -417,6 +417,15 @@
                 this._melden();
                 const da = await speicherLesen(schluessel);
                 if (!gilt()) return;
+                // LiMusic hat meist schon einen Text, genau zu dieser Aufnahme und oft mit Wortzeiten. Dann muss niemand ins Netz.
+                if (neu || !da?.selbst) {
+                    // Bei einem neuen Lied braucht LiMusic selbst etwa eine Sekunde: kurz warten, statt gleich LRCLIB zu fragen.
+                    let gefunden = await this._vonLimusic(q, da);
+                    for (let n = 0; n < 3 && !gefunden && !da && gilt() && window.MusikHelfer?.kannText?.(q); n++) { await new Promise(ok => window.setTimeout(ok, 800)); if (gilt()) gefunden = await this._vonLimusic(q, da); }
+                    if (!gilt()) return;
+                    this._limusicSpaeter(q, nr);
+                    if (gefunden) return;
+                }
                 if (!neu && da && !(da.keine && (da.keine !== SUCHE || Date.now() - da.zeit > NICHTS_GILT))) { this._uebernehmen(da); return; }
                 if (!neu) {
                     const lrc = q.dateien.find(f => /\.lrc$/i.test(f.name || '')), text = lrc ? await lrc.blob.text() : a.datei.text || '';
@@ -440,16 +449,37 @@
                 if (gilt()) { console.warn('[Lyrics]', fehler); this.stand.art = 'fehler'; }
             } finally { if (gilt()) { this._melden(); fertig(); this.takt(); } else fertig(); }
         },
+        /** Text aus LiMusic übernehmen (Musik_helfer.js) → true, wenn es einen gab */
+        async _vonLimusic(q, da) {
+            const nr = lauf, x = await window.MusikHelfer?.liedtext?.(q);
+            if (nr !== lauf || !x || !(x.zeilen.length || x.instrumental)) return false;
+            this._uebernehmen({ schluessel: q.schluessel, zeilen: x.zeilen, text: '', instrumental: x.instrumental && !x.zeilen.length, von: 'limusic', quelle: x.quelle, versatz: da?.versatz || (this.stand.von === 'limusic' ? this.stand.versatz : 0), zeit: Date.now(), vorlaeufig: !x.sicher }, x.sicher);
+            return true;
+        },
+        /** Später nochmal fragen, solange der Nutzer nichts gewählt hat: LiMusic sucht vielleicht noch, und erst nach 30 s trägt es
+         *  den Titel ein. Vorher ist die Zuordnung nur vorläufig (sicher: false) und wird nicht gespeichert. */
+        _limusicSpaeter(q, nr) {
+            if (!window.MusikHelfer?.kannText?.(q)) return;
+            for (const s of [4, 12, 36, 75]) window.setTimeout(async () => {
+                if (nr !== lauf || this.stand.von === 'limusic' && !this.stand.vorlaeufig) return;
+                // Vom Nutzer gewählt, seit das Lied läuft?
+                if (this.stand.selbst) return;
+                const da = await speicherLesen(q.schluessel);
+                if (nr !== lauf || da?.selbst || !await this._vonLimusic(q, da)) return;
+                this._melden();
+                this.takt();
+            }, s * 1000);
+        },
         _nehmen(k, versatz = 0) {
             const zeilen = k.zeiten || k.selbst ? lrcLesen(k.lrc) : [];
             this._uebernehmen({
-                schluessel: quelle.schluessel, zeilen, text: zeilen.length ? '' : k.text || k.lrc.replace(/\[[^\]]*\]/g, ''), instrumental: k.instrumental && !zeilen.length, von: 'lrclib', versatz, zeit: Date.now(), id: k.id,
+                schluessel: quelle.schluessel, zeilen, text: zeilen.length ? '' : k.text || k.lrc.replace(/\[[^\]]*\]/g, ''), instrumental: k.instrumental && !zeilen.length, von: 'lrclib', versatz, zeit: Date.now(), id: k.id, selbst: k.selbst !== undefined,
                 hinweis: !zeilen.length && k.lrc ? 'laenge' : zeilen.length && k.d > PASST ? 'ungefaehr' : '', k: { titel: k.titel, kuenstler: k.kuenstler, dauer: k.dauer }
             }, true);
         },
         _uebernehmen(x, sichern = false) {
             const s = this.stand;
-            Object.assign(s, { art: x.keine ? 'keine' : x.instrumental ? 'instrumental' : x.zeilen?.length ? 'zeilen' : x.text ? 'text' : 'keine', zeilen: x.zeilen || [], text: x.text || '', von: x.von || '', versatz: Number(x.versatz) || 0, hinweis: x.hinweis || '', id: x.id || 0, i: -1, gesagtAb: undefined });
+            Object.assign(s, { art: x.keine ? 'keine' : x.instrumental ? 'instrumental' : x.zeilen?.length ? 'zeilen' : x.text ? 'text' : 'keine', zeilen: x.zeilen || [], text: x.text || '', von: x.von || '', quelle: x.quelle || '', vorlaeufig: x.vorlaeufig === true, selbst: x.selbst === true, versatz: Number(x.versatz) || 0, hinweis: x.hinweis || '', id: x.id || 0, i: -1, gesagtAb: undefined });
             if (sichern) speichern(x);
         },
 
@@ -460,16 +490,25 @@
         async fassungen() {
             const nr = lauf;
             if (!quelle?.angaben || !this.an) return;
-            const gefunden = await suchen(quelle.angaben, true);
-            if (nr === lauf) this.stand.auswahl = gefunden;
+            const eigener = await window.MusikHelfer?.liedtext?.(quelle), l = this.stand.lied;
+            const vorne = eigener?.zeilen.length ? [{ id: 'limusic', limusic: true, titel: l?.titel || '', kuenstler: l?.kuenstler || '', album: `LiMusic${eigener.quelle ? ` (${eigener.quelle})` : ''}`, dauer: 0, lrc: '-' }] : [];
+            // Antwortet LRCLIB nicht, bleibt wenigstens der Text aus LiMusic zur Wahl.
+            const gefunden = await suchen(quelle.angaben, true).catch(fehler => { if (vorne.length) return []; throw fehler; });
+            if (nr === lauf) this.stand.auswahl = [...vorne, ...gefunden];
         },
-        waehlen(k) { if (!quelle?.schluessel) return; this._nehmen({ ...k, selbst: Boolean(k.lrc) }); this._melden(); this.takt(); },
+        async waehlen(k) {
+            if (!quelle?.schluessel) return;
+            if (k.limusic) { if (await this._vonLimusic(quelle, null)) { this._melden(); this.takt(); } return; }
+            this._nehmen({ ...k, selbst: Boolean(k.lrc) });
+            this._melden();
+            this.takt();
+        },
         /** Eigene Datei → true, wenn etwas Lesbares darin stand */
         eigene(text) {
             if (!quelle?.schluessel) return false;
             const zeilen = lrcLesen(text), schlichterText = zeilen.length ? '' : String(text).trim().slice(0, 100000);
             if (!zeilen.length && schlichterText.length < 10) return false;
-            this._uebernehmen({ schluessel: quelle.schluessel, zeilen, text: schlichterText, von: 'lrc', versatz: 0, zeit: Date.now() }, true);
+            this._uebernehmen({ schluessel: quelle.schluessel, zeilen, text: schlichterText, von: 'lrc', selbst: true, versatz: 0, zeit: Date.now() }, true);
             this._melden();
             this.takt();
             return true;

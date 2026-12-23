@@ -370,10 +370,20 @@
             // -------------------------------------------------- Läuft gerade
             /** Läuft nur in einem anderen Programm Musik (Musik_helfer.js), gehört der Text zu ihr. Dann steht auch ihr Titel da. */
             const anderes = () => { const f = window.MusikHelfer?.lied(); return f && p.audio.paused && !f.media.paused ? f : null; };
+            const fernZeile = f => [f.kuenstler, f.album && f.album !== f.titel ? f.album : '', f.programm].filter(Boolean).join(' · ');
+            let spielerLauf = 0;
+            /** Cover aus dem anderen Programm über das eigene legen, das dem Mediaplayer gehört */
+            function fernBild(url, f) {
+                let n = t('cover').querySelector('.Mu-fernbild');
+                if (!f) { n?.remove(); return; }
+                if (!n) { n = el('div', 'Mu-fernbild'); n.setAttribute('aria-hidden', 'true'); t('cover').append(n); }
+                n.style.setProperty('--ton', ton(f.titel));
+                n.style.backgroundImage = url ? `url("${url}")` : '';
+            }
             async function spieler() {
-                const x = jetzt(), f = anderes(), a = p.audio;
+                const x = jetzt(), f = anderes(), a = p.audio, nr = ++spielerLauf;
                 fremd(t('titel')).textContent = f?.titel || x?.title || T('Such dir ein Lied aus');
-                fremd(t('kuenstler')).textContent = f ? [f.kuenstler, f.programm].filter(Boolean).join(' · ') : x?.artist || '';
+                fremd(t('kuenstler')).textContent = f ? fernZeile(f) : x?.artist || '';
                 t('herz').hidden = !x || Boolean(f);
                 if (x) { const ist = X.istFav(x.id); t('herz').setAttribute('aria-pressed', String(ist)); t('herz').setAttribute('aria-label', ist ? T('Aus Favoriten nehmen') : T('Zu Favoriten')); }
                 fremd(t('fussTitel')).textContent = x?.title || '';
@@ -392,8 +402,10 @@
                 miniZeigen(x, f);
                 markieren();
                 zeit();
-                const weich = x && !f ? await X.bild(x, 'weich') : '';
-                if (jetzt() !== x && !f) return;
+                if (!f) fernBild('', null);
+                const fern = f ? await window.MusikHelfer.cover(f) : null, weich = f ? fern?.weich || '' : x ? await X.bild(x, 'weich') : '';
+                if (nr !== spielerLauf || signal.aborted) return;           // inzwischen neu gezeichnet
+                if (f) fernBild(fern?.url || '', f);
                 for (const n of touch ? [t('mini')] : [t('wolke'), t('wolke2'), voll?.wolke]) if (n) { n.style.backgroundImage = weich ? `url("${weich}")` : ''; n.style.setProperty('--ton', ton(f?.titel || x?.album || x?.title || '')); n.classList.toggle('da', Boolean(weich)); }
             }
             // -------------------------------------------------- Kleiner Player am Handy
@@ -489,10 +501,11 @@
                     wolke, spiel, stelle, bei, laenge,
                     async zeigen(x, f) {
                         titel.textContent = f?.titel || x?.title || '';
-                        wer.textContent = f ? [f.kuenstler, f.programm].filter(Boolean).join(' · ') : x?.artist || '';
+                        wer.textContent = f ? fernZeile(f) : x?.artist || '';
                         bild.style.setProperty('--ton', ton(f?.titel || x?.album || x?.title || ''));
                         // Im Vollbild das Original, nicht das kleine Bild aus der Liste
-                        const url = !f && x && X._bildDatei(x) ? p.coverArtUrl || await X.bild(x) : '';
+                        const url = f ? (await window.MusikHelfer.cover(f))?.url || '' : x && X._bildDatei(x) ? p.coverArtUrl || await X.bild(x) : '';
+                        if ((anderes()?.id || '') !== (f?.id || '')) return;
                         bild.style.backgroundImage = url ? `url("${url}")` : '';
                         bild.classList.toggle('da', Boolean(url));
                     },
