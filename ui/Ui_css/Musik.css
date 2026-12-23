@@ -9,7 +9,7 @@ html.touch :is(.Mu, .Mh) { --mu-f: var(--tm-s); --mu-k: var(--tm-s1); --mu-k2: v
 .Mu [hidden], .Mu-voll [hidden] { display: none !important; }
 :is(.Mu, .Mu-voll) :is(button, select, input) { box-sizing: border-box; color: inherit; font: inherit; }
 :is(.Mu, .Mu-voll) button { border: 0; cursor: pointer; }
-:is(.Mu, .Mu-voll) button:disabled { opacity: 0.45; cursor: default; }
+:is(.Mu, .Mu-voll) :is(button, .Mu-laut):disabled { opacity: 0.45; cursor: default; }
 :is(.Mu, .Mu-voll) :is(button, select, input):focus-visible, .Mu-dazu:focus-within { outline: 3px solid var(--mu-t); outline-offset: 2px; }
 :is(.Mu, .Mu-voll) svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 :is(.Mu, .Mu-voll) svg.fest { fill: currentColor; stroke: none; }

@@ -2607,7 +2607,7 @@ Sprache.paket('zh', {
  "Neu starten (Strg+Enter)": "重新启动(Ctrl+Enter)",
  "Neu würfeln": "重新随机",
  "Neu-Delhi": "新德里",
- "Neu: Der Musik-Helfer kann die Texte direkt aus LiMusic nehmen, oft mit Zeiten für jedes Wort. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "新功能：音乐助手可以直接从 LiMusic 获取歌词，常带有逐词时间。请退出它，下载新版并像第一次那样启动。",
+ "Neu: Der Musik-Helfer nimmt Texte direkt aus LiMusic, und die Tasten in AstrieOS steuern auch andere Player. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "新功能：音乐助手直接从 LiMusic 获取歌词，AstrieOS 的按钮也能控制其他播放器。请退出它，下载新版并像第一次那样启动。",
  "neue": "条新通知",
  "Neue Arbeitsfläche": "新工作区",
  "Neue AstrieOS-Version": "AstrieOS 新版本",

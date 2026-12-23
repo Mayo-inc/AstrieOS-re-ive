@@ -481,17 +481,19 @@
 
         // ------------------------------------------------------------------ Musik
 
-        _lied() { return window.Menue?._lied?.() || null; },
+        _lied() { return window.MusikHelfer?.alsLied() || window.Menue?._lied?.() || null; },
 
         _abspielen() {
-            if (!this._lied()) return window.openMusikplayerPanel?.();
-            window.Mediaplayer.togglePlayback();
+            const lied = this._lied();
+            if (!lied) return window.openMusikplayerPanel?.();
+            if (lied.fern) window.MusikHelfer.umschalten(); else window.Mediaplayer.togglePlayback();
             window.setTimeout(() => this._musikZeigen(), 60);
         },
 
         _schritt(richtung) {
-            if (!this._lied()) return window.openMusikplayerPanel?.();
-            window.Mediaplayer.step(richtung);
+            const lied = this._lied();
+            if (!lied) return window.openMusikplayerPanel?.();
+            if (lied.fern) window.MusikHelfer.steuern(richtung > 0 ? 'next' : 'previous'); else window.Mediaplayer.step(richtung);
         },
 
         _musikZeigen() {
@@ -511,10 +513,10 @@
 
         async _coverLaden(lied) {
             const mp = window.Mediaplayer, track = lied && mp?.tracks?.[mp.currentIndex];
-            const key = track ? `${track.id}|${lied.cover}` : '';
+            const key = lied?.fern ? `fern|${lied.cover}` : track ? `${track.id}|${lied.cover}` : '';
             if (key === this._coverKey) return;
             this._coverKey = key;
-            const url = track && lied.cover ? await TL().coverHolen(track, lied.cover) : '';
+            const url = lied?.fern ? (await window.MusikHelfer.cover(lied.fern))?.url || '' : track && lied.cover ? await TL().coverHolen(track, lied.cover) : '';
             if (key !== this._coverKey) return;
             this.teile.cover.classList.toggle('mit-bild', Boolean(url));
             if (url) this.teile.cover.style.setProperty('--bild', `url("${url}")`);
@@ -894,7 +896,7 @@
             window.addEventListener('resize', () => { if (!this.aktiv) return; this.menueZu(); this._planen(); this.hgGroesse?.(); });
             window.addEventListener('astrie-account-changed', () => { if (!this.aktiv) return; this.blattZu(true); this._aussehen(); this.hgLaden?.(); this._heimZeichnen(); this._planen(); });
             ['astrie-mod-verknuepfungen', 'astrie-mods-changed'].forEach(name => window.addEventListener(name, () => { this.items.forEach((k, id) => { if (k.classList.contains('ist-mod')) { k.remove(); this.items.delete(id); } }); this.zeichnen(); }));
-            ['astrie-titel', 'astrie-cover-art', 'astrie-musik'].forEach(name => window.addEventListener(name, () => this._musikZeigen()));
+            ['astrie-titel', 'astrie-cover-art', 'astrie-musik', 'astrie-musikhelfer'].forEach(name => window.addEventListener(name, () => this._musikZeigen()));
             ['astrie-material-you', 'astrie-material-you-palette', 'astrie-background-changed'].forEach(name => window.addEventListener(name, () => { if (this.aktiv) window.setTimeout(() => this._aussehen(), 60); }));
             window.addEventListener('astrie-volume-change', () => { if (this.aktiv && this.blatt?.art === 'schnell' && document.activeElement?.dataset.key !== 'laut') this._blattNeu(); });
             document.addEventListener('astrie-benachrichtigung', () => { if (this.aktiv) { this._takt(); if (this.blatt?.art === 'schnell') this._blattNeu(); } });

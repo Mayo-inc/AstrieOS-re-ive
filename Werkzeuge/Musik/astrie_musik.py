@@ -10,7 +10,7 @@ Nur für Linux: Er fragt „playerctl“ (MPRIS). Sonst braucht er nichts außer
   python3 astrie_musik.py --erlauben https://mein-server.de    AstrieOS auf einer eigenen Adresse
 
 Sicherheit: Er hört nur auf 127.0.0.1, andere Geräte erreichen ihn nicht. Er antwortet nur AstrieOS (Origin) und
-schickt selbst nichts ins Internet. Außer Auskunft kann er nur eines: im laufenden Lied an eine Stelle springen.
+schickt selbst nichts ins Internet. Außer Auskunft kann er nur: im laufenden Lied an eine Stelle springen, abspielen, anhalten, ein Lied vor und zurück.
 Spielt LiMusic, liest er aus dessen Datenbank den Liedtext zum laufenden Lied, sonst nichts daraus, und er ändert nichts daran.
 """
 import argparse
@@ -193,6 +193,14 @@ class Spieler:
                 self.uhren[instanz].setzen(sekunden, time.monotonic(), genau=True)
         return gut
 
+    BEFEHLE = ('play', 'pause', 'next', 'previous')
+
+    def steuern(self, instanz, was):
+        if was not in self.BEFEHLE or not any(x['id'] == instanz for x in self.lesen()):
+            return False
+        antwort = playerctl('-p', instanz, was)
+        return bool(antwort and antwort.returncode == 0)
+
 
 SPIELER = Spieler()
 
@@ -302,21 +310,24 @@ class Anfrage(http.server.BaseHTTPRequestHandler):
             return self.antworten(200, {'titel': lied['titel'] if lied else '', 'kuenstler': lied['kuenstler'] if lied else '', 'text': text}, herkunft)
         if self.path != '/musik':
             return self.ablehnen(404)
-        self.antworten(200, {'astrie': 'musik', 'v': 4, 'spieler': SPIELER.lesen()}, herkunft)
+        self.antworten(200, {'astrie': 'musik', 'v': 5, 'spieler': SPIELER.lesen()}, herkunft)
 
     def do_POST(self):
         herkunft = self.herkunft()
         # application/json kann eine fremde Seite nicht ohne Vorab-Frage schicken, und die lehnen wir ab
         if not herkunft or self.headers.get_content_type() != 'application/json':
             return self.ablehnen(403)
-        if self.path != '/springen':
+        if self.path not in ('/springen', '/steuern'):
             return self.ablehnen(404)
         try:
             laenge = int(self.headers.get('Content-Length') or 0)
             if not 0 < laenge <= 1000:
                 raise ValueError
             daten = json.loads(self.rfile.read(laenge))
-            instanz, zeit = str(daten['id']), float(daten['zeit'])
+            instanz = str(daten['id'])
+            if self.path == '/steuern':
+                return self.antworten(200, {'ok': SPIELER.steuern(instanz, str(daten['was']))}, herkunft)
+            zeit = float(daten['zeit'])
             if not 0 <= zeit < 360000:           # fängt auch NaN ab
                 raise ValueError
         except (ValueError, KeyError, TypeError):

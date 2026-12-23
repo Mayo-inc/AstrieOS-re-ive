@@ -5,7 +5,11 @@
  *   MusikHelfer.programme()              [{ name, anzeige, browser, an, spielt }]
  *   MusikHelfer.versatz(name) / versetzen(name, s)   Sekunden, um die der Text bei diesem Programm früher (+) oder später (−) kommt
  *   MusikHelfer.alt                      true: Der Helfer auf dem PC ist eine ältere Fassung (Zeit ungenau)
- *   MusikHelfer.ohneText                 true: LiMusic spielt, aber der Helfer ist zu alt, um dessen Texte zu lesen
+ *   MusikHelfer.neuerNoetig              true: Der Helfer läuft, kann aber noch keine Texte aus LiMusic oder keine Tasten
+ *   MusikHelfer.vorn()                   das Lied aus dem anderen Programm, wenn Player und Leiste es zeigen sollen, sonst null. Der eigene Ton geht vor;
+ *                                        angehalten bleibt es vorn (auch gleich nach dem Laden), bis in AstrieOS etwas spielt
+ *   MusikHelfer.steuern(was)             play | pause | next | previous für dieses Lied. Nur wenn kannSteuern
+ *   MusikHelfer.alsLied()                vorn() in der Form von Menue._lied(), für Taskleiste.js und Expressive.js
  *   MusikHelfer.liedtext(lied)           Text, den LiMusic selbst gefunden hat: { quelle, zeilen: [{ zeit, text, worte? }], instrumental, sicher } oder null
  *   MusikHelfer.lied()                   { id, media, titel, kuenstler, album, bild, programm, browser } oder null
  *   MusikHelfer.cover(lied)              { url, weich } (scharf und weichgezeichnet) oder null. Lädt das Bild vom Anbieter des Programms, ohne Cookies
@@ -29,9 +33,12 @@
             this.zeit = t; this.ab = performance.now(); this.gesprungen = this.ab;
             fetch(`${ADRESSE}/springen`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: this.id, zeit: t }), credentials: 'omit' }).catch(() => {});
         }
+        /** Gerade selbst gedrückt: bis zu 2 s nicht auf Antworten hören, die noch den alten Stand nennen */
+        wollen(spielt) { this.zeit = this.currentTime; this.ab = performance.now(); this.paused = !spielt; this.gewollt = { spielt, bis: this.ab + 2000 }; }
         /** → true, wenn sich etwas Hörbares geändert hat (Pause, gesprungen) */
         abgleichen(x, gefragt) {
             if (this.gesprungen > gefragt) return false;           // die Antwort ist älter als unser Sprung
+            if (this.gewollt) { if (x.spielt !== this.gewollt.spielt && performance.now() < this.gewollt.bis) return false; this.gewollt = null; }
             const weg = x.zeit - this.currentTime, anders = this.paused === x.spielt || Math.abs(weg) > 0.2;
             // Die genaue Uhr führt der Helfer. Nur kleine Schwankungen der Anfrage selbst sanft angleichen.
             this.zeit = anders || !x.spielt ? x.zeit : this.currentTime + weg * 0.5;
@@ -75,7 +82,7 @@
         return { zeilen: zeilen.some(z => z.text) ? zeilen : [], text: '' };
     }
 
-    let coverJetzt = null;
+    let coverJetzt = null, zuletztFern = true, befehl = Promise.resolve();
     async function coverLaden(adresse) {
         try {
             const a = await fetch(adresse, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout?.(10000) }), blob = await a.blob();
@@ -114,7 +121,39 @@
             return [...aus.values()];
         },
         lied() { return this.stand === 'da' ? aktuell : null; },
-        get ohneText() { return this.stand === 'da' && !this.alt && this.version < 4 && liste.some(x => x.name.toLowerCase() === 'limusic'); },
+        get neuerNoetig() { return this.stand === 'da' && !this.alt && this.version < 5; },
+        get kannSteuern() { return this.stand === 'da' && this.version >= 5; },
+        vorn() {
+            const eigen = window.Mediaplayer?.audio, f = this.lied();
+            if (eigen && !eigen.paused) { zuletztFern = false; return null; }
+            if (!f) return null;
+            if (!f.media.paused) zuletztFern = true;
+            return !f.media.paused || zuletztFern && this.kannSteuern ? f : null;
+        },
+        alsLied() {
+            const f = this.kannSteuern ? this.vorn() : null;
+            return f && { titel: f.titel, kuenstler: [f.kuenstler, f.programm].filter(Boolean).join(' · '), cover: f.bild, pause: f.media.paused, anteil: f.media.duration ? f.media.currentTime / f.media.duration : 0, zeit: f.media.currentTime, dauer: f.media.duration, fern: f };
+        },
+        async steuern(was) {
+            const f = this.kannSteuern ? this.vorn() : null;
+            if (!f) return false;
+            const melden = () => { this._weiter(); window.dispatchEvent(new CustomEvent('astrie-musikhelfer')); };
+            if (was === 'play' || was === 'pause') { f.media.wollen(was === 'play'); melden(); }       // gleich zeigen, nicht erst nach der Antwort
+            // Nacheinander, sonst überholt bei schnellem Drücken ein Befehl den anderen.
+            const davor = befehl;
+            let ok = false, fertig;
+            befehl = new Promise(r => { fertig = r; });
+            await davor;
+            try {
+                const a = await fetch(`${ADRESSE}/steuern`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: f.media.id, was }), credentials: 'omit', signal: AbortSignal.timeout?.(5000) });
+                ok = (await a.json()).ok === true;
+            } catch { /* Helfer weg: takt() merkt es */ }
+            fertig();
+            if (!ok) f.media.gewollt = null;
+            window.setTimeout(() => this.takt(), ok ? 400 : 0);
+            return ok;
+        },
+        umschalten() { return this.steuern(this.vorn()?.media.paused ? 'play' : 'pause'); },
         kannText(lied) { return this.stand === 'da' && this.version >= 4 && lied?.name?.toLowerCase() === 'limusic'; },
         async liedtext(lied) {
             if (!this.kannText(lied)) return null;

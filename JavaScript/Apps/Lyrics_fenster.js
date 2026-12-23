@@ -150,10 +150,10 @@
                         laden.href = '/Werkzeuge/Musik/astrie_musik.py'; laden.download = 'astrie_musik.py';
                         teile.push(el('p', '', T('Dein Musik-Helfer ist eine ältere Fassung, damit kommt der Text oft zu spät. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.')), laden);
                     }
-                    if (H.ohneText) {
+                    if (H.neuerNoetig) {
                         const laden = el('a', 'knopf', T('Musik-Helfer laden'));
                         laden.href = '/Werkzeuge/Musik/astrie_musik.py'; laden.download = 'astrie_musik.py';
-                        teile.push(el('p', '', T('Neu: Der Musik-Helfer kann die Texte direkt aus LiMusic nehmen, oft mit Zeiten für jedes Wort. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.')), laden);
+                        teile.push(el('p', '', T('Neu: Der Musik-Helfer nimmt Texte direkt aus LiMusic, und die Tasten in AstrieOS steuern auch andere Player. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.')), laden);
                     }
                     for (const x of p) {
                         teile.push(schalter(x.anzeige, x.an, y => H.erlauben(x.name, y), x.browser ? T('Auch Titel von Videos gehen dann an LRCLIB.') : x.spielt ? T('spielt gerade') : ''));

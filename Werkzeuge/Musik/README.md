@@ -41,7 +41,7 @@ stellst du ihn in AstrieOS unter Lyrics → **Programme** → Zeit für alle Lie
 - Er hört nur auf `127.0.0.1:47810`. Andere Geräte erreichen ihn nicht, und andere Webseiten bekommen keine Antwort.
 - Er nennt AstrieOS auch die Adresse des Covers. Das Bild lädt der Browser dann direkt vom Anbieter (bei LiMusic: Google).
 - Er schickt selbst nichts ins Internet. AstrieOS fragt mit Titel, Künstler und Länge bei LRCLIB nach dem Text, außer LiMusic hat schon einen.
-- Er kann im laufenden Lied an eine Stelle springen, wenn du in AstrieOS auf eine Zeile klickst. Sonst steuert er nichts.
+- Er kann im laufenden Lied an eine Stelle springen, abspielen, anhalten und ein Lied vor oder zurück gehen, wenn du in AstrieOS die Tasten drückst. Sonst steuert er nichts.
 - Browser sind in AstrieOS anfangs aus, weil dort auch jedes Video als „Lied“ zählt.
 
 Windows und macOS gehen noch nicht.

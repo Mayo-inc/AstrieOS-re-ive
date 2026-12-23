@@ -2607,7 +2607,7 @@ Sprache.paket('en', {
  "Neu starten (Strg+Enter)": "Restart (Ctrl+Enter)",
  "Neu würfeln": "Shuffle",
  "Neu-Delhi": "New Delhi",
- "Neu: Der Musik-Helfer kann die Texte direkt aus LiMusic nehmen, oft mit Zeiten für jedes Wort. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "New: the music helper can take lyrics straight from LiMusic, often with times for every word. Quit it, download the new one and start it like the first time.",
+ "Neu: Der Musik-Helfer nimmt Texte direkt aus LiMusic, und die Tasten in AstrieOS steuern auch andere Player. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "New: the music helper takes lyrics straight from LiMusic, and the buttons in AstrieOS control other players too. Quit it, download the new one and start it like the first time.",
  "neue": "new",
  "Neue Arbeitsfläche": "New workspace",
  "Neue AstrieOS-Version": "New AstrieOS version",

@@ -2607,7 +2607,7 @@ Sprache.paket('ja', {
  "Neu starten (Strg+Enter)": "再起動(Ctrl+Enter)",
  "Neu würfeln": "シャッフル",
  "Neu-Delhi": "ニューデリー",
- "Neu: Der Musik-Helfer kann die Texte direkt aus LiMusic nehmen, oft mit Zeiten für jedes Wort. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "新機能：音楽ヘルパーが LiMusic から歌詞を直接取得できます。単語ごとの時間が付くことも多いです。終了して新しいものをダウンロードし、最初と同じように起動してください。",
+ "Neu: Der Musik-Helfer nimmt Texte direkt aus LiMusic, und die Tasten in AstrieOS steuern auch andere Player. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "新機能：音楽ヘルパーが LiMusic から歌詞を直接取得し、AstrieOS のボタンでほかのプレーヤーも操作できます。終了して新しいものをダウンロードし、最初と同じように起動してください。",
  "neue": "件の新着",
  "Neue Arbeitsfläche": "新しいワークスペース",
  "Neue AstrieOS-Version": "AstrieOSの新バージョン",

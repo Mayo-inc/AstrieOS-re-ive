@@ -74,7 +74,7 @@ const Menue = {
         const E = this._eicon;
         const offen = selektor => Boolean(document.querySelector(`${selektor}.Open`));
         const s = this._statistik();
-        const lied = this._lied();
+        const lied = this._liedVorn();
         return [
             { id: 'einstellungen', name: 'Einstellungen', icon: I('settings'), farbe: 'b7', art: 'system', worte: 'settings optionen display audio', info: 'Display, Audio, Desktop …', los: () => { if (!offen('.Einstellungen-placeholder')) window.placeholder_setting?.(); } },
             { id: 'datein', name: 'Datein', icon: I('folder'), farbe: 'b2', art: 'medien', worte: 'dateien files ordner dateimanager', info: 'Deine Dateien', los: () => window.openDateinWindow?.() },
@@ -112,6 +112,8 @@ const Menue = {
         return min >= 60 ? `${Math.floor(min / 60)} Std. ${min % 60} Min.` : `${min} Min.`;
     },
 
+    /** Fürs Startmenü: Musik aus einem anderen Programm (Musik_helfer.js) geht vor, wenn hier nichts spielt */
+    _liedVorn() { return window.MusikHelfer?.alsLied() || this._lied(); },
     _lied() {
         const mp = window.Mediaplayer;
         const track = mp?.tracks?.[mp.currentIndex];
@@ -468,11 +470,12 @@ const Menue = {
 
         const innen = this._el('div', 'Mn-innen');
         // Jetzt läuft
-        const lied = this._lied();
+        const lied = this._liedVorn();
         const player = this._el('div', 'Mn-player');
         if (lied) {
             const cover = this._el('span', 'Mn-cover');
-            if (lied.cover) cover.style.backgroundImage = this._bildUrl(lied.cover);
+            if (lied.fern) window.MusikHelfer.cover(lied.fern).then(c => { if (c) cover.style.backgroundImage = this._bildUrl(c.url); });
+            else if (lied.cover) cover.style.backgroundImage = this._bildUrl(lied.cover);
             const text = this._el('div', 'Mn-player-text');
             const balken = this._el('div', 'Mn-fortschritt');
             const fuellung = this._el('i');
@@ -480,8 +483,8 @@ const Menue = {
             balken.append(fuellung);
             text.append(this._el('span', 'Mn-zeile-name', lied.titel), this._el('small', null, lied.kuenstler), balken);
             const knopf = this._knopfRund(lied.pause ? 'play' : 'pause', lied.pause ? 'Abspielen' : 'Pause', () => {
-                window.Mediaplayer?.togglePlayback?.();
-                const jetzt = this._lied();
+                if (this._liedVorn()?.fern) window.MusikHelfer.umschalten(); else window.Mediaplayer?.togglePlayback?.();
+                const jetzt = this._liedVorn();
                 knopf.replaceChildren(this._svg(jetzt?.pause ? 'play' : 'pause'));
             });
             player.append(cover, text, knopf);

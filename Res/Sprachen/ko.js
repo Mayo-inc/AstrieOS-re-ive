@@ -2607,7 +2607,7 @@ Sprache.paket('ko', {
  "Neu starten (Strg+Enter)": "다시 시작 (Ctrl+Enter)",
  "Neu würfeln": "다시 섞기",
  "Neu-Delhi": "뉴델리",
- "Neu: Der Musik-Helfer kann die Texte direkt aus LiMusic nehmen, oft mit Zeiten für jedes Wort. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "새 기능: 음악 도우미가 LiMusic에서 가사를 바로 가져올 수 있으며, 단어별 시간이 있는 경우도 많습니다. 종료한 뒤 새 버전을 내려받아 처음처럼 실행하세요.",
+ "Neu: Der Musik-Helfer nimmt Texte direkt aus LiMusic, und die Tasten in AstrieOS steuern auch andere Player. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "새 기능: 음악 도우미가 LiMusic에서 가사를 바로 가져오고, AstrieOS의 버튼으로 다른 플레이어도 조작할 수 있습니다. 종료한 뒤 새 버전을 내려받아 처음처럼 실행하세요.",
  "neue": "개 새 알림",
  "Neue Arbeitsfläche": "새 작업 공간",
  "Neue AstrieOS-Version": "새 AstrieOS 버전",

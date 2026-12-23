@@ -260,8 +260,9 @@ const Taskleiste = {
 
     _weiter(richtung) {
         return this._knopf('', richtung > 0 ? 'Nächstes Lied' : 'Voriges Lied', this._m(richtung > 0 ? 'skip_next' : 'skip_previous'), () => {
-            if (!this._lied()) return this._musikOeffnen();
-            window.Mediaplayer.step(richtung);
+            const lied = this._lied();
+            if (!lied) return this._musikOeffnen();
+            if (lied.fern) window.MusikHelfer.steuern(richtung > 0 ? 'next' : 'previous'); else window.Mediaplayer.step(richtung);
         });
     },
 
@@ -509,12 +510,14 @@ const Taskleiste = {
 
     // ------------------------------------------------------------------ Musik
 
-    _lied() { return window.Menue?._lied?.() || null; },
+    /** Spielt ein anderes Programm (Musik_helfer.js), gehören Anzeige und Tasten ihm. */
+    _lied() { return window.MusikHelfer?.alsLied() || window.Menue?._lied?.() || null; },
     _musikOeffnen() { return window.openMusikplayerPanel?.(); },
 
     _abspielen() {
-        if (!this._lied()) return this._musikOeffnen();
-        window.Mediaplayer.togglePlayback();
+        const lied = this._lied();
+        if (!lied) return this._musikOeffnen();
+        if (lied.fern) window.MusikHelfer.umschalten(); else window.Mediaplayer.togglePlayback();
         window.setTimeout(() => this._musikZeigen(), 60);
     },
 
@@ -548,8 +551,8 @@ const Taskleiste = {
         if (p !== this._p) this.ui.style.setProperty('--tl-p', this._p = p);
         if (this.teile.ab && this.gross) {
             const zeit = s => (Number.isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '0:00');
-            setzen(this.teile.ab, zeit(audio?.currentTime));
-            setzen(this.teile.bis, zeit(audio?.duration));
+            setzen(this.teile.ab, zeit(lied?.fern ? lied.zeit : audio?.currentTime));
+            setzen(this.teile.bis, zeit(lied?.fern ? lied.dauer : audio?.duration));
         }
     },
 
@@ -573,10 +576,10 @@ const Taskleiste = {
         const mp = window.Mediaplayer;
         const track = lied && mp?.tracks?.[mp.currentIndex];
         const gross = lied?.cover || '';
-        const key = track ? `${track.id}|${gross}` : '';
+        const key = lied?.fern ? `fern|${gross}` : track ? `${track.id}|${gross}` : '';
         if (key === this._coverKey) return;
         this._coverKey = key;
-        const url = track && gross ? await this.coverHolen(track, gross) : '';
+        const url = lied?.fern ? (await window.MusikHelfer.cover(lied.fern))?.url || '' : track && gross ? await this.coverHolen(track, gross) : '';
         if (key !== this._coverKey) return;         // inzwischen läuft ein anderes Lied
         this._coverUrl = url;
         this._coverZeigen();
@@ -675,7 +678,7 @@ const Taskleiste = {
         ['opened', 'closed', 'minimized', 'restored', 'focused'].forEach(name => window.addEventListener(`astrie-window-${name}`, () => this.zeichnen()));
         ['astrie-desktop-manager', 'astrie-touch', 'astrie-tv-modus'].forEach(name => window.addEventListener(name, () => window.setTimeout(() => this._platz(), 0)));
         ['astrie-account-changed', 'astrie-session-started'].forEach(name => window.addEventListener(name, () => { this.anwenden(); this._lautZeigen(); }));
-        ['astrie-titel', 'astrie-cover-art', 'astrie-musik'].forEach(name => window.addEventListener(name, () => this._musikZeigen()));
+        ['astrie-titel', 'astrie-cover-art', 'astrie-musik', 'astrie-musikhelfer'].forEach(name => window.addEventListener(name, () => this._musikZeigen()));
         window.addEventListener('astrie-volume-change', () => this._lautZeigen());
         document.addEventListener('astrie-benachrichtigung', () => { if (this.gross) this._neuesZeigen(); });
         document.addEventListener('settings-template-ready', () => {

@@ -369,7 +369,11 @@
 
             // -------------------------------------------------- Läuft gerade
             /** Läuft nur in einem anderen Programm Musik (Musik_helfer.js), gehört der Text zu ihr. Dann steht auch ihr Titel da. */
-            const anderes = () => { const f = window.MusikHelfer?.lied(); return f && p.audio.paused && !f.media.paused ? f : null; };
+            const anderes = () => window.MusikHelfer?.vorn() || null;
+            /** Dasselbe, wenn die Tasten es auch bedienen können (Helfer ab v5) */
+            const ferne = () => (window.MusikHelfer?.kannSteuern ? anderes() : null);
+            const spielen = () => { if (ferne()) window.MusikHelfer.umschalten(); else p.togglePlayback(); };
+            const schritt = wohin => { if (ferne()) window.MusikHelfer.steuern(wohin > 0 ? 'next' : 'previous'); else if (wohin > 0) p.step(1); else X.zurueck(); };
             const fernZeile = f => [f.kuenstler, f.album && f.album !== f.titel ? f.album : '', f.programm].filter(Boolean).join(' · ');
             let spielerLauf = 0;
             /** Cover aus dem anderen Programm über das eigene legen, das dem Mediaplayer gehört */
@@ -381,14 +385,15 @@
                 n.style.backgroundImage = url ? `url("${url}")` : '';
             }
             async function spieler() {
-                const x = jetzt(), f = anderes(), a = p.audio, nr = ++spielerLauf;
+                const x = jetzt(), f = anderes(), s = ferne(), a = s?.media || p.audio, nr = ++spielerLauf;
                 fremd(t('titel')).textContent = f?.titel || x?.title || T('Such dir ein Lied aus');
                 fremd(t('kuenstler')).textContent = f ? fernZeile(f) : x?.artist || '';
                 t('herz').hidden = !x || Boolean(f);
                 if (x) { const ist = X.istFav(x.id); t('herz').setAttribute('aria-pressed', String(ist)); t('herz').setAttribute('aria-label', ist ? T('Aus Favoriten nehmen') : T('Zu Favoriten')); }
-                fremd(t('fussTitel')).textContent = x?.title || '';
-                fremd(t('fussKuenstler')).textContent = x?.artist || '';
-                for (const k of [t('spiel'), voll?.spiel]) if (k) { k.replaceChildren(zeichen(a.paused ? 'spiel' : 'pause', 30)); k.setAttribute('aria-label', a.paused ? T('Abspielen') : T('Pause')); k.disabled = !p.tracks.length; }
+                fremd(t('fussTitel')).textContent = s?.titel || x?.title || '';
+                fremd(t('fussKuenstler')).textContent = s ? [s.kuenstler, s.programm].filter(Boolean).join(' · ') : x?.artist || '';
+                for (const n of ['zufall', 'wieder', 'laut']) t(n).disabled = Boolean(s);         // gelten nur für die eigene Musik
+                for (const k of [t('spiel'), voll?.spiel]) if (k) { k.replaceChildren(zeichen(a.paused ? 'spiel' : 'pause', 30)); k.setAttribute('aria-label', a.paused ? T('Abspielen') : T('Pause')); k.disabled = !s && !p.tracks.length; }
                 t('zufall').setAttribute('aria-pressed', String(X.zufall));
                 const wie = X.wieder;
                 t('wieder').setAttribute('aria-pressed', String(wie > 0));
@@ -421,10 +426,10 @@
                 t('miniTitel').textContent = f?.titel || x?.title || '';
                 const was = f ? 'fern' : x?.id || '';
                 if (miniBild !== was) { miniBild = was; const c = x && !f ? cover(x, 'Mu-bild') : el('span', 'Mu-bild'); c.dataset.form = ['keks', 'klee', 'sonne', 'blume'][ton(was) % 4]; t('miniBild').replaceChildren(c); }
-                const k = t('miniSpiel');
-                k.replaceChildren(zeichen(p.audio.paused ? 'spiel' : 'pause', 28));
-                k.setAttribute('aria-label', p.audio.paused ? T('Abspielen') : T('Pause'));
-                t('mini').classList.toggle('spielt', !p.audio.paused);
+                const k = t('miniSpiel'), pause = (ferne()?.media || p.audio).paused;
+                k.replaceChildren(zeichen(pause ? 'spiel' : 'pause', 28));
+                k.setAttribute('aria-label', pause ? T('Abspielen') : T('Pause'));
+                t('mini').classList.toggle('spielt', !pause);
                 miniZeile();
             }
             function zurueckInApp() {
@@ -435,7 +440,7 @@
             }
 
             function zeit() {
-                const a = p.audio, d = Number.isFinite(a.duration) ? a.duration : 0;
+                const a = ferne()?.media || p.audio, d = Number.isFinite(a.duration) ? a.duration : 0;
                 if (touch) { t('mini').style.setProperty('--p', `${d ? a.currentTime / d * 100 : 0}%`); return; }
                 for (const [regler, jetztN, ganz] of [[t('stelle'), t('bei'), t('laenge')], voll ? [voll.stelle, voll.bei, voll.laenge] : []]) {
                     if (!regler) continue;
@@ -447,10 +452,13 @@
                     ganz.textContent = dauer(d) || '0:00';
                 }
             }
+            /** Im anderen Programm erst beim Loslassen springen, sonst ginge bei jedem Ruck ein Befehl hinaus. */
             const spulen = regler => {
-                an(regler, 'input', () => { ziehtRegler = true; p.audio.currentTime = Number(regler.value); zeit(); });
-                an(regler, 'change', () => { ziehtRegler = false; });
+                an(regler, 'input', () => { ziehtRegler = true; if (!ferne()) p.audio.currentTime = Number(regler.value); zeit(); });
+                an(regler, 'change', () => { const f = ferne(); if (f && ziehtRegler) f.media.currentTime = Number(regler.value); ziehtRegler = false; zeit(); });
             };
+            const fernUhr = window.setInterval(() => { if (!document.hidden && ferne()) zeit(); }, 500);
+            signal.addEventListener('abort', () => window.clearInterval(fernUhr), { once: true });
             function naechste() {
                 const l = X.vorschau(20);
                 t('folge').replaceChildren(...l.map(({ id, selbst }) => {
@@ -486,8 +494,8 @@
                 stelle.type = 'range'; stelle.min = '0'; stelle.step = '0.1';
                 stelle.setAttribute('aria-label', T('Stelle im Lied'));
                 reihe.append(bei, stelle, laenge);
-                const spiel = knopf('Mu-spiel', 'spiel', T('Abspielen'), () => p.togglePlayback());
-                tasten.append(knopf('Mu-rund leer', 'zurueck', T('Vorheriges Lied'), () => X.zurueck()), spiel, knopf('Mu-rund leer', 'vor', T('Nächstes Lied'), () => p.step(1)));
+                const spiel = knopf('Mu-spiel', 'spiel', T('Abspielen'), spielen);
+                tasten.append(knopf('Mu-rund leer', 'zurueck', T('Vorheriges Lied'), () => schritt(-1)), spiel, knopf('Mu-rund leer', 'vor', T('Nächstes Lied'), () => schritt(1)));
                 links.append(bild, titel, wer, reihe, tasten);
                 const raus = el('button', 'Mu-haupt', T('Zurück zur Musik'));
                 raus.type = 'button';
@@ -511,8 +519,7 @@
                     },
                     zu() { if (!voll) return; voll = null; ende.abort(); v.remove(); if (eigenesVollbild && document.fullscreenElement) document.exitFullscreen().catch(() => {}); window.Lyrics?.takt(); if (von?.isConnected) von.focus?.(); }
                 };
-                stelle.addEventListener('input', () => { ziehtRegler = true; p.audio.currentTime = Number(stelle.value); zeit(); });
-                stelle.addEventListener('change', () => { ziehtRegler = false; });
+                spulen(stelle);
                 textfeld(feld, ende.signal, () => T('Gerade läuft nichts'));
                 v.addEventListener('keydown', e => {
                     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); voll.zu(); return; }
@@ -533,11 +540,11 @@
             // -------------------------------------------------- Tastatur
             function tastatur(e) {
                 if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input:not([type="range"]), select, textarea')) return;
-                const a = p.audio, inRegler = e.target.matches('input[type="range"]');
+                const a = ferne()?.media || p.audio, inRegler = e.target.matches('input[type="range"]');
                 const tun = {
-                    ' ': () => { if (e.target.closest('button')) return false; p.togglePlayback(); },
-                    k: () => p.togglePlayback(), j: () => { a.currentTime = Math.max(0, a.currentTime - 10); }, l: () => { a.currentTime = Math.min(a.duration || 0, a.currentTime + 10); },
-                    n: () => p.step(1), p: () => X.zurueck(), s: () => { X.zufall = !X.zufall; }, r: () => { X.wieder = (X.wieder + 1) % 3; }, f: () => vollbild(),
+                    ' ': () => { if (e.target.closest('button')) return false; spielen(); },
+                    k: () => spielen(), j: () => { a.currentTime = Math.max(0, a.currentTime - 10); }, l: () => { a.currentTime = Math.min(a.duration || 0, a.currentTime + 10); },
+                    n: () => schritt(1), p: () => schritt(-1), s: () => { X.zufall = !X.zufall; }, r: () => { X.wieder = (X.wieder + 1) % 3; }, f: () => vollbild(),
                     h: () => { const x = jetzt(); if (x) herz(x); }, '/': () => { if (voll) return false; t('suche').focus(); },
                     ArrowLeft: () => { if (inRegler) return false; a.currentTime = Math.max(0, a.currentTime - 5); }, ArrowRight: () => { if (inRegler) return false; a.currentTime = Math.min(a.duration || 0, a.currentTime + 5); }
                 }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -556,9 +563,9 @@
             an(t('umbenennen'), 'click', () => { const l = X.daten.listen.find(y => y.id === ansicht.id); if (l) neueListe(l); });
             an(t('listeweg'), 'click', () => { const vorher = X.daten.listen, l = vorher.find(y => y.id === ansicht.id); if (!l) return; X.listeWeg(l.id); zeigen({ art: 'alle' }); melden(T('Liste „{1}“ gelöscht', l.name), () => X.merken({ listen: vorher })); });
             an(t('sorte'), 'change', () => X.merken({ sorte: t('sorte').value }));
-            an(t('spiel'), 'click', () => p.togglePlayback());
-            an(t('vorher'), 'click', () => X.zurueck());
-            an(t('nachher'), 'click', () => p.step(1));
+            an(t('spiel'), 'click', spielen);
+            an(t('vorher'), 'click', () => schritt(-1));
+            an(t('nachher'), 'click', () => schritt(1));
             an(t('zufall'), 'click', () => { X.zufall = !X.zufall; });
             an(t('wieder'), 'click', () => { X.wieder = (X.wieder + 1) % 3; });
             an(t('herz'), 'click', () => { const x = jetzt(); if (x) herz(x); });
@@ -626,7 +633,7 @@
             an(t('miniAuf'), 'click', () => window.openMusikSpieler?.());
             // Nach oben wischen öffnet den großen Player
             if (touch) window.Touch?.wischen(t('mini'), { richtung: 'hoch', schwelle: 45, beiZug: weg => { t('mini').style.translate = `0 ${-Math.min(40, weg * 0.4)}px`; }, beiEnde: geschafft => { t('mini').style.removeProperty('translate'); if (geschafft) window.openMusikSpieler?.(); } });
-            an(t('miniSpiel'), 'click', () => p.togglePlayback());
+            an(t('miniSpiel'), 'click', spielen);
             // Von PC auf Touch gewechselt oder zurück: Der Aufbau ist ein anderer, also neu öffnen.
             an(window, 'astrie-touch', e => { if (Boolean(e.detail?.aktiv) !== touch) window.WindowManager?.closeWindow('musik'); });
             an(window, 'astrie-account-changed', () => zeigen({ art: 'alle' }));

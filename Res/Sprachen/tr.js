@@ -2607,7 +2607,7 @@ Sprache.paket('tr', {
  "Neu starten (Strg+Enter)": "Yeniden başlat (Ctrl+Enter)",
  "Neu würfeln": "Yeniden karıştır",
  "Neu-Delhi": "Yeni Delhi",
- "Neu: Der Musik-Helfer kann die Texte direkt aus LiMusic nehmen, oft mit Zeiten für jedes Wort. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "Yeni: Müzik yardımcısı sözleri doğrudan LiMusic’ten alabilir, çoğu zaman her sözcüğün zamanıyla. Kapat, yenisini indir ve ilk seferki gibi başlat.",
+ "Neu: Der Musik-Helfer nimmt Texte direkt aus LiMusic, und die Tasten in AstrieOS steuern auch andere Player. Beende ihn, lade den neuen und starte ihn wie beim ersten Mal.": "Yeni: Müzik yardımcısı sözleri doğrudan LiMusic’ten alıyor ve AstrieOS’taki düğmeler diğer oynatıcıları da kontrol ediyor. Kapat, yenisini indir ve ilk seferki gibi başlat.",
  "neue": "yeni",
  "Neue Arbeitsfläche": "Yeni çalışma alanı",
  "Neue AstrieOS-Version": "Yeni AstrieOS sürümü",
