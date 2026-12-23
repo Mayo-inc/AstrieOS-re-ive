@@ -557,6 +557,31 @@
             melden('musikliste', { lieder });
         },
 
+        /** Ein Lied löschen (die Hülle hat schon gefragt). Danach kommt die Liste neu. */
+        async musikLoeschen(id) {
+            try {
+                const mp = window.Mediaplayer;
+                if (mp?.libraryReady) {
+                    try { await mp.libraryReady; } catch { /* egal */ }
+                    if (mp.tracks?.some(t => t.id === id)) { await mp.removeTrack(id, { ohneFrage: true }); }
+                } else {
+                    await new Promise((ok, nein) => {
+                        const anfrage = indexedDB.open('astrieos_mediaplayer');
+                        anfrage.onerror = () => nein(anfrage.error);
+                        anfrage.onsuccess = () => {
+                            const db = anfrage.result;
+                            const tx = db.transaction('tracks', 'readwrite');
+                            tx.objectStore('tracks').delete(id);
+                            tx.oncomplete = () => { db.close(); ok(); };
+                            tx.onerror = () => { db.close(); nein(tx.error); };
+                        };
+                    });
+                    eigeneLieder = null;
+                }
+            } catch (fehler) { console.error('[Nativ] Lied löschen:', fehler); }
+            await this.musikListe();
+        },
+
         /** Ein Lied als Datei, in Stücken über den Port. */
         async musikDatei(id) {
             const t = (await bibliothek()).find(x => x.id === id);

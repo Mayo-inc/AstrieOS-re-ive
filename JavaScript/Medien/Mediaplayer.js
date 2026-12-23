@@ -1741,10 +1741,10 @@ const Mediaplayer = {
         }
     },
 
-    async removeTrack(id) {
+    async removeTrack(id, { ohneFrage = false } = {}) {
         const index = this.tracks.findIndex(track => track.id === id);
         if (index < 0) return;
-        const confirmed = window.Popup
+        const confirmed = ohneFrage || window.Popup
             ? await window.Popup.confirm(`„${this.tracks[index].title}“ aus der Mediathek löschen?`, {
                 title: 'Medium löschen',
                 type: 'warning',
