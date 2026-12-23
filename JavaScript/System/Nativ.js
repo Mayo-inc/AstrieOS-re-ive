@@ -847,6 +847,16 @@
             melden('kontobanner', { schluessel: bannerSchluessel(konto), daten });
         },
 
+        /** Name, Profilbild und Banner irgendeines Kontos auf dem Gerät (osu!-Rangliste der Hülle): 'kontobilder' { id, name, bild, banner }. */
+        async kontoBilder(id) {
+            const k = (ns()?.getAlleKonten?.() || []).find(x => String(x.id) === String(id));
+            if (!k) { melden('kontobilder', { id: String(id), fehler: 'nicht da' }); return; }
+            let bild = '', banner = '';
+            try { bild = await alsBase64(k.profilbildUrl || window.Menue?.STANDARD_BILD || '/Res/Bild/Logo/AddText_07-03-07.27.32.png'); } catch { /* ohne */ }
+            try { banner = await alsBase64(k.bannerUrl || '/Res/Bild/Hintergrund/Default-Banner.png'); } catch { /* ohne */ }
+            melden('kontobilder', { id: String(k.id), name: k.username || 'Gast!', farbe: k.farbe || '', bild, banner });
+        },
+
         /** wechseln {id} (nur ohne Passwort), neu {name}, name {name}. Danach kommt der neue Stand. */
         kontoAktion(art, daten = {}) {
             const n = ns();
