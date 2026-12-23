@@ -26,7 +26,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'Server'))
 import astrie_server  # noqa: E402
 
-BROWSER = ['firefox', 'chromium', 'chromium-browser', 'google-chrome', 'helium', 'brave-browser', 'microsoft-edge']
+BROWSER = ['firefox', 'waterfox', 'chromium', 'chromium-browser', 'google-chrome', 'helium', 'brave-browser', 'microsoft-edge']
 ZEITLIMIT = 240
 LAEUFE = {}          # Lauf → Queue mit dem Ergebnis
 FREMDE = []          # wer den „fremden“ Server erreicht hat
@@ -119,11 +119,16 @@ def server(klasse):
     return s.server_address[1]
 
 
+def ist_firefox(browser):
+    """Firefox oder ein Abkömmling mit derselben Engine und denselben Startoptionen"""
+    return any(name in Path(browser).name for name in ('firefox', 'waterfox'))
+
+
 def lauf(browser, name, adresse):
     """Öffnet die Testseite und wartet auf ihr Ergebnis: [{ name, fehler }]"""
     LAEUFE[name] = queue.Queue()
     with tempfile.TemporaryDirectory(prefix='astrie-test-', ignore_cleanup_errors=True) as profil:
-        if 'firefox' in Path(browser).name:
+        if ist_firefox(browser):
             befehl = [browser, '--headless', '--no-remote', '--profile', profil, adresse]
         else:
             befehl = [browser, '--headless=new', f'--user-data-dir={profil}', '--no-first-run', '--no-default-browser-check', adresse]
@@ -177,8 +182,8 @@ def main():
         print(f'\n✕ Eine Mod hat den fremden Server erreicht: {FREMDE}')
     # Chromium und Firefox verhalten sich verschieden: Fehlt einer, sagt „bestanden“ weniger aus.
     if not sys.argv[1:]:
-        hat_firefox = [Path(b).name == 'firefox' for b in gefunden]
-        for name, da in (('Firefox', any(hat_firefox)), ('Chromium (Chrome, Helium, Brave, Edge …)', not all(hat_firefox))):
+        hat_firefox = [ist_firefox(b) for b in gefunden]
+        for name, da in (('Firefox (oder Waterfox)', any(hat_firefox)), ('Chromium (Chrome, Helium, Brave, Edge …)', not all(hat_firefox))):
             if not da:
                 print(f'\n! Nicht geprüft: {name} – auf diesem Rechner nicht gefunden')
     print(f"\n{'Alles bestanden.' if not schlecht else f'{schlecht} Fehler.'}")
