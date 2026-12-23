@@ -1,0 +1,24 @@
+/* Lyrics-Effekte (Medien/Lyrics_effekte.js). Bewegt wird per Skript, hier steht nur, was stillsteht. */
+.Untertitel-lyrics { position: relative; }
+.Untertitel-lyrics.Le { text-shadow: none; }
+.Le > p:first-child { rotate: var(--le-neigung, 0deg); letter-spacing: var(--le-abstand, 0); }
+.Le:not([data-rein="aus"]) > p:first-child { animation: none; }
+/* Schatten für die ganze Zeile: Als text-shadow läge der jedes Buchstabens über dem Buchstaben davor. */
+.Le > :is(p, .Le-geist) { filter: var(--le-grundschatten,) var(--le-schein,); }
+.Le:not([data-kasten="dunkel"], [data-kasten="glas"]) { --le-grundschatten: drop-shadow(0 1px 3px rgb(var(--lt-grund, 0 0 0))); }
+html.touch .Le { --le-grundschatten: ; }
+.Le.Le-glanz > :is(p:first-child, .Le-geist) { --le-schein: drop-shadow(0 0 var(--le-glanz) var(--le-glanzfarbe, var(--lt-farbe, #fff))); }
+.Le-zeile, .Le-wort, .Le-b { display: inline-block; }
+.Le-zeile { text-wrap: balance; }
+.Le-b { -webkit-text-stroke: var(--le-umriss, 0) rgb(var(--lt-grund, 0 0 0)); paint-order: stroke fill; white-space: pre; }
+.Le-geist { position: absolute; text-align: center; letter-spacing: var(--le-abstand, 0); rotate: var(--le-neigung, 0deg); pointer-events: none; }
+.Le.Le-geht { background: none !important; backdrop-filter: none !important; }
+
+.Le .Le-b { transition: opacity 0.15s linear, color 0.15s linear; }
+.Le[data-singen="karaoke"] .Le-b:not(.g) { opacity: 0.36; }
+.Le-sing:is([data-singen="karaoke"], [data-singen="verblassen"]) .Le-b.g { color: var(--le-sing) !important; }
+.Le-sing:is([data-singen="huepfen"], [data-singen="leuchten"]) .Le-wort.jetzt .Le-b { color: var(--le-sing) !important; }
+.Le .Le-wort { transition: opacity 0.35s linear; }
+.Le[data-singen="verblassen"] .Le-wort.war { opacity: 0.3; }
+.Le[data-singen="leuchten"] .Le-wort.jetzt { filter: drop-shadow(0 0 0.22em var(--le-sing, var(--lt-farbe, #fff))) brightness(1.15); }
+.Le[data-singen="leuchten"] .Le-wort:not(.jetzt) { opacity: 0.7; }

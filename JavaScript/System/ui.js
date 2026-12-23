@@ -469,7 +469,7 @@ AstrieRuntime.register({
     templateUrl: '/ui/Lyrics.html',
     templateId: 'Lyrics-ui',
     styleUrl: '/ui/Ui_css/Lyrics.css',
-    scriptUrls: ['/JavaScript/Apps/Lyrics_fenster.js'],
+    scriptUrls: ['/JavaScript/Apps/Lyrics_studio.js', '/JavaScript/Apps/Lyrics_fenster.js'],
     width: 620,
     height: 680,
     mount: ({ root, signal }) => window.LyricsFenster.mount(root, signal)

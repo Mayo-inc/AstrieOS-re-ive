@@ -174,7 +174,21 @@
 
     // ================================================================== Text lesen
 
-    /** LRC → [{ zeit, text }], nach Zeit. Leere Zeilen bleiben: Sie sagen, dass gerade niemand singt. */
+    /** „<00:12.30>Wort <00:12.80>Wort“ → [[zeit, Stelle im Text], …] für die Effekte, oder null */
+    function wortZeiten(roh, versatz) {
+        const teile = roh.replace(/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/g, '').split(/<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/), aus = [];
+        if (teile.length < 9) return null;         // weniger als zwei Zeiten
+        let text = teile[0].replace(/\s+/g, ' ').trimStart();
+        for (let i = 1; i < teile.length; i += 4) {
+            const zeit = Math.max(0, Number(teile[i]) * 60 + Number(teile[i + 1]) + (teile[i + 2] ? Number(`0.${teile[i + 2]}`) : 0) - versatz);
+            if (aus.length && zeit < aus.at(-1)[0]) return null;
+            aus.push([zeit, text.length]);
+            text = (text + teile[i + 3]).replace(/\s+/g, ' ').trimStart();
+        }
+        return aus;
+    }
+
+    /** LRC → [{ zeit, text, worte? }], nach Zeit. Leere Zeilen bleiben: Sie sagen, dass gerade niemand singt. */
     function lrcLesen(text) {
         const zeilen = [];
         let versatz = 0;
@@ -184,12 +198,13 @@
             const marken = [...roh.matchAll(/\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g)];
             if (!marken.length) continue;
             const inhalt = roh.replace(/\[\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?\]/g, '').replace(/<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g, '').replace(/\s+/g, ' ').trim().slice(0, 300);
-            for (const [, min, sek, rest] of marken) zeilen.push({ zeit: Math.max(0, Number(min) * 60 + Number(sek) + (rest ? Number(`0.${rest}`) : 0) - versatz), text: inhalt });
+            const worte = marken.length === 1 && inhalt ? wortZeiten(roh, versatz) : null;
+            for (const [, min, sek, rest] of marken) zeilen.push({ zeit: Math.max(0, Number(min) * 60 + Number(sek) + (rest ? Number(`0.${rest}`) : 0) - versatz), text: inhalt, ...(worte ? { worte } : {}) });
         }
         zeilen.sort((a, b) => a.zeit - b.zeit);
         // Gleiche Zeit: zweite Stimme oder Übersetzung, gehört zusammen
         const aus = [];
-        for (const z of zeilen.slice(0, 3000)) { const a = aus.at(-1); if (a && z.zeit - a.zeit < 0.05) { if (z.text && z.text !== a.text) a.text = a.text ? `${a.text} / ${z.text}` : z.text; } else aus.push(z); }
+        for (const z of zeilen.slice(0, 3000)) { const a = aus.at(-1); if (a && z.zeit - a.zeit < 0.05) { if (z.text && z.text !== a.text) { delete a.worte; a.text = a.text ? `${a.text} / ${z.text}` : z.text; } } else aus.push(z); }
         return aus.some(z => z.text) ? aus : [];
     }
 
@@ -313,7 +328,8 @@
         },
         /** Als Untertitel zeigen? Größe: k, m, g. naechste: kommende Zeile blass darunter. farbe: leer (weiß), akzent oder #rrggbb */
         get stil() { const s = ns()?.getSetting?.('lyricsStil', null) || {}; return { untertitel: s.untertitel !== false, naechste: s.naechste !== false, groesse: ['k', 'm', 'g'].includes(s.groesse) ? s.groesse : 'm',
-            ort: wahl(s.ort, ORTE), schrift: wahl(s.schrift, SCHRIFTEN), kasten: wahl(s.kasten, KAESTEN), bewegung: wahl(s.bewegung, BEWEGUNGEN), farbe: s.farbe === 'akzent' || /^#[0-9a-f]{6}$/i.test(s.farbe) ? s.farbe : '' }; },
+            ort: wahl(s.ort, ORTE), schrift: wahl(s.schrift, SCHRIFTEN), kasten: wahl(s.kasten, KAESTEN), bewegung: wahl(s.bewegung, BEWEGUNGEN), farbe: s.farbe === 'akzent' || /^#[0-9a-f]{6}$/i.test(s.farbe) ? s.farbe : '',
+            effekt: window.LyricsEffekte?.saeubern(s.effekt) || null }; },
         stilSetzen(neu) { ns()?.setSetting?.('lyricsStil', { ...this.stil, ...neu }); this._zeigen(); this._melden(); },
 
         /** Das Fenster ist offen: Dann läuft die Uhr auch, wenn gerade nichts spielt. → zum Abmelden */
@@ -339,12 +355,13 @@
             if (s.art === 'zeilen' && quelle) {
                 const jetzt = this.zeitJetzt();
                 let i = s.i;
-                if (i >= s.zeilen.length || i >= 0 && s.zeilen[i].zeit > jetzt + 0.02) i = -1;
+                if (i >= s.zeilen.length || i >= 0 && s.zeilen[i].zeit > jetzt + 0.35) i = -1;      // Zittert die Uhr nur, bleibt die Zeile stehen
                 while (i + 1 < s.zeilen.length && s.zeilen[i + 1].zeit <= jetzt + 0.02) i++;
                 if (i !== s.i) { s.i = i; this._melden(true); }
                 this._zeigen();
                 const danach = s.zeilen[i + 1];
-                if (spielt && danach) bis = Math.min(bis, Math.max(15, (danach.zeit - jetzt) / (quelle.media.playbackRate || 1) * 1000));
+                const frueher = danach ? danach.zeit - this._vorlauf(i + 1) : 0;
+                if (spielt && danach) bis = Math.min(bis, Math.max(15, ((frueher > jetzt ? frueher : danach.zeit) - jetzt) / (quelle.media.playbackRate || 1) * 1000));
             } else this._ohneZeilen();
             uhr = window.setTimeout(() => this.takt(), bis);
         },
@@ -357,16 +374,29 @@
             window.Untertitel?.lyrics?.(performance.now() - s.gesagtAb < 3500 ? { text: '', danach: `♪ ${text}`, stil: this.stil } : null);
         },
 
+        /** Mit Effekten kommt eine Zeile etwas früher, denn das Hereinkommen braucht Zeit (Lyrics_effekte.js). */
+        _vorlauf(i) {
+            const z = this.stand.zeilen, a = z[i];
+            if (!a?.text) return 0;
+            const v = window.LyricsEffekte?.vorlauf(this.stil.effekt, z[i + 1] ? z[i + 1].zeit - a.zeit : 5) || 0;
+            return i > 0 ? Math.min(v, (a.zeit - z[i - 1].zeit) * 0.3) : v;      // die Zeile davor soll man noch lesen können
+        },
+
         /** Was gerade unten stehen soll. In langen Pausen verschwindet die Zeile nach einer Weile. */
         _zeigen() {
             const s = this.stand, stil = this.stil;
             if (!this.an || handyFenster() || !stil.untertitel || s.art !== 'zeilen' || !quelle || quelle.media.paused) { window.Untertitel?.lyrics?.(null); return; }
-            const jetzt = this.zeitJetzt(), zeile = s.zeilen[s.i], danach = s.zeilen[s.i + 1];
+            const jetzt = this.zeitJetzt(), bereit = s.zeilen[s.i + 1];
+            let i = s.i;
+            // Schon angefangen und die Uhr zittert zurück? Dann nicht wieder zur alten Zeile.
+            if (bereit && bereit.zeit - jetzt <= this._vorlauf(i + 1) + (s.gezeigt === i + 1 ? 0.35 : 0.02)) i++;
+            s.gezeigt = i;
+            const zeile = s.zeilen[i], danach = s.zeilen[i + 1];
             let text = zeile?.text || '';
             if (text && danach && danach.zeit - zeile.zeit > 12 && jetzt - zeile.zeit > 5 + text.length * 0.08) text = '';
             if (text && !danach && jetzt - zeile.zeit > 8) text = '';
             const bald = danach && danach.zeit - jetzt < (text ? 12 : 3) ? danach.text : '';
-            window.Untertitel?.lyrics?.(text || bald ? { text, danach: stil.naechste ? bald : '', stil } : null);
+            window.Untertitel?.lyrics?.(text || bald ? { text, danach: stil.naechste ? bald : '', stil, von: zeile?.zeit ?? 0, dauer: danach && zeile ? danach.zeit - zeile.zeit : 5, worte: zeile?.worte, zeit: () => this.zeitJetzt() } : null);
         },
 
         async _laden({ neu = false } = {}) {

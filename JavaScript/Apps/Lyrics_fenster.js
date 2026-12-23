@@ -69,7 +69,7 @@
             }
 
             // ---------------------------------------------- Blätter unten
-            const offen = () => { for (const n of ['aussehen', 'programme']) t(n).setAttribute('aria-expanded', String(n === blatt)); };
+            const offen = () => { for (const n of ['aussehen', 'effekte', 'programme']) t(n).setAttribute('aria-expanded', String(n === blatt)); };
             const auf = (name, ...inhalt) => { blatt = name; t('blatt').replaceChildren(...inhalt); t('blatt').hidden = false; offen(); };
             const zu = () => { blatt = ''; t('blatt').hidden = true; offen(); };
             const schalter = (text, wert, fn, dazu) => {
@@ -101,10 +101,10 @@
             function aussehen(fokus = '') {
                 const stil = L.stil, zeileMit = (text, wert, fn) => schalter(text, wert, x => { fn(x); aussehen(); });
                 const auswahl = (text, feld, liste) => {
-                    const d = el('div', 'Ly-wahl'), reihe = el('div', 'Ly-reihe');
+                    const d = el('div', 'Ly-wahl'), reihe = el('div', 'Ly-reihe'), gewaehlt = id => stil[feld] === id && !(feld === 'schrift' && stil.effekt?.schriftart);
                     reihe.setAttribute('role', 'group');
                     reihe.setAttribute('aria-label', text);
-                    reihe.append(...liste.map(([id, name]) => { const k = knopf(stil[feld] === id ? 'haupt' : '', name, () => { L.stilSetzen({ [feld]: id }); aussehen(`${feld}:${id}`); }); k.dataset.wahl = `${feld}:${id}`; k.setAttribute('aria-pressed', String(stil[feld] === id)); return k; }));
+                    reihe.append(...liste.map(([id, name]) => { const k = knopf(gewaehlt(id) ? 'haupt' : '', name, () => { L.stilSetzen({ [feld]: id, ...(feld === 'schrift' ? { effekt: { ...stil.effekt, schriftart: '' } } : {}) }); aussehen(`${feld}:${id}`); }); k.dataset.wahl = `${feld}:${id}`; k.setAttribute('aria-pressed', String(gewaehlt(id))); return k; }));
                     d.append(el('span', '', text), reihe);
                     return d;
                 };
@@ -127,6 +127,8 @@
                 t('blatt').scrollTop = rollen;
                 if (fokus) t('blatt').querySelector(`[data-wahl="${fokus}"]`)?.focus({ preventScroll: true });
             }
+
+            const studio = window.LyricsStudio.bauen({ L, blatt: t('blatt'), signal, auf: (...inhalt) => auf('effekte', ...inhalt), offen: () => blatt === 'effekte' && w.isConnected });
 
             /** Musik aus YouTube Music, Spotify … über den Helfer am PC (Musik_helfer.js) */
             function programme() {
@@ -172,6 +174,7 @@
             an(t('null'), 'click', () => L.verschieben(0));
             an(t('andere'), 'click', () => { if (blatt === 'fassung') zu(); else { if (hakt) gesucht = null; fassungen(); } });
             an(t('aussehen'), 'click', () => { if (blatt === 'aussehen') zu(); else aussehen(); });
+            an(t('effekte'), 'click', () => { if (blatt === 'effekte') zu(); else studio.zeigen(); });
             t('programme').hidden = !amPc;
             an(t('programme'), 'click', () => { if (blatt === 'programme') zu(); else programme(); });
             an(window, 'astrie-musikhelfer', () => { if (blatt === 'programme') programme(); });
@@ -183,7 +186,7 @@
             });
             for (const art of ['wheel', 'touchmove', 'keydown']) an(t('text'), art, e => { if (art !== 'keydown' || /^(Arrow|Page|Home|End)/.test(e.key)) selbstGescrollt = performance.now(); });
             an(w, 'keydown', e => { if (e.key === 'Escape' && blatt) { e.stopPropagation(); zu(); } });
-            an(w, 'pointerdown', e => { if (blatt && !e.target.closest('.Ly-blatt, [data-ly="andere"], [data-ly="aussehen"], [data-ly="programme"]')) zu(); });
+            an(w, 'pointerdown', e => { if (blatt && !e.target.closest('.Ly-blatt, [data-ly="andere"], [data-ly="aussehen"], [data-ly="effekte"], [data-ly="programme"]')) zu(); });
             an(window, 'astrie-lyrics', e => { if (e.detail?.zeile) zeile(); else alles(); });
             alles();
         }

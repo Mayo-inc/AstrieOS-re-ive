@@ -18,7 +18,9 @@ html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ly { 
 .Ly-schalter[aria-checked="true"] span::before { translate: 24px 0; }
 
 .Ly-text { flex: 1; min-height: 0; box-sizing: border-box; overflow-y: auto; padding: 22px 20px; overscroll-behavior: contain; }
-.Ly-text.zeilen { padding-block: 34cqh; padding-block: min(38%, 220px); }
+/* Platz, damit auch die erste und letzte Zeile in die Mitte passen. Als padding ließe er sich nicht stauchen und schöbe die Knöpfe aus niedrigen Fenstern. */
+.Ly-text.zeilen { padding-block: 0; }
+.Ly-text.zeilen::before, .Ly-text.zeilen::after { content: ''; display: block; height: 38%; }
 .Ly .Ly-zeile { display: block; width: 100%; min-height: 0; padding: 7px 12px; border-radius: 12px; background: none; color: var(--ly-t2); font-size: 1.35rem; font-weight: 700; line-height: 1.35; text-align: left; overflow-wrap: anywhere; transition: color 0.2s ease; }
 .Ly .Ly-zeile:hover { background: var(--ly-k); color: var(--ly-t); }
 .Ly .Ly-zeile[aria-current="true"] { color: var(--ly-t); font-size: 1.6rem; }
@@ -64,3 +66,29 @@ html:not(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ly .
 html:is(.touch-material, .touch-orbit, .touch-sticker, .touch-expressive) .Ly :is(button:not(.Ly-zeile, .Ly-schalter), .Ly-datei, .Ly-farbe) { min-height: 48px; }
 @container (max-width: 480px) { .Ly-zeile { font-size: 1.2rem; } .Ly-fuss { justify-content: center; } .Ly-fuss .Ly-reihe { justify-content: center; } }
 @media (prefers-reduced-motion: reduce) { .Ly * { transition: none !important; } }
+
+/* Effekt-Studio (Lyrics_studio.js) */
+.Ls-oben { position: sticky; top: -14px; z-index: 2; margin: -14px -14px 0; padding: 14px 14px 10px; background: var(--ly-blatt); }
+.Ls-oben .Ly-probe { min-height: 128px; margin: 0 0 10px; }
+.Ls-zeile { display: flex; flex-wrap: wrap; gap: 8px; }
+.Ls-kopf { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 10px 4px 2px; }
+.Ls-teil { display: flex; flex-direction: column; gap: 6px; }
+.Ls-teil > .Ls-kopf { margin-bottom: -4px; }
+.Ly .Ls-fest { flex: none; display: grid; place-items: center; width: 40px; padding: 0; background: none; opacity: 0.6; }
+.Ls-fest::before { content: ''; width: 18px; height: 18px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 9.6-2l-1.9.7A3 3 0 0 0 9 7v3h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.Ly .Ls-fest[aria-pressed="true"] { opacity: 1; background: var(--ly-a); color: var(--ly-auf-a); }
+.Ls-fest[aria-pressed="true"]::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E"); }
+.Ls-regler { display: grid; grid-template-columns: minmax(110px, 34%) 1fr 58px; align-items: center; gap: 12px; min-height: 40px; padding: 0 4px; }
+.Ls-regler input { width: 100%; min-width: 0; accent-color: var(--ly-a); }
+.Ls-regler output { text-align: right; font-variant-numeric: tabular-nums; color: var(--ly-t2); }
+.Ly input.Ls-suche { box-sizing: border-box; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ly-t) 35%, transparent); flex: 1 1 160px; width: 100%; min-width: 0; min-height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--ly-k); color: var(--ly-t); font: inherit; }
+.Ly .Ls-zeile .Ls-suche { width: auto; }
+.Ls-suche::placeholder { color: var(--ly-t2); opacity: 1; }
+.Ls-schriften { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 230px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
+.Ly .Ls-schrift { overflow: hidden; font-size: 1.05rem; text-overflow: ellipsis; white-space: nowrap; }
+.Ls-eigen { display: inline-flex; gap: 2px; }
+.Ly .Ls-eigen button:first-child { border-radius: 13px 4px 4px 13px; }
+.Ly .Ls-eigen button:last-child { width: 40px; padding: 0; border-radius: 4px 13px 13px 4px; }
+.Ly-blatt .Ls-meldung { color: var(--ly-t); }
+.Ls-meldung:empty { display: none; }
+@container (max-width: 480px) { .Ls-regler { grid-template-columns: 1fr 58px; gap: 0 12px; margin-bottom: 6px; } .Ls-regler span { grid-column: 1 / -1; } .Ls-regler input { min-height: 32px; } }

@@ -101,13 +101,17 @@ const Untertitel = {
         return true;
     },
 
-    /** Liedtext (Lyrics.js): { text, danach, stil } oder null (stil: Lyrics.stil). Eigene Fläche über den anderen Zeilen, eigener Schalter.
+    /** Liedtext (Lyrics.js): { text, danach, stil } oder null (stil: Lyrics.stil, für Effekte auch von, dauer, worte, zeit). Eigene Fläche über den anderen Zeilen, eigener Schalter.
      *  Nicht vorgelesen: Ein Screenreader würde sonst über die Musik reden. Zum Nachlesen gibt es das Lyrics-Fenster. */
     lyrics(x) {
         const ebene = this._ebene();
         if (!ebene) return;
         let feld = ebene.ui.querySelector('.Untertitel-lyrics');
-        if (!x) { if (feld && !feld.hidden) { feld.hidden = true; this._offen(); } return; }
+        if (!x) {
+            const zu = () => { feld.hidden = true; this._offen(); };
+            if (feld && !feld.hidden && !window.LyricsEffekte?.weg(feld, zu)) zu();
+            return;
+        }
         if (!feld) {
             feld = document.createElement('div');
             feld.className = 'Untertitel-lyrics';
@@ -116,6 +120,15 @@ const Untertitel = {
             feld.append(document.createElement('p'), document.createElement('p'));
             ebene.ui.prepend(feld);
         }
+        const war = feld.hidden;
+        this.lyricsMalen(feld, x);
+        if (war || !ebene.ui.classList.contains('Open')) this._offen();
+    },
+    /** Eine Zeile in ihr Feld schreiben, auch für die Vorschau im Lyrics-Fenster */
+    lyricsMalen(feld, x) {
+        this.lyricsStil(feld, x.stil);
+        feld.hidden = false;                       // Effekte messen den Platz der Zeile
+        if (window.LyricsEffekte?.malen(feld, x)) return;
         const [jetzt, danach] = feld.children;
         if (jetzt.textContent !== x.text) {
             jetzt.textContent = x.text;
@@ -124,8 +137,6 @@ const Untertitel = {
             jetzt.style.animation = '';
         }
         if (danach.textContent !== (x.danach || '')) danach.textContent = x.danach || '';
-        this.lyricsStil(feld, x.stil);
-        if (feld.hidden || !ebene.ui.classList.contains('Open')) { feld.hidden = false; this._offen(); }
     },
     /** Aussehen der Liedtexte, auch für die Vorschau im Lyrics-Fenster */
     lyricsStil(feld, stil) {
@@ -136,6 +147,7 @@ const Untertitel = {
         // Zu einer dunklen Schrift gehört ein heller Schatten, sonst ist sie auf nichts zu lesen.
         const [r, g, b] = eigene ? [1, 3, 5].map(i => parseInt(s.farbe.slice(i, i + 2), 16)) : [255, 255, 255], hell = r * 0.3 + g * 0.59 + b * 0.11 > 110;
         if (d.farbe !== (s.farbe || '')) { d.farbe = s.farbe || ''; feld.style.setProperty('--lt-farbe', farbe || '#fff'); feld.style.setProperty('--lt-grund', hell ? '0 0 0' : '255 255 255'); }
+        window.LyricsEffekte?.aussehen(feld, s);
     },
     _offen() {
         const ebene = this._ebene(), lied = ebene?.ui.querySelector('.Untertitel-lyrics');
