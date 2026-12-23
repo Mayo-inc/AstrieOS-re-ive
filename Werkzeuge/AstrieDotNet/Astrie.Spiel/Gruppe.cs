@@ -122,7 +122,20 @@ public class Gruppe : Objekt
         return ende;
     }
 
+    /// <summary>
+    /// Vor (<c>true</c>) und nach (<c>false</c>) dem Zeichnen dieser Gruppe samt allen Kindern. Für Dinge, die nur in
+    /// ihr gelten sollen, etwa ein eigenes <see cref="Stil.Design"/>.
+    /// </summary>
+    protected virtual void ZeichnenRahmen(bool vorher) { }
+
     internal override void Zeichnen(Stift s, Lage eltern, float alpha, Flaeche sicht)
+    {
+        ZeichnenRahmen(true);
+        try { AllesZeichnen(s, eltern, alpha, sicht); }
+        finally { ZeichnenRahmen(false); }
+    }
+
+    private void AllesZeichnen(Stift s, Lage eltern, float alpha, Flaeche sicht)
     {
         base.Zeichnen(s, eltern, alpha, sicht);
         if (!Gezeichnet) return;
