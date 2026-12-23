@@ -752,6 +752,7 @@ Sprache.paket('fr', {
  "Das sind zu viele Dateien (höchstens {1}).": "Il y a trop de fichiers ({1} au maximum).",
  "Das sind {1} ganze Tage Musik": "Ça fait {1} journées entières de musique",
  "Das Spiel ist abgestürzt": "Le jeu a planté",
+ "Das Spiel kann nicht starten": "Le jeu ne peut pas démarrer",
  "Das Spiel reagiert nicht mehr": "Le jeu ne répond plus",
  "Das Spiel startet": "Le jeu démarre",
  "Das Spielfenster konnte nicht geladen werden.": "La fenêtre de jeu n'a pas pu être chargée.",

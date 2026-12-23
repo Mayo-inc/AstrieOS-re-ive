@@ -752,6 +752,7 @@ Sprache.paket('en', {
  "Das sind zu viele Dateien (höchstens {1}).": "That's too many files (at most {1}).",
  "Das sind {1} ganze Tage Musik": "That's {1} whole days of music",
  "Das Spiel ist abgestürzt": "The game crashed",
+ "Das Spiel kann nicht starten": "The game can't start",
  "Das Spiel reagiert nicht mehr": "The game is not responding",
  "Das Spiel startet": "The game is starting",
  "Das Spielfenster konnte nicht geladen werden.": "The game window could not be loaded.",

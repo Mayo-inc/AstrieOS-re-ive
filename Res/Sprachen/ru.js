@@ -752,6 +752,7 @@ Sprache.paket('ru', {
  "Das sind zu viele Dateien (höchstens {1}).": "Слишком много файлов (максимум {1}).",
  "Das sind {1} ganze Tage Musik": "Это {1} суток музыки",
  "Das Spiel ist abgestürzt": "Игра аварийно завершилась",
+ "Das Spiel kann nicht starten": "Игра не может запуститься",
  "Das Spiel reagiert nicht mehr": "Игра не отвечает",
  "Das Spiel startet": "Игра запускается",
  "Das Spielfenster konnte nicht geladen werden.": "Не удалось загрузить игровое окно.",

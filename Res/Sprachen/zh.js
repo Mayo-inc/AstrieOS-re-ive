@@ -752,6 +752,7 @@ Sprache.paket('zh', {
  "Das sind zu viele Dateien (höchstens {1}).": "文件过多（最多 {1} 个）。",
  "Das sind {1} ganze Tage Musik": "这相当于整整 {1} 天的音乐",
  "Das Spiel ist abgestürzt": "游戏崩溃了",
+ "Das Spiel kann nicht starten": "游戏无法启动",
  "Das Spiel reagiert nicht mehr": "游戏没有响应",
  "Das Spiel startet": "游戏正在启动",
  "Das Spielfenster konnte nicht geladen werden.": "无法加载游戏窗口。",

@@ -45,12 +45,13 @@
             this.eintrag = eintrag;
             this.name = eintrag.paket.manifest.name;
             this.masse = eintrag.paket.manifest.spiel;
-            this.zustand = 'laedt';     // laedt | bereit | absturz
+            this.zustand = 'laedt';     // laedt | gesperrt | bereit | absturz
             this.menue = null;
             this.grafikWeg = false;
             this.aktiv = false;         // zuletzt dem Spiel gemeldet
             this.eingaben = [];
             this.finger = new Map();    // pointerId → kleine Nummer
+            this.tasten = new Set();    // Tasten, die das Spiel gerade für gedrückt hält
             this.canvas = null;
 
             this.wurzel = neu('div', 'Spiel');
@@ -113,14 +114,14 @@
             this.zustand = 'laedt';
             this.menue = null;
             this.grafikWeg = false;
-            this.eingaben = [];
-            this.finger.clear();
+            this._allesLos();
             this.canvas = neu('canvas', 'Spiel-canvas');
             this.canvas.tabIndex = 0;
             this.canvas.setAttribute('aria-label', `Spielfläche von ${this.name}`);
             this.flaeche.replaceChildren(this.canvas);
             this._eingabenHoeren(this.canvas);
             const masse = this._messen();
+            this._letzteMasse = Object.values(masse).join();
             this.aktiv = this._sollLaufen();
             this.zeigen();
             return { flaeche: this.canvas.transferControlToOffscreen(), masse: { ...masse, aktiv: this.aktiv } };
@@ -230,6 +231,15 @@
             if (this.aktiv) this.fokus();
         }
 
+        /** Der Kern darf das Spiel (noch) nicht starten, z. B. fehlt eine andere Mod. Fällt der Grund weg, startet es von selbst. */
+        gesperrt(grund) {
+            if (this.zustand === 'gesperrt' && this.grund === grund) return;
+            this.zustand = 'gesperrt';
+            this.grund = grund;
+            this.zeigen();
+            if (WindowManager._activeId === this.win?.id) this.fokus();
+        }
+
         absturz(grund) {
             this.zustand = 'absturz';
             this.grund = String(grund);
@@ -242,6 +252,7 @@
 
         zeigen() {
             const teile = this.zustand === 'laedt' ? this._laedt()
+                : this.zustand === 'gesperrt' ? this._gesperrt()
                 : this.zustand === 'absturz' ? this._abgestuerzt()
                 : this.grafikWeg ? [neu('h2', '', 'Die Grafik ist kurz weg'), neu('p', '', 'AstrieOS holt sie zurück, dein Spiel bleibt stehen.')]
                 : this.menue ? this._menue() : null;
@@ -285,6 +296,14 @@
             if (menue.text) teile.push(neu('p', '', menue.text));
             teile.push(this._reihe(menue.knoepfe.map((text, i) => [text, () => this._menueKnopf(i)])));
             return teile;
+        }
+
+        _gesperrt() {
+            return [
+                neu('h2', '', 'Das Spiel kann nicht starten'),
+                fremd(neu('p', 'Spiel-grund', this.grund)),
+                this._reihe([['Schließen', () => WindowManager.closeWindow(this.win.id)]])
+            ];
         }
 
         _abgestuerzt() {
@@ -388,13 +407,22 @@
             });
             canvas.addEventListener('contextmenu', event => event.preventDefault());
             const taste = event => {
+                const an = event.type === 'keydown';
+                // Was das Spiel als gedrückt kennt, muss es auch loslassen dürfen, selbst wenn inzwischen Strg gehalten wird
+                const losgelassen = !an && this.tasten.delete(event.code);
+                if (!an && event.key === 'Meta') { // macOS meldet das Loslassen anderer Tasten nicht, solange ⌘ gehalten wird
+                    this.tasten.forEach(code => this._eingabe({ art: 'taste', taste: code, an: false }, true));
+                    this.tasten.clear();
+                }
                 // Kürzel des Systems und des Browsers bleiben, wo sie hingehören
-                if (event.ctrlKey || event.metaKey || event.altKey || /^F\d+$/.test(event.key) || event.key === 'Tab') return;
+                if (!losgelassen && (event.ctrlKey || event.metaKey || event.altKey || /^F\d+$/.test(event.key) || event.key === 'Tab')) return;
                 event.preventDefault();
                 event.stopPropagation();
                 if (event.repeat) return;
-                if (event.key === 'Escape') { if (event.type === 'keydown') this.pause(); return; }
-                this._eingabe({ art: 'taste', taste: event.code, an: event.type === 'keydown' }, true);
+                if (event.key === 'Escape') { if (an) this.pause(); return; }
+                if (an) this.tasten.add(event.code);
+                else if (!losgelassen) return;
+                this._eingabe({ art: 'taste', taste: event.code, an }, true);
             };
             canvas.addEventListener('keydown', taste);
             canvas.addEventListener('keyup', taste);
@@ -424,6 +452,7 @@
         _allesLos() {
             this.eingaben = [];
             this.finger.clear();
+            this.tasten.clear();
         }
 
         ende() {
@@ -495,6 +524,7 @@
             return fenster.neueFlaeche();
         },
         bereit(id) { this.fenster.get(id)?.bereit(); },
+        gesperrt(id, grund) { this.fenster.get(id)?.gesperrt(grund); },
         absturz(id, grund) { this.fenster.get(id)?.absturz(grund); },
         vonMod(id, msg) { this.fenster.get(id)?.vonMod(msg); },
 

@@ -752,6 +752,7 @@ Sprache.paket('tr', {
  "Das sind zu viele Dateien (höchstens {1}).": "Çok fazla dosya var (en fazla {1}).",
  "Das sind {1} ganze Tage Musik": "Bu {1} koca gün müzik",
  "Das Spiel ist abgestürzt": "Oyun çöktü",
+ "Das Spiel kann nicht starten": "Oyun başlatılamıyor",
  "Das Spiel reagiert nicht mehr": "Oyun yanıt vermiyor",
  "Das Spiel startet": "Oyun başlıyor",
  "Das Spielfenster konnte nicht geladen werden.": "Oyun penceresi yüklenemedi.",

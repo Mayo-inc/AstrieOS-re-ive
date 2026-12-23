@@ -752,6 +752,7 @@ Sprache.paket('ja', {
  "Das sind zu viele Dateien (höchstens {1}).": "ファイルが多すぎます（最大{1}件）。",
  "Das sind {1} ganze Tage Musik": "まる{1}日分の音楽です",
  "Das Spiel ist abgestürzt": "ゲームがクラッシュしました",
+ "Das Spiel kann nicht starten": "ゲームを開始できません",
  "Das Spiel reagiert nicht mehr": "ゲームが応答しません",
  "Das Spiel startet": "ゲームを起動しています",
  "Das Spielfenster konnte nicht geladen werden.": "ゲームウィンドウを読み込めませんでした。",

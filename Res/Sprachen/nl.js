@@ -752,6 +752,7 @@ Sprache.paket('nl', {
  "Das sind zu viele Dateien (höchstens {1}).": "Dat zijn te veel bestanden (hoogstens {1}).",
  "Das sind {1} ganze Tage Musik": "Dat zijn {1} hele dagen muziek",
  "Das Spiel ist abgestürzt": "Het spel is gecrasht",
+ "Das Spiel kann nicht starten": "Het spel kan niet starten",
  "Das Spiel reagiert nicht mehr": "Het spel reageert niet meer",
  "Das Spiel startet": "Het spel start",
  "Das Spielfenster konnte nicht geladen werden.": "Het spelvenster kon niet worden geladen.",

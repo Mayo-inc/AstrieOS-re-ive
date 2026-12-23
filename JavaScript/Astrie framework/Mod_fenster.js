@@ -217,7 +217,7 @@
             if (!wurzel) return;
             this._wurzel = wurzel;
             this._signal = signal;
-            signal.addEventListener('abort', () => { if (this._wurzel === wurzel) this._wurzel = null; });
+            signal.addEventListener('abort', () => { if (this._wurzel === wurzel) this._wurzel = this._signal = null; });
 
             wurzel.querySelector('[data-modb-kategorien]').textContent =
                 Object.keys(this.KATEGORIEN).map(k => `astrieos-${k}`).join(', ');
@@ -251,8 +251,9 @@
         // ------------------------------------------------------------ Laden
 
         async laden(erzwingen) {
-            if (this._laedt) return;
+            if (this._laedt) { this._renderRaster(); return; }
             this._laedt = true;
+            const signal = this._signal; // das Fenster, für das geladen wird – es kann mittendrin zugehen
             const cache = this._cache();
             try {
                 if (!erzwingen && cache.liste && Date.now() - cache.liste.zeit < this.LISTE_MS) {
@@ -261,6 +262,7 @@
                     this._status('Suche Mods auf GitHub und GitLab …');
                     this._meldungen = {};
                     const [github, gitlab] = await Promise.allSettled([this._githubListe(), this._gitlabListe()]);
+                    if (signal?.aborted) return; // nichts merken: Abgebrochen heißt nicht „keine Mods“
                     const alt = cache.liste?.repos || [];
                     const nimm = (ergebnis, plattform) => {
                         if (ergebnis.status === 'fulfilled') return ergebnis.value;
@@ -269,7 +271,7 @@
                     };
                     this.repos = [...nimm(github, 'github'), ...nimm(gitlab, 'gitlab')]
                         .sort((a, b) => (b.aktualisiert || '').localeCompare(a.aktualisiert || ''));
-                    this._speichern({ ...cache, liste: { zeit: Date.now(), repos: this.repos } });
+                    this._speichern({ ...cache, liste: { zeit: Object.keys(this._meldungen).length ? 0 : Date.now(), repos: this.repos } }); // 0: beim nächsten Öffnen neu versuchen
                 }
                 this.repos.forEach(repo => {
                     const detail = cache.details?.[repo.schluessel];
@@ -277,28 +279,33 @@
                 });
                 this._renderTags();
                 this._renderRaster();
-                await this._detailsLaden();
+                await this._detailsLaden(signal);
             } finally {
                 this._laedt = false;
-                this._renderRaster();
-                window.dispatchEvent(new CustomEvent('astrie-modb-aktualisiert'));
+                if (signal?.aborted && this._wurzel) this.laden(false); // inzwischen neu geöffnet
+                else {
+                    this._renderRaster();
+                    window.dispatchEvent(new CustomEvent('astrie-modb-aktualisiert'));
+                }
             }
         },
 
-        async _detailsLaden() {
+        async _detailsLaden(signal) {
             const offen = this.repos.filter(r => !r.detail);
             const arbeiter = Array.from({ length: Math.min(this.PARALLEL, offen.length) }, async () => {
-                while (offen.length && this._wurzel) {
+                while (offen.length && this._wurzel && !signal?.aborted) {
                     const repo = offen.shift();
                     try {
-                        repo.detail = await this._detail(repo);
+                        const detail = await this._detail(repo);
+                        if (signal?.aborted) return;
+                        repo.detail = detail;
                         if (!repo.detail.unvollstaendig) {
                             const cache = this._cache();
                             cache.details = { ...cache.details, [repo.schluessel]: repo.detail };
                             this._speichern(cache);
                         }
                     } catch (error) {
-                        if (error.name === 'AbortError' && this._signal?.aborted) return;
+                        if (signal?.aborted) return;
                         repo.detail = { fehler: error.message, release: null, manifest: null, unvollstaendig: true };
                     }
                     this._renderKarte(repo);
@@ -320,7 +327,9 @@
             try {
                 detail.manifest = await this._manifest(repo, detail.ref);
             } catch (error) {
-                detail.manifestFehler = error.message;
+                // Kaputter Inhalt bleibt bis zum nächsten Release so. Alles andere (Netz, Server) beim nächsten Öffnen neu versuchen.
+                detail.manifestFehler = error.inhalt ? error.message : 'Die mod.json war gerade nicht erreichbar.';
+                if (!error.inhalt) detail.unvollstaendig = true;
             }
             return detail;
         },
@@ -396,9 +405,11 @@
             if (antwort.status === 404) return null;
             if (!antwort.ok) throw new Error(`mod.json: HTTP ${antwort.status}`);
             const text = await antwort.text();
-            if (text.length > 64 * 1024) throw new Error('mod.json ist zu groß.');
+            const kaputt = grund => Object.assign(new Error(grund), { inhalt: true });
+            if (text.length > 64 * 1024) throw kaputt('mod.json ist zu groß.');
             let roh;
-            try { roh = JSON.parse(text); } catch { throw new Error('mod.json ist kein gültiges JSON.'); }
+            try { roh = JSON.parse(text); } catch { throw kaputt('mod.json ist kein gültiges JSON.'); }
+            if (!roh || typeof roh !== 'object') throw kaputt('mod.json ist kein gültiges JSON.');
             const t = (wert, max) => typeof wert === 'string' ? wert.trim().slice(0, max) : '';
             const mods = window.AstrieMods;
             const cover = t(roh.cover, 200).replace(/^\.?\//, '');
@@ -716,7 +727,7 @@
                 return button;
             }
             if (!manifest) {
-                button.textContent = 'Keine mod.json';
+                button.textContent = detail.unvollstaendig ? 'mod.json unbekannt' : 'Keine mod.json';
                 button.disabled = true;
                 return button;
             }

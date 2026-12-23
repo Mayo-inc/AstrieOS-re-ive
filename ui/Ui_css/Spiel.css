@@ -14,10 +14,10 @@
 /* Menü, Laden, Absturz */
 .Spiel-schicht { position: absolute; inset: 0; display: grid; place-items: center; overflow: auto; padding: 20px; box-sizing: border-box; background: rgb(20 12 34 / .86); outline: none; }
 .Spiel-schicht[hidden] { display: none; }
-.Spiel-schicht[data-art="laedt"], .Spiel-schicht[data-art="absturz"] { background: #1b122b; }
+.Spiel-schicht[data-art="laedt"], .Spiel-schicht[data-art="gesperrt"], .Spiel-schicht[data-art="absturz"] { background: #1b122b; }
 .Spiel-kasten { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; max-width: 620px; text-align: center; }
 .Spiel-kasten h2 { margin: 0; font-size: 44px; font-weight: 700; line-height: 1.1; color: #fff; overflow-wrap: anywhere; }
-.Spiel-schicht[data-art="laedt"] h2, .Spiel-schicht[data-art="absturz"] h2 { font-size: 28px; }
+.Spiel-schicht[data-art="laedt"] h2, .Spiel-schicht[data-art="gesperrt"] h2, .Spiel-schicht[data-art="absturz"] h2 { font-size: 28px; }
 .Spiel-kasten p { margin: 0; max-width: 52ch; font-size: 16px; line-height: 1.5; color: #e0d3ee; white-space: pre-line; }
 .Spiel-kasten .Spiel-grund { padding: 8px 12px; border-radius: 10px; background: #2f2149; font-size: 14px; overflow-wrap: anywhere; }
 .Spiel-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }

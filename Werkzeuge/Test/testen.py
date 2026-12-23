@@ -175,6 +175,12 @@ def main():
     if FREMDE:
         schlecht += 1
         print(f'\n✕ Eine Mod hat den fremden Server erreicht: {FREMDE}')
+    # Chromium und Firefox verhalten sich verschieden: Fehlt einer, sagt „bestanden“ weniger aus.
+    if not sys.argv[1:]:
+        hat_firefox = [Path(b).name == 'firefox' for b in gefunden]
+        for name, da in (('Firefox', any(hat_firefox)), ('Chromium (Chrome, Helium, Brave, Edge …)', not all(hat_firefox))):
+            if not da:
+                print(f'\n! Nicht geprüft: {name} – auf diesem Rechner nicht gefunden')
     print(f"\n{'Alles bestanden.' if not schlecht else f'{schlecht} Fehler.'}")
     sys.exit(1 if schlecht else 0)
 

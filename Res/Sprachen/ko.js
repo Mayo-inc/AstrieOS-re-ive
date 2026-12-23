@@ -752,6 +752,7 @@ Sprache.paket('ko', {
  "Das sind zu viele Dateien (höchstens {1}).": "파일이 너무 많아요(최대 {1}개).",
  "Das sind {1} ganze Tage Musik": "{1}일 내내 음악이에요",
  "Das Spiel ist abgestürzt": "게임이 비정상 종료됐어요",
+ "Das Spiel kann nicht starten": "게임을 시작할 수 없습니다",
  "Das Spiel reagiert nicht mehr": "게임이 응답하지 않아요",
  "Das Spiel startet": "게임을 시작하는 중",
  "Das Spielfenster konnte nicht geladen werden.": "게임 창을 불러오지 못했어요.",

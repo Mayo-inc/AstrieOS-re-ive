@@ -324,6 +324,156 @@
             pruefe(!AstrieSpiel.offen(e.id), 'Fenster bleibt nach dem Entfernen offen');
         },
 
+        async 'Spiel: darf es nicht starten, nennt das Fenster den Grund'() {
+            const e = await pong();
+            e.paket.manifest.braucht = { 'test.fehlt': '' };
+            AstrieSpiel.oeffnen(e.id);
+            await bis(() => AstrieSpiel.fenster.get(e.id)?.zustand === 'gesperrt', 'Fenster zeigt die Sperre', 5000);
+            const f = AstrieSpiel.fenster.get(e.id);
+            pruefe(/test\.fehlt.*nicht installiert/.test(f.schicht.textContent), `Grund fehlt: ${f.schicht.textContent}`);
+            e.paket.manifest.braucht = {};       // Grund weg: startet ohne neues Öffnen
+            M._pumpe();
+            await spielOffen(e);
+        },
+
+        async 'Spiel: eine Taste bleibt nicht hängen, wenn beim Loslassen Strg gedrückt ist'() {
+            const e = await pong();
+            AstrieSpiel.oeffnen(e.id);
+            const f = await spielOffen(e);
+            f._menueKnopf(0);
+            f.aktiv = true;
+            const tasten = [];
+            const senden = f.senden;
+            f.senden = daten => { if (daten.was === 'eingabe') tasten.push(...daten.liste.map(x => `${x.taste} ${x.an ? 'an' : 'aus'}`)); senden.call(f, daten); };
+            const druecke = (art, code, key, ctrlKey = false, metaKey = false) =>
+                f.canvas.dispatchEvent(new KeyboardEvent(art, { code, key, ctrlKey, metaKey, bubbles: true, cancelable: true }));
+            const erwarte = (soll, was) => pruefe(tasten.splice(0).join() === soll.join(), was);
+            druecke('keydown', 'KeyW', 'w');
+            druecke('keydown', 'ControlLeft', 'Control', true);
+            druecke('keyup', 'KeyW', 'w', true);
+            druecke('keyup', 'ControlLeft', 'Control');
+            erwarte(['KeyW an', 'KeyW aus'], 'mit Strg losgelassen');
+            druecke('keydown', 'KeyS', 's', true);
+            druecke('keyup', 'KeyS', 's', true);
+            erwarte([], 'Kürzel mit Strg kommen beim Spiel an');
+            druecke('keydown', 'KeyW', 'w');
+            druecke('keydown', 'MetaLeft', 'Meta', false, true);
+            druecke('keyup', 'MetaLeft', 'Meta');
+            erwarte(['KeyW an', 'KeyW aus'], 'macOS: ⌘ losgelassen');
+        },
+
+        async 'Spiel: Größe und Fokus kommen auch nach einem Absturz und ganz am Anfang an'() {
+            const e = await pong();
+            // Das Fenster wird aktiv, während der Worker die Spielsteuerung noch lädt
+            const neueFlaeche = AstrieSpiel.neueFlaeche;
+            AstrieSpiel.neueFlaeche = function (id) {
+                const f = this.fenster.get(id);
+                f._sollLaufen = () => false;
+                const flaeche = neueFlaeche.call(this, id);
+                f._sollLaufen = () => true;
+                setTimeout(() => f.pruefen());
+                return flaeche;
+            };
+            try { AstrieSpiel.oeffnen(e.id); await spielOffen(e); } finally { AstrieSpiel.neueFlaeche = neueFlaeche; }
+            const f = AstrieSpiel.fenster.get(e.id);
+            f._menueKnopf(0);
+            await warte(900);
+            const vorher = spielbild(f);
+            await warte(400);
+            const blind = new Set(vorher).size < 2 && /Android.*Firefox/.test(navigator.userAgent);
+            pruefe(blind || spielbild(f).some((x, i) => x !== vorher[i]), 'Spiel steht, obwohl sein Fenster aktiv ist');
+
+            const groesse = async (breite, hoehe) => {
+                Object.assign(f.wurzel.style, { width: `${breite}px`, height: `${hoehe}px` });
+                await warte(300);
+            };
+            await groesse(500, 300);
+            M._absturz(e, 'Test');
+            await groesse(800, 480);
+            f._neuStarten();
+            await spielOffen(e);
+            const gesendet = [];
+            const senden = f.senden;
+            f.senden = daten => { gesendet.push(daten); senden.call(f, daten); };
+            await groesse(500, 300);
+            pruefe(gesendet.some(d => d.was === 'groesse'), 'Größe wie vor dem Absturz: Das Spiel erfährt nichts davon');
+        },
+
+        async 'Bibliothek merkt sich keine Fehlschläge'() {
+            const B = ModBibliothek;
+            const vorlage = document.createElement('div');
+            vorlage.innerHTML = await (await fetch('/ui/Mods.html')).text();
+            const { fetch: echt } = window;
+            const gemerkt = localStorage.getItem(B.CACHE_KEY);
+            const json = daten => new Response(JSON.stringify(daten));
+            let netz = 'gut', dauer = 0, abrufe = 0;
+            // Nachgemachtes GitHub und GitLab mit einer Mod: Der Test geht nie ins Netz
+            window.fetch = async (url, { signal } = {}) => {
+                abrufe++;
+                await new Promise((fertig, fehler) => {
+                    setTimeout(fertig, dauer);
+                    signal?.addEventListener('abort', () => fehler(signal.reason));
+                });
+                if (netz === 'weg' || (netz === 'ohne mod.json' && url.includes('mod.json'))) throw new TypeError('Failed to fetch');
+                if (url.includes('/search/')) return json({ items: [{ full_name: 'a/b', name: 'b', owner: { login: 'a' }, topics: ['astrieos-mod'], html_url: 'https://github.com/a/b', default_branch: 'main', pushed_at: '2026-01-01' }] });
+                if (url.includes('/releases/latest')) return json({ tag_name: 'v1', html_url: 'https://github.com/a/b' });
+                if (url.includes('mod.json')) return json({ id: 'a.b', name: 'B', version: '1', sprache: 'js' });
+                return json([]);
+            };
+            const auf = () => {
+                const fenster = new AbortController();
+                const wurzel = document.createElement('div');
+                wurzel.append(vorlage.querySelector('#Mod-bibliothek-ui').content.cloneNode(true));
+                document.body.append(wurzel);
+                B.mount(wurzel, fenster.signal);
+                return {
+                    fertig: () => bis(() => !B._laedt, 'Bibliothek lädt', 5000),
+                    knopf: () => wurzel.querySelector('.Modb-karte .Modb-knopf')?.textContent || wurzel.querySelector('[data-modb-status]').textContent,
+                    zu() { fenster.abort(); wurzel.remove(); }
+                };
+            };
+            const leeren = () => { localStorage.removeItem(B.CACHE_KEY); B.repos = []; B._meldungen = {}; };
+            const nochmal = async was => {
+                const f = auf();
+                await f.fertig();
+                const text = f.knopf();
+                f.zu();
+                pruefe(text === 'Installieren', `${was}: ${text}`);
+            };
+            try {
+                for (const schlecht of ['weg', 'ohne mod.json']) {
+                    leeren();
+                    netz = schlecht;
+                    const f = auf();
+                    await f.fertig();
+                    pruefe(f.knopf() !== 'Installieren', `${schlecht}: Probe greift nicht`);
+                    f.zu();
+                    netz = 'gut';
+                    await nochmal(`Netz war ${schlecht}`);
+                }
+                abrufe = 0;
+                await nochmal('aus dem Speicher');
+                pruefe(!abrufe, 'gute Ergebnisse werden nicht mehr gemerkt');
+
+                dauer = 100;
+                leeren();
+                let f = auf();
+                await warte(30);
+                f.zu();
+                await f.fertig();
+                await nochmal('beim Laden geschlossen');
+                leeren();
+                f = auf();
+                await warte(30);
+                f.zu();
+                await nochmal('geschlossen und sofort wieder geöffnet');
+            } finally {
+                window.fetch = echt;
+                leeren();
+                if (gemerkt !== null) localStorage.setItem(B.CACHE_KEY, gemerkt);
+            }
+        },
+
         async 'Beispiel-Mods starten in allen Sprachen'() {
             const schlecht = [];
             for (const name of ['hallo-welt', 'hallo-lua', 'hallo-java', 'hallo-cs', 'hallo-cpp', 'beispiel-modpack']) {

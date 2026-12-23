@@ -752,6 +752,7 @@ Sprache.paket('pl', {
  "Das sind zu viele Dateien (höchstens {1}).": "Za dużo plików (maksymalnie {1}).",
  "Das sind {1} ganze Tage Musik": "To {1} pełnych dni muzyki",
  "Das Spiel ist abgestürzt": "Gra uległa awarii",
+ "Das Spiel kann nicht starten": "Nie można uruchomić gry",
  "Das Spiel reagiert nicht mehr": "Gra nie odpowiada",
  "Das Spiel startet": "Gra się uruchamia",
  "Das Spielfenster konnte nicht geladen werden.": "Nie udało się wczytać okna gry.",

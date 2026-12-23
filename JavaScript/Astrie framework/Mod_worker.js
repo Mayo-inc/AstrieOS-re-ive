@@ -21,6 +21,7 @@
     let manifest = null;
     let textDateien = {};
     let gestartet = false;
+    let spielFrueh = null;        // Nachrichten vom Spielfenster, solange die Spielsteuerung noch lädt
     let spiel = null;             // nur bei Mods mit „spiel“ in der mod.json (siehe Spielsteuerung)
 
     // ------------------------------------------------------------------ Abschottung
@@ -389,7 +390,10 @@
             verbinden(b) { bruecke = b; bruecke.Vorbereiten(masse.breite, masse.hoehe); },
             los() {
                 if (!bruecke.Gestartet()) throw new Error('Das Spiel hat Spielfenster.Starten(…) nicht aufgerufen.');
-                sicher(() => bruecke.Zeichnen());
+                sicher(() => {
+                    if (neueMasse) groesseSetzen();
+                    bruecke.Zeichnen();
+                });
                 planen();
             },
             nachricht(msg) {
@@ -1029,6 +1033,7 @@ end
 
     async function starten(daten) {
         manifest = daten.manifest;
+        if (daten.spiel) spielFrueh = [];
         textDateien = daten.dateien || {};
         const laufzeit = LAUFZEITEN[manifest.sprache];
         if (!laufzeit) throw new Error(`Sprache „${manifest.sprache}“ wird noch nicht unterstützt.`);
@@ -1039,7 +1044,10 @@ end
         if (!['lua', 'cpp'].includes(manifest.sprache) && await importOffen()) {
             throw new Error('Dieser Server schützt Mods nicht (Content-Security-Policy fehlt). Seite neu laden – hilft das nicht, AstrieOS mit Werkzeuge/Server/astrie_server.py starten.');
         }
-        if (daten.spiel) spiel = await Spielsteuerung(daten.spiel);
+        if (daten.spiel) {
+            spiel = await Spielsteuerung(daten.spiel);
+            spielFrueh.forEach(spiel.nachricht);
+        }
         await laufzeit.vorbereiten?.();
         sperren();
         await laufzeit.ausfuehren(code, manifest.einstieg, binaer);
@@ -1080,7 +1088,8 @@ end
                 await ausloesen(msg.name, msg.daten);
                 break;
             case 'spiel':
-                spiel?.nachricht(msg);
+                if (spiel) spiel.nachricht(msg);
+                else spielFrueh?.push(msg);
                 break;
             case 'stopp':
                 await ausloesen('stopp', {});

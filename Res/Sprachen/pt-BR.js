@@ -752,6 +752,7 @@ Sprache.paket('pt-BR', {
  "Das sind zu viele Dateien (höchstens {1}).": "São arquivos demais (no máximo {1}).",
  "Das sind {1} ganze Tage Musik": "São {1} dias inteiros de música",
  "Das Spiel ist abgestürzt": "O jogo travou",
+ "Das Spiel kann nicht starten": "O jogo não pode iniciar",
  "Das Spiel reagiert nicht mehr": "O jogo não está respondendo",
  "Das Spiel startet": "O jogo está iniciando",
  "Das Spielfenster konnte nicht geladen werden.": "Não foi possível carregar a janela do jogo.",

@@ -744,6 +744,7 @@ const AstrieMods = {
             const sperre = this._sperre(eintrag);
             if (sperre) {
                 this._setStatusLeise(eintrag, sperre.fehler ? 'fehler' : 'wartet', sperre.text);
+                if (manifest.spiel) window.AstrieSpiel?.gesperrt(eintrag.id, sperre.text);
                 continue;
             }
             const csStartet = [...this._startend.keys()].some(id => this.mods.get(id)?.paket.manifest.sprache === 'cs');

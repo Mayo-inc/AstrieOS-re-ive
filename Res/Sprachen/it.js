@@ -752,6 +752,7 @@ Sprache.paket('it', {
  "Das sind zu viele Dateien (höchstens {1}).": "Sono troppi file (massimo {1}).",
  "Das sind {1} ganze Tage Musik": "Sono {1} giorni interi di musica",
  "Das Spiel ist abgestürzt": "Il gioco si è arrestato",
+ "Das Spiel kann nicht starten": "Il gioco non può avviarsi",
  "Das Spiel reagiert nicht mehr": "Il gioco non risponde",
  "Das Spiel startet": "Il gioco si avvia",
  "Das Spielfenster konnte nicht geladen werden.": "Impossibile caricare la finestra di gioco.",

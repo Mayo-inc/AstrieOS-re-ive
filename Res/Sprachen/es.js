@@ -752,6 +752,7 @@ Sprache.paket('es', {
  "Das sind zu viele Dateien (höchstens {1}).": "Son demasiados archivos (máximo {1}).",
  "Das sind {1} ganze Tage Musik": "Son {1} días enteros de música",
  "Das Spiel ist abgestürzt": "El juego se ha cerrado por un error",
+ "Das Spiel kann nicht starten": "El juego no puede iniciarse",
  "Das Spiel reagiert nicht mehr": "El juego no responde",
  "Das Spiel startet": "El juego se está iniciando",
  "Das Spielfenster konnte nicht geladen werden.": "No se pudo cargar la ventana del juego.",
