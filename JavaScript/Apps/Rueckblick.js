@@ -17,7 +17,7 @@
     const TAGE_ADVERB = ['montags', 'dienstags', 'mittwochs', 'donnerstags', 'freitags', 'samstags', 'sonntags'];
     const STILE = {
         wellen: 'Wellen', gerade: 'Geradeaus', 'gerade-wellen': 'Geradeaus mit Wellen', feuerwerk: 'Feuerwerk',
-        'gerade-drehen': 'Drehende Säule', wand: 'Wand-Explosion', takt: 'Taktsalven'
+        'gerade-drehen': 'Drehende Säule', wand: 'Wand-Explosion', takt: 'Taktsalven', spirale: 'Spirale', regen: 'Sternschnuppen'
     };
     const COVER = [
         ['#ff8fc0', '#7b4bc4'], ['#7ad7e8', '#2f6fe0'], ['#ffd479', '#e0782f'], ['#6fe0b0', '#2fa57a'], ['#e0a0ff', '#5d3fc4']

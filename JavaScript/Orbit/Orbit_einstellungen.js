@@ -119,6 +119,7 @@
         ['[data-osu-setting="autoEffects"]', 'Video, Storyboard und Co. automatisch, wenn eine Map sie hat.'],
         ['[data-osu-setting="storyboard"]', 'Spielt das Storyboard einer Map über dem Cover.'],
         ['[data-osu-setting="starFountains"]', 'Sternfontänen während der Kiai-Time.'],
+        ['[data-osu-setting="sterneTanzen"]', 'Bei jedem Schlag hüpfen die Sterne aus ihrer Bahn.'],
         ['[data-osu-setting="kiaiFlash"]', 'Kurzes Aufblitzen zu Beginn der Kiai-Time.'],
         ['[data-osu-setting="wallpaper-override"]', 'Das Hintergrundbild der Map wird zum Desktop.'],
         ['#hintergrund-blur-silder-id', 'Unschärfe hinter Fenstern, Panels und Leiste.'],

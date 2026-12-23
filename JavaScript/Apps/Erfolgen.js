@@ -66,7 +66,7 @@ const achievementDefinitions = [
         progress: data => ({ current: data.kiaiCompleted, target: 1 })
     },
     {
-        id: 'kiai_styles', title: 'Fontänen-Sammler', description: 'Sieh alle sieben Kiai-Stile: Wellen, Geradeaus, Geradeaus mit Wellen, Feuerwerk, Drehende Säule, Wand-Explosion und Taktsalven.',
+        id: 'kiai_styles', title: 'Fontänen-Sammler', description: 'Sieh sieben verschiedene Kiai-Stile, zum Beispiel Wellen, Feuerwerk oder Sternschnuppen.',
         category: 'osu!', isUnlocked: data => data.kiaiStyles.length >= 7,
         progress: data => ({ current: Math.min(7, data.kiaiStyles.length), target: 7 })
     },

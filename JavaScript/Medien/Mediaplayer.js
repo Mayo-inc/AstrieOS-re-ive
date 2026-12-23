@@ -2549,6 +2549,7 @@ const Mediaplayer = {
                     options.starFountains = false;
                     options.kiaiFlash = false;
                     options.kiaiSound = false;
+                    options.sterneTanzen = false;
                     options.gameplay_standard = false;
                     options.gameplay_autoplay_standard = false;
                     options['wallpaper-override'] = false;

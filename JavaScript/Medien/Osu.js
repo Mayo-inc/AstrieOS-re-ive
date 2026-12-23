@@ -1,7 +1,7 @@
 // osu!-Laufzeit für den AstrieOS-Mediaplayer.
 // - Beatmap-Parser (Timing Points inkl. Kiai, Slider-Pfade, Hitsound-Samples)
 // - Hitsound-Engine über Web Audio (dekodierte Buffer statt neuem <audio> pro Treffer)
-// - Kiai-Time-Effekte: leichtes Blitzlicht im Takt, Soundeffekt und Sternfontänen
+// - Kiai-Time: Einstellungen und Soundeffekt, die Bilder dazu macht Osu_kiai.js
 // Das Zeichnen der Hit-Circles/Slider bleibt im Mediaplayer; dieser ruft Osu.tick() pro Frame auf.
 const Osu = {
     BEATMAP_VERSION: 2,
@@ -30,6 +30,7 @@ const Osu = {
         startBurstSeconds: 1.4,
         rebustSeconds: 0.7,
         soundVolume: 0.8,       // relativ zur Treffsound-Lautstärke
+        loopVolume: 1.3,        // Sprühen (fountain-loop) im Verhältnis zum Knall, siehe _playKiaiSound
         starsMinDefault: 28,    // Sterne pro Fontäne (zufällig zwischen min und max)
         starsMaxDefault: 68,
         starsLimit: 256,        // höchstens so viele Sterne pro Fontäne
@@ -43,7 +44,9 @@ const Osu = {
         //   gerade-drehen gerade Säule, die langsam nach links oder rechts dreht
         //   wand          die Bildschirmränder platzen auf, Trümmer-Sterne fliegen nach innen
         //   takt          Fächer-Salven genau auf den Beat
-        styles: ['wellen', 'gerade', 'gerade-wellen', 'feuerwerk', 'gerade-drehen', 'wand', 'takt'],
+        //   spirale       zwei Stränge winden sich umeinander nach oben
+        //   regen         Sternschnuppen fallen schräg von oben herein
+        styles: ['wellen', 'gerade', 'gerade-wellen', 'feuerwerk', 'gerade-drehen', 'wand', 'takt', 'spirale', 'regen'],
         salvos: 4,              // „takt“: eine Fontäne verteilt sich auf so viele Beat-Salven
         salvoFallback: 0.6      // „takt“: Salve spätestens nach so vielen Sekunden, falls kein Beat kommt
     },
@@ -57,7 +60,7 @@ const Osu = {
     _timelines: new WeakMap(),
     _loop: null,
     state: { trackId: null, nextEvent: 0, lastTime: 0, kiai: false, lastBeat: null },
-    fx: { canvas: null, context: null, particles: [], spawners: [], flash: 0, edges: { left: 0, right: 0 }, turn: 1, flashColor: '255, 255, 255', star: null },
+    fx: { canvas: null, context: null, particles: [], spawners: [], turn: 1, stoss: 0, puls: 0, sparsam: false, flashColor: '255, 255, 255', star: null },
 
     // ------------------------------------------------------------------ Optionen
 
@@ -778,7 +781,7 @@ const Osu = {
         return this._buffer(key, () => blob.arrayBuffer());
     },
 
-    _playBuffer(entry, volume, { delay = 0, loop = false, allowLate = !loop } = {}) {
+    _playBuffer(entry, volume, { delay = 0, loop = false, allowLate = !loop, pan = 0 } = {}) {
         const context = this._context();
         if (!context || !entry || volume <= 0) return null;
         const start = buffer => {
@@ -788,7 +791,13 @@ const Osu = {
             source.buffer = buffer;
             source.loop = loop;
             gain.gain.value = Math.max(0, Math.min(1, volume));
-            source.connect(gain).connect(window.AudioMuffle?.attach(context) || context.destination);
+            let ausgang = source.connect(gain);
+            if (pan && context.createStereoPanner) {
+                const seite = context.createStereoPanner();
+                seite.pan.value = pan;
+                ausgang = gain.connect(seite);
+            }
+            ausgang.connect(window.AudioMuffle?.attach(context) || context.destination);
             source.start(context.currentTime + delay);
             return { source, gain };
         };
@@ -980,20 +989,30 @@ const Osu = {
         }
     },
 
-    _playKiaiSound(strength) {
+    /**
+     * Ton zur Fontäne: „shoot“ ist der Knall beim Abschuss, „loop“ das Sprühen danach. Der Loop ist leise aufgenommen und
+     * ginge neben dem Knall unter, darum blendet er ein, während der Knall abklingt, und bleibt, bis die Fontäne aufhört.
+     * side: 'left' | 'right' für eine einzelne Fontäne, sonst aus der Mitte.
+     */
+    _playKiaiSound(strength, side = '') {
         if (!this.effect('kiaiSound')) return;
-        const volume = this.hitsoundVolume() * this.KIAI.soundVolume;
-        this._playBuffer(this._staticBuffer(this.ASSETS.shoot), volume * strength);
-        // Loop leise unter den sprühenden Sternen, danach weich ausblenden.
+        const K = this.KIAI, volume = this.hitsoundVolume() * K.soundVolume;
+        const pan = side === 'left' ? -0.45 : side === 'right' ? 0.45 : 0;
+        this._playBuffer(this._staticBuffer(this.ASSETS.shoot), volume * strength, { pan });
         this._stopLoop();
-        const loop = this._playBuffer(this._staticBuffer(this.ASSETS.loop), volume * 0.35 * strength, { loop: true });
+        // „wand“ platzt auf einmal auf, da sprüht nichts.
+        if (this.fx.style === 'wand' && this.effect('starFountains')) return;
+        const loop = this._playBuffer(this._staticBuffer(this.ASSETS.loop), volume, { loop: true, pan });
         if (!loop) return;
         this._loop = loop;
-        const context = this._audioContext;
-        const sprayEnd = context.currentTime + (strength >= 1 ? this.KIAI.startBurstSeconds : this.KIAI.rebustSeconds);
-        loop.gain.gain.setValueAtTime(loop.gain.gain.value, sprayEnd);
-        loop.gain.gain.linearRampToValueAtTime(0, sprayEnd + 0.6);
-        loop.source.stop(sprayEnd + 0.7);
+        const gain = loop.gain.gain, ab = this._audioContext.currentTime;
+        const ende = ab + (strength >= 1 ? K.startBurstSeconds : K.rebustSeconds);
+        const laut = volume * K.loopVolume * Math.sqrt(strength);
+        gain.setValueAtTime(0, ab);
+        gain.linearRampToValueAtTime(laut, ab + 0.45);
+        gain.setValueAtTime(laut, ende);
+        gain.linearRampToValueAtTime(0, ende + 0.9);
+        loop.source.stop(ende + 1);
         loop.source.onended = () => { if (this._loop === loop) this._loop = null; };
     },
 
@@ -1009,563 +1028,7 @@ const Osu = {
         } catch {}
     },
 
-    // ------------------------------------------------------------------ Kiai
-
-    _updateKiai(beatmap, now) {
-        const point = this._stateAt(this.timelineFor(beatmap), now);
-        const kiai = Boolean(point.kiai);
-        if (kiai !== this.state.kiai) {
-            this.state.kiai = kiai;
-            if (kiai) this._kiaiStart();
-            else this._kiaiEnd(true);
-        }
-        if (!kiai || !(point.beatLength > 0)) return;
-
-        const beat = Math.floor((now - point.beatOffset) / point.beatLength + 0.001);
-        if (beat === this.state.lastBeat) return;
-        const first = this.state.lastBeat === null;
-        this.state.lastBeat = beat;
-        if (first) return;
-        this._beatSalvo();
-        const meter = point.meter || 4;
-        const inBar = ((beat % meter) + meter) % meter;
-        this._flash(inBar === 0 ? this.KIAI.flashStrong : this.KIAI.flashWeak);
-        const bar = Math.floor(beat / meter);
-        if (inBar === 0 && bar % this.KIAI.burstEveryBars === 0) {
-            const side = (bar / this.KIAI.burstEveryBars) % 2 ? 'right' : 'left';
-            this._burst(side, 0.55, this.KIAI.rebustSeconds);
-            this._playKiaiSound(0.5);
-        }
-    },
-
-    /**
-     * Kiai-Effekte ohne Beatmap – für den Klangkasten. Folgt denselben Einstellungen (Fontänen, Blitzlicht, Ton).
-     * art: 'start' (Blitz + Fontänen links/rechts), 'takt' (starker Blitz), 'beat' (leichter Blitz),
-     *      'regen' (Nachschub-Fontäne, z. B. beim Halten), 'ende' (Fontänen und Ton auslaufen lassen)
-     */
-    kiaiEffekt(art, seite) {
-        this._ohneBeatmap = true;
-        try { this._kiaiEffekt(art, seite); } finally { this._ohneBeatmap = false; }
-    },
-
-    _kiaiEffekt(art, seite) {
-        if (art === 'start') {
-            const styles = this.KIAI.styles.filter(style => style !== this.fx.style);
-            this.fx.style = styles[Math.floor(Math.random() * styles.length)];
-            this.fx.turn = Math.random() < 0.5 ? -1 : 1;
-            this.fx.flashColor = this._flashColor();
-            this._flash(this.KIAI.flashStrong * 1.4);
-            this._burst('left', 1, this.KIAI.startBurstSeconds);
-            this._burst('right', 1, this.KIAI.startBurstSeconds);
-            this._playKiaiSound(1);
-        } else if (art === 'takt' || art === 'beat') {
-            this._beatSalvo();
-            this._flash(art === 'takt' ? this.KIAI.flashStrong : this.KIAI.flashWeak);
-        } else if (art === 'regen') {
-            this._burst(seite === 'right' ? 'right' : 'left', 0.55, this.KIAI.rebustSeconds);
-            this._playKiaiSound(0.5);
-        } else if (art === 'ende') {
-            this.fx.spawners = [];
-            this._stopLoop();
-        }
-    },
-
-    // Für Erfolge (Erfolgen.js hört auf „astrie-kiai“).
-    _announce(type, detail = {}) {
-        window.dispatchEvent(new CustomEvent('astrie-kiai', { detail: { type, ...detail } }));
-    },
-
-    _kiaiStart() {
-        const styles = this.KIAI.styles.filter(style => style !== this.fx.style);
-        this.fx.style = styles[Math.floor(Math.random() * styles.length)];
-        // „gerade-drehen“: pro Kiai zufällig links- oder rechtsherum.
-        this.fx.turn = Math.random() < 0.5 ? -1 : 1;
-        this.state.kiaiNatural = true;
-        this._announce('start', { fountains: this.effect('starFountains'), style: this.fx.style });
-        this.fx.flashColor = this._flashColor();
-        this._flash(this.KIAI.flashStrong * 1.4);
-        this._burst('left', 1, this.KIAI.startBurstSeconds);
-        this._burst('right', 1, this.KIAI.startBurstSeconds);
-        this._playKiaiSound(1);
-        document.querySelector('.Mediaplayer-cover')?.classList.add('is-kiai');
-    },
-
-    _kiaiEnd(reachedEnd = false) {
-        if (this.state.kiaiNatural) this._announce('end', { complete: reachedEnd });
-        this.state.kiaiNatural = false;
-        this.fx.spawners = [];
-        this._stopLoop();
-        document.querySelector('.Mediaplayer-cover')?.classList.remove('is-kiai');
-    },
-
-    _reducedMotion() {
-        return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    },
-
-    _flashColor() {
-        if (!document.documentElement.classList.contains('material-you-enabled')) return '255, 255, 255';
-        const probe = document.createElement('span');
-        probe.style.color = 'var(--material-you-light)';
-        document.body.append(probe);
-        const match = getComputedStyle(probe).color.match(/\d+(\.\d+)?/g);
-        probe.remove();
-        return match ? match.slice(0, 3).join(', ') : '255, 255, 255';
-    },
-
-    _flash(baseStrength) {
-        if (!this.effect('kiaiFlash') || this._reducedMotion()) return;
-        // Regler „Blitzlicht-Stärke“: 40 % entspricht den Grundwerten.
-        const strength = baseStrength * this.kiaiFlash() / this.KIAI.flashDefault;
-        if (strength <= 0.001) return;
-        const cover = document.querySelector('.Mediaplayer-cover');
-        if (cover) {
-            let flash = cover.querySelector('.Osu-kiai-cover-flash');
-            if (!flash) {
-                flash = document.createElement('span');
-                flash.className = 'Osu-kiai-cover-flash';
-                flash.setAttribute('aria-hidden', 'true');
-                cover.append(flash);
-            }
-            flash.style.setProperty('--osu-flash-color', `rgb(${this.fx.flashColor})`);
-            flash.animate([{ opacity: Math.min(0.9, strength * 2.4) }, { opacity: 0 }], { duration: 260, easing: 'ease-out' });
-        }
-        this.fx.flash = Math.min(0.6, Math.max(this.fx.flash, strength));
-        this._startFx();
-    },
-
-    _burst(side, strength, seconds) {
-        if (!this.effect('starFountains')) return;
-        const reduced = this._reducedMotion();
-        const quality = window.RenderQualitaet ? RenderQualitaet.profile().particles : 1;
-        const { min, max } = this.kiaiStarRange();
-        // Eingestellte Anzahl für diese Fontäne; Nachschub-Fontänen (strength < 1) fallen kleiner aus,
-        // Grafikqualität und „weniger Bewegung“ reduzieren zusätzlich.
-        const configured = Math.round((min + Math.random() * (max - min)) * strength);
-        const count = Math.round(configured * quality * (reduced ? 0.25 : 1));
-        if (count <= 0) return;
-        const style = this.fx.style || 'wellen';
-        const spawner = {
-            side, strength, seconds, style, carry: 0, elapsed: 0,
-            turn: this.fx.turn || 1,
-            remaining: count,
-            // „wand“ platzt fast auf einmal auf, alles andere strömt über die Dauer.
-            rate: count / (style === 'wand' ? 0.28 : seconds)
-        };
-        if (style === 'takt') {
-            spawner.rate = 0;
-            spawner.salvoSize = Math.max(1, Math.ceil(count / this.KIAI.salvos));
-            spawner.pending = spawner.salvoSize; // erste Salve sofort
-            spawner.sinceSalvo = 0;
-        }
-        if (style === 'wand' && this.effect('kiaiFlash') && !reduced) {
-            // Kurzes Aufglühen am aufplatzenden Rand (folgt dem Blitzlicht-Regler).
-            const glow = 0.5 * strength * this.kiaiFlash() / this.KIAI.flashDefault;
-            this.fx.edges[side] = Math.min(0.8, Math.max(this.fx.edges[side], glow));
-        }
-        this.fx.spawners.push(spawner);
-        this._announce('fountain', { count, configured, style });
-        this._startFx();
-    },
-
-    // „takt“: auf jedem Beat feuert jede laufende Fontäne die nächste Salve.
-    _beatSalvo() {
-        this.fx.spawners.forEach(spawner => {
-            if (spawner.style !== 'takt') return;
-            spawner.pending += spawner.salvoSize;
-            spawner.sinceSalvo = 0;
-        });
-    },
-
-    // Erzeugt die nächsten Sterne eines Spawners und gibt zurück, wie viele Sterne verbraucht wurden.
-    _emit(spawner, out, width, height, dpr) {
-        if (spawner.style === 'feuerwerk') {
-            const payload = Math.max(1, Math.min(spawner.remaining, Math.round(8 + Math.random() * 10)));
-            out.push(this._spawnRocket(spawner, payload, width, height, dpr));
-            return payload;
-        }
-        out.push(this._spawnStar(spawner, width, height, dpr));
-        return 1;
-    },
-
-    _spawnStar(spawner, width, height, dpr) {
-        const left = spawner.side === 'left';
-        const inward = left ? 1 : -1;
-        const power = 0.75 + 0.25 * spawner.strength;
-        let angle;
-        let speed;
-        let x = left ? width * 0.03 : width * 0.97;
-        let wobble = null;
-        let extra = null;
-        if (spawner.style === 'wand') {
-            // Trümmer platzen über die ganze Randhöhe nach innen und fallen dann herunter.
-            const y = height * (0.12 + Math.random() * 0.82);
-            return {
-                x: left ? -6 * dpr : width + 6 * dpr,
-                y,
-                vx: inward * width * (0.22 + Math.random() * 0.38) * power,
-                vy: -height * (0.15 + Math.random() * 0.55) * power,
-                rotation: Math.random() * Math.PI * 2,
-                spin: (Math.random() - 0.5) * 22,
-                size: (10 + Math.random() * 30) * dpr,
-                life: 1.4 + Math.random() * 0.8,
-                age: 0,
-                drag: 0.9,
-                wobble: null
-            };
-        }
-        if (spawner.style === 'takt') {
-            // Fächer: die Sterne einer Salve verteilen sich gleichmäßig von senkrecht bis schräg zur Mitte.
-            const n = spawner.salvoCount || 1;
-            const t = n > 1 ? (spawner.salvoIndex || 0) / (n - 1) : 0.5;
-            angle = -Math.PI / 2 + inward * (0.04 + t * 0.78) + (Math.random() - 0.5) * 0.03;
-            speed = height * (1.15 + Math.random() * 0.2) * power;
-            extra = { size: (16 + Math.random() * 12) * dpr };
-        } else if (spawner.style === 'gerade-drehen') {
-            // Gerade Säule, die über die Fontänen-Dauer von einer Seite zur anderen dreht.
-            x = left ? width * 0.06 : width * 0.94;
-            const progress = Math.min(1, spawner.elapsed / spawner.seconds);
-            angle = -Math.PI / 2 + spawner.turn * (progress * 2 - 1) * 0.42 + (Math.random() - 0.5) * 0.03;
-            speed = height * (1.1 + Math.random() * 0.3) * power;
-            extra = { spin: spawner.turn * (7 + Math.random() * 5) };
-        } else if (spawner.style === 'gerade' || spawner.style === 'gerade-wellen') {
-            x = left ? width * 0.06 : width * 0.94;
-            angle = -Math.PI / 2 + inward * 0.03 + (Math.random() - 0.5) * 0.04;
-            speed = height * (1.1 + Math.random() * 0.3) * power;
-            if (spawner.style === 'gerade-wellen') {
-                wobble = {
-                    amplitude: (16 + Math.random() * 14) * dpr,
-                    frequency: 7 + Math.random() * 3,
-                    // Beide Seiten gegenläufig, damit es symmetrisch wirkt.
-                    phase: (left ? 0 : Math.PI) + spawner.elapsed * 0.5
-                };
-            }
-        } else {
-            // Wellen: Abschusswinkel schwenkt sinusförmig zwischen fast senkrecht und schräg zur Mitte.
-            const sweep = 0.5 + 0.5 * Math.sin(spawner.elapsed * Math.PI * 2 * 1.1 + (left ? 0 : Math.PI));
-            angle = -Math.PI / 2 + inward * (0.08 + sweep * 0.5) + (Math.random() - 0.5) * 0.06;
-            speed = height * (1.1 + Math.random() * 0.25) * power;
-        }
-        return {
-            x,
-            y: height + 12 * dpr,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            rotation: Math.random() * Math.PI * 2,
-            spin: (Math.random() - 0.5) * 8,
-            size: (14 + Math.random() * 18) * dpr,
-            life: 1.3 + Math.random() * 0.6,
-            age: 0,
-            wobble,
-            ...extra
-        };
-    },
-
-    // „feuerwerk“: eine Rakete steigt auf und zerplatzt am höchsten Punkt in `payload` Sterne.
-    _spawnRocket(spawner, payload, width, height, dpr) {
-        const left = spawner.side === 'left';
-        const inward = left ? 1 : -1;
-        const rise = height * (0.4 + Math.random() * 0.32) * (0.8 + 0.2 * spawner.strength);
-        const speed = Math.sqrt(2 * height * 1.25 * rise); // gleiche Schwerkraft wie in _renderFx
-        const angle = -Math.PI / 2 + inward * (0.04 + Math.random() * 0.16);
-        return {
-            x: left ? width * (0.04 + Math.random() * 0.22) : width * (0.96 - Math.random() * 0.22),
-            y: height + 12 * dpr,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            rotation: 0,
-            spin: 0,
-            size: 12 * dpr,
-            life: 4,
-            age: 0,
-            wobble: null,
-            rocket: payload
-        };
-    },
-
-    _explode(rocket, out, height, dpr) {
-        const n = rocket.rocket;
-        const ring = height * (0.3 + Math.random() * 0.14);
-        const offset = Math.random() * Math.PI * 2;
-        for (let i = 0; i < n; i++) {
-            const a = offset + (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-            const speed = ring * (0.85 + Math.random() * 0.3);
-            out.push({
-                x: rocket.x,
-                y: rocket.y,
-                vx: Math.cos(a) * speed + rocket.vx * 0.15,
-                vy: Math.sin(a) * speed + rocket.vy * 0.15,
-                rotation: Math.random() * Math.PI * 2,
-                spin: (Math.random() - 0.5) * 10,
-                size: (10 + Math.random() * 12) * dpr,
-                life: 0.9 + Math.random() * 0.5,
-                age: 0,
-                gravity: 0.3,
-                drag: 1.8,
-                wobble: null
-            });
-        }
-    },
-
-    // Zeichenebene: 2D-Canvas („Normale“) oder GPU-Ebene des Astrie frameworks („Web-Render“).
-    // Wechselt der Modus, wird die Ebene neu angelegt – ein Canvas kann nicht 2D und WebGL zugleich sein.
-    _ensureLayer() {
-        const wantGpu = Boolean(window.AstrieRender?.useGpu());
-        if (this.fx.canvas?.isConnected && this.fx.wantGpu === wantGpu && !this.fx.gpu?.lost) return this.fx.canvas;
-        this.fx.canvas?.remove();
-        this.fx.licht?.el.remove();
-        this.fx.licht = null;
-        const canvas = document.createElement('canvas');
-        canvas.className = 'Osu-kiai-layer';
-        canvas.style.setProperty('--mh-z', document.querySelector('.Mediaplayer-placeholder')?.style.getPropertyValue('--mh-z') || '');        // Ebene des großen Players am Handy (Touch_musik.js)
-        canvas.setAttribute('aria-hidden', 'true');
-        document.body.append(canvas);
-        this.fx.canvas = canvas;
-        this.fx.wantGpu = wantGpu;
-        this.fx.gpu = wantGpu ? AstrieRender.createSpriteLayer(canvas) : null;
-        this.fx.context = this.fx.gpu ? null : canvas.getContext('2d');
-        this.fx.schmutz = null;
-        this.fx.gpuLeer = true;
-        // Blitz und Randglühen in BEIDEN Modi als CSS-Verläufe (nur Deckkraft, Compositor). Auf der GPU-Ebene
-        // hieß das sonst: Vollbild-Shader und Vollbild-Übergabe in jedem Frame, auch wenn gar kein Stern fliegt.
-        this.fx.licht = this._lichtAnlegen(canvas);
-        if (!this.fx.star) {
-            this.fx.star = new Image();
-            this.fx.star.src = this.ASSETS.star;
-        }
-        return canvas;
-    },
-
-    // 2D-Weg: Blitz und Randglühen sind CSS-Verläufe, deren Deckkraft pro Frame gesetzt wird.
-    // Das übernimmt der Compositor – ein Vollbild-Verlauf im 2D-Canvas kostete pro Frame 10–30 ms.
-    _lichtAnlegen(canvas) {
-        const el = document.createElement('div');
-        el.className = 'Osu-kiai-licht';
-        el.style.setProperty('--mh-z', document.querySelector('.Mediaplayer-placeholder')?.style.getPropertyValue('--mh-z') || '');
-        el.setAttribute('aria-hidden', 'true');
-        const teil = name => {
-            const span = document.createElement('span');
-            span.className = name;
-            el.append(span);
-            return span;
-        };
-        const licht = { el, blitz: teil('Osu-kiai-blitz'), left: teil('Osu-kiai-rand is-links'), right: teil('Osu-kiai-rand is-rechts'), werte: {}, farbe: '' };
-        canvas.before(el);
-        return licht;
-    },
-
-    _lichtSetzen(werte, farbe) {
-        const licht = this.fx.licht;
-        if (!licht) return;
-        if (licht.farbe !== farbe) {
-            licht.farbe = farbe;
-            licht.el.style.setProperty('--osu-flash-color', `rgb(${farbe})`);
-        }
-        for (const [teil, wert] of Object.entries(werte)) {
-            const text = wert > 0.002 ? wert.toFixed(3) : '0';
-            if (licht.werte[teil] === text) continue;
-            licht.werte[teil] = text;
-            licht[teil].style.opacity = text;
-        }
-    },
-
-    // Nur den Bereich löschen, in dem letztes Bild etwas stand (statt jedes Mal den ganzen Bildschirm).
-    _leeren2d(context) {
-        const s = this.fx.schmutz;
-        this.fx.schmutz = null;
-        if (!s) return;
-        context.setTransform(1, 0, 0, 1, 0, 0);
-        context.clearRect(s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0);
-    },
-
-    _schmutzig(x, y, r) {
-        const s = this.fx.schmutz;
-        if (!s) this.fx.schmutz = { x0: x - r, y0: y - r, x1: x + r, y1: y + r };
-        else {
-            if (x - r < s.x0) s.x0 = x - r;
-            if (y - r < s.y0) s.y0 = y - r;
-            if (x + r > s.x1) s.x1 = x + r;
-            if (y + r > s.y1) s.y1 = y + r;
-        }
-    },
-
-    _startFx() {
-        if (RenderKern.isActive('osu-kiai-fx')) return;
-        this._ensureLayer();
-        // Solange Sterne fliegen, verzichten Fenster auf ihr Glas (siehe index.css „astrie-effekt-laeuft“).
-        document.documentElement.classList.add('astrie-effekt-laeuft');
-        RenderKern.run('osu-kiai-fx', (time, delta) => {
-            const weiter = this._renderFx(Math.min(0.05, delta));
-            if (!weiter) document.documentElement.classList.remove('astrie-effekt-laeuft');
-            return weiter;
-        }, { priority: 70 });
-    },
-
-    // Läuft im Render-Kern; true = weiterzeichnen.
-    _renderFx(delta) {
-        const fx = this.fx;
-        const canvas = this._ensureLayer();
-        const context = fx.context;
-        // Vollbild-Ebene: Pixeldichte nach Grafikqualität gedeckelt (4K mit dpr 2 = 8 Mio. Pixel pro Frame)
-        const dpr = window.AstrieRender?.effektDpr?.() || window.devicePixelRatio || 1;
-        const width = Math.round(window.innerWidth * dpr);
-        const height = Math.round(window.innerHeight * dpr);
-        if (canvas.width !== width || canvas.height !== height) {
-            canvas.width = width;
-            canvas.height = height;
-            fx.schmutz = null; // neue Größe = Canvas ist schon leer
-        }
-        const gravity = height * 1.25;
-
-        // Neue Sterne je nach Kiai-Stil erzeugen (siehe KIAI.styles).
-        fx.spawners = fx.spawners.filter(spawner => {
-            spawner.elapsed += delta;
-            if (spawner.style === 'takt') {
-                spawner.sinceSalvo += delta;
-                if (spawner.sinceSalvo > this.KIAI.salvoFallback) {
-                    spawner.pending += spawner.salvoSize;
-                    spawner.sinceSalvo = 0;
-                }
-                const n = Math.min(spawner.pending, spawner.remaining);
-                spawner.salvoCount = n;
-                for (let i = 0; i < n; i++) {
-                    spawner.salvoIndex = i;
-                    fx.particles.push(this._spawnStar(spawner, width, height, dpr));
-                }
-                spawner.remaining -= n;
-                spawner.pending = 0;
-                return spawner.remaining > 0;
-            }
-            spawner.carry += spawner.rate * delta;
-            while (spawner.carry >= 1 && spawner.remaining > 0) {
-                const used = this._emit(spawner, fx.particles, width, height, dpr);
-                spawner.carry -= used;
-                spawner.remaining -= used;
-            }
-            return spawner.remaining > 0;
-        });
-
-        const gpu = fx.gpu;
-        const star = fx.star?.complete && fx.star.naturalWidth ? fx.star : null;
-        if (gpu) {
-            gpu.begin(width, height);
-            if (star) gpu.setTexture(star);
-        } else this._leeren2d(context);
-
-        // Blitzlicht (von unten Mitte) und „wand“-Randglühen: erst mit den aktuellen Werten zeichnen, dann abklingen lassen.
-        const flash = fx.flash > 0.002 ? fx.flash : 0;
-        const edgeLeft = fx.edges.left > 0.002 ? fx.edges.left : 0;
-        const edgeRight = fx.edges.right > 0.002 ? fx.edges.right : 0;
-        // Unter einer Vollbild-Unschärfe (offene Einstellungen, Orbit-Tour …) nur rechnen, nicht zeichnen: Jedes neue
-        // Bild hier unten zwänge den Browser, den ganzen Bildschirm neu weichzuzeichnen (siehe AstrieRender.verdeckt).
-        const verdeckt = Boolean(window.AstrieRender?.verdeckt?.());
-        if (verdeckt) this._lichtSetzen({ blitz: 0, left: 0, right: 0 }, fx.flashColor);
-        else this._lichtSetzen({ blitz: flash, left: edgeLeft, right: edgeRight }, fx.flashColor);
-        if (!gpu) context.globalCompositeOperation = 'lighter';
-        fx.flash = flash ? flash * Math.exp(-delta * 9) : 0;
-        fx.edges.left = edgeLeft ? edgeLeft * Math.exp(-delta * 6) : 0;
-        fx.edges.right = edgeRight ? edgeRight * Math.exp(-delta * 6) : 0;
-
-        const born = this._fxBorn || (this._fxBorn = []);
-        born.length = 0;
-        const update = particle => {
-            particle.age += delta;
-            if (particle.age >= particle.life) return false;
-            particle.vy += gravity * (particle.gravity ?? 1) * delta;
-            if (particle.drag) {
-                const keep = Math.exp(-particle.drag * delta);
-                particle.vx *= keep;
-                particle.vy *= keep;
-            }
-            if (particle.rocket && particle.vy > -height * 0.06) {
-                // Höchster Punkt erreicht: zerplatzen.
-                this._explode(particle, born, height, dpr);
-                return false;
-            }
-            particle.x += particle.vx * delta;
-            particle.y += particle.vy * delta;
-            particle.rotation += particle.spin * delta;
-            if (verdeckt) return particle.y < height + 60 * dpr;
-            // Seitliches Schlängeln („gerade-wellen“), weich eingeblendet.
-            const wobble = particle.wobble
-                ? Math.sin(particle.age * particle.wobble.frequency + particle.wobble.phase) * particle.wobble.amplitude * Math.min(1, particle.age * 3)
-                : 0;
-            const fade = Math.min(1, particle.age / 0.12) * Math.min(1, (particle.life - particle.age) / 0.45);
-            if (gpu) {
-                if (particle.rocket) {
-                    gpu.trail(particle.x - particle.vx * 0.07, particle.y - particle.vy * 0.07, particle.x, particle.y, 2.5 * dpr, 0.55 * fade);
-                }
-                gpu.sprite(particle.x + wobble, particle.y, particle.size, particle.rotation, fade);
-                return particle.y < height + 60 * dpr;
-            }
-            if (particle.rocket) {
-                // Leuchtschweif hinter der Rakete.
-                context.setTransform(1, 0, 0, 1, 0, 0);
-                this._schmutzig(particle.x, particle.y, Math.hypot(particle.vx, particle.vy) * 0.07 + 4 * dpr);
-                context.globalAlpha = 0.55 * fade;
-                context.strokeStyle = `rgb(${fx.flashColor})`;
-                context.lineWidth = 2.5 * dpr;
-                context.lineCap = 'round';
-                context.beginPath();
-                context.moveTo(particle.x - particle.vx * 0.07, particle.y - particle.vy * 0.07);
-                context.lineTo(particle.x, particle.y);
-                context.stroke();
-            }
-            const px = particle.x + wobble;
-            const cos = Math.cos(particle.rotation);
-            const sin = Math.sin(particle.rotation);
-            const halb = particle.size / 2;
-            this._schmutzig(px, particle.y, halb * 1.42 + 2);
-            context.globalAlpha = fade;
-            context.setTransform(cos, sin, -sin, cos, px, particle.y);
-            if (star) context.drawImage(star, -halb, -halb, particle.size, particle.size);
-            else {
-                context.fillStyle = '#fff2a8';
-                context.fillRect(-halb / 2, -halb / 2, halb, halb);
-            }
-            return particle.y < height + 60 * dpr;
-        };
-        // An Ort und Stelle aussortieren statt filter(): kein neues Array mit ~2000 Einträgen pro Frame.
-        const particles = fx.particles;
-        let behalten = 0;
-        for (let i = 0; i < particles.length; i++) {
-            const particle = particles[i];
-            if (update(particle)) particles[behalten++] = particle;
-        }
-        particles.length = behalten;
-        for (let i = 0; i < born.length; i++) particles.push(born[i]);
-        born.length = 0;
-        if (gpu) {
-            // Keine Sterne: Ebene einmal leeren, danach nichts mehr zeichnen (der Blitz läuft über CSS).
-            if (gpu.count) {
-                gpu.end(this._rgbUnit(fx.flashColor));
-                fx.gpuLeer = false;
-            } else if (!fx.gpuLeer) {
-                gpu.clear();
-                fx.gpuLeer = true;
-            }
-        } else {
-            context.setTransform(1, 0, 0, 1, 0, 0);
-            context.globalAlpha = 1;
-            context.globalCompositeOperation = 'source-over';
-        }
-
-        if (fx.particles.length || fx.spawners.length || fx.flash > 0 || fx.edges.left > 0 || fx.edges.right > 0) return true;
-        if (gpu) {
-            if (!fx.gpuLeer) gpu.clear();
-            fx.gpuLeer = true;
-        } else this._leeren2d(context);
-        this._lichtSetzen({ blitz: 0, left: 0, right: 0 }, fx.flashColor);
-        return false;
-    },
-
-    // „r, g, b“ (0–255) → [r, g, b] (0–1) für die GPU; das Ergebnis wird gemerkt.
-    _rgbUnit(text) {
-        if (this._rgbCache?.text !== text) {
-            const parts = text.split(',').map(value => Math.max(0, Math.min(255, Number(value) || 0)) / 255);
-            this._rgbCache = { text, value: [parts[0] ?? 1, parts[1] ?? 1, parts[2] ?? 1] };
-        }
-        return this._rgbCache.value;
-    }
+    // Kiai-Effekte (Sterne, Blitz, Druckwelle): Osu_kiai.js
 };
 
 window.Osu = Osu;

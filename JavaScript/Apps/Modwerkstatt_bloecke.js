@@ -12,7 +12,7 @@
     const wahl = (name, werte, std) => ({ name, art: 'wahl', werte, std });
     const text = (name, std, max = 60) => ({ name, art: 'text', std, max });
 
-    const KIAI_STILE = [['beliebig', 'beliebig'], ['wellen', 'Wellen'], ['gerade', 'Gerade'], ['gerade-wellen', 'Gerade Wellen'], ['feuerwerk', 'Feuerwerk'], ['gerade-drehen', 'Drehen'], ['wand', 'Wand'], ['takt', 'Im Takt']];
+    const KIAI_STILE = [['beliebig', 'beliebig'], ['wellen', 'Wellen'], ['gerade', 'Gerade'], ['gerade-wellen', 'Gerade Wellen'], ['feuerwerk', 'Feuerwerk'], ['gerade-drehen', 'Drehen'], ['wand', 'Wand'], ['takt', 'Im Takt'], ['spirale', 'Spirale'], ['regen', 'Sternschnuppen']];
     const FARBEN = [['#ffd479', 'Gold'], ['#ffffff', 'Weiß'], ['#e0a0ff', 'Lila'], ['#7ad7e8', 'Türkis'], ['#ff8fc0', 'Rosa'], ['#6fe0b0', 'Mint']];
     const TOENE = [['notification-done', 'Fertig-Ton'], ['notification-default', 'Benachrichtigung'], ['achievement', 'Erfolg-Medaille'], ['menu-open', 'Menü auf'], ['menu-close', 'Menü zu'], ['default-select', 'Klick'], ['notch-tick', 'Tick']];
 

@@ -2456,7 +2456,7 @@ html.astrie-effekt-laeuft:not(.material-you-enabled) .Window-content { backgroun
     pointer-events: none;
 }
 
-/* Blitz und Randglühen im 2D-Modus: feste Verläufe, nur die Deckkraft ändert sich (läuft im Compositor) */
+/* Kiai-Licht: feste Verläufe, animiert werden nur Deckkraft und Größe (Osu_kiai.js, läuft im Compositor) */
 .Osu-kiai-licht {
     position: fixed;
     z-index: 21;
@@ -2492,6 +2492,33 @@ html.astrie-effekt-laeuft:not(.material-you-enabled) .Window-content { backgroun
     background: linear-gradient(to left, var(--osu-flash-color, #fff), transparent);
 }
 
+/* Klein angelegt und vergrößert: Eine Ebene in Bildschirmgröße kostete ein Vielfaches an Grafikspeicher. */
+.Osu-kiai-glut {
+    bottom: 0;
+    width: 256px;
+    height: 256px;
+    background: radial-gradient(closest-side, var(--osu-flash-color, #fff), transparent);
+    scale: calc(var(--glut, 3));
+}
+
+.Osu-kiai-glut.is-links { left: 5vw; translate: -50% 50%; }
+.Osu-kiai-glut.is-rechts { right: 5vw; translate: 50% 50%; }
+
+.Osu-kiai-welle {
+    bottom: 0;
+    left: 50%;
+    width: 640px;
+    height: 640px;
+    scale: 4;
+    translate: -50% 50%;
+    background: radial-gradient(closest-side, transparent 66%, var(--osu-flash-color, #fff) 84%, transparent);
+}
+
+@media (max-width: 700px) {
+    .Osu-kiai-glut { --glut: 1.8; }
+    .Osu-kiai-welle { scale: 2.6; }
+}
+
 /* Grafikqualität „Leistung“ (von Hand oder per Automatik bei Rucklern): Ohne GPU-Compositor
  * (z. B. Firefox mit „WebRender (Software)“) kostet jede Vollbild-Ebene pro Frame viel CPU.
  * Darum leuchtet der Blitz hier nur im unteren Drittel, und das Randglühen fällt weg. */
@@ -2501,7 +2528,7 @@ html.astrie-effekt-laeuft:not(.material-you-enabled) .Window-content { backgroun
     background: radial-gradient(ellipse 60% 100% at 50% 100%, var(--osu-flash-color, #fff), transparent);
 }
 
-:root.quality-leistung .Osu-kiai-rand { display: none; }
+:root.quality-leistung :is(.Osu-kiai-rand, .Osu-kiai-glut, .Osu-kiai-welle) { display: none; }
 
 .Osu-kiai-cover-flash {
     position: absolute;
