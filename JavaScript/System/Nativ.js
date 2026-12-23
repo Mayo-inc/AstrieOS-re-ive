@@ -351,7 +351,7 @@
         const lied = window.Menue?._lied?.();
         const t = T();
         return {
-            konto: { name: konto.name, bild: konto.bild || '' },
+            konto: { id: String(window.Nutzerspeicher?.getAktiveKontoId?.() || ''), name: konto.name, bild: konto.bild || '' },
             fortschritt: { frei: snap?.unlockedCount || 0, gesamt: snap?.totalCount || 0 },
             ungelesen: bn?.ungelesen?.() || 0,
             mitteilungen: (bn?.verlauf || []).slice(0, 20).map(e => ({ id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', zeit: e.zeit, gelesen: Boolean(e.gelesen) })),
