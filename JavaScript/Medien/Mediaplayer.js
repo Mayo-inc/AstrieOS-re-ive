@@ -311,13 +311,14 @@ const Mediaplayer = {
                     }
                     const metadata = Osu.parseBeatmap(await mapEntry.blob.text());
                     if (metadata.audioFilename) beatmapAudioNames.add(metadata.audioFilename.split('/').pop().toLowerCase());
-                    const audioEntry = entries.find(entry => entry.name.toLowerCase().split('/').pop() === metadata.audioFilename.toLowerCase());
+                    const audioEntry = entries.find(entry => entry.name.toLowerCase().split('/').pop() === metadata.audioFilename.trim().split(/[\\/]/).pop().toLowerCase());
                     if (audioEntry) {
                         await this.addTrack(audioEntry.blob, { title: metadata.title || metadata.audioFilename, artist: metadata.artist, beatmap: metadata, files: entries.map(entry => entry.file) });
                         added++;
                     } else failed++;
                 } catch (error) {
                     failed++;
+                    this.importFehler = error; // für die Hülle (Nativ.js, osuImport)
                     console.error('[Mediaplayer] .osz konnte nicht entpackt werden:', error);
                     this.setStatus('Diese .osz-Datei konnte nicht entpackt werden.');
                 }

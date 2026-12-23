@@ -1038,29 +1038,37 @@
             this.osuSkins();
         },
 
-        /** Eine .osz aus der Hülle importieren (vorher dateiAnfang/dateiTeil): wird ein Titel im Mediaplayer. */
-        async osuImport(nr) {
-            const h = hochladen.get(nr);
-            hochladen.delete(nr);
-            if (!h) return;
-            let antwort = { ok: true, text: '' };
+        /**
+         * Eine .osz aus der Hülle importieren: wird ein Titel im Mediaplayer. Die Datei holt fetch als Blob von der Hülle
+         * (_datei/<nr>), nichts läuft als Base64 über die Brücke. <karten> sind Name und Größe aller .osu darin, sortiert:
+         * Hat ein Titel genau dieselben, ist die Beatmap schon da. Antwort: 'osuimport' { nr, ok, text, doppelt }.
+         */
+        async osuImport(nr, name, karten) {
+            let antwort;
             try {
                 if (!window.Mediaplayer) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
                 const mp = window.Mediaplayer;
                 if (!mp?.importFiles) throw new Error('Der Mediaplayer ist gerade nicht verfügbar.');
                 await mp.libraryReady;
-                const vorher = mp.tracks.length;
-                await mp.importFiles([new File(h.teile, h.name, { type: h.mime || 'application/zip' })], { leise: true });
-                const neu = mp.tracks.slice(vorher).filter(t => t.type === 'osu');
-                if (!neu.length) throw new Error('In der Datei war keine Beatmap mit Song.');
-                antwort.text = `„${neu[0].title}“ ist jetzt in deiner Bibliothek.`;
-                antwort.lied = neu[0].id;
+                const da = karten && mp.tracks.find(t => t.type === 'osu' && karten === (t.files || [])
+                    .filter(f => /\.osu$/i.test(f.name)).map(f => `${f.name}:${f.blob?.size}`).sort().join('|'));
+                if (da) antwort = { ok: false, doppelt: true, text: `„${da.title}“ ist schon in deiner Bibliothek.` };
+                else {
+                    const datei = await fetch(`/_datei/${nr}`);
+                    if (!datei.ok) throw new Error('Die Datei kam nicht an.');
+                    const vorher = mp.tracks.length;
+                    mp.importFehler = null;
+                    await mp.importFiles([new File([await datei.blob()], name, { type: 'application/zip' })], { leise: true });
+                    const neu = mp.tracks.slice(vorher).find(t => t.type === 'osu');
+                    if (!neu) throw mp.importFehler?.name === 'QuotaExceededError' ? new Error('Der Speicher ist voll.') : mp.importFehler || new Error('Der Song fehlt in der Datei.');
+                    antwort = { ok: true, text: `„${neu.title}“ ist jetzt in deiner Bibliothek.`, lied: neu.id };
+                }
             } catch (fehler) {
                 antwort = { ok: false, text: String(fehler?.message || fehler) };
             }
             eigeneLieder = null;
-            melden('osuimport', antwort);
-            if (musikAbo) this.musikListe();
+            melden('osuimport', { nr, ...antwort });
+            if (musikAbo && antwort.ok) this.musikListe();
         },
 
         // ------------------------------------------------------------------ Klangkasten nativ (Huelle/Nativ/Klangkasten)
