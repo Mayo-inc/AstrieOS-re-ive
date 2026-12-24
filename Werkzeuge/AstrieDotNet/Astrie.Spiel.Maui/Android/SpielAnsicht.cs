@@ -51,6 +51,50 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         if (dienste.IsEnabled) ZugangAnfragen();
     }
 
+    // ------------------------------------------------------------------ Bildrate
+
+    /// <summary>
+    /// Bilder pro Sekunde für alle Ansichten: 0 = im Takt des Bildschirms (ruhig, spart Akku), größer 0 = höchstens so
+    /// viele, kleiner 0 = ohne Grenze. Ohne den Bildschirmtakt wartet kein fertiges Bild in der Schlange: Gezeigt wird
+    /// immer das neueste, Eingaben sind dadurch früher zu sehen. Mehr Bilder, als der Bildschirm kann, sieht man nicht.
+    /// </summary>
+    public static int BildGrenze { get; set; }
+
+    private int _grenzeAn;       // was für die jetzige Oberfläche gilt (eine neue beginnt im Bildschirmtakt)
+    private long _naechstesBild; // Nanosekunden
+    private double _letzteZeit;
+
+    /// <summary>Zu Beginn eines Bildes: Grenze anwenden. Gewartet wird vor dem Lesen der Eingaben, nicht danach.</summary>
+    private void BildrateHalten()
+    {
+        var grenze = BildGrenze;
+        if (grenze != 0 && _grenzeAn == 0) EGL14.EglSwapInterval(EGL14.EglGetCurrentDisplay(), 0);
+        else if (grenze == 0 && _grenzeAn != 0)
+        {
+            // Zurück zum Takt: Am S10+ (Android 12) wirkt das auf derselben Oberfläche nicht, sie lief mit über 100 Bildern
+            // weiter. Eine neue Oberfläche beginnt im Takt; der Kontext mit allen Bildern bleibt (PreserveEGLContextOnPause).
+            EGL14.EglSwapInterval(EGL14.EglGetCurrentDisplay(), 1);
+            Post(() =>
+            {
+                if (!IsAttachedToWindow || WindowVisibility != ViewStates.Visible) return;
+                OnPause();
+                OnResume();
+            });
+        }
+        _grenzeAn = grenze;
+        if (grenze <= 0) return;
+        var dauer = 1_000_000_000L / grenze;
+        while (true)
+        {
+            var rest = _naechstesBild - Java.Lang.JavaSystem.NanoTime();
+            if (rest <= 0) break;
+            // Schlafen dauert gern etwas länger als gewünscht: das letzte Stück aktiv warten
+            if (rest > 400_000) Java.Util.Concurrent.Locks.LockSupport.ParkNanos(rest - 300_000);
+            else Java.Lang.Thread.Yield();
+        }
+        _naechstesBild = Math.Max(_naechstesBild + dauer, Java.Lang.JavaSystem.NanoTime());
+    }
+
     // ------------------------------------------------------------------ Vom UI-Thread
 
     public void Pause() => Auftrag(() => _schleife?.Pause());
@@ -92,6 +136,8 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
     public override bool OnTouchEvent(MotionEvent? e)
     {
         if (e == null) return false;
+        // Android sammelt Bewegungen sonst bis zum nächsten Bildschirmtakt
+        if (BildGrenze != 0 && e.ActionMasked == MotionEventActions.Down) RequestUnbufferedDispatch(e);
         var i = e.ActionIndex;
         switch (e.ActionMasked)
         {
@@ -327,6 +373,7 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
 
     public void OnSurfaceChanged(IGL10? gl, int breite, int hoehe) => Sicher(() =>
     {
+        _grenzeAn = 0;
         var neu = _plattform!.Groesse(breite, hoehe, _dichte);
         if (_schleife == null) { Starten(); neu = false; }
         if (Display?.RefreshRate is > 20 and var hz) _proBild = (long)(1e9 / hz);
@@ -343,12 +390,13 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
 
     public void OnDrawFrame(IGL10? gl) => Sicher(() =>
     {
+        BildrateHalten();
         var start = Java.Lang.JavaSystem.NanoTime();
         var cpu = global::Android.OS.Debug.ThreadCpuTimeNanos();
         while (_auftraege.TryDequeue(out var arbeit)) arbeit();
         if (_schleife == null) return;
         var laeuft = !_gehalten && _schleife.Laeuft;
-        if (laeuft) _schleife.Bild(Takt(start) / 1e6);
+        if (laeuft) _schleife.Bild(_letzteZeit = Math.Max(_letzteZeit, (_grenzeAn == 0 ? Takt(start) : start) / 1e6)); // beim Umschalten nie rückwärts
         else _schleife.Zeichnen();
         if (!_erstesBild)
         {
