@@ -22,6 +22,7 @@ layout(location = 3) in vec4 ausschnitt;
 layout(location = 4) in vec4 farbe;
 uniform vec2 flaeche;
 uniform float skala;
+uniform float reif;       // über 0: nur der Reif aus so vielen Stücken statt der ganzen Fläche (große, dünne Kreislinien)
 out vec2 uv;
 out vec2 lokal;
 out vec4 ton;
@@ -36,6 +37,12 @@ void main() {
     kante = skala / max(w * skala, 1.0);
     weich = w * skala > 1.0 ? 1.0 : 0.0;
     vec2 p = (ecke - 0.5) * (groesse + istForm * (2.0 / skala + w));   // Formen: Platz für weiche Kanten
+    if (reif > 0.0) {
+        float aussen = groesse.x * 0.5 + 1.0 / skala;
+        float r = (gl_VertexID & 1) == 0 ? aussen / cos(3.14159265 / reif) : aussen - ausschnitt.w - 2.0 / skala;
+        float w = float(gl_VertexID >> 1) / reif * 6.2831853;
+        p = vec2(cos(w), sin(w)) * r;
+    }
     lokal = p;
     form = vec4(groesse * 0.5, ausschnitt.zw);
     float c = cos(drehung), s = sin(drehung);
@@ -91,7 +98,7 @@ void main() {
     private readonly List<AtlasSeite> _seiten = [];
     private readonly Dictionary<Bild, AtlasSeite> _imAtlas = new(ReferenceEqualityComparer.Instance);
     private int _naechstes = 1;
-    private int _uFlaeche, _uSkala, _programm, _puffernummer;
+    private int _uFlaeche, _uSkala, _uReif, _programm, _puffernummer;
     private float _skala = 1;
     private ByteBuffer _puffer = Puffer(1024 * Sprite.Bytes);
 
@@ -112,6 +119,7 @@ void main() {
         Kontext++;
         _uFlaeche = GLES30.GlGetUniformLocation(programm, "flaeche");
         _uSkala = GLES30.GlGetUniformLocation(programm, "skala");
+        _uReif = GLES30.GlGetUniformLocation(programm, "reif");
         GLES30.GlGenBuffers(1, _eins, 0);
         GLES30.GlBindBuffer(GLES30.GlArrayBuffer, _eins[0]);
         _puffernummer = _eins[0];
@@ -531,16 +539,41 @@ void main() {
                 int r = (int)MathF.Ceiling((s.AusX + s.AusBreite) * skala), u = (int)MathF.Ceiling((s.AusY + s.AusHoehe) * skala);
                 GLES30.GlScissor(x, PixelHoehe - u, Math.Max(0, r - x), Math.Max(0, u - y));
             }
-            var o = start * Sprite.Bytes;
-            GLES30.GlVertexAttribPointer(0, 2, GLES30.GlFloat, false, Sprite.Bytes, o);
-            GLES30.GlVertexAttribPointer(1, 2, GLES30.GlFloat, false, Sprite.Bytes, o + 8);
-            GLES30.GlVertexAttribPointer(2, 1, GLES30.GlFloat, false, Sprite.Bytes, o + 16);
-            GLES30.GlVertexAttribPointer(3, 4, GLES30.GlFloat, false, Sprite.Bytes, o + 20);
-            GLES30.GlVertexAttribPointer(4, 4, GLES30.GlUnsignedByte, true, Sprite.Bytes, o + 36);
             GLES30.GlBindTexture(GLES30.GlTexture2d, _bilder.TryGetValue(s.Bild, out var t) ? t.Id : 0);
-            GLES30.GlDrawArraysInstanced(GLES30.GlTriangleStrip, 0, 4, s.Anzahl);
+            // Viele große, dünne Kreise hintereinander (Anflugkreise): nur ihren Reif, sonst rechnet die Grafikkarte
+            // für jeden die ganze leere Mitte
+            for (int von = start, ende = start + s.Anzahl; von < ende;)
+            {
+                var bis = von;
+                while (bis < ende && IstReif(sprites[bis], skala)) bis++;
+                if (bis - von >= 6) { Malen(von, bis - von, true); von = bis; continue; }
+                // Bis zum nächsten lohnenden Reif in einem Zug
+                var reihe = 0;
+                for (bis = Math.Max(bis, von + 1); bis < ende && reihe < 6; bis++) reihe = IstReif(sprites[bis], skala) ? reihe + 1 : 0;
+                if (reihe >= 6) bis -= reihe;
+                Malen(von, bis - von, false);
+                von = bis;
+            }
             start += s.Anzahl;
         }
+    }
+
+    private const int ReifStuecke = 24;
+
+    private static bool IstReif(in Sprite s, float skala) =>
+        s.U0 < 0 && s.V0 == 0 && s.V1 > 0 && s.Breite == s.Hoehe && s.Breite * skala > 80 && s.U1 >= s.Breite * 0.499f && s.V1 < s.Breite * 0.1f;
+
+    private void Malen(int start, int anzahl, bool reif)
+    {
+        var o = start * Sprite.Bytes;
+        GLES30.GlVertexAttribPointer(0, 2, GLES30.GlFloat, false, Sprite.Bytes, o);
+        GLES30.GlVertexAttribPointer(1, 2, GLES30.GlFloat, false, Sprite.Bytes, o + 8);
+        GLES30.GlVertexAttribPointer(2, 1, GLES30.GlFloat, false, Sprite.Bytes, o + 16);
+        GLES30.GlVertexAttribPointer(3, 4, GLES30.GlFloat, false, Sprite.Bytes, o + 20);
+        GLES30.GlVertexAttribPointer(4, 4, GLES30.GlUnsignedByte, true, Sprite.Bytes, o + 36);
+        if (reif) GLES30.GlUniform1f(_uReif, ReifStuecke);
+        GLES30.GlDrawArraysInstanced(GLES30.GlTriangleStrip, 0, reif ? 2 * ReifStuecke + 2 : 4, anzahl);
+        if (reif) GLES30.GlUniform1f(_uReif, 0);
     }
 
     public void MenueZeigen(Menue? menue, bool pause) => flaeche.MenueGeaendert?.Invoke(menue, pause);
