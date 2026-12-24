@@ -944,7 +944,12 @@
             for (const f of t?.files || []) {
                 const name = String(f.name || '');
                 if (!/\.(osu|osb)$/i.test(name)) continue;
-                try { karten.push({ name: name.split('/').pop(), text: await (f.blob || f).text() }); } catch { /* kaputt */ }
+                try {
+                    const blob = f.blob || f;
+                    // text() lässt ein BOM weg; die Hülle braucht es für die Prüfsumme (Replays)
+                    const a = new Uint8Array(await blob.slice(0, 3).arrayBuffer());
+                    karten.push({ name: name.split('/').pop(), text: await blob.text(), bom: a[0] === 0xef && a[1] === 0xbb && a[2] === 0xbf });
+                } catch { /* kaputt */ }
             }
             melden('osudateien', { lied: id, karten });
         },
