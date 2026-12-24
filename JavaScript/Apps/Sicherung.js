@@ -171,7 +171,13 @@
 
     class ZipLeser {
         constructor(datei) { this.datei = datei; this.eintraege = new Map(); }
-        async _bytes(von, bis) { return new DataView(await this.datei.slice(von, bis).arrayBuffer()); }
+        /** Ein Stück als Blob. Statt einer Datei geht auch { size, holen(von, bis) } (die Hülle liest dann nur, was gebraucht wird). */
+        async _stueck(von, bis, typ = '') {
+            if (!this.datei.holen) return this.datei.slice(von, bis, typ);
+            const b = await this.datei.holen(von, bis);
+            return typ ? b.slice(0, b.size, typ) : b;
+        }
+        async _bytes(von, bis) { return new DataView(await (await this._stueck(von, bis)).arrayBuffer()); }
         async oeffnen() {
             const groesse = this.datei.size;
             const suchVon = Math.max(0, groesse - 65558);
@@ -224,7 +230,7 @@
             if (e.methode !== 0) throw new Error(`„${name}“ ist komprimiert – das kann AstrieOS hier nicht lesen.`);
             const kopf = await this._bytes(e.offset, e.offset + 30);
             const start = e.offset + 30 + kopf.getUint16(26, true) + kopf.getUint16(28, true);
-            return this.datei.slice(start, start + e.groesseK, typ);
+            return this._stueck(start, start + e.groesseK, typ);
         }
         async json(name) {
             const b = await this.blob(name);
@@ -351,7 +357,8 @@
         if (typeof wert.$puffer === 'number') {
             const b = await leser.blob(`${prefix}${wert.$puffer}`);
             const buf = b ? await b.arrayBuffer() : new ArrayBuffer(0);
-            const Art = wert.art !== 'ArrayBuffer' && globalThis[wert.art];
+            // Der Name kommt aus der Datei: nur Zahlenfelder, nie irgendeine Klasse
+            const Art = /^((Big)?(Int|Uint)(8|16|32|64)|Uint8Clamped|Float(32|64))Array$/.test(wert.art) && globalThis[wert.art];
             return typeof Art === 'function' ? new Art(buf) : buf;
         }
         if (typeof wert.$datum === 'string') return new Date(wert.$datum);
@@ -611,31 +618,7 @@
             this._laeuft = true;
             const f = this._fortschritt('Sammle deine Daten …');
             try {
-                const zip = new ZipSchreiber(this._signal);
-                const blobs = [];
-                const manifest = { format: FORMAT, version: VERSION, erstellt: new Date().toISOString(), art: zustand.art, app: document.querySelector('meta[name="version"]')?.content || '', von: aktivesKonto()?.username || 'Gast!', kontoId: aktivesKonto()?.id || null, teile: {} };
-                const jsonTeile = [];
-                for (const id of ids) {
-                    if (this._signal.abgebrochen) throw new Abbruch();
-                    const t = teil(id);
-                    f.setzen(0, `${t.name} …`);
-                    const inhalt = await teilInhalt(t, teilen);
-                    if (!inhalt) continue;
-                    const start = blobs.length;
-                    const daten = await serialisieren(inhalt, blobs, { teilen });
-                    const groesseTeil = groesse(inhalt);
-                    manifest.teile[id] = { groesse: groesseTeil, anzahl: inhalt.datensaetze?.length ?? inhalt.verlauf?.length ?? null, blobs: [start, blobs.length] };
-                    jsonTeile.push([`teile/${id}.json`, JSON.stringify(daten)]);
-                }
-                const gesamt = blobs.reduce((s, b) => s + b.size, 0) + jsonTeile.reduce((s, [, j]) => s + j.length, 0);
-                let fertig = 0;
-                const weiter = n => { fertig += n; f.setzen(fertig / Math.max(1, gesamt), `${mb(fertig)} von ${mb(gesamt)}`); };
-                f.setzen(0, '', 'Packe die .astrie-Datei …');
-                await zip.hinzufuegen('manifest.json', JSON.stringify(manifest, null, 1));
-                for (const [name, json] of jsonTeile) await zip.hinzufuegen(name, json, weiter);
-                for (let i = 0; i < blobs.length; i++) await zip.hinzufuegen(`blobs/${i}`, blobs[i], weiter);
-                const datei = zip.abschliessen();
-                const name = `astrie-${(manifest.von || 'sicherung').replace(/[^\w\-äöüÄÖÜß]+/g, '_').slice(0, 30)}-${new Date().toISOString().slice(0, 10)}${teilen ? '-teilen' : ''}.astrie`;
+                const { datei, name } = await this._bauen(zustand.art, ids, f);
                 const url = URL.createObjectURL(datei);
                 const a = el('a');
                 a.href = url;
@@ -654,6 +637,42 @@
                 console.error('[Sicherung] Export fehlgeschlagen:', fehler);
                 this._fertig('Export fehlgeschlagen', fehler.message || String(fehler), true);
             }
+        },
+
+        /**
+         * Die Datei bauen, ohne Oberfläche: { datei, name }. f.setzen(anteil, info, titel) bekommt den Fortschritt, this._signal bricht ab.
+         * dazu: { manifest: {…}, dateien: [{ pfad, blob }] } – was die Hülle selbst hat (osu!-Runden). Das Web liest darüber hinweg.
+         */
+        async _bauen(art, ids, f, dazu = null) {
+            const teilen = art === 'teilen';
+            const zip = new ZipSchreiber(this._signal);
+            const blobs = [];
+            const manifest = { format: FORMAT, version: VERSION, erstellt: new Date().toISOString(), art, app: document.querySelector('meta[name="version"]')?.content || '', von: aktivesKonto()?.username || 'Gast!', kontoId: aktivesKonto()?.id || null, teile: {} };
+            const jsonTeile = [];
+            for (const id of ids) {
+                if (this._signal.abgebrochen) throw new Abbruch();
+                const t = teil(id);
+                f.setzen(0, `${t.name} …`);
+                const inhalt = await teilInhalt(t, teilen);
+                if (!inhalt) continue;
+                const start = blobs.length;
+                const daten = await serialisieren(inhalt, blobs, { teilen });
+                const groesseTeil = groesse(inhalt);
+                manifest.teile[id] = { groesse: groesseTeil, anzahl: inhalt.datensaetze?.length ?? inhalt.verlauf?.length ?? null, blobs: [start, blobs.length] };
+                jsonTeile.push([`teile/${id}.json`, JSON.stringify(daten)]);
+            }
+            const gesamt = blobs.reduce((s, b) => s + b.size, 0) + jsonTeile.reduce((s, [, j]) => s + j.length, 0);
+            let fertig = 0;
+            const weiter = n => { fertig += n; f.setzen(fertig / Math.max(1, gesamt), `${mb(fertig)} von ${mb(gesamt)}`); };
+            f.setzen(0, '', 'Packe die .astrie-Datei …');
+            if (dazu?.manifest) Object.assign(manifest, dazu.manifest);
+            await zip.hinzufuegen('manifest.json', JSON.stringify(manifest, null, 1));
+            for (const [name, json] of jsonTeile) await zip.hinzufuegen(name, json, weiter);
+            for (let i = 0; i < blobs.length; i++) await zip.hinzufuegen(`blobs/${i}`, blobs[i], weiter);
+            for (const { pfad, blob } of dazu?.dateien || []) await zip.hinzufuegen(pfad, blob);
+            const datei = zip.abschliessen();
+            const name = `astrie-${(manifest.von || 'sicherung').replace(/[^\w\-äöüÄÖÜß]+/g, '_').slice(0, 30)}-${new Date().toISOString().slice(0, 10)}${teilen ? '-teilen' : ''}.astrie`;
+            return { datei, name };
         },
 
         _fertig(titel, text, fehler = false, knoepfe = []) {
@@ -756,6 +775,28 @@
             this._signal = { abgebrochen: false };
             this._laeuft = true;
             const f = this._fortschritt('Importiere …');
+            try {
+                const { ids, zusammenfassung } = await this._einspielen(leser, manifest, zustand, f);
+                this._laeuft = false;
+                ton('notification-done');
+                window.dispatchEvent(new CustomEvent('astrie-sicherung', { detail: { art: 'import', teile: ids } }));
+                const neuLaden = this._knopf('Jetzt neu laden', 'haupt', () => location.reload());
+                this._fertig('Import fertig ✓', `${zusammenfassung.join(' · ')}. Lade AstrieOS neu, damit alles greift.${ids.includes('mods') ? ' Importierte Mods sind aus – schalte sie im Mod Loader an, wenn du ihnen vertraust.' : ''}`, false, [neuLaden]);
+            } catch (fehler) {
+                this._laeuft = false;
+                if (fehler.abbruch) return this._fertig('Abgebrochen', `Neu Angelegtes wurde wieder entfernt (${fehler.entfernt || 0} Einträge).`);
+                console.error('[Sicherung] Import fehlgeschlagen:', fehler);
+                this._fertig('Import fehlgeschlagen', this._voll(fehler) ? 'Der Speicher ist voll. Neu Angelegtes wurde wieder entfernt.' : (fehler.message || String(fehler)), true);
+            }
+        },
+
+        _voll: fehler => /quota/i.test(fehler?.name || '') || /quota/i.test(fehler?.message || ''),
+
+        /**
+         * Einspielen, ohne Oberfläche: { ids, zusammenfassung }. zustand: { gewaehlt: Set, modus: 'zusammen' | 'ersetzen' }.
+         * Geht etwas schief, ist neu Angelegtes wieder weg, bevor der Fehler weitergeht.
+         */
+        async _einspielen(leser, manifest, zustand, f) {
             const angelegt = [];        // [dbName, store, id] – zum Aufräumen bei Abbruch
             const zusammenfassung = [];
             const ersetzen = zustand.modus === 'ersetzen';
@@ -771,22 +812,27 @@
                     f.setzen(fertig / Math.max(1, gesamt), `${t.name} …`);
                     const roh = await leser.json(`teile/${id}.json`);
                     if (!roh) continue;
-                    const inhalt = await deserialisieren(roh, leser, 'blobs/');
+                    // Datensätze erst beim Schreiben auspacken, einen nach dem anderen: Eine große Bibliothek läge sonst ganz im Speicher
+                    const { datensaetze: rohSaetze, ...ohneSaetze } = roh;
+                    const inhalt = await deserialisieren(ohneSaetze, leser, 'blobs/');
                     if (t.db) {
                         const [dbName, store] = t.db;
-                        let saetze = inhalt.datensaetze || [];
-                        if (id === 'mods') saetze = saetze.map(p => ({ ...p, aktiv: false, aktualisiertAm: Date.now() })); // neuer Stand: ein alter An/Aus-Eintrag im Mod-Kern gilt nicht mehr
-                        if (id === 'dateien') {
-                            // gehört dem Konto aus der Sicherung (oder neu angelegt) – sonst dem aktiven
-                            const ziel = manifest.kontoId && (ns()?.getAlleKonten?.() || []).some(k => k.id === manifest.kontoId) ? manifest.kontoId : zielKontoId;
-                            saetze = saetze.map(e => ({ ...e, accountId: ziel }));
-                        }
+                        const saetze = Array.isArray(rohSaetze) ? rohSaetze : [];
+                        // gehört dem Konto aus der Sicherung (oder neu angelegt) – sonst dem aktiven
+                        const besitzer = manifest.kontoId && (ns()?.getAlleKonten?.() || []).some(k => k.id === manifest.kontoId) ? manifest.kontoId : zielKontoId;
+                        const auspacken = async rohSatz => {
+                            const satz = await deserialisieren(rohSatz, leser, 'blobs/');
+                            if (id === 'mods') return { ...satz, aktiv: false, aktualisiertAm: Date.now() }; // neuer Stand: ein alter An/Aus-Eintrag im Mod-Kern gilt nicht mehr
+                            return id === 'dateien' ? { ...satz, accountId: besitzer } : satz;
+                        };
                         // Neu Angelegtes wird sofort vermerkt – so kann ein Abbruch mitten im Teil aufräumen
-                        const neu = await this._schreiben(dbName, store, saetze, ersetzen, n => {
+                        const neu = await this._schreiben(dbName, store, saetze, auspacken, ersetzen, n => {
                             fertig += n;
                             f.setzen(fertig / Math.max(1, gesamt), T('{1}: {2} von {3}', T(t.name), mb(fertig), mb(gesamt)));
-                        }, id === 'dateien' ? e => e.accountId === saetze[0]?.accountId : null, k => angelegt.push([dbName, store, k]));
-                        zusammenfassung.push(ersetzen ? T('{1}: {2} neu, Rest ersetzt', T(t.name), neu.length) : T('{1}: {2} neu', T(t.name), neu.length));
+                        }, id === 'dateien' ? e => e.accountId === besitzer : null, k => angelegt.push([dbName, store, k]), rohSatz => this._rohGroesse(rohSatz, leser));
+                        // Vorschaubilder gehören zu ihrem Hintergrund und zählen nicht extra
+                        const anzahl = id === 'hintergruende' ? neu.filter(k => !/_(vorschau|web|web_klein|web_nutzer)$/.test(k)).length : neu.length;
+                        zusammenfassung.push(ersetzen ? T('{1}: {2} neu, Rest ersetzt', T(t.name), anzahl) : T('{1}: {2} neu', T(t.name), anzahl));
                         if (id === 'hintergruende') this._hintergruendeListe(inhalt, ersetzen);
                     }
                     if (inhalt.einstellungen) {
@@ -803,25 +849,18 @@
                     if (id === 'benachrichtigungen') this._benachrichtigungenImport(inhalt.verlauf || [], ersetzen, zusammenfassung);
                     if (!t.db) { fertig += manifest.teile[id].groesse || 0; f.setzen(fertig / Math.max(1, gesamt)); }
                 }
-                this._laeuft = false;
-                ton('notification-done');
-                window.dispatchEvent(new CustomEvent('astrie-sicherung', { detail: { art: 'import', teile: ids } }));
-                const neuLaden = this._knopf('Jetzt neu laden', 'haupt', () => location.reload());
-                this._fertig('Import fertig ✓', `${zusammenfassung.join(' · ')}. Lade AstrieOS neu, damit alles greift.${ids.includes('mods') ? ' Importierte Mods sind aus – schalte sie im Mod Loader an, wenn du ihnen vertraust.' : ''}`, false, [neuLaden]);
+                return { ids, zusammenfassung };
             } catch (fehler) {
-                this._laeuft = false;
                 // Aufräumen: was in diesem Import neu angelegt wurde, wieder entfernen
                 f.setzen(1, 'Räume auf …');
                 await this._aufraeumen(angelegt);
-                if (fehler.abbruch) return this._fertig('Abgebrochen', `Neu Angelegtes wurde wieder entfernt (${angelegt.length} Einträge).`);
-                console.error('[Sicherung] Import fehlgeschlagen:', fehler);
-                const voll = /quota/i.test(fehler?.name || '') || /quota/i.test(fehler?.message || '');
-                this._fertig('Import fehlgeschlagen', voll ? 'Der Speicher ist voll. Neu Angelegtes wurde wieder entfernt.' : (fehler.message || String(fehler)), true);
+                fehler.entfernt = angelegt.length;
+                throw fehler;
             }
         },
 
         /** Datensätze schreiben. Gibt die IDs zurück, die vorher NICHT da waren (für Abbruch). */
-        async _schreiben(dbName, store, saetze, ersetzen, fortschritt, nurDiese, beiNeu = () => {}) {
+        async _schreiben(dbName, store, saetze, auspacken, ersetzen, fortschritt, nurDiese, beiNeu = () => {}, rohGroesse = groesse) {
             const db = await dbOeffnen(dbName);
             const neu = [];
             try {
@@ -830,12 +869,13 @@
                     const a = os.getAllKeys();
                     return new Promise(r => { a.onsuccess = () => r(a.result || []); a.onerror = () => r([]); });
                 }).then(p => p));
-                for (const satz of saetze) {
+                for (const rohSatz of saetze) {
                     if (this._signal.abgebrochen) throw new Abbruch();
-                    const id = satz[key];
+                    const id = rohSatz?.[key];
                     if (id == null) continue;
                     const da = vorhanden.has(id);
-                    if (da && !ersetzen) { fortschritt(groesse(satz)); continue; }
+                    if (da && !ersetzen) { fortschritt(rohGroesse(rohSatz)); continue; }
+                    const satz = await auspacken(rohSatz);
                     await vorgang(db, store, 'readwrite', os => os.put(satz));
                     if (!da) { neu.push(id); beiNeu(id); }
                     fortschritt(groesse(satz));
@@ -852,6 +892,15 @@
                 }
             } finally { db.close(); }
             return neu;
+        },
+
+        /** Größe eines noch nicht ausgepackten Satzes, aus dem Verzeichnis der Datei. */
+        _rohGroesse(wert, leser) {
+            if (wert == null) return 0;
+            if (typeof wert !== 'object') return groesse(wert);
+            const nr = wert.$blob ?? wert.$puffer;
+            if (typeof nr === 'number') return leser.eintraege.get(`blobs/${nr}`)?.groesseU || 0;
+            return Object.values(wert).reduce((s, v) => s + this._rohGroesse(v, leser), 0);
         },
 
         async _aufraeumen(angelegt) {
@@ -961,6 +1010,16 @@
             if (B) { B.verlauf = liste; B._speichern?.(); B.render?.(); } else lsSchreiben(LS.benachrichtigungen, liste);
             zusammenfassung.push(`Benachrichtigungen: ${liste.length}`);
         },
+
+        /** Teile mit Größe in Byte, einer nach dem anderen (die Hülle zeigt sie, während noch gemessen wird). */
+        async *_messen() {
+            for (const t of TEILE) {
+                let bytes = 0;
+                try { const inhalt = await teilInhalt(t, false); bytes = inhalt ? groesse(inhalt) : 0; } catch { /* zählt als leer */ }
+                yield { id: t.id, bytes };
+            }
+        },
+        _privatGezaehlt: privatGezaehlt,
 
         // Für Tests und andere Module
         _ZipSchreiber: ZipSchreiber,

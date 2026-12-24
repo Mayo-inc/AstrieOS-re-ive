@@ -11,7 +11,7 @@
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
- *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .hintergrundListe(), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
+ *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .sicherungTeile(), .sicherungErstellen(…), .sicherungLaden(…), .sicherungAbbrechen(), .hintergrundListe(), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
@@ -1001,6 +1001,110 @@
             this.kontoStand(daten.nr ? '' : fehler);
             standSchicken();
         },
+
+        // ------------------------------------------------------------------ Sicherung nativ (Huelle/Nativ/Sicherung)
+
+        /** Teile der Sicherung (Apps/Sicherung.js) mit ihrer Größe: 'sicherungteile' { teile: [{id, name, info, privat, code, bytes}], fertig, geheim, konten }. */
+        async sicherungTeile() {
+            const S = window.Sicherung, teile = S.TEILE.map(t => ({ id: t.id, name: t.name, info: t.info, privat: Boolean(t.privat), code: Boolean(t.code), bytes: -1 }));
+            const geheim = await S._privatGezaehlt(), konten = ns()?.getAlleKonten?.().length || 1;
+            const schicken = fertig => melden('sicherungteile', { teile, fertig, geheim, konten });
+            schicken(false);
+            let zuletzt = performance.now();
+            for await (const { id, bytes } of S._messen()) {
+                teile.find(t => t.id === id).bytes = bytes;
+                if (performance.now() - zuletzt > 200) { schicken(false); zuletzt = performance.now(); }
+            }
+            schicken(true);
+        },
+
+        /** Fortschritt höchstens alle 100 ms: 'sicherungstand' { nr, anteil, titel, info }. */
+        _sicherungStand(nr, von = 0, bis = 1) {
+            let zuletzt = 0, titelJetzt = '';
+            return {
+                setzen(anteil, info, titel) {
+                    if (titel) titelJetzt = titel;
+                    if (!titel && performance.now() - zuletzt < 100) return;
+                    zuletzt = performance.now();
+                    melden('sicherungstand', { nr, anteil: von + (bis - von) * Math.max(0, Math.min(1, anteil)), titel: titelJetzt, info: info || '' });
+                }
+            };
+        },
+
+        /**
+         * Sicherung bauen und in Stücken an die Hülle geben: 'sicherungstueck' { nr, daten } (die Hülle antwortet, wenn es geschrieben
+         * ist), am Ende 'sicherungende' { nr, fehler, abbruch, name, bytes }. art: 'backup' | 'teilen'. osu: Angaben zu den Runden der
+         * Hülle; die Datei dazu liegt unter _datei/<nr>.
+         */
+        async sicherungErstellen(nr, art, ids, osu = null) {
+            const S = window.Sicherung;
+            const ende = daten => melden('sicherungende', { nr, fehler: '', abbruch: false, ...daten });
+            if (kontoGesperrt()) { ende({ fehler: 'Melde dich zuerst im Konto an.' }); return; }
+            if (S._laeuft) { ende({ fehler: 'Es läuft schon eine Sicherung.' }); return; }
+            S._laeuft = true;
+            const signal = S._signal = { abgebrochen: false };
+            try {
+                // Privates kommt nie in eine Datei zum Teilen, egal was gewählt ist
+                const gewaehlt = S.TEILE.filter(t => ids.includes(t.id) && !(art === 'teilen' && t.privat)).map(t => t.id);
+                const dazu = osu && art !== 'teilen' ? { manifest: { nativ: { osu } }, dateien: [{ pfad: 'nativ/osu.zip', blob: await (await fetch(`/_datei/${nr}`)).blob() }] } : null;
+                const f = this._sicherungStand(nr, 0, 0.35);
+                f.setzen(0, '', 'Sammle deine Daten …');
+                const { datei, name } = await S._bauen(art, gewaehlt, f, dazu);
+                const g = this._sicherungStand(nr, 0.35, 1);
+                g.setzen(0, '', 'Schreibe die Datei …');
+                const STUECK = 1536 * 1024; // durch 3 teilbar: Base64 ohne Rest
+                for (let ab = 0; ab < datei.size; ab += STUECK) {
+                    if (signal.abgebrochen) throw Object.assign(new Error('abgebrochen'), { abbruch: true });
+                    const daten = await new Promise((ok, nein) => {
+                        const leser = new FileReader();
+                        leser.onload = () => ok(String(leser.result).split(',')[1] || '');
+                        leser.onerror = () => nein(leser.error);
+                        leser.readAsDataURL(datei.slice(ab, ab + STUECK));
+                    });
+                    const r = await frage('sicherungstueck', { nr, daten });
+                    if (!r.ok) throw new Error(r.fehler || 'Schreiben fehlgeschlagen');
+                    g.setzen((ab + STUECK) / datei.size);
+                }
+                ende({ name, bytes: datei.size });
+                window.dispatchEvent(new CustomEvent('astrie-sicherung', { detail: { art: 'export', groesse: datei.size, teile: gewaehlt } }));
+            } catch (fehler) {
+                if (!fehler?.abbruch) console.error('[Nativ] Sicherung:', fehler);
+                ende({ abbruch: Boolean(fehler?.abbruch), fehler: fehler?.abbruch ? '' : fehler?.message || 'Das ging nicht.' });
+            } finally { S._laeuft = false; }
+        },
+
+        /** Einspielen: Die Hülle hat die Datei schon geprüft und gibt sie unter _datei/<nr>/<von>/<bis> stückweise. Danach lädt AstrieOS neu. */
+        async sicherungLaden(nr, groesse, ids, modus) {
+            const S = window.Sicherung;
+            const ende = daten => melden('sicherungende', { nr, fehler: '', abbruch: false, ...daten });
+            if (kontoGesperrt()) { ende({ fehler: 'Melde dich zuerst im Konto an.' }); return; }
+            if (S._laeuft) { ende({ fehler: 'Es läuft schon eine Sicherung.' }); return; }
+            S._laeuft = true;
+            S._signal = { abgebrochen: false };
+            try {
+                const holen = async (von, bis) => {
+                    if (bis <= von) return new Blob([]);
+                    const a = await fetch(`/_datei/${nr}/${von}/${bis}`);
+                    if (!a.ok) throw new Error('Die Datei ließ sich nicht lesen.');
+                    return a.blob();
+                };
+                const leser = await new S._ZipLeser({ size: groesse, holen }).oeffnen();
+                const manifest = await leser.json('manifest.json');
+                if (manifest?.format !== 'astrie-sicherung' || manifest.version > 1) throw new Error('Das ist keine Sicherung, die diese Version lesen kann.');
+                const f = this._sicherungStand(nr);
+                f.setzen(0, '', 'Spiele die Sicherung ein …');
+                const { zusammenfassung } = await S._einspielen(leser, manifest, { gewaehlt: new Set(ids), modus: modus === 'ersetzen' ? 'ersetzen' : 'zusammen' }, f);
+                const besitzer = (ns()?.getAlleKonten?.() || []).some(k => k.id === manifest.kontoId);
+                ende({ ergebnis: zusammenfassung, konto: besitzer ? String(manifest.kontoId) : '' });
+                window.dispatchEvent(new CustomEvent('astrie-sicherung', { detail: { art: 'import', teile: ids } }));
+                window.setTimeout(() => location.reload(), 300); // erst danach greift alles
+            } catch (fehler) {
+                if (!fehler?.abbruch) console.error('[Nativ] Sicherung laden:', fehler);
+                ende({ abbruch: Boolean(fehler?.abbruch), fehler: fehler?.abbruch ? '' : S._voll(fehler) ? 'Der Speicher ist voll. Neu Angelegtes ist wieder weg.' : fehler?.message || 'Das ging nicht.' });
+            } finally { S._laeuft = false; }
+        },
+
+        sicherungAbbrechen() { if (window.Sicherung?._signal) window.Sicherung._signal.abgebrochen = true; },
 
         // ------------------------------------------------------------------ Hintergründe nativ (Huelle/Nativ/Hintergrund)
 
