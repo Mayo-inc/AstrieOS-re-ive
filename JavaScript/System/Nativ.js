@@ -7,7 +7,7 @@
  * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema),
  *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten(), .medien(was, wert),
  *                                          .einstellung(schlüssel, wert), .musikListe(), .musikDatei(id), .musikCover(id),
- *                                          .musikHerz(id), .musikNativ(spielt), .dateienListe(), .dateiAktion(art, daten),
+ *                                          .musikHerz(id), .musikLrc(id), .musikNativ(spielt), .dateienListe(), .dateiAktion(art, daten),
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
@@ -668,9 +668,17 @@
                 id: t.id, titel: t.title || '', kuenstler: t.artist || '', album: t.album || '', typ: t.type || 'audio',
                 dauer: Number(t.dauer) || 0, hinzu: t.addedAt || 0, fav: fav.has(t.id), groesse: t.blob.size || 0,
                 endung: (/\.([a-z0-9]{1,5})$/i.exec(t.blob.name || '')?.[1] || (t.blob.type || 'audio/mpeg').split('/')[1] || 'mp3').toLowerCase(),
-                cover: Boolean(ex?._bildDatei?.(t))
+                cover: Boolean(ex?._bildDatei?.(t)), lrc: (t.files || []).some(f => /\.lrc$/i.test(f?.name || ''))
             }));
             melden('musikliste', { lieder });
+        },
+
+        /** Die .lrc-Datei, die neben einem Lied liegt: 'musiklrc' { lied, text } */
+        async musikLrc(id) {
+            const datei = (await bibliothek()).find(t => t.id === id)?.files?.find(f => /\.lrc$/i.test(f?.name || ''));
+            let text = '';
+            try { text = datei?.blob?.size < 1e6 ? await datei.blob.text() : ''; } catch { /* dann ohne */ }
+            melden('musiklrc', { lied: id, text });
         },
 
         /** Ein Lied löschen (die Hülle hat schon gefragt). Danach kommt die Liste neu. */
