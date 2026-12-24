@@ -403,6 +403,26 @@
         });
     };
 
+    // Dateien einer Beatmap an die Hülle (siehe osuBilder), immer eine Anfrage nach der anderen
+    let osuKette = Promise.resolve();
+    const osuBilderSchicken = async (id, pfade) => {
+        const t = (await bibliothek()).find(x => x.id === id);
+        const norm = p => String(p || '').trim().replace(/^"|"$/g, '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
+        const dateien = new Map((t?.files || []).map(f => [norm(f.name), f]));
+        for (const pfad of pfade || []) {
+            const f = dateien.get(norm(pfad));
+            if (!f) continue;
+            // Große Dateien (Videos) in Stücken zu 2 MB, damit keine Nachricht riesig wird
+            const blob = f.blob || f, stueck = 2 * 1024 * 1024;
+            for (let start = 0; start === 0 || start < blob.size; start += stueck) {
+                const url = URL.createObjectURL(blob.size > stueck ? blob.slice(start, start + stueck) : blob);
+                try {
+                    melden('osubild', { lied: id, pfad: norm(pfad), daten: await alsBase64(url), anhaengen: start > 0, letztes: start + stueck >= blob.size });
+                } finally { URL.revokeObjectURL(url); }
+            }
+        }
+    };
+
     /** Konto-Bild im Original (die Hülle schneidet es selbst rund, groß fürs Konto und klein für die Startseite). */
     const bildSchicken = async url => {
         if (bildLaeuft) return;
@@ -933,23 +953,11 @@
          * Dateien einer Beatmap für Storyboard und Video der Hülle: je Pfad (wie in der .osb, Groß/Klein egal) ein
          * 'osubild' { lied, pfad, daten }, am Ende 'osubilderfertig' { lied }.
          */
-        async osuBilder(id, pfade) {
-            const t = (await bibliothek()).find(x => x.id === id);
-            const norm = p => String(p || '').trim().replace(/^"|"$/g, '').replace(/\\/g, '/').replace(/^\.\//, '').toLowerCase();
-            const dateien = new Map((t?.files || []).map(f => [norm(f.name), f]));
-            for (const pfad of pfade || []) {
-                const f = dateien.get(norm(pfad));
-                if (!f) continue;
-                // Große Dateien (Videos) in Stücken zu 2 MB, damit keine Nachricht riesig wird
-                const blob = f.blob || f, stueck = 2 * 1024 * 1024;
-                for (let start = 0; start === 0 || start < blob.size; start += stueck) {
-                    const url = URL.createObjectURL(blob.size > stueck ? blob.slice(start, start + stueck) : blob);
-                    try {
-                        melden('osubild', { lied: id, pfad: norm(pfad), daten: await alsBase64(url), anhaengen: start > 0, letztes: start + stueck >= blob.size });
-                    } finally { URL.revokeObjectURL(url); }
-                }
-            }
-            melden('osubilderfertig', { lied: id });
+        osuBilder(id, pfade) {
+            // Nacheinander: Die Hülle ordnet jedes 'osubilderfertig' der ältesten Anfrage zu
+            osuKette = osuKette.then(() => osuBilderSchicken(id, pfade)).catch(fehler => console.warn('[Nativ] osu!-Dateien:', fehler))
+                .then(() => melden('osubilderfertig', { lied: id }));
+            return osuKette;
         },
 
         /** Alle osu!-Skins (ohne Dateien): 'osuskins' { skins: [{ id, name }] }. */
@@ -990,7 +998,7 @@
                 const font = key => (ini.match(new RegExp(`^\\s*${key}\\s*:\\s*(.+)$`, 'mi'))?.[1] || '').trim().toLowerCase().replace(/\\/g, '/').replace(/^\.?\//, '');
                 const praefixe = [font('HitCirclePrefix') || 'default', font('ScorePrefix') || 'score', font('ComboPrefix') || 'score'];
                 const teile = /^(hitcircle|hitcircleoverlay|approachcircle|sliderstartcircle|sliderstartcircleoverlay|sliderendcircle|sliderendcircleoverlay|sliderfollowcircle(-\d+)?|sliderb\d*|sliderb-nd|sliderb-spec|reversearrow|sliderscorepoint|followpoint(-\d+)?|cursor|cursortrail|cursormiddle|lighting|hit(0|50|100|300)(-\d+)?|spinner-[a-z0-9]+|scorebar-[a-z]+(-\d+)?|ranking-(xh|x|sh|s|a|b|c|d)(-small)?|play-skip(-\d+)?)(@2x)?\.(png|jpg)$/;
-                const toene = /^(combobreak|failsound|spinnerspin|spinnerbonus|sectionpass|sectionfail|applause)\.(wav|ogg|mp3)$/;
+                const toene = /^((normal|soft|drum)-sliderwhistle|combobreak|failsound|spinnerspin|spinnerbonus|sectionpass|sectionfail|applause)\.(wav|ogg|mp3)$/;
                 for (const [pfad, blob] of Object.entries(a.dateien || {})) {
                     const name = pfad.split('/').pop();
                     const ziffer = praefixe.some(px => new RegExp(`^${px.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d|comma|dot|percent|x)(@2x)?\\.png$`).test(pfad));
