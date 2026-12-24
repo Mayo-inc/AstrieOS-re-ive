@@ -393,13 +393,27 @@ void main() {
 
     public int AtlasSeiten => _seiten.Count;
 
+    // Gemessene Breiten. Ohne sie entstand je Text und Bild ein Paint in Java; räumte .NET die auf, wartete der nächste
+    // Aufruf darauf (am S10+ 30–40 ms, alle paar Sekunden)
+    private const int MaxBreiten = 4096;
+    private readonly Dictionary<(string Text, float Px, Schnitt Schnitt), float> _breiten = [];
+    private readonly global::Android.Graphics.Paint _messStift = new(PaintFlags.AntiAlias);
+
     public float TextBreite(string text, float groesse, Schnitt schnitt)
     {
         if (text.Length == 0) return 0;
         var px = Math.Clamp(groesse * _skala, 1, 512);
-        using var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias) { TextSize = px };
-        stift.SetTypeface(_schriften[(int)schnitt]);
-        return stift.MeasureText(text) * groesse / px;
+        lock (_breiten)
+        {
+            if (!_breiten.TryGetValue((text, px, schnitt), out var breite))
+            {
+                if (_breiten.Count >= MaxBreiten) _breiten.Clear();
+                _messStift.TextSize = px;
+                _messStift.SetTypeface(_schriften[(int)schnitt]);
+                _breiten[(text, px, schnitt)] = breite = _messStift.MeasureText(text);
+            }
+            return breite * groesse / px;
+        }
     }
 
     /// <summary>Von SpielAnsicht gesetzt: Bildschirmtastatur und Textabgleich laufen dort (UI-Thread).</summary>

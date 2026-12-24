@@ -27,6 +27,14 @@
     const p = new URLSearchParams(location.search);
     if (!p.has('nativ')) return;
 
+    // Die Hülle hat Internet nur für ihre eigenen Dienste (Netz.cs). fetch, Bilder und WebSocket sperrt sie selbst;
+    // WebRTC geht daran vorbei: ohne Server und nur über „relay“ baut es keine einzige Verbindung auf.
+    const Rtc = window.RTCPeerConnection;
+    if (Rtc) window.RTCPeerConnection = window.webkitRTCPeerConnection = class extends Rtc {
+        constructor() { super({ iceServers: [], iceTransportPolicy: 'relay' }); }
+        setConfiguration() { /* bleibt gesperrt */ }
+    };
+
     let port = null;
     const antworten = new Map(); // id → resolve, für Antworten der Hülle (speichern)
     const melden = (befehl, daten = {}) => {

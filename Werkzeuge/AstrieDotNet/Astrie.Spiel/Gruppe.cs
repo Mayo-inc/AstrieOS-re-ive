@@ -273,6 +273,27 @@ public class Rolle : Gruppe
 
     public void NachOben() => (Versatz, _tempo) = (0, 0);
 
+    /// <summary>
+    /// Über dem Sichtbaren kam Inhalt dazu (<paramref name="hoehe"/> größer 0) oder ging weg: mitgehen, damit das Sichtbare
+    /// stehen bleibt. Vor dem nächsten Bild rufen.
+    /// </summary>
+    public void Mitgehen(float hoehe) => (Versatz, _mitgegangen) = (Math.Max(0, Versatz + hoehe), true);
+
+    // MaxVersatz stimmt erst nach dem nächsten Anordnen: so lange nicht zurückfedern
+    private bool _mitgegangen;
+
+    /// <summary>So weit scrollen, dass <paramref name="objekt"/> (irgendwo im Inhalt) oben steht, <paramref name="luft"/> darüber frei.</summary>
+    public void ZuObjekt(Objekt objekt, float luft = 12)
+    {
+        var y = 0f;
+        for (var o = objekt; o != Inhalt; o = o.Eltern)
+        {
+            y += o.Ort.Y;
+            if (o.Eltern == null) return; // liegt nicht in dieser Rolle
+        }
+        (Versatz, _tempo) = (Math.Clamp(y - luft, 0, MaxVersatz), 0);
+    }
+
     protected override bool Beruehrt()
     {
         // Wer in eine laufende Rolle tippt, will sie anhalten und nichts anklicken
@@ -326,7 +347,7 @@ public class Rolle : Gruppe
     protected override void Aktualisieren(float dt)
     {
         _uhr += dt;
-        if (_zieht) return;
+        if (_zieht || _mitgegangen) return;
         var max = MaxVersatz;
         if (Versatz < 0 || Versatz > max)
         {
@@ -351,6 +372,7 @@ public class Rolle : Gruppe
     {
         var ende = base.KinderAnordnen(platz, s);
         Inhalt.Ort -= new Vector2(0, Versatz);
+        _mitgegangen = false;
         return ende;
     }
 }
