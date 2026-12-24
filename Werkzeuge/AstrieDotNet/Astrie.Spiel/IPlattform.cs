@@ -43,6 +43,9 @@ public interface IPlattform
     /// <summary>Bildschirmtastatur zeigen oder schließen (ein Textfeld hat den Fokus bekommen oder verloren).</summary>
     void TastaturZeigen(bool an) { }
 
+    /// <summary>Kommt vor <see cref="TastaturZeigen"/>: Ist es ein Passwort, soll die Tastatur nichts lernen oder vorschlagen.</summary>
+    void TastaturArt(bool passwort) { }
+
     /// <summary>Was im Textfeld mit Fokus steht, damit die Bildschirmtastatur Vorschläge machen und löschen kann.</summary>
     void TextfeldStand(string text, int auswahlStart, int auswahlEnde, int kompStart, int kompEnde) { }
 

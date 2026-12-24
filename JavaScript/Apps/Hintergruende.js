@@ -55,30 +55,32 @@
         }
         return null;
     }
-    const alsJpeg = (quelle, b, h) => {
-        const f = Math.min(1, 640 / b), c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(b * f)); c.height = Math.max(1, Math.round(h * f));
+    const alsJpeg = (quelle, b, h, breite = 640) => {
+        const f = Math.min(1, breite / b), cb = Math.max(1, Math.round(b * f)), ch = Math.max(1, Math.round(h * f));
+        // toBlob wartet auf Leerlauf: In einer versteckten Seite (die Hülle zeigt das Bild) sind das 4 s je Bild
+        const frei = typeof OffscreenCanvas === 'function' && Boolean(OffscreenCanvas.prototype.convertToBlob);
+        const c = frei ? new OffscreenCanvas(cb, ch) : Object.assign(document.createElement('canvas'), { width: cb, height: ch });
         const g = c.getContext('2d');
         g.imageSmoothingQuality = 'high';
         g.drawImage(quelle, 0, 0, c.width, c.height);
-        return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
+        return frei ? c.convertToBlob({ type: 'image/jpeg', quality: 0.82 }) : new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
     };
     /** Erstes Bild eines Videos → { b, h, bild } */
-    function ausVideo(blob) {
+    function ausVideo(blob, breite) {
         const v = document.createElement('video'), url = URL.createObjectURL(blob);
         v.muted = v.playsInline = true;
         v.preload = 'auto';
         return new Promise((ok, nein) => {
             const uhr = setTimeout(() => nein(new Error('Zeit')), 15000);
             v.onerror = () => { clearTimeout(uhr); nein(new Error('Video')); };
-            v.onloadeddata = () => { v.onseeked = async () => { clearTimeout(uhr); ok({ b: v.videoWidth, h: v.videoHeight, bild: await alsJpeg(v, v.videoWidth, v.videoHeight).catch(() => null) }); }; v.currentTime = Math.min(1, (v.duration || 2) / 2); };
+            v.onloadeddata = () => { v.onseeked = async () => { clearTimeout(uhr); ok({ b: v.videoWidth, h: v.videoHeight, bild: await alsJpeg(v, v.videoWidth, v.videoHeight, breite).catch(() => null) }); }; v.currentTime = Math.min(1, (v.duration || 2) / 2); };
             v.src = url;
         }).finally(() => { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); });
     }
-    async function vorschaubild(blob, type = 'static') {
-        if (type === 'video') return (await ausVideo(blob)).bild;
+    async function vorschaubild(blob, type = 'static', breite = 640) {
+        if (type === 'video') return (await ausVideo(blob, breite)).bild;
         const bild = await createImageBitmap(blob);
-        try { return await alsJpeg(bild, bild.width, bild.height); } finally { bild.close(); }
+        try { return await alsJpeg(bild, bild.width, bild.height, breite); } finally { bild.close(); }
     }
 
     /** Was eine Szene kann, aus SzenenRenderer.pruefen() */
@@ -179,6 +181,7 @@
 
     const Hintergruende = {
         vorschaubild, bildMass, ausSzene,
+        VERSION, artVon, quelleVon, laeuftMit, gehtListe, leistung, nachsehen,      // für die Hülle (Nativ.js)
 
         async zeichnen() {
             if (!ns() || !wurzel()) return;

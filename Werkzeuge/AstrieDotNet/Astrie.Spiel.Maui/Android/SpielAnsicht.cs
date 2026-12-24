@@ -230,12 +230,16 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
     public override IInputConnection? OnCreateInputConnection(EditorInfo? info)
     {
         if (info == null || !_tastaturAn) return null;
-        info.InputType = InputTypes.ClassText | InputTypes.TextFlagAutoCorrect;
+        info.InputType = _tastaturPasswort
+            ? InputTypes.ClassText | InputTypes.TextVariationPassword | InputTypes.TextFlagNoSuggestions
+            : InputTypes.ClassText | InputTypes.TextFlagAutoCorrect;
         info.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen | (ImeFlags)ImeAction.Done;
         info.InitialSelStart = Selection.GetSelectionStart(_editierbar);
         info.InitialSelEnd = Selection.GetSelectionEnd(_editierbar);
         return new Verbindung(this);
     }
+
+    private bool _tastaturPasswort;
 
     private void TastaturUmschalten(bool an)
     {
@@ -351,6 +355,7 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         {
             _plattform = new GlPlattform(Context!, _flaeche);
             _plattform.Tastatur = an => Post(() => TastaturUmschalten(an));
+            _plattform.TastaturPasswort = passwort => Post(() => _tastaturPasswort = passwort);
             _plattform.Zugang = knoten => Post(() => _zugang.Setzen(knoten));
             _plattform.Textstand = (text, a, b, k0, k1) =>
             {

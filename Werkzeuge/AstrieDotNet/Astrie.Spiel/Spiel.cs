@@ -207,6 +207,7 @@ public sealed class Spielschleife
         TextStandMelden();
         if (tastatur == _tastatur && !tastatur) return;
         _tastatur = tastatur;
+        Plattform.TastaturArt((neu as Textfeld)?.Passwort == true);
         Plattform.TastaturZeigen(tastatur);
     }
 

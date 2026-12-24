@@ -45,6 +45,15 @@ public class Textfeld : Objekt
     }
 
     public string Platzhalter { get; set; }
+
+    /// <summary>Passwort: Punkte statt Zeichen, nichts zum Kopieren, und die Bildschirmtastatur lernt und schlägt nichts vor.</summary>
+    public bool Passwort { get; init; }
+
+    /// <summary>Das Passwort lesbar zeigen (Auge).</summary>
+    public bool PasswortZeigen { get; set; }
+
+    private bool Verdeckt => Passwort && !PasswortZeigen;
+    private string Anzeige => Verdeckt ? new string('•', _text.Length) : _text;
     public float Schriftgroesse { get; set; } = Stil.TextNormal;
     public Schnitt Schnitt { get; set; } = Schnitt.Normal;
 
@@ -65,7 +74,7 @@ public class Textfeld : Objekt
     protected internal override bool WillTastatur => true;
 
     protected override Bedeutung Bedeutung => Bedeutung.Textfeld;
-    protected override string? Vorlesetext => _text.Length > 0 ? _text : Platzhalter;
+    protected override string? Vorlesetext => _text.Length == 0 ? Platzhalter : Verdeckt ? $"{Platzhalter}, {_text.Length} Zeichen" : _text;
 
     protected override bool Aktivieren()
     {
@@ -226,12 +235,12 @@ public class Textfeld : Objekt
 
     public void Kopieren()
     {
-        if (AuswahlStart != AuswahlEnde) Spiel?.ZwischenablageSetzen(Markiert);
+        if (AuswahlStart != AuswahlEnde && !Passwort) Spiel?.ZwischenablageSetzen(Markiert);
     }
 
     public void Ausschneiden()
     {
-        if (AuswahlStart == AuswahlEnde) return;
+        if (AuswahlStart == AuswahlEnde || Passwort) return;
         Kopieren();
         Ersetzen(AuswahlStart, AuswahlEnde, "");
     }
@@ -267,6 +276,7 @@ public class Textfeld : Objekt
 
     private void WortMarkieren()
     {
+        if (Verdeckt) { AllesMarkieren(); return; } // Wortgrenzen würden etwas verraten
         var start = _cursor > 0 && (_cursor == _text.Length || char.IsWhiteSpace(_text[_cursor])) ? WortAnfang(_cursor) : WortAnfang(Math.Min(_text.Length, _cursor + 1));
         (_anker, _cursor) = (start, WortEnde(start));
         KompWeg();
@@ -274,7 +284,7 @@ public class Textfeld : Objekt
 
     // ------------------------------------------------------------------ Finger
 
-    private float Breite(int bis) => _stift?.TextBreite(_text[..bis], Schriftgroesse, Schnitt) ?? 0;
+    private float Breite(int bis) => _stift?.TextBreite(Anzeige[..bis], Schriftgroesse, Schnitt) ?? 0;
 
     /// <summary>Welche Stelle im Text liegt am nächsten an diesem Punkt?</summary>
     private int IndexBei(float x)
@@ -358,7 +368,7 @@ public class Textfeld : Objekt
             {
                 Leise = true, Schriftgroesse = Stil.TextKlein, Groesse = new Vector2(0, 40), Polster = 10, Aktiv = aktiv, FokusNeutral = true
             });
-        var markiert = AuswahlStart != AuswahlEnde;
+        var markiert = AuswahlStart != AuswahlEnde && !Passwort;
         Knopf("Alles", () => { AllesMarkieren(); LeisteAuf(); });
         Knopf("Kopieren", Kopieren, markiert);
         Knopf("Ausschneiden", Ausschneiden, markiert);
@@ -415,9 +425,9 @@ public class Textfeld : Objekt
                 var x0 = Breite(AuswahlStart);
                 p.Rechteck(new Vector2(links + x0, mitteY - Schriftgroesse * 0.75f), new Vector2(Breite(AuswahlEnde) - x0, Schriftgroesse * 1.5f), Stil.Akzent.MalAlpha(0.35f), 3);
             }
-            var g = s.TextMessen(_text, Schriftgroesse, Schnitt);
+            var g = s.TextMessen(Anzeige, Schriftgroesse, Schnitt);
             var pad = (g.X - gesamt) / 2;
-            p.Text(_text, new Vector2(links - pad + g.X / 2, mitteY), Schriftgroesse, Stil.Text, Schnitt);
+            p.Text(Anzeige, new Vector2(links - pad + g.X / 2, mitteY), Schriftgroesse, Stil.Text, Schnitt);
             if (Komponiert)
             {
                 var k0 = Breite(_kompStart);

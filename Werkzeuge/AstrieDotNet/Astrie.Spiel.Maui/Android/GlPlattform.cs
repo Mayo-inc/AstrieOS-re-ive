@@ -425,6 +425,9 @@ void main() {
 
     public void TastaturZeigen(bool an) => Tastatur?.Invoke(an);
 
+    public Action<bool>? TastaturPasswort;
+    public void TastaturArt(bool passwort) => TastaturPasswort?.Invoke(passwort);
+
     public void TextfeldStand(string text, int auswahlStart, int auswahlEnde, int kompStart, int kompEnde) =>
         Textstand?.Invoke(text, auswahlStart, auswahlEnde, kompStart, kompEnde);
 

@@ -11,7 +11,7 @@
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
- *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
+ *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .hintergrundListe(), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
@@ -341,6 +341,85 @@
         return `${konto?.id || ''}:${url.length}:${url.slice(-48)}`;
     };
 
+    let hintergrundAbo = false, hintergrundWarten = 0, hintergrundHolt = false;
+    window.addEventListener('astrie-background-changed', () => {
+        window.clearTimeout(hintergrundWarten);
+        hintergrundWarten = window.setTimeout(() => { standSchicken(); if (hintergrundAbo) window.AstrieNativ?.hintergrundListe(); }, 200);
+    });
+
+    /** Steht die Anmeldung noch da (Konto mit Passwort, seit dem Start nicht angemeldet)? */
+    const kontoGesperrt = () => {
+        const g = window.GretterManager;
+        return Boolean(g?.initialized && !g.ausgeblendet());
+    };
+
+    /** Eine Aktion am Konto; Antwort ist der Fehlertext ('' = geklappt). Siehe AstrieNativ.kontoAktion. */
+    const kontoTun = async (n, art, daten) => {
+        if (!n) return 'AstrieOS lädt noch.';
+        const auffrischen = () => { window.Nutzerkonto?.aktualisiereKontoDashboard?.(); window.Nutzerkonto?.ladeUndZeigeBenutzerdaten?.(); };
+        const KEIN_PLATZ = 'Das ließ sich nicht speichern. Vielleicht ist der Speicher voll.';
+        const konten = n.getAlleKonten?.() || [], id = n.getAktiveKontoId?.();
+        const name = String(daten.name || '').trim().slice(0, 24);
+        const falsch = kontoId => {
+            const hinweis = konten.find(k => k.id === kontoId)?.passwortHinweis;
+            return `Das Passwort stimmt nicht.${hinweis ? ` Hinweis: ${hinweis}` : ''}`;
+        };
+        // Rein ins Konto: Passwort prüfen, wechseln, und steht die Anmeldung noch da, ist sie damit erledigt
+        const hinein = async kontoId => {
+            if (!konten.some(k => k.id === kontoId)) return 'Das Konto gibt es nicht mehr.';
+            if (!await n.verifiziereKontoPasswort(kontoId, String(daten.passwort || ''))) return falsch(kontoId);
+            if (!n.wechsleKonto(kontoId)) return 'Das Konto konnte nicht gewechselt werden.';
+            const g = window.GretterManager;
+            if (kontoGesperrt()) {
+                g.selectedAccountId = kontoId;
+                g.root.classList.add('fertig');
+                window.dispatchEvent(new CustomEvent('astrie-session-started', { detail: { accountId: kontoId, desktop: g.selectedDesktop } }));
+            }
+            return '';
+        };
+        if (art === 'wechseln') {
+            const fehler = await hinein(daten.id);
+            if (!fehler) auffrischen();
+            return fehler;
+        }
+        // Alles andere verändert das angemeldete Konto
+        if (kontoGesperrt()) return 'Melde dich erst mit dem Passwort an.';
+        if (art === 'neu') {
+            const konto = name && n.erstelleKonto?.(name);
+            if (!konto) return 'Den Namen gibt es schon, oder er ist leer.';
+            n.wechsleKonto(konto.id);
+        } else if (art === 'name') {
+            if (!name) return 'Der Name ist leer.';
+            if (konten.some(k => k.id !== id && k.username === name)) return `„${name}“ heißt schon ein anderes Konto.`;
+            if (!n.aktualisiereKonto(id, { username: name })) return KEIN_PLATZ;
+        } else if (art === 'farbe') {
+            if (!n.aktualisiereKonto(id, { farbe: String(daten.farbe || '') })) return KEIN_PLATZ;
+        } else if (art === 'bild' || art === 'banner') {
+            const url = String(daten.daten || '');
+            if (url && !/^data:image\/(webp|jpeg|png);base64,/.test(url)) return 'Das ist kein Bild.';
+            const standard = art === 'bild' ? '/Res/Bild/Logo/AddText_07-03-07.27.32.png' : '/Res/Bild/Hintergrund/Default-Banner.png';
+            if (!n.aktualisiereKonto(id, { [art === 'bild' ? 'profilbildUrl' : 'bannerUrl']: url || standard })) return KEIN_PLATZ;
+        } else if (art === 'passwort') {
+            const neu = String(daten.neu || '');
+            if (neu && neu.length < 4) return 'Das Passwort braucht mindestens 4 Zeichen.';
+            if (!await n.verifiziereKontoPasswort(id, String(daten.alt || ''))) return 'Das aktuelle Passwort stimmt nicht.';
+            if (n.getAktiveKontoId?.() !== id) return 'Das Konto wurde gewechselt.';
+            if (!await n.setKontoPasswort(id, neu)) return KEIN_PLATZ;
+            n.aktualisiereKonto(id, { passwortHinweis: neu ? String(daten.hinweis || '') : '' });
+        } else if (art === 'hinweis') {
+            if (!n.aktualisiereKonto(id, { passwortHinweis: String(daten.hinweis || '') })) return KEIN_PLATZ;
+        } else if (art === 'loeschen') {
+            if (konten.length <= 1) return 'Das letzte Konto auf diesem Gerät bleibt erhalten.';
+            if (!daten.nach || daten.nach === id) return 'Wähle erst, welches Konto danach dran ist.';
+            const fehler = await hinein(daten.nach);
+            if (fehler) return fehler;
+            if (!n.loescheKonto(id)) return 'Das Konto konnte nicht gelöscht werden.';
+        }
+        window.GretterManager?.renderAccounts?.();
+        auffrischen();
+        return '';
+    };
+
     const extras = async () => {
         if (!window.MusikExtras) try { await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Musik_extras.js'); } catch { /* ohne Cover */ }
         return window.MusikExtras;
@@ -352,6 +431,13 @@
         window.clearTimeout(listeWarten);
         listeWarten = window.setTimeout(() => window.AstrieNativ?.musikListe(), 400);
     });
+    /** Welcher Hintergrund ist eingestellt? '' = der Standard. Ändert er sich, holt die Hülle das Bild für ihre Startseite. */
+    const hintergrundSchluessel = () => {
+        const h = ns()?.hintergrundLaden?.();
+        if (!h || (!h.url && !h.wallpaperId) || /dylan-taylor-833xr3nsO64/.test(h.url || '')) return '';
+        return `${h.wallpaperId || ''}:${String(h.url || '').length}:${String(h.url || '').slice(-40)}`;
+    };
+
     const stand = () => {
         const bn = window.Benachrichtigungen;
         const snap = window.UserStatus?.snapshot?.();
@@ -360,6 +446,8 @@
         const t = T();
         return {
             konto: { id: String(window.Nutzerspeicher?.getAktiveKontoId?.() || ''), name: konto.name, bild: konto.bild || '' },
+            hintergrund: hintergrundSchluessel(),
+            wechselUm: window.HintergrundWechsel?.naechster?.()?.getTime?.() || 0,
             fortschritt: { frei: snap?.unlockedCount || 0, gesamt: snap?.totalCount || 0 },
             ungelesen: bn?.ungelesen?.() || 0,
             mitteilungen: (bn?.verlauf || []).slice(0, 20).map(e => ({ id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', zeit: e.zeit, gelesen: Boolean(e.gelesen) })),
@@ -855,7 +943,10 @@
             const zahl = k => Number(d[k]) || 0;
             melden('kontostand', {
                 fehler,
-                konto: { id: String(aktiv.id), name: aktiv.username || 'Gast!', farbe: aktiv.farbe || '', banner: bannerSchluessel(aktiv) },
+                konto: {
+                    id: String(aktiv.id), name: aktiv.username || 'Gast!', farbe: aktiv.farbe || '', banner: bannerSchluessel(aktiv),
+                    passwort: Boolean(aktiv.passwordHash), hinweis: aktiv.passwortHinweis || '', gesperrt: kontoGesperrt()
+                },
                 konten: (n?.getAlleKonten?.() || []).map(k => ({ id: String(k.id), name: k.username || 'Gast!', passwort: Boolean(k.passwordHash), farbe: k.farbe || '' })),
                 daten: {
                     besuche: zahl('visits'), aktivMs: zahl('activeMilliseconds'), laengsteMs: zahl('longestSessionMilliseconds'), lieder: zahl('musicStarts'),
@@ -885,28 +976,156 @@
             melden('kontobilder', { id: String(k.id), name: k.username || 'Gast!', farbe: k.farbe || '', bild, banner });
         },
 
-        /** wechseln {id} (nur ohne Passwort), neu {name}, name {name}. Danach kommt der neue Stand. */
-        kontoAktion(art, daten = {}) {
+        /** Wie viel Platz AstrieOS auf dem Gerät belegt (gleiche Rechnung wie im Nutzercenter): 'kontospeicher'. */
+        async kontoSpeicher() {
+            let kategorien = null;
+            try {
+                if (window.Orbit) window.Orbit._ncSpeicher = null; // frisch messen
+                kategorien = (await window.Orbit?._ncSpeicherMessen?.())?.kategorien || null;
+            } catch (fehler) { console.warn('[Nativ] Speicher:', fehler); }
+            melden('kontospeicher', { kategorien });
+        },
+
+        /**
+         * Aktionen am Konto. Danach kommt der neue Stand; mit `nr` dazu 'kontoantwort' { nr, fehler } (dann steht der Fehler nur dort).
+         * wechseln {id, passwort?} · neu {name} · name {name} · farbe {farbe} · bild / banner {daten: data:-URL, '' = Standard}
+         * passwort {alt?, neu ('' = entfernen), hinweis} · hinweis {hinweis} · loeschen {nach, passwort?} (erst wechseln, dann löschen)
+         * Passwörter nie ins Protokoll schreiben.
+         */
+        async kontoAktion(art, daten = {}) {
             const n = ns();
             let fehler = '';
-            const auffrischen = () => { window.Nutzerkonto?.aktualisiereKontoDashboard?.(); window.Nutzerkonto?.ladeUndZeigeBenutzerdaten?.(); };
-            const name = String(daten.name || '').trim().slice(0, 24);
-            if (art === 'wechseln') {
-                if (n?.kontoHatPasswort?.(daten.id)) fehler = 'Dieses Konto hat ein Passwort. Wechsle über die Anmeldung im Web.';
-                else if (n?.wechsleKonto?.(daten.id)) auffrischen();
-                else fehler = 'Das Konto gibt es nicht mehr.';
-            } else if (art === 'neu') {
-                const konto = name && n?.erstelleKonto?.(name);
-                if (!konto) fehler = 'Den Namen gibt es schon, oder er ist leer.';
-                else { n.wechsleKonto(konto.id); auffrischen(); }
-            } else if (art === 'name') {
-                const konten = n?.getAlleKonten?.() || [], id = n?.getAktiveKontoId?.();
-                if (!name) fehler = 'Der Name ist leer.';
-                else if (konten.some(k => k.id !== id && k.username === name)) fehler = `„${name}“ heißt schon ein anderes Konto.`;
-                else { n.aktualisiereKonto(id, { username: name }); n.aktualisiereUIMitKonto?.(n.getAktivesKonto()); auffrischen(); }
-            }
-            this.kontoStand(fehler);
+            try { fehler = await kontoTun(n, art, daten); }
+            catch (grund) { fehler = grund?.message || 'Das ging nicht.'; }
+            if (daten.nr) melden('kontoantwort', { nr: Number(daten.nr), fehler });
+            this.kontoStand(daten.nr ? '' : fehler);
             standSchicken();
+        },
+
+        // ------------------------------------------------------------------ Hintergründe nativ (Huelle/Nativ/Hintergrund)
+
+        /** Alle Hintergründe mit ihren Angaben und das automatische Wechseln: 'hintergrundliste'. Danach nach jeder Änderung von selbst. */
+        async hintergrundListe() {
+            hintergrundAbo = true;
+            const n = ns(), H = window.Hintergruende, W = window.HintergrundWechsel;
+            if (!n || !H) { melden('hintergrundliste', { liste: [] }); return; }
+            const T = (text, ...werte) => (window.Sprache ? Sprache.t(text, ...werte) : text.replace(/\{(\d+)\}/g, (_, i) => werte[i - 1]));
+            try { await n._wallpaperStorageReady; } catch { /* ohne Dateien */ }
+            const schicken = async () => {
+                const groessen = await n.wallpaperGroessen().catch(() => new Map());
+                const jetzt = n.hintergrundLaden(), wechsel = W?.werte || { takt: 'aus', aus: 'alle' };
+                melden('hintergrundliste', {
+                    liste: n.ladeWallpaperListe().map(w => {
+                        const klein = String(w.thumbnail || w.url || '');
+                        return {
+                            id: String(w.id), name: String(w.name || 'Wallpaper'), art: H.artVon(w), favorit: Boolean(w.favorit),
+                            aktiv: jetzt.wallpaperId ? w.id === jetzt.wallpaperId : Boolean(jetzt.url) && w.url === jetzt.url,
+                            b: Number(w.info?.b) || 0, h: Number(w.info?.h) || 0, bytes: groessen.get(w.id) || 0, nur: Boolean(w.info?.nur), web: Boolean(w.web),
+                            quelle: H.quelleVon(w), seite: String(w.quelle?.seite || ''), wallhaven: w.quelle?.art === 'wallhaven' ? String(w.quelle.id || '') : '',
+                            vorschau: `${klein.length}:${klein.slice(-40)}`, leistung: H.leistung(w),
+                            geht: H.gehtListe(w).map(([stand, text, ...werte]) => ({ stand, text: T(text, ...werte) }))
+                        };
+                    }),
+                    takt: wechsel.takt, aus: wechsel.aus, anzahl: W?.auswahl?.().length || 0, naechster: W?.naechster?.()?.getTime?.() || 0
+                });
+            };
+            await schicken();
+            // Älteren Einträgen fehlen Größe und Vorschaubild: eins nach dem anderen nachholen. Szenen und Web-Wallpaper sieht das Web selbst nach.
+            if (hintergrundHolt) return;
+            hintergrundHolt = true;
+            try {
+                let neu = false;
+                for (const w of n.ladeWallpaperListe()) if (!w.web && w.info?.v !== H.VERSION) { await H.nachsehen(w); neu = true; }
+                if (neu) await schicken();
+            } finally { hintergrundHolt = false; }
+        },
+
+        /**
+         * Bild eines Hintergrunds als JPEG, höchstens <breite> Pixel breit; id '' = der eingestellte. Von Videos, Szenen und
+         * Web-Wallpapern ein Standbild. 'hintergrundbild' { id, breite, schluessel, daten } ('' = gibt es nicht).
+         */
+        async hintergrundBild(id, breite) {
+            const n = ns(), H = window.Hintergruende, schluessel = hintergrundSchluessel();
+            let daten = '';
+            try {
+                await n._wallpaperStorageReady;
+                const jetzt = n.hintergrundLaden(), wunsch = id || jetzt.wallpaperId;
+                const w = n.ladeWallpaperListe().find(x => x.id === wunsch);
+                const klein = breite <= 640 && String(w?.thumbnail || '').startsWith('indexeddb:') ? w.thumbnail : '';
+                const url = klein || w?.url || (id ? '' : jetzt.url);
+                if (url) {
+                    const blob = await (await fetch(await n.resolveWallpaperUrl(url))).blob();
+                    // Vorschaubilder sind schon klein und JPEG: so, wie sie sind
+                    const jpeg = klein && blob.type === 'image/jpeg' ? blob : await H.vorschaubild(blob, !klein && (w ? w.type : jetzt.type) === 'video' ? 'video' : 'static', breite);
+                    const adresse = URL.createObjectURL(jpeg);
+                    try { daten = await alsBase64(adresse); } finally { URL.revokeObjectURL(adresse); }
+                }
+            } catch (fehler) { console.warn('[Nativ] Hintergrundbild:', fehler); }
+            melden('hintergrundbild', { id: id || '', breite, schluessel, daten });
+        },
+
+        /**
+         * nehmen {id, '' = Standard} · favorit {id} · name {id, name} · loeschen {id} · wechsel {takt, aus} · jetzt {}
+         * import {datei, name, typ, einstellen, wallhaven?, bild?, standbild?, b?, h?} (die Hülle legt die Datei unter _datei/<Nummer> bereit,
+         * bei Videos auch ein Standbild: hier versteckt dauert das über 4 s)
+         * Antwort 'hintergrundantwort' { nr, fehler, id }, danach die neue Liste.
+         */
+        async hintergrundAktion(art, daten = {}) {
+            const n = ns(), H = window.Hintergruende, E = window.EinstellungenHintergrund, W = window.HintergrundWechsel;
+            let fehler = '', neueKennung = '';
+            const einstellen = async id => {
+                window.WebWallpaper?.freigeben?.(id);
+                if (!await n.setzeWallpaperAlsAktiv(id)) throw new Error('Der Hintergrund ließ sich nicht laden.');
+            };
+            try {
+                await n._wallpaperStorageReady;
+                const w = daten.id ? n.ladeWallpaperListe().find(x => x.id === daten.id) : null;
+                if (daten.id && !w) throw new Error('Den Hintergrund gibt es nicht mehr.');
+                if (art === 'nehmen') { if (w) await einstellen(w.id); else E._standard(); }
+                else if (art === 'favorit' && w) n.merkeWallpaper(w.id, { favorit: !w.favorit });
+                else if (art === 'name' && w) {
+                    const name = String(daten.name || '').trim().slice(0, 80);
+                    if (!name) throw new Error('Der Name ist leer.');
+                    n.merkeWallpaper(w.id, { name });
+                } else if (art === 'loeschen' && w) {
+                    const jetzt = n.hintergrundLaden(), aktiv = jetzt.wallpaperId ? jetzt.wallpaperId === w.id : jetzt.url === w.url;
+                    if (!await n.entferneWallpaper(w.id)) throw new Error('Das ließ sich nicht löschen.');
+                    if (aktiv) E._standard();
+                } else if (art === 'wechsel') W.setzen({ takt: daten.takt, aus: daten.aus });
+                else if (art === 'jetzt') { if (!await W.jetzt()) throw new Error('Dafür brauchst du mindestens zwei Hintergründe.'); }
+                else if (art === 'import') {
+                    const a = await fetch(`/_datei/${Number(daten.datei)}`);
+                    if (!a.ok) throw new Error('Die Datei kam nicht an.');
+                    const datei = new File([await a.blob()], String(daten.name || 'Bild'), { type: String(daten.typ || '') });
+                    const type = E._detectBackgroundType(datei);
+                    const standbild = daten.standbild ? await (await fetch(`/_datei/${Number(daten.standbild)}`)).blob().catch(() => null) : null;
+                    // Vorher ansehen: Was sich nicht öffnen lässt, soll nicht in die Sammlung
+                    const vorschau = standbild || await H.vorschaubild(datei, type).catch(() => null);
+                    if (!vorschau) throw new Error(type === 'video' ? 'Dieses Video lässt sich nicht abspielen.' : 'Das ist kein Bild, das sich öffnen lässt.');
+                    if (daten.wallhaven) {
+                        const da = n.ladeWallpaperListe().find(x => x.quelle?.id === daten.wallhaven);
+                        if (da) neueKennung = da.id;
+                        else {
+                            const [b, h] = await H.bildMass(datei) || [0, 0];
+                            const quelle = { art: 'wallhaven', id: daten.wallhaven, bild: String(daten.bild || ''), seite: `https://wallhaven.cc/w/${daten.wallhaven}` };
+                            neueKennung = (await n.importiereWallpaper({ name: `Wallhaven ${daten.wallhaven}`, blob: datei, type, vorschau, quelle, info: { v: H.VERSION, b, h } })).id;
+                        }
+                    } else {
+                        const vorher = new Set(n.ladeWallpaperListe().map(x => x.id));
+                        await n.speichereDateiAlsHintergrund(datei, type, (ok, grund) => { if (!ok) throw grund || new Error('Das ließ sich nicht speichern.'); }, false);
+                        neueKennung = n.ladeWallpaperListe().find(x => !vorher.has(x.id))?.id || '';
+                        if (!neueKennung) throw new Error('Das ließ sich nicht speichern.');
+                        if (standbild) {
+                            await n._storeWallpaperBlob(`${neueKennung}_vorschau`, new Blob([standbild], { type: 'image/jpeg' }), 'static');
+                            n.merkeWallpaper(neueKennung, { thumbnail: `indexeddb:${neueKennung}_vorschau`, info: { v: H.VERSION, b: Number(daten.b) || 0, h: Number(daten.h) || 0 } });
+                        } else await H.nachsehen(n.ladeWallpaperListe().find(x => x.id === neueKennung));
+                    }
+                    if (daten.einstellen) await einstellen(neueKennung);
+                }
+            } catch (grund) { fehler = grund?.name === 'QuotaExceededError' ? 'Der Speicher ist voll.' : grund?.message || 'Das ging nicht.'; }
+            melden('hintergrundantwort', { nr: Number(daten.nr) || 0, fehler, id: neueKennung });
+            standSchicken();
+            await this.hintergrundListe();
         },
 
         // ------------------------------------------------------------------ Mod Loader nativ (Huelle/Nativ/Mods)
