@@ -1400,8 +1400,8 @@
                 const ini = String(skin.ini || '');
                 const font = key => (ini.match(new RegExp(`^\\s*${key}\\s*:\\s*(.+)$`, 'mi'))?.[1] || '').trim().toLowerCase().replace(/\\/g, '/').replace(/^\.?\//, '');
                 const praefixe = [font('HitCirclePrefix') || 'default', font('ScorePrefix') || 'score', font('ComboPrefix') || 'score'];
-                const teile = /^(hitcircle|hitcircleoverlay|approachcircle|sliderstartcircle|sliderstartcircleoverlay|sliderendcircle|sliderendcircleoverlay|sliderfollowcircle(-\d+)?|sliderb\d*|sliderb-nd|sliderb-spec|reversearrow|sliderscorepoint|followpoint(-\d+)?|cursor|cursortrail|cursormiddle|lighting|hit(0|50|100|300)(-\d+)?|spinner-[a-z0-9]+|scorebar-[a-z]+(-\d+)?|ranking-(xh|x|sh|s|a|b|c|d)(-small)?|play-skip(-\d+)?)(@2x)?\.(png|jpg)$/;
-                const toene = /^((normal|soft|drum)-sliderwhistle|combobreak|failsound|spinnerspin|spinnerbonus|sectionpass|sectionfail|applause)\.(wav|ogg|mp3)$/;
+                const teile = /^(hitcircle|hitcircleoverlay|approachcircle|sliderstartcircle|sliderstartcircleoverlay|sliderendcircle|sliderendcircleoverlay|sliderfollowcircle(-\d+)?|sliderb\d*|sliderb-nd|sliderb-spec|reversearrow|sliderscorepoint|followpoint(-\d+)?|cursor|cursortrail|cursormiddle|lighting|hit(0|50|100|300)(-\d+)?|spinner-[a-z0-9]+|scorebar-[a-z]+(-\d+)?|ranking-(xh|x|sh|s|a|b|c|d)(-small)?|play-skip(-\d+)?|fountain-star)(@2x)?\.(png|jpg)$/;
+                const toene = /^((normal|soft|drum)-sliderwhistle|combobreak|failsound|spinnerspin|spinnerbonus|sectionpass|sectionfail|applause|fountain-shoot|fountain-loop)\.(wav|ogg|mp3)$/;
                 for (const [pfad, blob] of Object.entries(a.dateien || {})) {
                     const name = pfad.split('/').pop();
                     const ziffer = praefixe.some(px => new RegExp(`^${px.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(\\d|comma|dot|percent|x)(@2x)?\\.png$`).test(pfad));
