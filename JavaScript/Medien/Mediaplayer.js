@@ -362,6 +362,7 @@ const Mediaplayer = {
                 );
             }
         } catch (error) {
+            this.importFehler = error; // für die Hülle (Nativ.js)
             console.error('[Mediaplayer] Medienimport fehlgeschlagen:', error);
             this.setStatus('Medien konnten nicht vollständig importiert werden.');
             window.ReleaseNotifications?.notify(

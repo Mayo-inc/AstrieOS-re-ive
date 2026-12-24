@@ -308,8 +308,14 @@ public class Rolle : Gruppe
     /// </summary>
     public bool ObenFreigeben { get; set; }
 
+    /// <summary>Solange nimmt sie einem Kind den Finger nicht weg (etwa beim Umsortieren in einer Liste).</summary>
+    public bool Fest { get; set; }
+
+    /// <summary>Um so viel weiterrollen, höchstens bis zum Rand.</summary>
+    public void Rollen(float weg) => (Versatz, _tempo) = (Math.Clamp(Versatz + weg, 0, MaxVersatz), 0);
+
     protected override bool Uebernehmen(Vector2 weg) =>
-        MathF.Abs(weg.Y) > Schwelle && MathF.Abs(weg.Y) > MathF.Abs(weg.X) && !(ObenFreigeben && weg.Y > 0 && Versatz <= 0.5f);
+        !Fest && MathF.Abs(weg.Y) > Schwelle && MathF.Abs(weg.Y) > MathF.Abs(weg.X) && !(ObenFreigeben && weg.Y > 0 && Versatz <= 0.5f);
 
     protected override void FingerRunter(Vector2 ort)
     {

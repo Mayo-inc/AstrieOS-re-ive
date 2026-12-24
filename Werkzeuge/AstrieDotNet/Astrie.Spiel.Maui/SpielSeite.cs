@@ -85,6 +85,9 @@ public sealed class SpielSeite : ContentPage
     /// </summary>
     public void Auftrag(Action<Spiel> arbeit) => _flaeche.Ansicht?.Auftrag(arbeit);
 
+    /// <summary>Dasselbe, aber auch im Hintergrund, wo nichts gezeichnet wird. Die Arbeit darf keine Bilder anlegen.</summary>
+    public void AuftragAuchHinten(Action<Spiel> arbeit) => _flaeche.Ansicht?.AuftragAuchHinten(arbeit);
+
     /// <summary>Zurück: erst fragt es das Spiel (<see cref="Spiel.Zurueck"/>), sonst Pause; aus einem Menü heraus verlässt es die App.</summary>
     protected override bool OnBackButtonPressed()
     {

@@ -127,6 +127,21 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         _schleife.Neuzeichnen();
     });
 
+    /// <summary>
+    /// Wie <see cref="Auftrag(Action{Spiel})"/>, läuft aber auch, solange die App im Hintergrund ist und nichts zeichnet
+    /// (etwa Musik). Dort gibt es keinen GL-Kontext: Die Arbeit darf keine Bilder anlegen.
+    /// </summary>
+    public void AuftragAuchHinten(Action<Spiel> arbeit) => QueueEvent(() =>
+    {
+        if (_schleife == null || _abgestuerzt) { Auftrag(arbeit); return; }
+        Sicher(() =>
+        {
+            arbeit(_schleife.Spiel);
+            _schleife.Neuzeichnen();
+        });
+        RequestRender();
+    });
+
     private void Auftrag(Action arbeit)
     {
         _auftraege.Enqueue(arbeit);

@@ -7,7 +7,7 @@
  * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema),
  *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten(), .medien(was, wert),
  *                                          .einstellung(schlüssel, wert), .musikListe(), .musikDatei(id), .musikCover(id),
- *                                          .musikHerz(id), .musikLrc(id), .musikNativ(spielt), .dateienListe(), .dateiAktion(art, daten),
+ *                                          .musikHerz(id), .musikListen(art, daten), .musikImport(nr, daten), .musikLrc(id), .musikNativ(spielt), .dateienListe(), .dateiAktion(art, daten),
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
@@ -269,6 +269,7 @@
         });
         return eigeneLieder;
     };
+    const endung = t => (/\.([a-z0-9]{1,5})$/i.exec(t.blob.name || '')?.[1] || (t.blob.type || 'audio/mpeg').split('/')[1] || 'mp3').toLowerCase();
     // Dateien (Apps/Dateimanager.js, IndexedDB „astrieos_dateien“): gehören in der Übergangszeit dem Web, denn Code,
     // Studio, Mods und Sicherung lesen sie dort. Die native Dateien-App arbeitet über diese Funktionen.
     const ORDNER_START = ['Dokumente', 'Downloads', 'Videos', 'Audio', 'Bilder'];
@@ -667,10 +668,10 @@
             const lieder = (await bibliothek()).filter(t => t?.blob).map(t => ({
                 id: t.id, titel: t.title || '', kuenstler: t.artist || '', album: t.album || '', typ: t.type || 'audio',
                 dauer: Number(t.dauer) || 0, hinzu: t.addedAt || 0, fav: fav.has(t.id), groesse: t.blob.size || 0,
-                endung: (/\.([a-z0-9]{1,5})$/i.exec(t.blob.name || '')?.[1] || (t.blob.type || 'audio/mpeg').split('/')[1] || 'mp3').toLowerCase(),
+                endung: endung(t),
                 cover: Boolean(ex?._bildDatei?.(t)), lrc: (t.files || []).some(f => /\.lrc$/i.test(f?.name || ''))
             }));
-            melden('musikliste', { lieder });
+            melden('musikliste', { lieder, listen: (ex?.daten?.listen || []).map(l => ({ id: l.id, name: l.name || '', lieder: l.lieder || [] })) });
         },
 
         /** Die .lrc-Datei, die neben einem Lied liegt: 'musiklrc' { lied, text } */
@@ -759,6 +760,64 @@
             const ex = await extras();
             ex?.herz?.(id);
             if (!window.Mediaplayer) this.musikListe(); // ohne Mediaplayer meldet niemand die Änderung
+        },
+
+        /** Eigene Listen: neu {id, name, lieder} · name {id, name} · lieder {id, lieder} · weg {id}. Danach kommt die Musikliste neu. */
+        async musikListen(art, daten) {
+            const ex = await extras();
+            if (!ex) return;
+            const name = String(daten.name || '').trim().slice(0, 60), lieder = [...new Set(daten.lieder || [])].map(String);
+            const alle = ex.daten.listen;
+            if (art === 'neu') { if (name && !alle.some(l => l.id === daten.id)) ex.merken({ listen: [...alle, { id: String(daten.id), name, lieder }] }); }
+            else if (art === 'name') { if (name) ex.listeAendern(daten.id, () => ({ name })); }
+            else if (art === 'lieder') ex.listeAendern(daten.id, () => ({ lieder }));
+            else if (art === 'weg') ex.listeWeg(daten.id);
+        },
+
+        /**
+         * Ein Lied aus der Hülle in die Bibliothek (die Datei liegt unter _datei/<nr>). daten: { name, typ, dauer,
+         * dazu: [{ nr, name, typ }] } mit .lrc und Cover daneben. Antwort: 'musikimport' { nr, ok, doppelt, lied, titel, endung, text }.
+         */
+        async musikImport(nr, daten) {
+            const holen = async (n, name, typ) => {
+                const a = await fetch(`/_datei/${n}`);
+                if (!a.ok) throw new Error('Die Datei kam nicht an.');
+                return new File([await a.blob()], name, { type: typ || '' });
+            };
+            let antwort;
+            try {
+                if (!window.Mediaplayer) await window.AstrieRuntime?.loadScript?.('/JavaScript/Medien/Mediaplayer.js');
+                const mp = window.Mediaplayer;
+                if (!mp?.importFiles) throw new Error('Der Mediaplayer ist gerade nicht verfügbar.');
+                await mp.libraryReady;
+                const datei = await holen(nr, daten.name, daten.typ);
+                // Schon da? Gleich groß und vorn, mittig und hinten derselbe Inhalt
+                const probe = async b => { const t = []; for (const ab of [0, b.size >> 1, Math.max(0, b.size - 16384)]) t.push(new Uint8Array(await b.slice(ab, ab + 16384).arrayBuffer())); return t; };
+                let da = null, meine = null;
+                for (const t of mp.tracks) {
+                    if (t.type === 'osu' || t.blob?.size !== datei.size) continue;
+                    meine ??= await probe(datei);
+                    const seine = await probe(t.blob);
+                    if (meine.every((m, i) => m.length === seine[i].length && m.every((x, j) => x === seine[i][j]))) { da = t; break; }
+                }
+                if (da) antwort = { ok: false, doppelt: true, lied: da.id, titel: da.title, text: `„${da.title}“ ist schon in deiner Bibliothek.` };
+                else {
+                    const dazu = [];
+                    for (const d of daten.dazu || []) try { dazu.push(await holen(d.nr, d.name, d.typ)); } catch { /* dann ohne */ }
+                    const vorher = new Set(mp.tracks.map(t => t.id));
+                    mp.importFehler = null;
+                    await mp.importFiles([datei, ...dazu], { leise: true });
+                    const neu = mp.tracks.find(t => !vorher.has(t.id));
+                    if (!neu) throw mp.importFehler?.name === 'QuotaExceededError' ? new Error('Der Speicher ist voll.') : mp.importFehler || new Error('Das ist keine Musik.');
+                    if (daten.dauer > 0) { neu.dauer = daten.dauer; neu.gelesen = 1; await mp.storeTrack(neu); } // sonst liest MusikExtras nach
+                    antwort = { ok: true, lied: neu.id, titel: neu.title, endung: endung(neu), text: '' };
+                }
+            } catch (fehler) {
+                antwort = { ok: false, text: String(fehler?.message || fehler) };
+            }
+            eigeneLieder = null;
+            melden('musikimport', { nr, ...antwort });
+            if (musikAbo && antwort.ok) { window.clearTimeout(listeWarten); listeWarten = window.setTimeout(() => this.musikListe(), 400); }
         },
 
         /** Spielt die native Musik? Dann schweigt der Mediaplayer im Web. Fängt er wieder an, meldet er es der Hülle. */
