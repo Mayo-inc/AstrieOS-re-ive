@@ -383,6 +383,9 @@ public class Objekt
     /// </summary>
     protected virtual bool BrauchtBilder => false;
 
+    /// <summary>Für diesen Platz wurde es zuletzt angeordnet. Unsichtbares bleibt so liegen, bis es wieder zu sehen ist.</summary>
+    internal Vector2 Angeordnet = new(float.NaN);
+
     /// <param name="innen">Platz im Inneren der Eltern.</param>
     internal virtual void Anordnen(Vector2 innen, Stift s)
     {

@@ -365,6 +365,8 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
 
     public void OnSurfaceCreated(IGL10? gl, Javax.Microedition.Khronos.Egl.EGLConfig? config) => Sicher(() =>
     {
+        // Vorrang wie Androids eigener Zeichen-Thread, sonst landet er gern auf den langsamen Kernen
+        global::Android.OS.Process.SetThreadPriority(global::Android.OS.ThreadPriority.Display);
         // Auch nach einem Grafikverlust: Dann legt der Zeichner alle Bilder neu an, das Spiel läuft weiter.
         if (_plattform == null)
         {

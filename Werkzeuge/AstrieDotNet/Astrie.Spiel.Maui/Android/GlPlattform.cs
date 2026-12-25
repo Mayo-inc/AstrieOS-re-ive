@@ -100,7 +100,6 @@ void main() {
     private int _naechstes = 1;
     private int _uFlaeche, _uSkala, _uReif, _programm, _puffernummer;
     private float _skala = 1;
-    private ByteBuffer _puffer = Puffer(1024 * Sprite.Bytes);
 
     public int PixelBreite { get; private set; }
     public int PixelHoehe { get; private set; }
@@ -513,33 +512,32 @@ void main() {
 
     // ------------------------------------------------------------------ Zeichnen
 
-    public void Zeichnen(ReadOnlySpan<Sprite> sprites, ReadOnlySpan<Stapel> stapel, Farbe hintergrund, float breite, float hoehe)
+    public unsafe void Zeichnen(ReadOnlySpan<Sprite> sprites, ReadOnlySpan<Stapel> stapel, Farbe hintergrund, float breite, float hoehe)
     {
-        GLES30.GlViewport(0, 0, PixelBreite, PixelHoehe);
+        Gl.glViewport(0, 0, PixelBreite, PixelHoehe);
         var f = hintergrund.Wert;
-        GLES30.GlClearColor((f & 255) / 255f, (f >> 8 & 255) / 255f, (f >> 16 & 255) / 255f, 1);
-        GLES30.GlDisable(GLES30.GlScissorTest);
-        GLES30.GlClear(GLES30.GlColorBufferBit);
+        Gl.glClearColor((f & 255) / 255f, (f >> 8 & 255) / 255f, (f >> 16 & 255) / 255f, 1);
+        Gl.glDisable(GLES30.GlScissorTest);
+        Gl.glClear(GLES30.GlColorBufferBit);
         if (sprites.IsEmpty) return;
         var skala = PixelBreite / breite;
-        var bytes = MemoryMarshal.AsBytes(sprites);
-        if (_puffer.Capacity() < bytes.Length) _puffer = Puffer(bytes.Length * 2);
-        Kopieren(bytes, _puffer);
-        GLES30.GlUniform2f(_uFlaeche, breite, hoehe);
-        GLES30.GlUniform1f(_uSkala, PixelBreite / breite);
-        GLES30.GlBufferData(GLES30.GlArrayBuffer, bytes.Length, _puffer, GLES30.GlStreamDraw);
+        Gl.glUniform2f(_uFlaeche, breite, hoehe);
+        Gl.glUniform1f(_uSkala, skala);
+        fixed (Sprite* daten = sprites) Gl.glBufferData(GLES30.GlArrayBuffer, (nint)sprites.Length * Sprite.Bytes, daten, GLES30.GlStreamDraw);
+        var scheren = false;
         var start = 0;
         foreach (var s in stapel)
         {
-            if (s.AusBreite < 0) GLES30.GlDisable(GLES30.GlScissorTest);
+            if (s.AusBreite < 0) { if (scheren) Gl.glDisable(GLES30.GlScissorTest); scheren = false; }
             else
             {
-                GLES30.GlEnable(GLES30.GlScissorTest);
+                if (!scheren) Gl.glEnable(GLES30.GlScissorTest);
+                scheren = true;
                 int x = (int)MathF.Floor(s.AusX * skala), y = (int)MathF.Floor(s.AusY * skala);
                 int r = (int)MathF.Ceiling((s.AusX + s.AusBreite) * skala), u = (int)MathF.Ceiling((s.AusY + s.AusHoehe) * skala);
-                GLES30.GlScissor(x, PixelHoehe - u, Math.Max(0, r - x), Math.Max(0, u - y));
+                Gl.glScissor(x, PixelHoehe - u, Math.Max(0, r - x), Math.Max(0, u - y));
             }
-            GLES30.GlBindTexture(GLES30.GlTexture2d, _bilder.TryGetValue(s.Bild, out var t) ? t.Id : 0);
+            Gl.glBindTexture(GLES30.GlTexture2d, _bilder.TryGetValue(s.Bild, out var t) ? t.Id : 0);
             // Viele große, dünne Kreise hintereinander (Anflugkreise): nur ihren Reif, sonst rechnet die Grafikkarte
             // für jeden die ganze leere Mitte
             for (int von = start, ende = start + s.Anzahl; von < ende;)
@@ -566,14 +564,35 @@ void main() {
     private void Malen(int start, int anzahl, bool reif)
     {
         var o = start * Sprite.Bytes;
-        GLES30.GlVertexAttribPointer(0, 2, GLES30.GlFloat, false, Sprite.Bytes, o);
-        GLES30.GlVertexAttribPointer(1, 2, GLES30.GlFloat, false, Sprite.Bytes, o + 8);
-        GLES30.GlVertexAttribPointer(2, 1, GLES30.GlFloat, false, Sprite.Bytes, o + 16);
-        GLES30.GlVertexAttribPointer(3, 4, GLES30.GlFloat, false, Sprite.Bytes, o + 20);
-        GLES30.GlVertexAttribPointer(4, 4, GLES30.GlUnsignedByte, true, Sprite.Bytes, o + 36);
-        if (reif) GLES30.GlUniform1f(_uReif, ReifStuecke);
-        GLES30.GlDrawArraysInstanced(GLES30.GlTriangleStrip, 0, reif ? 2 * ReifStuecke + 2 : 4, anzahl);
-        if (reif) GLES30.GlUniform1f(_uReif, 0);
+        Gl.glVertexAttribPointer(0, 2, GLES30.GlFloat, 0, Sprite.Bytes, o);
+        Gl.glVertexAttribPointer(1, 2, GLES30.GlFloat, 0, Sprite.Bytes, o + 8);
+        Gl.glVertexAttribPointer(2, 1, GLES30.GlFloat, 0, Sprite.Bytes, o + 16);
+        Gl.glVertexAttribPointer(3, 4, GLES30.GlFloat, 0, Sprite.Bytes, o + 20);
+        Gl.glVertexAttribPointer(4, 4, GLES30.GlUnsignedByte, 1, Sprite.Bytes, o + 36);
+        if (reif) Gl.glUniform1f(_uReif, ReifStuecke);
+        Gl.glDrawArraysInstanced(GLES30.GlTriangleStrip, 0, reif ? 2 * ReifStuecke + 2 : 4, anzahl);
+        if (reif) Gl.glUniform1f(_uReif, 0);
+    }
+
+    /// <summary>
+    /// Was in jedem Bild viele Male gerufen wird, geht direkt an die Grafik-Bibliothek. Der Weg über die Java-Klasse
+    /// GLES30 kostet je Aufruf ein Vielfaches davon.
+    /// </summary>
+    private static unsafe partial class Gl
+    {
+        private const string Lib = "libGLESv3.so";
+        [DllImport(Lib)] public static extern void glViewport(int x, int y, int b, int h);
+        [DllImport(Lib)] public static extern void glClearColor(float r, float g, float b, float a);
+        [DllImport(Lib)] public static extern void glClear(int was);
+        [DllImport(Lib)] public static extern void glEnable(int was);
+        [DllImport(Lib)] public static extern void glDisable(int was);
+        [DllImport(Lib)] public static extern void glScissor(int x, int y, int b, int h);
+        [DllImport(Lib)] public static extern void glBindTexture(int ziel, int textur);
+        [DllImport(Lib)] public static extern void glUniform1f(int ort, float a);
+        [DllImport(Lib)] public static extern void glUniform2f(int ort, float a, float b);
+        [DllImport(Lib)] public static extern void glBufferData(int ziel, nint bytes, void* daten, int art);
+        [DllImport(Lib)] public static extern void glVertexAttribPointer(int nummer, int anzahl, int art, byte normal, int schritt, nint ab);
+        [DllImport(Lib)] public static extern void glDrawArraysInstanced(int art, int ab, int ecken, int anzahl);
     }
 
     public void MenueZeigen(Menue? menue, bool pause) => flaeche.MenueGeaendert?.Invoke(menue, pause);

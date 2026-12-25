@@ -98,7 +98,8 @@ public class Schrift : Objekt
 {
     private string _text;
     private readonly List<string> _zeilen = [];
-    private float _zeilenHoehe;
+    private float _zeilenHoehe, _breiteste;
+    private (string? Text, float Groesse, Schnitt Schnitt, float Breite, int Auflage) _umbruchFuer;
 
     public Schrift(string text, float groesse = Stil.TextNormal, Farbe? farbe = null)
     {
@@ -140,13 +141,24 @@ public class Schrift : Objekt
     protected override Vector2 Eigengroesse(Stift s, Vector2 vorgabe)
     {
         Umbrechen(s, AutoGroesse.HasFlag(Achsen.X) ? float.PositiveInfinity : vorgabe.X);
-        var max = 0f;
-        foreach (var z in _zeilen) max = Math.Max(max, s.TextMessen(z, Schriftgroesse, Schnitt).X);
-        return new Vector2(max, _zeilen.Count * _zeilenHoehe);
+        return new Vector2(_breiteste, _zeilen.Count * _zeilenHoehe);
     }
 
-    /// <summary>Wörter auf Zeilen verteilen. Ein Wort, das allein zu breit ist, bekommt seine eigene Zeile.</summary>
+    /// <summary>
+    /// Wörter auf Zeilen verteilen. Ein Wort, das allein zu breit ist, bekommt seine eigene Zeile. Nur neu, wenn sich
+    /// etwas daran ändert: Jedes Bild jeden Text zu messen war am Handy der größte Posten.
+    /// </summary>
     private void Umbrechen(Stift s, float breite)
+    {
+        var fuer = (_text, Schriftgroesse, Schnitt, breite, s.Auflage);
+        if (fuer == _umbruchFuer) return;
+        _umbruchFuer = fuer;
+        Verteilen(s, breite);
+        _breiteste = 0;
+        foreach (var z in _zeilen) _breiteste = Math.Max(_breiteste, s.TextMessen(z, Schriftgroesse, Schnitt).X);
+    }
+
+    private void Verteilen(Stift s, float breite)
     {
         _zeilen.Clear();
         _zeilenHoehe = s.TextMessen("Ag", Schriftgroesse, Schnitt).Y;

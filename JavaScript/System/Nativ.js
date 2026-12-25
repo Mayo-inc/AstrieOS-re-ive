@@ -12,7 +12,7 @@
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
  *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .sicherungTeile(), .sicherungErstellen(…), .sicherungLaden(…), .sicherungAbbrechen(), .hintergrundListe(), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
- *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok),
+ *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modInstallierenNetz(nr, name, quelle), .modAntwort(id, ok),
  *                                          .freundeStand(), .freundLesen(nr, text), .freundBild(nr), .freundAktion(art, daten)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
@@ -1382,10 +1382,10 @@
                     id: e.id, name: man.name || e.id, version: man.version || '', sprache: m.SPRACHEN?.[man.sprache] || man.sprache || '',
                     autor: man.autor || '', beschreibung: man.beschreibung || '', status: e.status || '', zustand: e.zustand || '',
                     aktiv: Boolean(e.paket.aktiv), spiel: Boolean(man.spiel), modpack: e.paket.modpack?.name || '', cover: Boolean(man.cover),
-                    erlaubnisse: (man.erlaubnisse || []).map(x => m.ERLAUBNISSE?.[x]?.name || x)
+                    erlaubnisse: (man.erlaubnisse || []).map(x => m.ERLAUBNISSE?.[x]?.name || x), tag: e.paket.quelle?.tag || ''
                 };
             });
-            melden('modsliste', { mods });
+            melden('modsliste', { mods, erlaubnisse: Object.fromEntries(Object.entries(m?.ERLAUBNISSE || {}).map(([k, v]) => [k, v.name])), sprachen: m?.SPRACHEN || {} });
         },
 
         /** an, aus, neustart, entfernen, verschieben {ziel}. Die neue Liste kommt über „astrie-mods-changed“. */
@@ -1612,15 +1612,27 @@
         async modInstallieren(nr) {
             const h = hochladen.get(nr);
             hochladen.delete(nr);
+            if (h) await this._modInstallieren(nr, () => new File(h.teile, h.name, { type: h.mime }));
+        },
+
+        /** Aus der Modding Bibliothek: Die Hülle hat das Release geladen, es liegt unter _datei/<nr>. quelle: { plattform, repo, tag, url }. */
+        modInstallierenNetz(nr, name, quelle) {
+            return this._modInstallieren(nr, async () => {
+                const a = await fetch(`/_datei/${nr}`);
+                if (!a.ok) throw new Error('Die geladene Datei ist weg.');
+                return new File([await a.blob()], name, { type: 'application/zip' });
+            }, { quelle });
+        },
+
+        async _modInstallieren(nr, holen, optionen = {}) {
             const m = window.AstrieMods;
-            if (!h || !m) return;
-            const datei = new File(h.teile, h.name, { type: h.mime });
+            if (!m) { melden('modergebnis', { nr, titel: 'Mod nicht installiert', text: 'Mods sind nicht geladen.', fehler: true }); return; }
             const popup = this._fragenAnHuelle();
             let titel = 'Mod installiert', text = '', typ = 'erfolg';
             try {
                 await m.init?.();
-                const id = await m.installieren(datei);
-                if (!id) { melden('modergebnis', { titel: '', text: '' }); this.modsListe(); return; } // abgebrochen
+                const id = await m.installieren(await holen(), optionen);
+                if (!id) { melden('modergebnis', { nr, titel: '', text: '' }); this.modsListe(); return; } // abgebrochen
                 text = `„${m.installiertName?.(id) || id}“ ist installiert.`;
                 if (!m.mods?.has?.(id)) titel = 'Modpack installiert';
             } catch (fehler) {
@@ -1628,7 +1640,7 @@
                 text = String(fehler?.message || fehler);
                 typ = 'fehler';
             } finally { window.Popup = popup; }
-            melden('modergebnis', { titel, text, fehler: typ === 'fehler' });
+            melden('modergebnis', { nr, titel, text, fehler: typ === 'fehler' });
             this.modsListe();
         },
 

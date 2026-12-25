@@ -22,6 +22,8 @@ public abstract class Flex : Gruppe
         AutoGroesse = Achsen.Y;
     }
 
+    private readonly List<Objekt> _da = [];
+
     public bool Waagrecht { get; }
     public float Abstand { get; set; }
     public Verteilung Verteilung { get; set; }
@@ -33,7 +35,10 @@ public abstract class Flex : Gruppe
 
     private protected override Vector2 KinderAnordnen(Vector2 platz, Stift s)
     {
-        var kinder = Kinder.Where(k => k.Sichtbar).ToList();
+        // Von Hand statt mit LINQ: Das läuft in jedem Bild
+        var kinder = _da;
+        kinder.Clear();
+        for (var i = 0; i < Kinder.Count; i++) if (Kinder[i].Sichtbar) kinder.Add(Kinder[i]);
         var querPlatz = Neben(platz);
         foreach (var k in kinder)
         {
@@ -42,12 +47,13 @@ public abstract class Flex : Gruppe
             k.Anordnen(platz, s);
         }
         var abstaende = Abstand * Math.Max(0, kinder.Count - 1);
-        var frei = Haupt(platz) - kinder.Sum(k => Haupt(k.Mass)) - abstaende;
-        var wachsen = kinder.Sum(k => Math.Max(0, k.Wachsen));
+        var (frei, wachsen, groesste) = (Haupt(platz) - abstaende, 0f, 0f);
+        foreach (var k in kinder) (frei, wachsen) = (frei - Haupt(k.Mass), wachsen + Math.Max(0, k.Wachsen));
         if (frei > 0 && wachsen > 0 && Haupt(platz) > 0)
         {
-            foreach (var k in kinder.Where(k => k.Wachsen > 0))
+            foreach (var k in kinder)
             {
+                if (k.Wachsen <= 0) continue;
                 var neu = Haupt(k.Mass) + frei * k.Wachsen / wachsen;
                 k.Erzwungen = Vektor(neu, Waagrecht ? k.Erzwungen.Y : k.Erzwungen.X);
                 k.Anordnen(platz, s);
@@ -55,7 +61,8 @@ public abstract class Flex : Gruppe
             frei = 0;
         }
         frei = Math.Max(0, frei);
-        var querGroesse = querPlatz > 0 ? querPlatz : kinder.Count == 0 ? 0 : kinder.Max(k => Neben(k.Mass));
+        foreach (var k in kinder) groesste = Math.Max(groesste, Neben(k.Mass));
+        var querGroesse = querPlatz > 0 ? querPlatz : groesste;
         var ort = Verteilung switch { Verteilung.Mitte => frei / 2, Verteilung.Ende => frei, _ => 0f };
         var luecke = Abstand + (Verteilung == Verteilung.Zwischen && kinder.Count > 1 ? frei / (kinder.Count - 1) : 0);
         var ende = Vector2.Zero;

@@ -92,6 +92,21 @@ public sealed class Stift
 
     public Farbe Hintergrund { get; set; } = Farbe.Schwarz;
 
+    /// <summary>Zählt weiter, wenn Texte neu entstehen (andere Auflösung): Gemerkte Textmaße gelten dann nicht mehr.</summary>
+    internal int Auflage { get; private set; }
+
+    // Eine deckende Fläche über den ganzen Bildschirm wird zur Farbe, mit der das Bild beginnt. Was darunter lag, fällt weg.
+    private Farbe? _grund;
+    private Vector2 _flaeche;
+    internal Farbe Untergrund => _grund ?? Hintergrund;
+
+    private bool Deckt(Vector2 mitte, Vector2 g)
+    {
+        const float Luft = 0.02f;
+        bool Voll(Vector2 von, Vector2 bis) => von.X <= Luft && von.Y <= Luft && bis.X >= _flaeche.X - Luft && bis.Y >= _flaeche.Y - Luft;
+        return _flaeche.X > 0 && Voll(mitte - g / 2, mitte + g / 2) && (_ausschnitt is not { } a || Voll(a.Ecke, a.Ecke + a.Groesse));
+    }
+
     /// <summary>Alles danach Gezeichnete nur innerhalb dieses Rechtecks (null = überall). Gilt bis zum nächsten Setzen.</summary>
     public Flaeche? Ausschnitt
     {
@@ -125,6 +140,12 @@ public sealed class Stift
     /// <param name="weich">So viele Einheiten weicher Übergang am Rand, etwa für Schatten. Die Form wird dafür außen um die Hälfte größer.</param>
     public void Rechteck(Vector2 mitte, Vector2 groesse, Farbe farbe, float radius = 0, float rand = 0, float drehung = 0, float weich = 0)
     {
+        // Mehrere Seiten liegen übereinander und füllen jede den ganzen Bildschirm: Das kostete mehr als alles darauf
+        if (farbe.A == 255 && drehung == 0)
+        {
+            if (radius <= 0 && rand <= 0 && weich <= 0 && Deckt(mitte, groesse)) { (_anzahl, _stapelAnzahl, _grund) = (0, 0, farbe); return; }
+            if (_anzahl == 0 && farbe.Wert == Untergrund.Wert && _flaeche.X > 0) return; // auf derselben Farbe nicht zu sehen
+        }
         ref var s = ref Naechster(0);
         s.X = mitte.X;
         s.Y = mitte.Y;
@@ -194,6 +215,7 @@ public sealed class Stift
     /// <summary>Textbilder wegwerfen: alle (neue Auflösung) oder nur die gerade unbenutzten.</summary>
     internal void TexteFreigeben(bool alle)
     {
+        if (alle) Auflage++;
         foreach (var (schluessel, (bild, benutzt)) in _texte.ToArray())
         {
             if (!alle && benutzt == _bildNummer) continue;
@@ -209,8 +231,9 @@ public sealed class Stift
         _bildNummer++;
     }
 
-    internal void Leeren()
+    internal void Leeren(Vector2 flaeche = default)
     {
+        (_grund, _flaeche) = (null, flaeche);
         _anzahl = 0;
         _stapelAnzahl = 0;
         _ausschnitt = null;

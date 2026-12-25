@@ -293,7 +293,7 @@ public sealed class Spielschleife
     /// <summary>Nur neu zeichnen, ohne dass Zeit vergeht (angehalten und Fenster gezogen).</summary>
     public void Zeichnen()
     {
-        _stift.Leeren();
+        _stift.Leeren(new Vector2(Spiel.Breite, Spiel.Hoehe));
         Spiel.Zeichnen(_stift);
         var w = Spiel.Wurzel;
         if (w.Kinder.Count > 0)
@@ -308,7 +308,7 @@ public sealed class Spielschleife
         Leistung.Stapel = _stift.Stapel.Length;
         Leistung.Texte = _stift.TexteImSpeicher;
         var start = Stopwatch.GetTimestamp();
-        Plattform.Zeichnen(_stift.Sprites, _stift.Stapel, _stift.Hintergrund, Spiel.Breite, Spiel.Hoehe);
+        Plattform.Zeichnen(_stift.Sprites, _stift.Stapel, _stift.Untergrund, Spiel.Breite, Spiel.Hoehe);
         _zeichenzeit = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         _stift.BildEnde();
     }

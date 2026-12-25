@@ -115,7 +115,9 @@ public class Gruppe : Objekt
         var ende = Vector2.Zero;
         foreach (var k in _kinder)
         {
+            if (!k.Sichtbar && k.Angeordnet == platz) continue;
             k.Anordnen(platz, s);
+            k.Angeordnet = platz;
             k.Ort += new Vector2(Innen);
             if (k.Sichtbar) ende = Vector2.Max(ende, k.Ort + k.Mass - new Vector2(Innen));
         }
@@ -377,7 +379,7 @@ public class Rolle : Gruppe
     private protected override Vector2 KinderAnordnen(Vector2 platz, Stift s)
     {
         var ende = base.KinderAnordnen(platz, s);
-        Inhalt.Ort -= new Vector2(0, Versatz);
+        if (Inhalt.Sichtbar) Inhalt.Ort -= new Vector2(0, Versatz);
         _mitgegangen = false;
         return ende;
     }
