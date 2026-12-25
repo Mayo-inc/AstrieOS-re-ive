@@ -25,6 +25,8 @@
     const LINK = '#freund=';
     const GESCHUETZT = 'astrie-setup-geschuetzt';
     const MAX_FREUNDE = 200;
+    // In der App ist location.origin eine Adresse, die es nur dort gibt: Links brauchen die öffentliche (Nativ.js)
+    const adresse = () => window.AstrieNativ?.ADRESSE || location.origin;
 
     const enc = new TextEncoder();
     const b64 = bytes => {
@@ -129,7 +131,7 @@
             bytes.set(unb64(k.s), 1);
             bytes.set(unb64(k.d), 66);
             bytes.set(name, 131);
-            return `${location.origin}/${LINK}${b64(bytes)}`;
+            return `${adresse()}/${LINK}${b64(bytes)}`;
         },
 
         async linkLesen(text) {
@@ -215,6 +217,28 @@
             if (klein) f.bild = klein;
             f.gesehen = Date.now();
             this._speichern(l);
+        },
+
+        /** Freunde aus einer Sicherung zum Konto dazulegen. Jede Karte wird geprüft, wer schon da ist, bleibt. Gibt die Anzahl der neuen zurück. */
+        async ausSicherung(konto, liste) {
+            const key = LISTE + konto;
+            let da;
+            try { da = JSON.parse(localStorage.getItem(key) || '[]'); } catch { da = []; }
+            if (!Array.isArray(da)) da = [];
+            const zeit = z => (Number.isFinite(z) && z > 0 && z <= Date.now() ? z : Date.now());
+            let neu = 0;
+            for (const f of (Array.isArray(liste) ? liste : []).slice(0, MAX_FREUNDE)) {
+                const k = await kartePruefen(f && { n: f.n, s: f.s, d: f.d });
+                if (!k || da.length >= MAX_FREUNDE || da.some(x => x?.id === k.id)) continue;
+                const bild = typeof f.bild === 'string' && f.bild.length < 40000 && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(f.bild) ? f.bild : null;
+                da.push({ id: k.id, n: k.n, s: k.s, d: k.d, seit: zeit(f.seit), gesehen: zeit(f.gesehen), bild });
+                neu++;
+            }
+            if (neu) {
+                localStorage.setItem(key, JSON.stringify(da));
+                window.dispatchEvent(new CustomEvent('astrie-freunde'));
+            }
+            return neu;
         },
 
         entfernen(id) { this._speichern(this.liste().filter(f => f.id !== id)); },
@@ -427,7 +451,7 @@
             d.huelle.classList.add('Zm', 'Fr');
             const feld = el('textarea', 'Zm-feld');
             feld.rows = 4;
-            feld.placeholder = `${location.origin}/#freund=…`;
+            feld.placeholder = `${adresse()}/#freund=…`;
             const fehler = el('small', 'Zm-fehler');
             d.inhalt.append(feld, fehler);
             d.fuss.append(el('span', 'Sg-summe'), knopf(T('Abbrechen'), 'Sg-knopf', () => S()._schliessen()), knopf(T('Weiter'), 'Sg-knopf haupt', async () => {

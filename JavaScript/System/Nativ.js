@@ -12,7 +12,8 @@
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
  *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .sicherungTeile(), .sicherungErstellen(…), .sicherungLaden(…), .sicherungAbbrechen(), .hintergrundListe(), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
- *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok)
+ *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modAntwort(id, ok),
+ *                                          .freundeStand(), .freundLesen(nr, text), .freundBild(nr), .freundAktion(art, daten)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -61,6 +62,7 @@
     const design = () => T()?._designs?.[T().design];
     // Welches Fenster oder Overlay gehört zu welcher App der Hülle? Erst nach dem Öffnen bekannt.
     const offen = new Map();   // id → { win } | { el }
+    let freundeAbo = false;    // Hülle hat die Freunde schon einmal geholt
     let vorn = null;           // id der App, die die Hülle gerade zeigt
     let bereit = false;
 
@@ -1103,7 +1105,7 @@
          * ist), am Ende 'sicherungende' { nr, fehler, abbruch, name, bytes }. art: 'backup' | 'teilen'. osu: Angaben zu den Runden der
          * Hülle; die Datei dazu liegt unter _datei/<nr>.
          */
-        async sicherungErstellen(nr, art, ids, osu = null) {
+        async sicherungErstellen(nr, art, ids, osu = null, app = null) {
             const S = window.Sicherung;
             const ende = daten => melden('sicherungende', { nr, fehler: '', abbruch: false, ...daten });
             if (kontoGesperrt()) { ende({ fehler: 'Melde dich zuerst im Konto an.' }); return; }
@@ -1113,7 +1115,9 @@
             try {
                 // Privates kommt nie in eine Datei zum Teilen, egal was gewählt ist
                 const gewaehlt = S.TEILE.filter(t => ids.includes(t.id) && !(art === 'teilen' && t.privat)).map(t => t.id);
-                const dazu = osu && art !== 'teilen' ? { manifest: { nativ: { osu } }, dateien: [{ pfad: 'nativ/osu.zip', blob: await (await fetch(`/_datei/${nr}`)).blob() }] } : null;
+                // Was nur die Hülle hat: osu!-Runden als eigene Datei, ihre Einstellungen gleich im Verzeichnis
+                const mitOsu = osu && art !== 'teilen', nativ = { ...(mitOsu ? { osu } : {}), ...(app ? { einstellungen: app } : {}) };
+                const dazu = Object.keys(nativ).length ? { manifest: { nativ }, dateien: mitOsu ? [{ pfad: 'nativ/osu.zip', blob: await (await fetch(`/_datei/${nr}`)).blob() }] : [] } : null;
                 const f = this._sicherungStand(nr, 0, 0.35);
                 f.setzen(0, '', 'Sammle deine Daten …');
                 const { datei, name } = await S._bauen(art, gewaehlt, f, dazu);
@@ -1172,6 +1176,72 @@
         },
 
         sicherungAbbrechen() { if (window.Sicherung?._signal) window.Sicherung._signal.abgebrochen = true; },
+
+        // ------------------------------------------------------------------ Freunde nativ (Huelle/Nativ/Freunde)
+
+        /** So heißt AstrieOS im Netz. Links aus der App (Freunde, Setups) müssen bei anderen aufgehen. */
+        ADRESSE: 'https://astrieos.netlify.app',
+
+        /** Eigener Code (Link, QR als Zeilen aus 0 und 1, 4 Symbole) und die Liste: 'freunde'. Danach nach jeder Änderung von selbst. */
+        async freundeStand() {
+            const F = window.Freunde;
+            if (!F || !window.crypto?.subtle) { melden('freunde', { fehler: 'Freunde gehen hier nicht.' }); return; }
+            if (kontoGesperrt()) { melden('freunde', { fehler: 'Melde dich zuerst im Konto an.' }); return; }
+            if (!freundeAbo) {
+                freundeAbo = true;
+                window.addEventListener('astrie-freunde', () => this.freundeStand());
+            }
+            try {
+                const ich = await F.meineKarte(), link = await F.meinLink();
+                melden('freunde', {
+                    ich: { id: ich.id, name: ich.n }, link, qr: QR.matrix(link, 'L').module.map(z => z.map(m => (m ? '1' : '0')).join('')),
+                    symbole: window.Zusammen?.SYMBOLE || [],
+                    liste: F.liste().map(f => ({ id: f.id, name: f.n, seit: f.seit || 0, gesehen: f.gesehen || 0, bild: f.bild ? f.bild.split(',')[1] : '' }))
+                });
+            } catch (fehler) { melden('freunde', { fehler: fehler?.message || 'Das ging nicht.' }); }
+        },
+
+        /** Einen Freundes-Code prüfen, ohne etwas zu speichern: 'freundkarte' { nr, fehler, id, name, du, schon, code }. */
+        async freundLesen(nr, text) {
+            try {
+                if (kontoGesperrt()) throw new Error('Melde dich zuerst im Konto an.');
+                const k = await Freunde.linkLesen(text);
+                const code = String(text).match(/#freund=[A-Za-z0-9_-]+/)[0];
+                melden('freundkarte', { nr, fehler: '', id: k.id, name: k.n, du: k.id === (await Freunde.meineKarte()).id, schon: Boolean(Freunde.finden(k.id)), code });
+            } catch (fehler) { melden('freundkarte', { nr, fehler: fehler?.message || 'Das ging nicht.' }); }
+        },
+
+        /** Einen QR-Code auf einem Bild suchen (liegt unter _datei/<nr>), dann wie freundLesen. */
+        async freundBild(nr) {
+            let text = null;
+            try {
+                const bild = await createImageBitmap(await (await fetch(`/_datei/${nr}`)).blob());
+                // Je nach Abstand liest der Leser mal das große, mal das kleine Bild besser
+                for (const lang of [1000, 1600, 700, 2400, 500]) {
+                    const k = Math.min(1, lang / Math.max(bild.width, bild.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(bild.width * k));
+                    c.height = Math.max(1, Math.round(bild.height * k));
+                    const x = c.getContext('2d', { willReadFrequently: true });
+                    x.drawImage(bild, 0, 0, c.width, c.height);
+                    text = QRLesen.lesen(x.getImageData(0, 0, c.width, c.height));
+                    if (text) break;
+                    await new Promise(r => setTimeout(r));
+                }
+                bild.close();
+            } catch (fehler) { melden('freundkarte', { nr, fehler: 'Das Bild ließ sich nicht öffnen.' }); return; }
+            if (!text) { melden('freundkarte', { nr, fehler: 'Auf dem Bild ist kein QR-Code zu finden. Geh näher heran und halt das Handy ruhig.' }); return; }
+            await this.freundLesen(nr, text);
+        },
+
+        /** 'dazu' { code } oder 'weg' { id }. Der neue Stand kommt von selbst, ein Fehler als 'freundfehler'. */
+        async freundAktion(art, daten = {}) {
+            try {
+                if (kontoGesperrt()) throw new Error('Melde dich zuerst im Konto an.');
+                if (art === 'dazu') await Freunde.hinzufuegen(await Freunde.linkLesen(daten.code));
+                else if (art === 'weg') Freunde.entfernen(String(daten.id || ''));
+            } catch (fehler) { melden('freundfehler', { fehler: fehler?.message || 'Das ging nicht.' }); }
+        },
 
         // ------------------------------------------------------------------ Hintergründe nativ (Huelle/Nativ/Hintergrund)
 

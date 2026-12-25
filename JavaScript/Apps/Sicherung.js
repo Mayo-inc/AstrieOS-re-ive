@@ -421,7 +421,8 @@
             case 'konto': {
                 if (!konto) return null;
                 const { passwordHash, passwordSalt, passwortHinweis, profilbildUrl, bannerUrl, ...rest } = konto; // Passwort (und Hinweis): nie
-                return { konto: rest };
+                // Freunde nur ins eigene Backup, nie in eine Datei zum Teilen. Die eigenen Schlüssel lassen sich nicht auslesen.
+                return teilen ? { konto: rest } : { konto: rest, freunde: window.Freunde?.liste?.() || [] };
             }
             case 'profilbild': return konto ? { profilbildUrl: konto.profilbildUrl, bannerUrl: konto.bannerUrl } : null;
             case 'erfolge': {
@@ -844,6 +845,10 @@
                         if (id === 'einstellungen' || id === 'browser') zusammenfassung.push(T('{1}: übernommen', T(t.name)));
                     }
                     if (id === 'konto' && inhalt.konto) zielKontoId = this._kontoImport(inhalt.konto, manifest, ersetzen, zusammenfassung) || zielKontoId;
+                    if (id === 'konto' && manifest.art === 'backup' && inhalt.freunde?.length && inhalt.konto?.id && window.Freunde?.ausSicherung) {
+                        const n = await Freunde.ausSicherung(inhalt.konto.id, inhalt.freunde);
+                        if (n) zusammenfassung.push(n === 1 ? T('1 Freund ist zurück') : T('{1} Freunde sind zurück', n));
+                    }
                     if (id === 'profilbild') this._profilbildImport(inhalt, manifest, zusammenfassung);
                     if (id === 'erfolge') this._erfolgeImport(inhalt, manifest, ersetzen, zusammenfassung);
                     if (id === 'benachrichtigungen') this._benachrichtigungenImport(inhalt.verlauf || [], ersetzen, zusammenfassung);

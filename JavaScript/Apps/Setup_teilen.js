@@ -418,7 +418,7 @@
             if (studio) daten.s = studio;
             let link;
             try {
-                link = `${location.origin}/${LINK_PRAEFIX}${await packen(JSON.stringify(daten))}`;
+                link = `${window.AstrieNativ?.ADRESSE || location.origin}/${LINK_PRAEFIX}${await packen(JSON.stringify(daten))}`;
             } catch (fehler) {
                 return S._fertig(T('Das hat nicht geklappt'), T('Dein Browser kann keine Links packen ({1}). Nimm „Als Datei“.', fehler.message), true);
             }
