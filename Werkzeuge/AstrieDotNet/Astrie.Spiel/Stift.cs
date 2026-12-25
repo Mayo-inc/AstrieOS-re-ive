@@ -78,7 +78,7 @@ public enum Schnitt { Normal, Mittel, Halbfett, Fett }
 /// <summary>Sammelt alles, was in einem Bild gezeichnet wird. Später Gezeichnetes liegt oben.</summary>
 public sealed class Stift
 {
-    private const int MaxTexte = 128;
+    private const int MaxTexte = 400; // der Code-Editor zeichnet jedes Zeichen als eigenes Bild
 
     private const int SymbolArt = -1; // statt eines Schnitts im Schlüssel: Symbole liegen mit den Texten zusammen
     private readonly Dictionary<(string, float, int), (Bild? Bild, int Benutzt)> _texte = [];

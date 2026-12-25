@@ -196,7 +196,7 @@ public sealed class Spielschleife
     }
 
     private bool _tastatur;
-    private (string, int, int, int, int)? _textStand;
+    private TextStand? _textStand;
 
     internal void FokusGewechselt(Objekt? neu)
     {
@@ -207,7 +207,7 @@ public sealed class Spielschleife
         TextStandMelden();
         if (tastatur == _tastatur && !tastatur) return;
         _tastatur = tastatur;
-        Plattform.TastaturArt((neu as Textfeld)?.Passwort == true);
+        Plattform.TastaturArtSetzen((neu as ITastaturText)?.TastaturArt ?? TastaturArt.Text);
         Plattform.TastaturZeigen(tastatur);
     }
 
@@ -239,11 +239,11 @@ public sealed class Spielschleife
     /// <summary>Hat ein Textfeld den Fokus, erfährt die Bildschirmtastatur, was darin steht (für Vorschläge und Löschen).</summary>
     private void TextStandMelden()
     {
-        if (Spiel.Fokus is not Textfeld feld) return;
-        var stand = feld.Stand;
+        if (Spiel.Fokus is not ITastaturText feld) return;
+        var stand = feld.TastaturStand;
         if (_textStand == stand) return;
         _textStand = stand;
-        Plattform.TextfeldStand(stand.Text, stand.AuswahlStart, stand.AuswahlEnde, stand.KompStart, stand.KompEnde);
+        Plattform.TextfeldStand(stand);
     }
 
     /// <summary>

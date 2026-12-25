@@ -471,15 +471,14 @@ void main() {
     public Action<IReadOnlyList<ZugangsKnoten>>? Zugang;
 
     public void ZugangGeaendert(IReadOnlyList<ZugangsKnoten> knoten) => Zugang?.Invoke(knoten);
-    public Action<string, int, int, int, int>? Textstand;
+    public Action<TextStand>? Textstand;
 
     public void TastaturZeigen(bool an) => Tastatur?.Invoke(an);
 
-    public Action<bool>? TastaturPasswort;
-    public void TastaturArt(bool passwort) => TastaturPasswort?.Invoke(passwort);
+    public Action<TastaturArt>? TastaturArt;
+    public void TastaturArtSetzen(TastaturArt art) => TastaturArt?.Invoke(art);
 
-    public void TextfeldStand(string text, int auswahlStart, int auswahlEnde, int kompStart, int kompEnde) =>
-        Textstand?.Invoke(text, auswahlStart, auswahlEnde, kompStart, kompEnde);
+    public void TextfeldStand(TextStand stand) => Textstand?.Invoke(stand);
 
     private global::Android.Content.ClipboardManager Ablage =>
         (global::Android.Content.ClipboardManager)context.GetSystemService(Context.ClipboardService)!;

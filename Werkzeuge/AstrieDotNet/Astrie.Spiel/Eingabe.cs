@@ -15,7 +15,25 @@ public enum Phase { Beginn, Gehalten, Ende }
 /// komponiert KompStart bis KompEnde, -1 = nichts). So arbeitet Android: Die Tastatur ändert eine eigene Kopie.
 public enum TextArt { Einfuegen, Komponieren, Fertig, LoeschenVor, LoeschenNach, Bereich, Auswahl, Alles }
 
-public readonly record struct TextAenderung(TextArt Art, string Text = "", int Anzahl = 0, int Bis = 0, int KompStart = -1, int KompEnde = -1);
+/// <see cref="TextAenderung.Ausschnitt"/>: von welchem <see cref="TextStand"/> die Tastatur dabei ausging.
+public readonly record struct TextAenderung(TextArt Art, string Text = "", int Anzahl = 0, int Bis = 0, int KompStart = -1, int KompEnde = -1, int Ausschnitt = 0);
+
+/// <summary>Was für ein Text getippt wird: Bei Passwort und Code lernt und verbessert die Bildschirmtastatur nichts, bei Code macht Enter eine neue Zeile.</summary>
+public enum TastaturArt { Text, Passwort, Code }
+
+/// <summary>
+/// Was die Bildschirmtastatur über das Feld mit Fokus weiß: Text, Auswahl und komponierter Bereich (-1 = keiner).
+/// Bei langem Text darf es nur ein Ausschnitt sein; <paramref name="Ausschnitt"/> ist seine Nummer und kommt mit jeder
+/// Änderung zurück, denn die Tastatur kann noch beim vorigen sein.
+/// </summary>
+public readonly record struct TextStand(string Text, int AuswahlStart, int AuswahlEnde, int KompStart = -1, int KompEnde = -1, int Ausschnitt = 0);
+
+/// <summary>Ein Objekt, in das man tippt (<see cref="Textfeld"/>, der Code-Editor der Hülle).</summary>
+public interface ITastaturText
+{
+    TextStand TastaturStand { get; }
+    TastaturArt TastaturArt { get; }
+}
 
 /// <summary>Ein Finger auf dem Bildschirm. Die Maus ist auch einer, solange die Taste gedrückt ist.</summary>
 public readonly record struct Finger(int Id, Vector2 Position, Phase Phase);

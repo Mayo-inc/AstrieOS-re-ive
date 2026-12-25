@@ -14,7 +14,7 @@
  *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .sicherungTeile(), .sicherungErstellen(…), .sicherungLaden(…), .sicherungAbbrechen(), .hintergrundListe(), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modInstallierenNetz(nr, name, quelle), .modAntwort(id, ok),
  *                                          .freundeStand(), .freundLesen(nr, text), .freundBild(nr), .freundAktion(art, daten),
- *                                          .zusammenErlauben(an), .zusammenTun(nr, art, daten), .zusammenBild(hash, breite), .raumAntwort(nr, status, text), .raumStrom(nr, art, text)
+ *                                          .zusammenErlauben(an), .zusammenTun(nr, art, daten), .zusammenBild(hash, breite), .raumAntwort(nr, status, text), .raumStrom(nr, art, text), .codeTun(nr, art, daten)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -1988,6 +1988,23 @@
             melden('werkstatt', antwort);
         },
 
+        /** Astrie Code (Huelle/Nativ/Code): was es alles gibt, steht in Apps/Code_nativ.js. Danach 'codeantwort' { nr, fehler, … }. */
+        async codeTun(nr, art, daten = {}) {
+            try {
+                if (kontoGesperrt()) throw new Error('Melde dich zuerst im Konto an.');
+                if (!window.AstrieCodeNativ) await window.AstrieRuntime?.loadScript?.('/JavaScript/Apps/Code_nativ.js');
+                // Installieren fragt nach: Die Frage zeigt die Hülle
+                const popup = art === 'installieren' ? this._fragenAnHuelle() : null;
+                try { melden('codeantwort', { nr, fehler: '', ...(await window.AstrieCodeNativ.tun(art, daten, melden) || {}) }); }
+                finally { if (art === 'installieren') window.Popup = popup; }
+                if (art === 'installieren') this.modsListe();
+                if (/^(neu|beispiel|neuedatei|neuerordner|umbenennen|loeschen|gebaut)$/.test(art)) this.dateienListe();
+            } catch (fehler) {
+                console.error('[Nativ] Code:', fehler);
+                melden('codeantwort', { nr, fehler: String(fehler?.message || 'Das ging nicht.') });
+            }
+        },
+
         modAntwort(id, ok) {
             const fertig = modFragen.get(id);
             modFragen.delete(id);
@@ -2025,7 +2042,11 @@
         zusammenEinrichten();
     }, { once: true });
     // Zum Messen: wann der Ladebildschirm fertig ist (danach läuft RenderKern.nachStart)
-    window.addEventListener('astrie-bereit', () => melden('gestartet', { ms: Math.round(performance.now()) }), { once: true });
+    window.addEventListener('astrie-bereit', () => {
+        melden('gestartet', { ms: Math.round(performance.now()) });
+        // Astrie Code gibt es in der Hülle nativ („code pfad“ in der Konsole)
+        window.openCode = async (pfad = null) => { melden('codeoeffnen', { pfad: String(pfad || '') }); };
+    }, { once: true });
 
     // Keine Controller-Abfrage: Schon ein Horcher auf „gamepadconnected“ oder ein Aufruf von getGamepads() hält in
     // Chromium einen Abfrage-Thread am Laufen, auch wenn die Seite versteckt ist (am S10+ 11 % CPU auf der Startseite

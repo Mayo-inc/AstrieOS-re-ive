@@ -250,6 +250,9 @@
     const Code = {
         instanz: null,
 
+        /** Für Code_nativ.js (die Hülle zeichnet selbst, braucht aber dieselben Daten) */
+        nativ: { API, FELDER, MANIFEST_FELDER, MOD_SPRACHE, API_SPRACHEN, API_DOKU, BAUSATZ, IGNORIEREN, PROJEKT_ORDNER, apiName, istText, Dateien, FS },
+
         async mount(root, signal, params = {}) {
             const app = root.querySelector('.Ac');
             if (!app) return undefined;
@@ -987,8 +990,8 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             }
         },
 
-        async loeschen(s, e) {
-            const ok = await (window.Popup?.confirm?.(T(`„${e.name}“ in den Papierkorb legen?`), { title: T('In den Papierkorb'), confirmLabel: T('In den Papierkorb') }) ?? window.confirm(e.name));
+        async loeschen(s, e, { gefragt = false } = {}) {
+            const ok = gefragt || await (window.Popup?.confirm?.(T(`„${e.name}“ in den Papierkorb legen?`), { title: T('In den Papierkorb'), confirmLabel: T('In den Papierkorb') }) ?? window.confirm(e.name));
             if (!ok) return;
             try {
                 const dm = await Dateien.dm();
@@ -1520,6 +1523,7 @@ Die ganze API: Umschalt zweimal → „API-Hilfe“.
             try {
                 await mods.init();
                 const laeuft = new Set([...document.querySelectorAll('.Ac')].map(a => a._code?.lauf?.modId).filter(Boolean));
+                if (window.AstrieCodeNativ?.s?.lauf?.modId) laeuft.add(window.AstrieCodeNativ.s.lauf.modId);
                 [...mods.mods.entries()]
                     .filter(([id, e]) => /-dev$/.test(id) && /\(Astrie Code\)$/.test(e.paket?.manifest?.name || '') && !laeuft.has(id))
                     .forEach(([id]) => mods.entfernen(id));

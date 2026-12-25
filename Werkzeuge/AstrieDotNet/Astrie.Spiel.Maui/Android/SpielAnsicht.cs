@@ -228,13 +228,15 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
 
     private bool Taste(Keycode code, KeyEvent? e, bool runter)
     {
-        if (e == null || !Codes.TryGetValue(code, out var name)) return false;
+        if (e == null) return false;
         // Getippte Zeichen kommen zusätzlich als Text, außer mit Strg (dann ist es ein Kürzel wie Strg+C)
         var zeichen = runter && !e.IsCtrlPressed && e.UnicodeChar is var u and >= 32 ? char.ConvertFromUtf32(u) : null;
+        // Tasten ohne eigenen Namen (', ä, ß …) kommen nur als Zeichen
+        if (!Codes.TryGetValue(code, out var name) && zeichen == null) return false;
         Auftrag(() =>
         {
             if (_schleife == null) return;
-            _schleife.Spiel.Eingabe.TasteMelden(name, runter);
+            if (name != null) _schleife.Spiel.Eingabe.TasteMelden(name, runter);
             if (zeichen != null) _schleife.Spiel.Eingabe.TextMelden(new TextAenderung(TextArt.Einfuegen, zeichen));
         });
         return true;
@@ -245,16 +247,21 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
     public override IInputConnection? OnCreateInputConnection(EditorInfo? info)
     {
         if (info == null || !_tastaturAn) return null;
-        info.InputType = _tastaturPasswort
-            ? InputTypes.ClassText | InputTypes.TextVariationPassword | InputTypes.TextFlagNoSuggestions
-            : InputTypes.ClassText | InputTypes.TextFlagAutoCorrect;
-        info.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen | (ImeFlags)ImeAction.Done;
+        info.InputType = _tastaturArt switch
+        {
+            TastaturArt.Passwort => InputTypes.ClassText | InputTypes.TextVariationPassword | InputTypes.TextFlagNoSuggestions,
+            // Sichtbares Passwort: Nur so lässt Gboard Großschreiben, Wortvorschläge und Wischen wirklich sein
+            TastaturArt.Code => InputTypes.ClassText | InputTypes.TextVariationVisiblePassword | InputTypes.TextFlagMultiLine | InputTypes.TextFlagNoSuggestions,
+            _ => InputTypes.ClassText | InputTypes.TextFlagAutoCorrect
+        };
+        info.ImeOptions = ImeFlags.NoExtractUi | ImeFlags.NoFullscreen | (_tastaturArt == TastaturArt.Code ? ImeFlags.NoEnterAction | (ImeFlags)ImeAction.None : (ImeFlags)ImeAction.Done);
         info.InitialSelStart = Selection.GetSelectionStart(_editierbar);
         info.InitialSelEnd = Selection.GetSelectionEnd(_editierbar);
         return new Verbindung(this);
     }
 
-    private bool _tastaturPasswort;
+    private TastaturArt _tastaturArt;
+    private int _imeAusschnitt; // zu welchem Ausschnitt des Texts die Kopie der Tastatur gehört
 
     private void TastaturUmschalten(bool an)
     {
@@ -279,17 +286,20 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         var text = _editierbar.ToString();
         var (a, b) = (Selection.GetSelectionStart(_editierbar), Selection.GetSelectionEnd(_editierbar));
         var (k0, k1) = (BaseInputConnection.GetComposingSpanStart(_editierbar), BaseInputConnection.GetComposingSpanEnd(_editierbar));
+        var ausschnitt = _imeAusschnitt;
         Auftrag(() =>
         {
             _verarbeitet = version;
-            _schleife?.Spiel.Eingabe.TextMelden(new TextAenderung(TextArt.Alles, text, Math.Max(0, a), Math.Max(0, b), k0, k1));
+            _schleife?.Spiel.Eingabe.TextMelden(new TextAenderung(TextArt.Alles, text, Math.Max(0, a), Math.Max(0, b), k0, k1, ausschnitt));
         });
     }
 
     /// <summary>Die Engine hat den Text geändert (Tippen auf eine Stelle, Einfügen, Hardware-Taste): Kopie der Tastatur nachziehen.</summary>
-    private void StandUebernehmen(int version, string text, int a, int b, int k0, int k1)
+    private void StandUebernehmen(int version, TextStand stand)
     {
         if (version != _imeVersion) return; // die Tastatur ist schon weiter, ihr nächster Stand kommt gleich
+        var (text, a, b, k0, k1, ausschnitt) = stand;
+        _imeAusschnitt = ausschnitt;
         var textAnders = _editierbar.ToString() != text;
         if (textAnders) _editierbar.Replace(0, _editierbar.Length(), text);
         if (!textAnders && Selection.GetSelectionStart(_editierbar) == a && Selection.GetSelectionEnd(_editierbar) == b &&
@@ -372,12 +382,12 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         {
             _plattform = new GlPlattform(Context!, _flaeche);
             _plattform.Tastatur = an => Post(() => TastaturUmschalten(an));
-            _plattform.TastaturPasswort = passwort => Post(() => _tastaturPasswort = passwort);
+            _plattform.TastaturArt = art => Post(() => _tastaturArt = art);
             _plattform.Zugang = knoten => Post(() => _zugang.Setzen(knoten));
-            _plattform.Textstand = (text, a, b, k0, k1) =>
+            _plattform.Textstand = stand =>
             {
                 var version = _verarbeitet; // auf dem Zeichen-Thread gelesen: so weit kennt die Engine die Tastatur
-                Post(() => StandUebernehmen(version, text, a, b, k0, k1));
+                Post(() => StandUebernehmen(version, stand));
             };
         }
         _plattform.Aufbauen();

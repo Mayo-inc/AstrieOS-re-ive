@@ -8,7 +8,7 @@ namespace AstrieOS.Spiele;
 /// markiert ein Wort, langes Drücken zeigt Kopieren, Ausschneiden und Einfügen. Mit Hardware-Tastatur: Pfeile,
 /// Umschalt zum Markieren, Strg+A/C/X/V, Pos1/Ende, Enter = <see cref="Bestaetigt"/>.
 /// </summary>
-public class Textfeld : Objekt
+public class Textfeld : Objekt, ITastaturText
 {
     private const float Rand = 14, Blinken = 0.55f;
 
@@ -70,6 +70,9 @@ public class Textfeld : Objekt
     /// <summary>Text, Auswahl und komponierter Bereich (-1 = keiner), wie ihn die Bildschirmtastatur kennt.</summary>
     public (string Text, int AuswahlStart, int AuswahlEnde, int KompStart, int KompEnde) Stand =>
         (_text, AuswahlStart, AuswahlEnde, _kompStart, _kompEnde);
+
+    TextStand ITastaturText.TastaturStand => new(_text, AuswahlStart, AuswahlEnde, _kompStart, _kompEnde);
+    TastaturArt ITastaturText.TastaturArt => Passwort ? TastaturArt.Passwort : TastaturArt.Text;
 
     protected internal override bool WillTastatur => true;
 
