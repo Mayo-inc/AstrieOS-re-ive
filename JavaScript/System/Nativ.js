@@ -242,7 +242,10 @@
             }
         },
         // Projekte der Mod-Werkstatt ({ projekte, aktiv }); die native App schreibt sie ganz zurück
-        modwerkstatt: { lesen: einstellung('modwerkstatt', null), setzen: w => ns()?.setSetting?.('modwerkstatt', w) }
+        modwerkstatt: { lesen: einstellung('modwerkstatt', null), setzen: w => ns()?.setSetting?.('modwerkstatt', w) },
+        // Sternwarte: Ort ({ name, lat, lon }, null = aus der Zeitzone) und was sie zeigt
+        sternwarteOrt: { lesen: einstellung('sternwarteOrt', null), setzen: w => ns()?.setSetting?.('sternwarteOrt', w) },
+        sternwarteAnzeige: { lesen: einstellung('sternwarteAnzeige', null), setzen: w => ns()?.setSetting?.('sternwarteAnzeige', w) }
     };
     const einstellungenStand = () => Object.fromEntries(Object.entries(EINSTELLUNGEN).map(([k, e]) => {
         try { return [k, e.lesen() ?? null]; } catch { return [k, null]; }
