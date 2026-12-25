@@ -688,6 +688,8 @@ const Nutzerspeicher = {
 
         switch (type) {
             case 'video':
+                // In der Android-App spielt die Hülle das Video; hier versteckt liefe es doppelt
+                if (/[?&]nativ\b/.test(location.search)) break;
                 if (videoElement) {
                     if (imgElement) imgElement.style.display = 'none';
                     videoElement.src = url;

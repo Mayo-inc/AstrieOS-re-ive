@@ -178,6 +178,9 @@ void main() {
         GLES30.GlEnable(GLES30.GlBlend);
     }
 
+    /// <summary>Von jedem Thread: noch ein Bild zeichnen, auch wenn sich sonst nichts ändert.</summary>
+    internal void BildAnfordern() => flaeche.Ansicht?.RequestRender();
+
     /// <summary>Ein leeres Bild, in das man selbst zeichnet (Video). Bleibt nach einem Grafikverlust leer erhalten.</summary>
     internal Bild LeeresBild(int breite, int hoehe) =>
         new(Anlegen(_naechstes++, () => GLES30.GlTexImage2D(GLES30.GlTexture2d, 0, GLES30.GlRgba, breite, hoehe, 0, GLES30.GlRgba, GLES30.GlUnsignedByte, null)), breite, hoehe);

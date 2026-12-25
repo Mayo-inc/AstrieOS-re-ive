@@ -56,12 +56,17 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
     public int Dauer => _dauer;
 
     /// <summary>Video aus einer Datei. null = diese Plattform kann keine Videos (nicht OpenGL auf Android).</summary>
-    public static VideoBild? Erstellen(IPlattform plattform, string datei) =>
-        plattform is GlPlattform gl ? new VideoBild(gl, datei) : null;
+    /// <param name="groesste">Längste Seite des Bilds in Pixeln; größere Videos werden verkleinert kopiert.</param>
+    /// <param name="wecken">Bei jedem neuen Videobild ein Bild der App anfordern (für Spiele, die nur bei Änderungen zeichnen).</param>
+    public static VideoBild? Erstellen(IPlattform plattform, string datei, int groesste = 1280, bool wecken = false) =>
+        plattform is GlPlattform gl ? new VideoBild(gl, datei, groesste, wecken) : null;
 
-    private VideoBild(GlPlattform gl, string datei)
+    private readonly int _groesste;
+    private readonly bool _wecken;
+
+    private VideoBild(GlPlattform gl, string datei, int groesste, bool wecken)
     {
-        _gl = gl;
+        (_gl, _groesste, _wecken) = (gl, groesste, wecken);
         _spieler.Error += (_, e) =>
         {
             global::Android.Util.Log.Warn("AstrieSpiel", $"Video: Fehler {e.What}/{e.Extra}");
@@ -73,6 +78,7 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
             (_breite, _hoehe, _dauer) = (_spieler.VideoWidth, _spieler.VideoHeight, _spieler.Duration);
             _bereit = _breite > 0 && _hoehe > 0;
             if (!_bereit) _kaputt = true;
+            if (_wecken) _gl.BildAnfordern(); // sonst fängt es erst an, wenn die App von selbst wieder zeichnet
         };
         try
         {
@@ -88,12 +94,17 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
         }
     }
 
-    public void OnFrameAvailable(SurfaceTexture? flaeche) => _neu = true;
+    public void OnFrameAvailable(SurfaceTexture? flaeche)
+    {
+        _neu = true;
+        if (_wecken) _gl.BildAnfordern();
+    }
 
     /// <summary>Programm, Textur und Surface anlegen (auch nach einem Grafikverlust neu).</summary>
     private void GlAnlegen()
     {
         _kontext = _gl.Kontext;
+        (_probeFbo, _probeOffen) = (0, false);
         var eins = new int[1];
         GLES30.GlGenTextures(1, eins, 0);
         _oes = eins[0];
@@ -196,6 +207,79 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
         if (_neu) Kopieren();
     }
 
+    /// <summary>Statt <see cref="Abgleichen"/>: einmal pro Bild, das Video läuft in Schleife oder steht (Hintergründe).</summary>
+    public void Schleife(bool laeuft)
+    {
+        if (_kaputt || _flaeche == null) return;
+        if (_kontext != _gl.Kontext) GlAnlegen();
+        if (!_bereit) return;
+        try
+        {
+            if (laeuft && !_spielt) { _spieler.Looping = true; _spieler.Start(); }
+            else if (!laeuft && _spielt) _spieler.Pause();
+            _spielt = laeuft;
+        }
+        catch (Java.Lang.IllegalStateException) { _kaputt = true; return; }
+        if (_neu) Kopieren();
+    }
+
+    /// <summary>Anhalten, ohne zu zeichnen (die App geht in den Hintergrund). <see cref="Schleife"/> lässt es weiterlaufen.</summary>
+    public void Halten()
+    {
+        if (!_spielt || _kaputt) return;
+        try { _spieler.Pause(); } catch (Java.Lang.IllegalStateException) { }
+        _spielt = false;
+    }
+
+    // ------------------------------------------------------------------ Farbprobe
+
+    private const int ProbeSeite = 32;
+    private int _probeFbo, _probeBild, _probePuffer;
+    private bool _probeOffen;
+
+    /// <summary>
+    /// Das Videobild von eben, auf 32 × 32 Punkte verkleinert (ARGB); null, wenn es noch unterwegs ist. Jeder Aufruf holt die
+    /// Probe vom letzten und gibt die nächste in Auftrag: So wartet nie jemand auf die Grafikkarte.
+    /// </summary>
+    public int[]? Farbprobe()
+    {
+        if (_kaputt || _flaeche == null || Bild == null || _kontext != _gl.Kontext) return null;
+        const int bytes = ProbeSeite * ProbeSeite * 4;
+        if (_probeFbo == 0)
+        {
+            var eins = new int[1];
+            GLES30.GlGenTextures(1, eins, 0);
+            _probeBild = eins[0];
+            GLES30.GlBindTexture(GLES30.GlTexture2d, _probeBild);
+            GLES30.GlTexStorage2D(GLES30.GlTexture2d, 1, GLES30.GlRgba8, ProbeSeite, ProbeSeite);
+            GLES30.GlGenFramebuffers(1, eins, 0);
+            _probeFbo = eins[0];
+            GLES30.GlBindFramebuffer(GLES30.GlFramebuffer, _probeFbo);
+            GLES30.GlFramebufferTexture2D(GLES30.GlFramebuffer, GLES30.GlColorAttachment0, GLES30.GlTexture2d, _probeBild, 0);
+            GLES30.GlGenBuffers(1, eins, 0);
+            _probePuffer = eins[0];
+            GLES30.GlBindBuffer(GLES30.GlPixelPackBuffer, _probePuffer);
+            GLES30.GlBufferData(GLES30.GlPixelPackBuffer, bytes, null, GLES30.GlStreamRead);
+        }
+        int[]? aus = null;
+        GLES30.GlBindBuffer(GLES30.GlPixelPackBuffer, _probePuffer);
+        if (_probeOffen && GLES30.GlMapBufferRange(GLES30.GlPixelPackBuffer, 0, bytes, GLES30.GlMapReadBit) is Java.Nio.ByteBuffer puffer)
+        {
+            var roh = new byte[bytes];
+            puffer.Get(roh);
+            GLES30.GlUnmapBuffer(GLES30.GlPixelPackBuffer);
+            aus = new int[ProbeSeite * ProbeSeite];
+            for (var i = 0; i < aus.Length; i++) aus[i] = 255 << 24 | roh[i * 4] << 16 | roh[i * 4 + 1] << 8 | roh[i * 4 + 2];
+        }
+        Malen(_probeFbo, ProbeSeite, ProbeSeite);
+        GLES30.GlBindFramebuffer(GLES30.GlFramebuffer, _probeFbo);
+        GLES30.GlReadPixels(0, 0, ProbeSeite, ProbeSeite, GLES30.GlRgba, GLES30.GlUnsignedByte, 0);
+        GLES30.GlBindBuffer(GLES30.GlPixelPackBuffer, 0);
+        _probeOffen = true;
+        _gl.ZustandZurueck();
+        return aus;
+    }
+
     private void Springen(double ms) => _spieler.SeekTo((long)Math.Max(0, ms), MediaPlayerSeekMode.Closest);
 
     /// <summary>Das neueste Videobild in das Bild der Engine malen.</summary>
@@ -204,15 +288,21 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
         _neu = false;
         if (Bild == null)
         {
-            // Große Videos verkleinert kopieren: Mehr als 1280 Pixel sieht man hinter den Kreisen nicht
-            var s = Math.Min(1, 1280f / Math.Max(_breite, _hoehe));
+            // Große Videos verkleinert kopieren: In osu! sieht man hinter den Kreisen nicht mehr als 1280 Pixel
+            var s = Math.Min(1, (float)_groesste / Math.Max(_breite, _hoehe));
             Bild = _gl.LeeresBild((int)(_breite * s), (int)(_hoehe * s));
             FboVerbinden();
         }
         _flaeche!.UpdateTexImage();
         _flaeche.GetTransformMatrix(_matrix);
-        GLES30.GlBindFramebuffer(GLES30.GlFramebuffer, _fbo);
-        GLES30.GlViewport(0, 0, (int)Bild.Breite, (int)Bild.Hoehe);
+        Malen(_fbo, (int)Bild.Breite, (int)Bild.Hoehe);
+        _gl.ZustandZurueck();
+    }
+
+    private void Malen(int ziel, int breite, int hoehe)
+    {
+        GLES30.GlBindFramebuffer(GLES30.GlFramebuffer, ziel);
+        GLES30.GlViewport(0, 0, breite, hoehe);
         GLES30.GlDisable(GLES30.GlBlend);
         GLES30.GlDisable(GLES30.GlScissorTest);
         GLES30.GlUseProgram(_programm);
@@ -222,7 +312,6 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
         GLES30.GlUniformMatrix4fv(_uSt, 1, false, _matrix, 0);
         GLES30.GlDrawArrays(GLES30.GlTriangleStrip, 0, 4);
         GLES30.GlBindVertexArray(0);
-        _gl.ZustandZurueck();
     }
 
     /// <summary>Alles freigeben (Zeichen-Thread). Danach nicht mehr benutzen.</summary>
@@ -239,6 +328,12 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
             GLES30.GlDeleteFramebuffers(1, [_fbo], 0);
             GLES30.GlDeleteVertexArrays(1, [_vao], 0);
             GLES30.GlDeleteProgram(_programm);
+            if (_probeFbo != 0)
+            {
+                GLES30.GlDeleteFramebuffers(1, [_probeFbo], 0);
+                GLES30.GlDeleteTextures(1, [_probeBild], 0);
+                GLES30.GlDeleteBuffers(1, [_probePuffer], 0);
+            }
         }
         if (Bild != null) _gl.BildFreigeben(Bild);
         Bild = null;

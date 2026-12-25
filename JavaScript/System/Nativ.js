@@ -11,7 +11,7 @@
  *                                          .dateiHolen(id), .dateiAnfang(…), .dateiTeil(nr, daten), .dateiEnde(nr),
  *                                          .konsoleStart(nr), .konsoleAusfuehren(nr, zeile), .konsoleAntwort(nr, id, text),
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
- *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .sicherungTeile(), .sicherungErstellen(…), .sicherungLaden(…), .sicherungAbbrechen(), .hintergrundListe(), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
+ *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .sicherungTeile(), .sicherungErstellen(…), .sicherungLaden(…), .sicherungAbbrechen(), .hintergrundListe(), .hintergrundDatei(id), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modInstallierenNetz(nr, name, quelle), .modAntwort(id, ok),
  *                                          .freundeStand(), .freundLesen(nr, text), .freundBild(nr), .freundAktion(art, daten),
  *                                          .zusammenErlauben(an), .zusammenTun(nr, art, daten), .zusammenBild(hash, breite), .raumAntwort(nr, status, text), .raumStrom(nr, art, text), .codeTun(nr, art, daten)
@@ -658,6 +658,12 @@
         if (!h || (!h.url && !h.wallpaperId) || /dylan-taylor-833xr3nsO64/.test(h.url || '')) return '';
         return `${h.wallpaperId || ''}:${String(h.url || '').length}:${String(h.url || '').slice(-40)}`;
     };
+    /** Dazu seine Kennung und Art: Bild, GIF und Video holt sich die Hülle als Datei (hintergrundDatei). */
+    const hintergrundArt = () => {
+        const id = hintergrundSchluessel() && ns()?.hintergrundLaden?.()?.wallpaperId;
+        const w = id && ns().ladeWallpaperListe().find(x => x.id === id);
+        return { hintergrundId: w ? String(w.id) : '', hintergrundArt: w ? window.Hintergruende?.artVon?.(w) || '' : '' };
+    };
 
     const stand = () => {
         const bn = window.Benachrichtigungen;
@@ -668,6 +674,7 @@
         return {
             konto: { id: String(window.Nutzerspeicher?.getAktiveKontoId?.() || ''), name: konto.name, bild: konto.bild || '' },
             hintergrund: hintergrundSchluessel(),
+            ...hintergrundArt(),
             wechselUm: window.HintergrundWechsel?.naechster?.()?.getTime?.() || 0,
             fortschritt: { frei: snap?.unlockedCount || 0, gesamt: snap?.totalCount || 0 },
             ungelesen: bn?.ungelesen?.() || 0,
@@ -1580,6 +1587,30 @@
                 }
             } catch (fehler) { console.warn('[Nativ] Hintergrundbild:', fehler); }
             melden('hintergrundbild', { id: id || '', breite, schluessel, daten });
+        },
+
+        /**
+         * Die Datei eines Hintergrunds, wie sie ist (Bild, GIF, Video): 'hintergrunddatei' { id, daten, anhaengen, letztes } in
+         * Stücken; daten '' = gibt es nicht. Hier umzurechnen dauert versteckt Sekunden, Android öffnet sie selbst.
+         */
+        async hintergrundDatei(id) {
+            const n = ns();
+            try {
+                await n._wallpaperStorageReady;
+                const w = n.ladeWallpaperListe().find(x => x.id === id);
+                const blob = await (await fetch(await n.resolveWallpaperUrl(w.url))).blob(), stueck = 3 * 1024 * 1024;
+                if (!blob.size) throw new Error('leer');
+                for (let start = 0; start < blob.size; start += stueck) {
+                    const url = URL.createObjectURL(blob.slice(start, start + stueck));
+                    try {
+                        melden('hintergrunddatei', { id, daten: await alsBase64(url), anhaengen: start > 0, letztes: start + stueck >= blob.size });
+                    } finally { URL.revokeObjectURL(url); }
+                    if (blob.size > stueck) await new Promise(ok => setTimeout(ok, 12)); // die Hülle schreibt mit
+                }
+            } catch (fehler) {
+                console.warn('[Nativ] Hintergrund:', fehler);
+                melden('hintergrunddatei', { id, daten: '', letztes: true });
+            }
         },
 
         /**
