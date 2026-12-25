@@ -308,6 +308,16 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     var (lp, _, tonP) = Design.Oklch(eigen.P);
     Pruefen(Math.Abs(lp - 0.82f) < 0.01f && Math.Abs(tonP - tonQuelle) < 3, $"eigene Farbe: oklch(from Quelle 0.82 0.1 h) ({lp:0.000}, {tonP:0} statt {tonQuelle:0})");
 
+    // Material You: Grau bleibt grau (Samsung liefert es bei schwarzem Hintergrund), Farbstile ändern nur Buntheit und Ton
+    float Bunt(Farbe f) => Design.Oklch(f).C;
+    var grau = Design.Laden("material", false, Farbe.Hex("#767676"));
+    Pruefen(Bunt(grau.P) < 0.004f && Bunt(grau.S2) < 0.004f && Bunt(grau.Tert) < 0.004f, $"graue Quelle: graues Design ({Bunt(grau.P):0.000})");
+    var quelleProbe = Farbe.Hex("#2e7d32");
+    var stile = Enum.GetValues<Farbstil>().ToDictionary(s => s, s => Design.Laden("material", true, quelleProbe, s));
+    Pruefen(stile[Farbstil.Ausgewogen].P.Wert == eigen.P.Wert && Bunt(stile[Farbstil.Sanft].P) < Bunt(eigen.P) && Bunt(eigen.P) < Bunt(stile[Farbstil.Kraeftig].P) && Bunt(stile[Farbstil.Grau].P) < 0.004f, "Farbstile: sanft < ausgewogen < kräftig, grau ohne Farbe");
+    Pruefen(stile.Values.All(x => Math.Abs(Design.Oklch(x.P).L - lp) < 0.02f && Math.Abs(Design.Oklch(x.S).L - Design.Oklch(eigen.S).L) < 0.02f), "Farbstile ändern die Helligkeit nicht (Schrift bleibt lesbar)");
+    Pruefen(stile[Farbstil.Kraeftig].Mit(null, false) is { Dunkel: false, Quelle: null, Farbstil: Farbstil.Kraeftig }, "Design.Mit behält den Farbstil");
+
     // Bilder: Ausschnitt und „abdeckend“ wie object-fit: cover
     var foto = new Bild(9, 400, 200);
     var quer = foto.Abdeckend(100, 100);

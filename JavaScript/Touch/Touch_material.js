@@ -130,7 +130,8 @@
             const an = Boolean(ns?.laden?.()?.materialYouEnabled);
             // Wie am Desktop: Material You an → Farben aus dem Hintergrund, sonst die Kontofarbe (wie Orbit).
             const konto = ns?.getAktivesKonto?.()?.farbe || '';
-            const quelle = (an ? getComputedStyle(document.documentElement).getPropertyValue('--material-you-primary').trim() : '') || konto;
+            // In der Android-App gibt die Hülle die Farbe vor, damit alles gleich aussieht (Nativ.js, design)
+            const quelle = window.AstrieNativFarbe || (an ? getComputedStyle(document.documentElement).getPropertyValue('--material-you-primary').trim() : '') || konto;
             const root = document.documentElement;
             if (quelle) root.style.setProperty('--tm-quelle', quelle);
             else root.style.removeProperty('--tm-quelle');

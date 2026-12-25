@@ -1,5 +1,19 @@
 namespace AstrieOS.Spiele;
 
+/// <summary>Wie aus einer Farbe ein ganzes Design wird (wie die Farbstile von Material You).</summary>
+public enum Farbstil
+{
+    /// <summary>Die Werte aus dem CSS, wie im Web.</summary>
+    Ausgewogen,
+    Sanft,
+    Kraeftig,
+    /// <summary>Flächen und zweite Farbe in anderen Tönen.</summary>
+    Ausdruck,
+    /// <summary>So bunt wie die Quelle selbst.</summary>
+    Treu,
+    Grau
+}
+
 /// <summary>
 /// Farben eines Touch-Designs von AstrieOS (Material, Expressive, Orbit, Sticker), hell oder dunkel, auf Wunsch aus
 /// einer eigenen Farbe (Material You). Die Werte kommen aus dem CSS (Designs.g.cs, erzeugt von design_werte.py),
@@ -11,7 +25,7 @@ public sealed partial class Design
 
     private readonly Dictionary<string, Farbe> _werte = [];
 
-    private Design(string name, bool dunkel, Farbe? quelle) => (Name, Dunkel, Quelle) = (name, dunkel, quelle);
+    private Design(string name, bool dunkel, Farbe? quelle, Farbstil farbstil) => (Name, Dunkel, Quelle, Farbstil) = (name, dunkel, quelle, farbstil);
 
     public string Name { get; }
     public bool Dunkel { get; }
@@ -19,17 +33,42 @@ public sealed partial class Design
     /// <summary>Eigene Farbe (Material You), aus der die Regeln mit oklch rechnen. null = feste Farben.</summary>
     public Farbe? Quelle { get; }
 
-    public static Design Laden(string name = "material", bool dunkel = true, Farbe? quelle = null)
+    /// <summary>Wie bunt die Farben aus <see cref="Quelle"/> werden.</summary>
+    public Farbstil Farbstil { get; }
+
+    /// <summary>Dasselbe Design mit anderer Quelle oder anderem Schema; der Farbstil bleibt.</summary>
+    public Design Mit(Farbe? quelle, bool? dunkel = null) => Laden(Name, dunkel ?? Dunkel, quelle, Farbstil);
+
+    /// <summary>Ab so viel Buntheit (OKLCH) hat eine Farbe einen Ton. Darunter ist sie grau, ihr Ton nur Rundung.</summary>
+    public const float Grau = 0.012f;
+
+    public static Design Laden(string name = "material", bool dunkel = true, Farbe? quelle = null, Farbstil farbstil = Farbstil.Ausgewogen)
     {
         if (!Namen.Contains(name)) name = "material";
-        var d = new Design(name, dunkel, quelle);
+        var d = new Design(name, dunkel, quelle, farbstil);
         foreach (var f in Fest)
             if (f.Design == name && f.Dunkel == dunkel) d._werte[f.Name] = f.Farbe;
         if (quelle is { } q)
         {
-            var (_, _, ton) = Oklch(q);
+            var (_, bunt, ton) = Oklch(q);
             foreach (var f in AusQuelle)
-                if (f.Design == name && f.Dunkel == dunkel) d._werte[f.Name] = AusOklch(f.L, f.C, ton + f.Drehung);
+                if (f.Design == name && f.Dunkel == dunkel) d._werte[f.Name] = Mischen(f.L, f.C, f.Drehung);
+
+            // Eine graue Quelle gibt ein graues Design; dazwischen geht es weich über
+            Farbe Mischen(float l, float c, float drehung)
+            {
+                var flaeche = c <= 0.035f; // Hintergründe und leise Schrift, der Rest sind Akzente
+                var (staerke, mehr) = farbstil switch
+                {
+                    Farbstil.Sanft => (0.45f, 0f),
+                    Farbstil.Kraeftig => (flaeche ? 1.9f : 1.4f, 0f),
+                    Farbstil.Ausdruck => (flaeche ? 1.7f : 1.15f, drehung != 0 ? 80f : flaeche ? 25f : 0f),
+                    Farbstil.Treu => (Math.Clamp(bunt / 0.13f, 0.25f, 1.7f), 0f),
+                    Farbstil.Grau => (0f, 0f),
+                    _ => (1f, 0f)
+                };
+                return AusOklch(l, c * staerke * Math.Clamp((bunt - Grau) / 0.018f, 0, 1), ton + drehung + mehr);
+            }
         }
         return d;
     }

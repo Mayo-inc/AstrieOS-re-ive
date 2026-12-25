@@ -4,7 +4,7 @@
  * Die Apps selbst bleiben die aus dem Web: Die Hülle lädt diese Seite offline aus der App (?nativ=1) in ein WebView
  * und zeigt es, sobald eine App vorn ist. Diese Datei ist die Brücke dazwischen. Im Browser tut sie nichts.
  *
- * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema),
+ * Hülle → Web (über evaluateJavascript):  AstrieNativ.oeffnen(id), .heim(), .beenden(id), .zurueck(), .design(name, schema, farbe),
  *                                          .gelesen(), .mitteilungLoeschen(id), .mitteilungenLeeren(), .melden(…), .musikUmschalten(), .medien(was, wert),
  *                                          .einstellung(schlüssel, wert), .musikListe(), .musikDatei(id), .musikCover(id),
  *                                          .musikHerz(id), .musikListen(art, daten), .musikImport(nr, daten), .musikLrc(id), .musikNativ(spielt), .dateienListe(), .dateiAktion(art, daten),
@@ -141,6 +141,8 @@
     };
     const OSU = ['enabled', 'autoEffects', 'video', 'storyboard', 'gameplay_standard', 'starFountains', 'kiaiFlash', 'kiaiSound', 'gameplay_autoplay_standard', 'wallpaper-override'];
     const EINSTELLUNGEN = {
+        // Der native Browser nutzt dieselben Listen wie Browser.js: je Konto, und mit in der Sicherung
+        ...Object.fromEntries(['browserLesezeichen', 'browserVerlauf', 'browserTabs'].map(k => [k, { lesen: () => ns()?.getSetting?.(k, null) ?? null, setzen: w => ns()?.setSetting?.(k, w) }])),
         sprache: { lesen: () => window.Sprache?.wahl, setzen: w => window.Sprache?.setzen?.(w) },
         untertitelModus: {
             lesen: () => window.Untertitel?.modus,
@@ -2026,9 +2028,14 @@
         },
 
         /** Design und Farbschema der Hülle übernehmen, damit Apps und Hülle gleich aussehen. */
-        design(name, schema) {
+        design(name, schema, farbe = null) {
             const t = T();
             if (!t) return;
+            // Die Farbe der Hülle (Material You) für alle Touch-Designs, siehe Touch_material.js
+            if (farbe !== null && (window.AstrieNativFarbe || '') !== farbe) {
+                window.AstrieNativFarbe = /^#[0-9a-f]{6}$/i.test(farbe) ? farbe : '';
+                window.dispatchEvent(new CustomEvent('astrie-kontofarbe'));
+            }
             if (schema && t.schema?.() !== schema) t.schemaSetzen?.(schema);
             if (name && t.design !== name) t.designSetzen?.(name);
         }
