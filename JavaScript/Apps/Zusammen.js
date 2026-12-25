@@ -146,6 +146,7 @@
             frage: (pfad, optionen) => fetch(pfad, optionen),
             strom: pfad => new EventSource(pfad),
             leitung: einstellungen => new RTCPeerConnection(einstellungen),
+            client: 'web',                   // womit man dabei ist: 'web' oder 'app', die anderen sehen es
             adresse: () => location.origin   // so heißt AstrieOS für die anderen (in Einladungen)
         },
         raum: null,          // { code, art: 'server'|'direkt', beitritt, erstellt, vorher, neueWallpaper }
@@ -275,7 +276,6 @@
             this.raum = wiederherstellen || {
                 code, art, erstellt, beitritt: Date.now(),
                 vorher: Object.fromEntries(Object.entries(alle).filter(([k]) => S.istAussehen(k) || S.HINTERGRUND_SCHLUESSEL.includes(k))),
-                studio: alle.astrieStudio || {},
                 neueWallpaper: []
             };
             if (!wiederherstellen) {
@@ -419,6 +419,7 @@
                     const neu = !p.name;
                     p.name = String(n.name || '').slice(0, 32) || '?';
                     p.farbe = /^#[0-9a-f]{3,8}$/i.test(n.farbe) ? n.farbe : '#888';
+                    p.client = ['web', 'app'].includes(n.client) ? n.client : ''; // ältere Fassungen verraten es nicht
                     p.beitritt = Number(n.beitritt) || Date.now();
                     const bildNeu = this._profilVon(p, 'pb', n.pb) | this._profilVon(p, 'bn', n.bn);
                     if (bildNeu && !neu) this._melde('leute');
@@ -554,7 +555,7 @@
             if (!this.raum) return;
             this._profilPruefen().catch(() => {});
             const { name, farbe, pb, bn } = this.ich();
-            this._senden('puls', { name, farbe, pb, bn, beitritt: this.raum.beitritt, erlaubt: this.erlaubt.has(this.id) ? [...this.erlaubt] : [] });
+            this._senden('puls', { name, farbe, pb, bn, client: this.netz.client, beitritt: this.raum.beitritt, erlaubt: this.erlaubt.has(this.id) ? [...this.erlaubt] : [] });
             const jetzt = Date.now();
             let geaendert = false;
             for (const p of [...this.leute.values()]) {
@@ -1171,7 +1172,7 @@
                 const N = ns();
                 const bleibt = raum.vorher.hintergrundWallpaperId;
                 for (const id of raum.neueWallpaper || []) if (id !== bleibt) { try { await N.entferneWallpaper(id); } catch { /* egal */ } }
-                await SetupTeilen._zurueckdrehen({ einstellungen: raum.vorher, studio: raum.studio, neueMods: [] }, { neuLaden: true });
+                await SetupTeilen._zurueckdrehen({ einstellungen: raum.vorher, neueMods: [] }, { neuLaden: true });
                 return;
             }
             if (!still) this._melde('verlassen');

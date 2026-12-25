@@ -398,6 +398,7 @@
                 if (!zusammenAn) throw new Error('Zusammen gestalten ist ausgeschaltet.');
                 return new Rtc(o);
             },
+            client: 'app',
             adresse: () => window.AstrieNativ.ADRESSE
         };
         if (window.ZusammenUI) ZusammenUI.nativ = true;
@@ -429,10 +430,10 @@
             };
             Object.assign(s, {
                 raum: { code: Z.raum.code, art: Z.raum.art, drin: Z.erlaubt.has(Z.id), server: Boolean(Z._serverOffen) },
-                ich: { id: Z.id, name: ich.name, bild: ich.pb || '', banner: ich.bn || '', leitet: g === Z.id },
+                ich: { id: Z.id, name: ich.name, bild: ich.pb || '', banner: ich.bn || '', leitet: g === Z.id, client: Z.netz.client },
                 leute: [...Z.leute.values()].filter(p => p.name).sort((a, b) => a.beitritt - b.beitritt).map(p => ({
                     id: p.id, name: p.name, drin: Z.erlaubt.has(p.id), weg: Boolean(p.weg), seit: p.weg ? p.wegSeit || p.zuletzt : 0, wie: wie(p), leitet: g === p.id,
-                    bild: p.bild ? p.bildHash : '', banner: p.banner ? p.bannerHash : '', freund: Boolean(p.freund), ausweis: Boolean(p.karte),
+                    bild: p.bild ? p.bildHash : '', banner: p.banner ? p.bannerHash : '', freund: Boolean(p.freund), ausweis: Boolean(p.karte), client: p.client || '',
                     gefragt: Z._freundAnfragen.has(p.id), fragt: freundFragen.has(p.id) && !p.freund
                 })),
                 allein: Z._allein ? { eigene: Z._allein.eigene.size, netz: Z._allein.netz } : null,

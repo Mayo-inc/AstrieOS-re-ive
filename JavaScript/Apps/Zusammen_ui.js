@@ -191,12 +191,13 @@
             if (!z.raum) { ziel.replaceChildren(); return; }
             const g = z.gastgeber();
             const zeilen = [];
-            const ich = { id: z.id, ...z.ich(), weg: false };
+            const ich = { id: z.id, ...z.ich(), client: z.netz.client, weg: false };
             const reihe = (p, unter, rechts, klasse = '') => {
                 const r = el('div', `Zm-person ${klasse}`);
                 const t = el('div', 'Zm-person-t');
                 const name = el('b', '', p.id === z.id ? T('{1} (du)', p.name) : p.name);
                 if (p.freund) name.append(el('span', 'Zm-freund', T('Freund')));
+                if (p.client) name.append(el('span', 'Zm-freund Zm-client', p.client === 'app' ? T('App') : T('Web')));
                 t.append(name, el('small', '', unter));
                 r.append(avatar(p), t);
                 if (p.banner) { r.classList.add('mit-banner'); r.style.setProperty('--zm-banner', `url("${p.banner}")`); }
