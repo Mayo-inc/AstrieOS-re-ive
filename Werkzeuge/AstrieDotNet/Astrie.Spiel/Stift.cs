@@ -188,7 +188,7 @@ public sealed class Stift
     public void Symbol(string svg, Vector2 mitte, float groesse, Farbe farbe, float skala = 1)
     {
         if (svg.Length == 0 || _plattform == null) return;
-        if (Holen(svg, groesse, SymbolArt, () => _plattform.SymbolErstellen(svg, groesse)) is not { } bild) return;
+        if (Holen(svg, groesse, SymbolArt) is not { } bild) return;
         Bild(bild, mitte, new Vector2(groesse * skala), 0, farbe);
     }
 
@@ -200,13 +200,20 @@ public sealed class Stift
     public int TexteImSpeicher => _texte.Count;
 
     private Bild? TextBild(string text, float groesse, Schnitt schnitt) =>
-        text.Length == 0 || _plattform == null ? null : Holen(text, groesse, (int)schnitt, () => _plattform.TextErstellen(text, groesse, schnitt));
+        text.Length == 0 || _plattform == null ? null : Holen(text, groesse, (int)schnitt);
 
-    private Bild? Holen(string inhalt, float groesse, int art, Func<Bild?> erstellen)
+    // Dasselbe oft im selben Bild (tausende Kreise mit Ziffern): gleich nehmen, ohne jedes Mal den ganzen Text zu vergleichen
+    private readonly (string? Inhalt, float Groesse, int Art, int Nummer, Bild? Bild)[] _eben = new (string?, float, int, int, Bild?)[64];
+
+    private Bild? Holen(string inhalt, float groesse, int art)
     {
+        ref var eben = ref _eben[(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(inhalt) ^ art) & 63];
+        if (ReferenceEquals(eben.Inhalt, inhalt) && eben.Groesse == groesse && eben.Art == art && eben.Nummer == _bildNummer) return eben.Bild;
         var schluessel = (inhalt, groesse, art);
-        var bild = _texte.TryGetValue(schluessel, out var da) ? da.Bild : erstellen();
+        var bild = _texte.TryGetValue(schluessel, out var da) ? da.Bild
+            : art == SymbolArt ? _plattform!.SymbolErstellen(inhalt, groesse) : _plattform!.TextErstellen(inhalt, groesse, (Schnitt)art);
         _texte[schluessel] = (bild, _bildNummer);
+        eben = (inhalt, groesse, art, _bildNummer, bild);
         return bild;
     }
 
@@ -216,6 +223,7 @@ public sealed class Stift
     internal void TexteFreigeben(bool alle)
     {
         if (alle) Auflage++;
+        Array.Clear(_eben);
         foreach (var (schluessel, (bild, benutzt)) in _texte.ToArray())
         {
             if (!alle && benutzt == _bildNummer) continue;

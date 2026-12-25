@@ -22,7 +22,6 @@ layout(location = 3) in vec4 ausschnitt;
 layout(location = 4) in vec4 farbe;
 uniform vec2 flaeche;
 uniform float skala;
-uniform float reif;       // über 0: nur der Reif aus so vielen Stücken statt der ganzen Fläche (große, dünne Kreislinien)
 out vec2 uv;
 out vec2 lokal;
 out vec4 ton;
@@ -37,12 +36,6 @@ void main() {
     kante = skala / max(w * skala, 1.0);
     weich = w * skala > 1.0 ? 1.0 : 0.0;
     vec2 p = (ecke - 0.5) * (groesse + istForm * (2.0 / skala + w));   // Formen: Platz für weiche Kanten
-    if (reif > 0.0) {
-        float aussen = groesse.x * 0.5 + 1.0 / skala;
-        float r = (gl_VertexID & 1) == 0 ? aussen / cos(3.14159265 / reif) : aussen - ausschnitt.w - 2.0 / skala;
-        float w = float(gl_VertexID >> 1) / reif * 6.2831853;
-        p = vec2(cos(w), sin(w)) * r;
-    }
     lokal = p;
     form = vec4(groesse * 0.5, ausschnitt.zw);
     float c = cos(drehung), s = sin(drehung);
@@ -93,6 +86,43 @@ void main() {
         public int X, Y, Zeile, Lebend;
     }
 
+    // Nur hier, das Web zeichnet Kreislinien als ganze Fläche. „reif“ über 0: nur der Reif aus so vielen Stücken
+    // (große, dünne Kreislinien)
+    private static string VertexReif => Vertex
+        .Replace("out vec2 uv;", "uniform float reif;\nout vec2 uv;")
+        .Replace("    lokal = p;", """
+                if (reif > 0.0) {
+                    float aussen = groesse.x * 0.5 + 1.0 / skala;
+                    float r = (gl_VertexID & 1) == 0 ? aussen / cos(3.14159265 / reif) : aussen - ausschnitt.w - 2.0 / skala;
+                    float w = float(gl_VertexID >> 1) / reif * 6.2831853;
+                    p = vec2(cos(w), sin(w)) * r;
+                }
+                lokal = p;
+            """);
+
+    /// <summary>
+    /// Zweites Programm: dieselben Shader, aber jedes Sprite sagt selbst, aus welchem von <see cref="Faecher"/> Bildern es
+    /// liest. Wechseln sich zwei Bilder tausendfach ab (Kreis, Zahl, Kreis, Zahl …), wäre sonst jeder Wechsel ein eigener
+    /// Zeichenaufruf: Das kostete 50 ms je Bild, die Flächen selbst fast nichts.
+    /// </summary>
+    private const int Faecher = 16; // so viele kann jedes Gerät mit OpenGL ES 3.0; ein osu!-Skin braucht 12 (Kreis, Overlay, 10 Ziffern)
+    private static string VertexMehr => Vertex
+        .Replace("out vec2 uv;", "layout(location = 5) in float fach;\nflat out float platz;\nout vec2 uv;")
+        .Replace("void main() {", "void main() {\n    platz = fach;");
+    private static string FragmentMehr => Fragment
+        .Replace("uniform sampler2D bild;", string.Concat(Enumerable.Range(0, Faecher).Select(i => $"uniform sampler2D {FachName(i)};\n")) + "flat in float platz;")
+        .Replace("texture(bild, uv)", FachWahl(0, Faecher));
+
+    private static string FachName(int i) => i == 0 ? "bild" : $"bild{i}";
+
+    // Halbieren statt der Reihe nach fragen: vier Vergleiche für 16 Bilder.
+    // Es gibt keine Verkleinerungsstufen, Stufe 0 ist immer richtig (in Verzweigungen darf man sie nicht raten lassen).
+    private static string FachWahl(int von, int bis) => bis - von == 1 ? $"textureLod({FachName(von)}, uv, 0.0)"
+        : $"(platz < {(von + bis) / 2 - 1}.5 ? {FachWahl(von, (von + bis) / 2)} : {FachWahl((von + bis) / 2, bis)})";
+
+    private int _mehr, _mFlaeche, _mSkala, _fachPuffer;
+    private byte[] _fach = [];
+
     private const int Atlas = 1024, Luecke = 2;
     private readonly Typeface[] _schriften = Schriften(context);
     private readonly List<AtlasSeite> _seiten = [];
@@ -107,12 +137,14 @@ void main() {
     /// <summary>Neuer Grafik-Kontext: Programm, Puffer und alle Bilder (neu) anlegen.</summary>
     public void Aufbauen()
     {
-        var programm = GLES30.GlCreateProgram();
-        GLES30.GlAttachShader(programm, Shader(GLES30.GlVertexShader, Vertex));
-        GLES30.GlAttachShader(programm, Shader(GLES30.GlFragmentShader, Fragment));
-        GLES30.GlLinkProgram(programm);
-        GLES30.GlGetProgramiv(programm, GLES30.GlLinkStatus, _eins, 0);
-        if (_eins[0] == 0) throw new InvalidOperationException($"Shader: {GLES30.GlGetProgramInfoLog(programm)}");
+        _mehr = Programm(VertexMehr, FragmentMehr);
+        GLES30.GlUseProgram(_mehr);
+        _mFlaeche = GLES30.GlGetUniformLocation(_mehr, "flaeche");
+        _mSkala = GLES30.GlGetUniformLocation(_mehr, "skala");
+        for (var i = 0; i < Faecher; i++) GLES30.GlUniform1i(GLES30.GlGetUniformLocation(_mehr, FachName(i)), i);
+        GLES30.GlGenBuffers(1, _eins, 0);
+        _fachPuffer = _eins[0];
+        var programm = Programm(VertexReif, Fragment);
         GLES30.GlUseProgram(programm);
         _programm = programm;
         Kontext++;
@@ -127,6 +159,7 @@ void main() {
             GLES30.GlEnableVertexAttribArray(i);
             GLES30.GlVertexAttribDivisor(i, 1);
         }
+        GLES30.GlVertexAttribDivisor(5, 1); // Fach: nur an, während das zweite Programm zeichnet
         GLES30.GlEnable(GLES30.GlBlend);
         GLES30.GlBlendFunc(GLES30.GlOne, GLES30.GlOneMinusSrcAlpha); // Farben haben Alpha schon eingerechnet
         if (_bilder.Count == 0) Anlegen(0, Pixel(1, 1, [255, 255, 255, 255])); // Nummer 0: Formen, das Bild wird nie gelesen
@@ -158,6 +191,16 @@ void main() {
         if (breite == PixelBreite && hoehe == PixelHoehe) return false;
         (PixelBreite, PixelHoehe, _skala) = (breite, hoehe, dichte);
         return true;
+    }
+
+    private int Programm(string vertex, string fragment)
+    {
+        var programm = GLES30.GlCreateProgram();
+        GLES30.GlAttachShader(programm, Shader(GLES30.GlVertexShader, vertex));
+        GLES30.GlAttachShader(programm, Shader(GLES30.GlFragmentShader, fragment));
+        GLES30.GlLinkProgram(programm);
+        GLES30.GlGetProgramiv(programm, GLES30.GlLinkStatus, _eins, 0);
+        return _eins[0] != 0 ? programm : throw new InvalidOperationException($"Shader: {GLES30.GlGetProgramInfoLog(programm)}");
     }
 
     private static int Shader(int art, string quelle)
@@ -526,8 +569,9 @@ void main() {
         fixed (Sprite* daten = sprites) Gl.glBufferData(GLES30.GlArrayBuffer, (nint)sprites.Length * Sprite.Bytes, daten, GLES30.GlStreamDraw);
         var scheren = false;
         var start = 0;
-        foreach (var s in stapel)
+        for (var nr = 0; nr < stapel.Length; nr++)
         {
+            ref readonly var s = ref stapel[nr];
             if (s.AusBreite < 0) { if (scheren) Gl.glDisable(GLES30.GlScissorTest); scheren = false; }
             else
             {
@@ -536,6 +580,13 @@ void main() {
                 int x = (int)MathF.Floor(s.AusX * skala), y = (int)MathF.Floor(s.AusY * skala);
                 int r = (int)MathF.Ceiling((s.AusX + s.AusBreite) * skala), u = (int)MathF.Ceiling((s.AusY + s.AusHoehe) * skala);
                 Gl.glScissor(x, PixelHoehe - u, Math.Max(0, r - x), Math.Max(0, u - y));
+            }
+            var (zahl, viele) = Zusammen(stapel[nr..], start, sprites.Length, breite, hoehe, skala);
+            if (zahl > 0)
+            {
+                nr += zahl - 1;
+                start += viele;
+                continue;
             }
             Gl.glBindTexture(GLES30.GlTexture2d, _bilder.TryGetValue(s.Bild, out var t) ? t.Id : 0);
             // Viele große, dünne Kreise hintereinander (Anflugkreise): nur ihren Reif, sonst rechnet die Grafikkarte
@@ -554,6 +605,51 @@ void main() {
             }
             start += s.Anzahl;
         }
+    }
+
+    private const int KleinerStapel = 64, LohntAb = 8;
+
+    /// <summary>
+    /// Kleine Stapel hintereinander, die sich höchstens <see cref="Faecher"/> Bilder teilen, in einem Zug zeichnen.
+    /// Gibt zurück, wie viele Stapel und Sprites das waren (0 = lohnt nicht, normal zeichnen).
+    /// </summary>
+    private unsafe (int Zahl, int Sprites) Zusammen(ReadOnlySpan<Stapel> stapel, int start, int alle, float breite, float hoehe, float skala)
+    {
+        Span<int> bilder = stackalloc int[Faecher];
+        int belegt = 0, zahl = 0, sprites = 0;
+        ref readonly var erster = ref stapel[0];
+        for (; zahl < stapel.Length; zahl++)
+        {
+            ref readonly var s = ref stapel[zahl];
+            if (s.Anzahl > KleinerStapel || s.AusX != erster.AusX || s.AusY != erster.AusY || s.AusBreite != erster.AusBreite || s.AusHoehe != erster.AusHoehe) break;
+            var fach = bilder[..belegt].IndexOf(s.Bild);
+            if (fach < 0)
+            {
+                if (belegt == Faecher) break;
+                bilder[fach = belegt++] = s.Bild;
+            }
+            if (_fach.Length < alle) Array.Resize(ref _fach, Math.Max(alle, 1024) * 2);
+            _fach.AsSpan(start + sprites, s.Anzahl).Fill((byte)fach);
+            sprites += s.Anzahl;
+        }
+        if (zahl < LohntAb) return (0, 0);
+        for (var i = belegt - 1; i >= 0; i--) // Fach 0 zuletzt: Es bleibt das aktive für alle anderen
+        {
+            Gl.glActiveTexture(GLES30.GlTexture0 + i);
+            Gl.glBindTexture(GLES30.GlTexture2d, _bilder.TryGetValue(bilder[i], out var t) ? t.Id : 0);
+        }
+        Gl.glUseProgram(_mehr);
+        Gl.glUniform2f(_mFlaeche, breite, hoehe);
+        Gl.glUniform1f(_mSkala, skala);
+        Gl.glBindBuffer(GLES30.GlArrayBuffer, _fachPuffer);
+        fixed (byte* f = &_fach[start]) Gl.glBufferData(GLES30.GlArrayBuffer, sprites, f, GLES30.GlStreamDraw);
+        Gl.glEnableVertexAttribArray(5);
+        Gl.glVertexAttribPointer(5, 1, GLES30.GlUnsignedByte, 0, 1, 0);
+        Gl.glBindBuffer(GLES30.GlArrayBuffer, _puffernummer);
+        Malen(start, sprites, false);
+        Gl.glDisableVertexAttribArray(5);
+        Gl.glUseProgram(_programm);
+        return (zahl, sprites);
     }
 
     private const int ReifStuecke = 24;
@@ -588,6 +684,11 @@ void main() {
         [DllImport(Lib)] public static extern void glDisable(int was);
         [DllImport(Lib)] public static extern void glScissor(int x, int y, int b, int h);
         [DllImport(Lib)] public static extern void glBindTexture(int ziel, int textur);
+        [DllImport(Lib)] public static extern void glActiveTexture(int fach);
+        [DllImport(Lib)] public static extern void glUseProgram(int programm);
+        [DllImport(Lib)] public static extern void glBindBuffer(int ziel, int puffer);
+        [DllImport(Lib)] public static extern void glEnableVertexAttribArray(int nummer);
+        [DllImport(Lib)] public static extern void glDisableVertexAttribArray(int nummer);
         [DllImport(Lib)] public static extern void glUniform1f(int ort, float a);
         [DllImport(Lib)] public static extern void glUniform2f(int ort, float a, float b);
         [DllImport(Lib)] public static extern void glBufferData(int ziel, nint bytes, void* daten, int art);
