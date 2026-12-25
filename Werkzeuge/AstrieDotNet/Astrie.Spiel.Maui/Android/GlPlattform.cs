@@ -241,6 +241,8 @@ void main() {
         return [.. new[] { "normal", "mittel", "halbfett", "fett" }.Select(n => Laden($"schrift-{n}.ttf") ?? ersatz), Laden("schrift-mono.ttf") ?? Typeface.Monospace!];
     }
 
+    private Typeface SchriftVon(Schnitt schnitt) => EigeneSchrift.Ist(schnitt) ? EigeneSchrift.Holen(schnitt) ?? _schriften[0] : _schriften[(int)schnitt];
+
     public Bild TextErstellen(string text, float groesse) => TextErstellen(text, groesse, Schnitt.Halbfett);
 
     /// <summary>Zum Messen des Starts: Zeit (ms) und Anzahl für Texte, Symbole und Fotos seit dem Start.</summary>
@@ -257,10 +259,16 @@ void main() {
     {
         var px = Math.Clamp(groesse * _skala, 1, 512);
         using var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias) { TextSize = px, TextAlign = global::Android.Graphics.Paint.Align.Center };
-        stift.SetTypeface(_schriften[(int)schnitt]);
+        stift.SetTypeface(SchriftVon(schnitt));
         stift.SetARGB(255, 255, 255, 255);
         var breite = Math.Min(4096, (int)MathF.Ceiling(stift.MeasureText(text)) + 4);
         var hoehe = (int)MathF.Ceiling(px * 1.3f) + 2;
+        if (EigeneSchrift.Ist(schnitt))
+        {
+            // Fremde Schriften ragen weiter hinaus: Schwünge zur Seite, hohe Ober- und Unterlängen
+            breite = Math.Min(4096, breite + (int)(px * 0.5f));
+            hoehe = Math.Max(hoehe, Math.Min((int)(px * 3), (int)MathF.Ceiling(stift.Descent() - stift.Ascent()) + 4));
+        }
         // Das Bild bleibt im Speicher, falls die Grafik verloren geht. Texte sind klein und werden wieder freigegeben.
         var bitmap = Bitmap.CreateBitmap(breite, hoehe, Bitmap.Config.Argb8888!)!;
         using (var flaeche = new Canvas(bitmap)) flaeche.DrawText(text, breite / 2f, hoehe / 2f - (stift.Ascent() + stift.Descent()) / 2, stift);
@@ -462,7 +470,7 @@ void main() {
             {
                 if (_breiten.Count >= MaxBreiten) _breiten.Clear();
                 _messStift.TextSize = px;
-                _messStift.SetTypeface(_schriften[(int)schnitt]);
+                _messStift.SetTypeface(SchriftVon(schnitt));
                 _breiten[(text, px, schnitt)] = breite = _messStift.MeasureText(text);
             }
             return breite * groesse / px;

@@ -93,7 +93,27 @@ public sealed class Stift
     public Farbe Hintergrund { get; set; } = Farbe.Schwarz;
 
     /// <summary>Zählt weiter, wenn Texte neu entstehen (andere Auflösung): Gemerkte Textmaße gelten dann nicht mehr.</summary>
-    internal int Auflage { get; private set; }
+    internal int Auflage { get => _auflage + _schriftWechsel; private set => _auflage = value - _schriftWechsel; }
+
+    private int _auflage;
+    private static int _schriftWechsel, _hauptschrift;
+
+    /// <summary>
+    /// Andere Schrift für alles, was mit einem der vier <see cref="Schnitt"/>e gezeichnet wird: Nummer einer Schrift der
+    /// Plattform (Android: <c>EigeneSchrift.Anmelden</c>), 0 = die mitgelieferte.
+    /// </summary>
+    public static int Hauptschrift
+    {
+        get => _hauptschrift;
+        set
+        {
+            if (_hauptschrift == value) return;
+            _hauptschrift = value;
+            _schriftWechsel++; // gemerkte Textmaße gelten nicht mehr
+        }
+    }
+
+    private static Schnitt Wirklich(Schnitt s) => _hauptschrift > 0 && (uint)s < 4 ? (Schnitt)(_hauptschrift + 4 + (int)s) : s;
 
     // Eine deckende Fläche über den ganzen Bildschirm wird zur Farbe, mit der das Bild beginnt. Was darunter lag, fällt weg.
     private Farbe? _grund;
@@ -112,6 +132,25 @@ public sealed class Stift
     {
         get => _ausschnitt;
         set => _ausschnitt = value;
+    }
+
+    private (Vector2 Mitte, float Winkel, float Cos, float Sin)? _drehung;
+
+    /// <summary>
+    /// Alles danach Gezeichnete um diesen Punkt (Spiel-Einheiten) drehen, auch Texte und Symbole. Gilt bis
+    /// <see cref="Gerade"/>. Der <see cref="Ausschnitt"/> dreht sich nicht mit.
+    /// </summary>
+    /// <param name="winkel">Bogenmaß, im Uhrzeigersinn.</param>
+    public void Drehen(Vector2 mitte, float winkel) => _drehung = winkel == 0 ? null : (mitte, winkel, MathF.Cos(winkel), MathF.Sin(winkel));
+
+    public void Gerade() => _drehung = null;
+
+    private void Gedreht(ref Sprite s)
+    {
+        if (_drehung is not { } d) return;
+        var (x, y) = (s.X - d.Mitte.X, s.Y - d.Mitte.Y);
+        (s.X, s.Y) = (d.Mitte.X + x * d.Cos - y * d.Sin, d.Mitte.Y + x * d.Sin + y * d.Cos);
+        s.Drehung += d.Winkel;
     }
 
     public ReadOnlySpan<Sprite> Sprites => _sprites.AsSpan(0, _anzahl);
@@ -133,6 +172,7 @@ public sealed class Stift
         s.U1 = bild.U1;
         s.V1 = bild.V1;
         s.Farbe = farbe.Wert;
+        Gedreht(ref s);
     }
 
     /// <param name="radius">Runde Ecken.</param>
@@ -141,7 +181,7 @@ public sealed class Stift
     public void Rechteck(Vector2 mitte, Vector2 groesse, Farbe farbe, float radius = 0, float rand = 0, float drehung = 0, float weich = 0)
     {
         // Mehrere Seiten liegen übereinander und füllen jede den ganzen Bildschirm: Das kostete mehr als alles darauf
-        if (farbe.A == 255 && drehung == 0)
+        if (farbe.A == 255 && drehung == 0 && _drehung == null)
         {
             if (radius <= 0 && rand <= 0 && weich <= 0 && Deckt(mitte, groesse)) { (_anzahl, _stapelAnzahl, _grund) = (0, 0, farbe); return; }
             if (_anzahl == 0 && farbe.Wert == Untergrund.Wert && _flaeche.X > 0) return; // auf derselben Farbe nicht zu sehen
@@ -157,6 +197,7 @@ public sealed class Stift
         s.U1 = Math.Min(radius, Math.Min(groesse.X, groesse.Y) / 2);
         s.V1 = rand;
         s.Farbe = farbe.Wert;
+        Gedreht(ref s);
     }
 
     public void Kreis(Vector2 mitte, float radius, Farbe farbe, float rand = 0, float weich = 0) =>
@@ -194,13 +235,13 @@ public sealed class Stift
 
     /// <summary>Breite ohne den Rand des Textbildes, nur gemessen (kein Bild). Für Cursor und Markierung.</summary>
     public float TextBreite(string text, float groesse, Schnitt schnitt = Schnitt.Halbfett) =>
-        text.Length == 0 || _plattform == null ? 0 : _plattform.TextBreite(text, groesse, schnitt);
+        text.Length == 0 || _plattform == null ? 0 : _plattform.TextBreite(text, groesse, Wirklich(schnitt));
 
     /// <summary>So viele Textbilder liegen gerade bereit.</summary>
     public int TexteImSpeicher => _texte.Count;
 
     private Bild? TextBild(string text, float groesse, Schnitt schnitt) =>
-        text.Length == 0 || _plattform == null ? null : Holen(text, groesse, (int)schnitt);
+        text.Length == 0 || _plattform == null ? null : Holen(text, groesse, (int)Wirklich(schnitt));
 
     // Dasselbe oft im selben Bild (tausende Kreise mit Ziffern): gleich nehmen, ohne jedes Mal den ganzen Text zu vergleichen
     private readonly (string? Inhalt, float Groesse, int Art, int Nummer, Bild? Bild)[] _eben = new (string?, float, int, int, Bild?)[64];
@@ -245,6 +286,7 @@ public sealed class Stift
         _anzahl = 0;
         _stapelAnzahl = 0;
         _ausschnitt = null;
+        _drehung = null;
     }
 
     private ref Sprite Naechster(int bild)

@@ -34,6 +34,15 @@ Pruefen(probe.Dt == 0, "Pause zählt nicht als Spielzeit");
 Pruefen(merker.Stapel is [{ Bild: 7, Anzahl: 4, AusBreite: < 0 }], "Formen schließen sich dem Bild an: ein Stapel");
 Pruefen(Unsafe.SizeOf<Stapel>() == Stapel.Bytes, "Stapel ist 24 Byte groß");
 
+// Drehen: Mitte wandert um den Punkt, eigene Drehung kommt dazu, danach ist wieder alles gerade
+var dreher = new Stift();
+dreher.Drehen(new Vector2(10, 10), MathF.PI / 2);
+dreher.Rechteck(new Vector2(20, 10), new Vector2(4, 2), Farbe.Weiss, drehung: 0.5f);
+dreher.Gerade();
+dreher.Rechteck(new Vector2(20, 10), new Vector2(4, 2), Farbe.Weiss);
+Pruefen(Vector2.Distance(new(dreher.Sprites[0].X, dreher.Sprites[0].Y), new(10, 20)) < 1e-4 && MathF.Abs(dreher.Sprites[0].Drehung - 0.5f - MathF.PI / 2) < 1e-5
+    && dreher.Sprites[1] is { X: 20, Y: 10, Drehung: 0 }, "Drehen um einen Punkt");
+
 // Kurzes Tippen zwischen zwei Bildern: Beginn und Ende müssen beide ankommen.
 probe.Eingabe.FingerMelden(1, new Vector2(5, 5), Phase.Beginn);
 probe.Eingabe.FingerMelden(1, new Vector2(6, 5), Phase.Ende);

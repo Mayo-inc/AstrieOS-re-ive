@@ -657,9 +657,11 @@
     const studioStand = async () => {
         const S = window.Studio;
         if (!S) return;
-        const d = S.daten(), bilder = await S.Bilder.liste();
+        const d = S.daten(), bilder = await S.Bilder.liste(), schriften = await window.StudioSystem?.Schriften?.alle?.() || [];
         melden('studiostand', {
             konto: String(S.kontoId()), einrasten: d.einrasten, elemente: d.bildschirme.handy.elemente,
+            schrift: d.schrift.widgets.handy || '', schriftAlles: d.schrift.alles || '', ruhig: Boolean(window.Animationen?.ruhig?.()),
+            schriften: schriften.map(f => ({ id: f.schrift, name: f.name, zeit: f.zeit || 0, groesse: (f.dateien || []).reduce((n, d) => n + (d.blob?.size || 0), 0) })),
             bilder: bilder.map(b => ({ id: b.id, name: b.name, b: b.b, h: b.h, privat: Boolean(b.privat) })),
             mods: (window.AstrieMods?.alleWidgets?.() || []).map(w => ({
                 mod: w.modId, widget: w.schluessel, titel: String(w.titel || ''), zahl: String(w.zahl ?? ''), einheit: String(w.einheit || ''), unter: String(w.untertitel || ''),
@@ -668,7 +670,7 @@
             }))
         });
     };
-    ['astrie-studio', 'astrie-studio-bilder', 'astrie-mod-widgets', 'astrie-mods-changed', 'astrie-account-changed'].forEach(typ => window.addEventListener(typ, () => {
+    ['astrie-studio', 'astrie-studio-bilder', 'astrie-studio-schriften', 'astrie-animationen', 'astrie-mod-widgets', 'astrie-mods-changed', 'astrie-account-changed'].forEach(typ => window.addEventListener(typ, () => {
         if (!studioAbo) return;
         window.clearTimeout(studioWarten);
         studioWarten = window.setTimeout(studioStand, 150);
@@ -1552,10 +1554,12 @@
         // ------------------------------------------------------------------ Astrie Studio nativ (Huelle/Nativ/Studio)
 
         /**
-         * stand {} → 'studiostand' (danach nach jeder Änderung von selbst) · speichern {elemente, einrasten}: nur der Handy-Bildschirm,
+         * stand {} → 'studiostand' (danach nach jeder Änderung von selbst) · speichern {elemente, einrasten, schrift, schriften}: nur der Handy-Bildschirm,
          * Desktop, Big Screen, System-Teile und Schriften bleiben, wie sie sind · bild {id} → 'studiobild' { id, daten } ·
          * import {datei, name, typ, b, h, privat} (die Hülle hat es schon neu gezeichnet, also ohne EXIF und Ort) ·
-         * privat {id, an} · loeschen {id} · modknopf {mod, widget, knopf}
+         * privat {id, an} · loeschen {id} · modknopf {mod, widget, knopf} ·
+         * schrift {id} → 'studioschrift' { id, dateien } · schriftdatei {datei, name}: eigene Schrift, wie im Studio geprüft ·
+         * schriftgoogle {name, gewichte, dateien: [{datei, gewicht}]}: von der Hülle geladen · schriftweg {id}
          * Antwort 'studioantwort' { nr, fehler, id }.
          */
         async studioTun(nr, art, daten = {}) {
@@ -1567,6 +1571,10 @@
                     const d = structuredClone(S.daten());
                     d.bildschirme.handy.elemente = Array.isArray(daten.elemente) ? daten.elemente : [];
                     d.einrasten = daten.einrasten !== false;
+                    if (typeof daten.schrift === 'string') { if (daten.schrift) d.schrift.widgets.handy = daten.schrift; else delete d.schrift.widgets.handy; }
+                    if (typeof daten.schriftAlles === 'string') d.schrift.alles = daten.schriftAlles;
+                    // Namen der benutzten Schriften: Ein geteiltes Setup nennt sie, die Dateien bleiben hier
+                    for (const f of daten.schriften || []) if (!d.schriften.some(x => x.id === f.id)) d.schriften.unshift({ id: f.id, name: f.name, gewichte: '' });
                     S.speichern(d);
                 } else if (art === 'bild') {
                     const b = await S.Bilder.holen(daten.id);
@@ -1590,6 +1598,29 @@
                     window.dispatchEvent(new CustomEvent('astrie-studio-bilder'));
                 } else if (art === 'privat') await S.Bilder.setzen(daten.id, { privat: daten.an === true });
                 else if (art === 'loeschen') await S.Bilder.entfernen(daten.id);
+                else if (art === 'schrift') {
+                    const e = await window.StudioSystem.Schriften.holen(daten.id), dateien = [];
+                    for (const d of (e?.dateien || []).filter(d => (d.stil || 'normal') === 'normal').slice(0, 16)) {
+                        const url = URL.createObjectURL(d.blob);
+                        try { dateien.push({ gewicht: String(d.gewicht || '400'), daten: await alsBase64(url) }); } finally { URL.revokeObjectURL(url); }
+                    }
+                    melden('studioschrift', { id: String(daten.id), konto: String(S.kontoId()), dateien });
+                } else if (art === 'schriftdatei') {
+                    const a = await fetch(`/_datei/${Number(daten.datei)}`);
+                    if (!a.ok) throw new Error('Die Datei kam nicht an.');
+                    id = await window.StudioSystem.Schriften.dateiHinzufuegen(new File([await a.arrayBuffer()], String(daten.name || 'Schrift.ttf'), { type: 'font/ttf' }));
+                } else if (art === 'schriftgoogle') {
+                    const dateien = [];
+                    for (const d of daten.dateien || []) {
+                        const a = await fetch(`/_datei/${Number(d.datei)}`);
+                        if (!a.ok) throw new Error('Die Datei kam nicht an.');
+                        dateien.push({ blob: new Blob([await a.arrayBuffer()], { type: 'font/ttf' }), gewicht: String(d.gewicht), stil: 'normal', bereich: '' });
+                    }
+                    const name = String(daten.name);
+                    id = `g:${name}`;
+                    if (!S.schriftId(id) || !dateien.length) throw new Error('Diese Schrift geht nicht.');
+                    await window.StudioSystem.Schriften._speichern({ schrift: id, name, quelle: 'google', gewichte: String(daten.gewichte || '400'), dateien });
+                } else if (art === 'schriftweg') await window.StudioSystem.Schriften.entfernen(daten.id);
                 else if (art === 'modknopf') { if (!window.AstrieMods?.widgetKnopf?.(daten.mod, daten.widget, daten.knopf)) throw new Error('Die Mod antwortet nicht.'); }
             } catch (f) { fehler = String(f?.message || f || 'Fehler'); }
             melden('studioantwort', { nr, fehler, id });
