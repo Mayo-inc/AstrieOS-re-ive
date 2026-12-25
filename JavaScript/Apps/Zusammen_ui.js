@@ -70,10 +70,13 @@
     // ------------------------------------------------------------------ UI
 
     const ZusammenUI = {
+        /** In der nativen Hülle zeichnet sie Räume selbst (Nativ.js): hier dann nur noch die Mitteilungen. */
+        nativ: false,
 
         // -------------------------------------------------- Start-Dialog
 
         async oeffnen() {
+            if (this.nativ) { window.AstrieNativ?.zusammenZeigen?.(); return; }
             const z = Z();
             if (!z || !window.SetupTeilen?.intern) return;
             if (z.aktiv()) { this.raumDialog(); return; }
@@ -502,6 +505,7 @@
         // -------------------------------------------------- Pille oben + Leute-Liste
 
         _pille() {
+            if (this.nativ) return;
             const z = Z();
             let p = document.querySelector('.Zm-pille');
             if (!z.raum) { p?.remove(); document.querySelector('.Zm-pop')?.remove(); return; }
@@ -554,6 +558,7 @@
         // -------------------------------------------------- Offline / Kaboom
 
         _banner(art, titel, text, { dauer: ms = 0 } = {}) {
+            if (this.nativ) { if (art === 'kaboom') this._meldung(titel, text); return; }
             let b = document.querySelector('.Zm-banner');
             if (!b) { b = el('div', 'Zm-banner'); b.setAttribute('role', 'status'); document.body.append(b); }
             b.className = `Zm-banner ${art}`;
@@ -586,6 +591,7 @@
         // -------------------------------------------------- Konflikt (t2 #2)
 
         konflikt() {
+            if (this.nativ) return;
             const z = Z();
             const c = z.konflikte[0];
             document.querySelector('.Zm-blatt')?.remove();
@@ -673,7 +679,7 @@
         },
 
         _meldung(titel, text, aktionen) {
-            window.Benachrichtigungen?.zeigen?.({ titel, text, typ: 'info', quelle: T('Zusammen'), ton: false, aktionen });
+            window.Benachrichtigungen?.zeigen?.({ titel, text, typ: 'info', art: 'zusammen', quelle: T('Zusammen'), ton: false, aktionen });
         },
 
         // -------------------------------------------------- Ereignisse vom Kern
@@ -767,6 +773,8 @@
         }
     };
 
+    ZusammenUI.wertText = wertText;
+    ZusammenUI.istFarbe = istFarbe;
     window.ZusammenUI = ZusammenUI;
     window.addEventListener('astrie-zusammen', e => ZusammenUI._ereignis(e.detail || {}));
 

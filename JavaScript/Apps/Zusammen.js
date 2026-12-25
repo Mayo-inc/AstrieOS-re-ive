@@ -141,6 +141,13 @@
 
     const Zusammen = {
         SYMBOLE,
+        /** Die Wege nach draußen. Die native Hülle setzt hier eigene ein (Nativ.js): Das Web hat dort kein Netz. */
+        netz: {
+            frage: (pfad, optionen) => fetch(pfad, optionen),
+            strom: pfad => new EventSource(pfad),
+            leitung: einstellungen => new RTCPeerConnection(einstellungen),
+            adresse: () => location.origin   // so heißt AstrieOS für die anderen (in Einladungen)
+        },
         raum: null,          // { code, art: 'server'|'direkt', beitritt, erstellt, vorher, neueWallpaper }
         doc: {},             // Schlüssel → Eintrag
         uhr: 0,
@@ -225,7 +232,7 @@
             if (this._serverDa !== undefined && Date.now() - this._serverDaZeit < 15000) return this._serverDa;
             let da = false;
             try {
-                const r = await fetch('/__raum/ping', { cache: 'no-store' });
+                const r = await this.netz.frage('/__raum/ping', { cache: 'no-store' });
                 da = r.ok && (await r.json())?.ok === true;
             } catch { da = false; }
             this._serverDa = da;
@@ -239,7 +246,7 @@
             let art = 'direkt';
             if (await this.serverDa()) {
                 try {
-                    const r = await fetch('/__raum/neu', { method: 'POST' });
+                    const r = await this.netz.frage('/__raum/neu', { method: 'POST' });
                     if (r.ok) { code = (await r.json()).code; art = 'server'; }
                 } catch { /* dann ohne Server */ }
             }
@@ -268,6 +275,7 @@
             this.raum = wiederherstellen || {
                 code, art, erstellt, beitritt: Date.now(),
                 vorher: Object.fromEntries(Object.entries(alle).filter(([k]) => S.istAussehen(k) || S.HINTERGRUND_SCHLUESSEL.includes(k))),
+                studio: alle.astrieStudio || {},
                 neueWallpaper: []
             };
             if (!wiederherstellen) {
@@ -303,7 +311,7 @@
         _serverVerbinden() {
             this._serverTrennen();
             const code = this.raum.code;
-            const es = new EventSource(`/__raum/${encodeURIComponent(code)}/strom?geraet=${encodeURIComponent(this.id)}`);
+            const es = this.netz.strom(`/__raum/${encodeURIComponent(code)}/strom?geraet=${encodeURIComponent(this.id)}`);
             this._es = es;
             es.onopen = () => { this._serverOffen = true; this._melde('leute'); };
             es.onerror = () => {
@@ -311,7 +319,7 @@
                 this.serverLeute.clear();
                 this._melde('leute');
                 // 404 (Server neu gestartet): EventSource gibt auf – selbst neu versuchen
-                if (es.readyState === EventSource.CLOSED && this._es === es && this.raum) window.setTimeout(() => this.raum && this._es === es && this._serverVerbinden(), 4000);
+                if (es.readyState === 2 && this._es === es && this.raum) window.setTimeout(() => this.raum && this._es === es && this._serverVerbinden(), 4000);
             };
             es.onmessage = ev => {
                 let n;
@@ -346,7 +354,7 @@
 
         _post(daten, an = null) {
             if (!this.raum || this.raum.art !== 'server' || !this._serverOffen) return;
-            fetch(`/__raum/${encodeURIComponent(this.raum.code)}/senden`, {
+            this.netz.frage(`/__raum/${encodeURIComponent(this.raum.code)}/senden`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ von: this.id, an, daten })
             }).catch(() => { /* Server weg – Lebenszeichen merken es */ });
@@ -947,7 +955,7 @@
 
         _neueLeitung(id, { anbieter }) {
             this._leitungSchliessen(id);
-            const pc = new RTCPeerConnection({ iceServers: this._iceServer() });
+            const pc = this.netz.leitung({ iceServers: this._iceServer() });
             const l = { id, pc, kanal: null, offen: false, seit: Date.now(), anbieter };
             const einrichten = k => {
                 l.kanal = k;
@@ -1051,7 +1059,7 @@
                 i: einladung, s: sdpKurz(l.pc.localDescription.sdp)
             };
             const text = await st().packen(JSON.stringify(daten));
-            return { einladung, leitung: l, link: `${location.origin}/#zusammen=${text}`, ablauf: Date.now() + EINLADUNG_MS };
+            return { einladung, leitung: l, link: `${this.netz.adresse()}/#zusammen=${text}`, ablauf: Date.now() + EINLADUNG_MS };
         },
 
         /** Einladung lesen (für die Anzeige vor dem Beitreten). */
@@ -1163,7 +1171,7 @@
                 const N = ns();
                 const bleibt = raum.vorher.hintergrundWallpaperId;
                 for (const id of raum.neueWallpaper || []) if (id !== bleibt) { try { await N.entferneWallpaper(id); } catch { /* egal */ } }
-                await SetupTeilen._zurueckdrehen({ einstellungen: raum.vorher, neueMods: [] }, { neuLaden: true });
+                await SetupTeilen._zurueckdrehen({ einstellungen: raum.vorher, studio: raum.studio, neueMods: [] }, { neuLaden: true });
                 return;
             }
             if (!still) this._melde('verlassen');

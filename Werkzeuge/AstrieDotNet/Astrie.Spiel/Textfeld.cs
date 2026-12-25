@@ -389,6 +389,8 @@ public class Textfeld : Objekt
 
     // ------------------------------------------------------------------ Zeichnen
 
+    private const int Stueck = 60;
+
     protected override void Malen(Pinsel p)
     {
         _stift = p.Stift;
@@ -425,9 +427,17 @@ public class Textfeld : Objekt
                 var x0 = Breite(AuswahlStart);
                 p.Rechteck(new Vector2(links + x0, mitteY - Schriftgroesse * 0.75f), new Vector2(Breite(AuswahlEnde) - x0, Schriftgroesse * 1.5f), Stil.Akzent.MalAlpha(0.35f), 3);
             }
-            var g = s.TextMessen(Anzeige, Schriftgroesse, Schnitt);
-            var pad = (g.X - gesamt) / 2;
-            p.Text(Anzeige, new Vector2(links - pad + g.X / 2, mitteY), Schriftgroesse, Stil.Text, Schnitt);
+            // Langes (ein eingefügter Link) in Stücken: Als ein Textbild wäre es breiter, als die Grafik erlaubt, und unsichtbar
+            var anzeige = Anzeige;
+            for (int von = 0, bis; von < anzeige.Length; von = bis)
+            {
+                bis = Math.Min(anzeige.Length, von + Stueck);
+                if (bis < anzeige.Length && char.IsLowSurrogate(anzeige[bis])) bis++; // kein Emoji zerschneiden
+                var (x0, x1) = (Breite(von), Breite(bis));
+                if (x1 < _versatz || x0 > _versatz + breite) continue;
+                var teil = von == 0 && bis == anzeige.Length ? anzeige : anzeige[von..bis];
+                p.Text(teil, new Vector2(links + (x0 + x1) / 2, mitteY), Schriftgroesse, Stil.Text, Schnitt);
+            }
             if (Komponiert)
             {
                 var k0 = Breite(_kompStart);

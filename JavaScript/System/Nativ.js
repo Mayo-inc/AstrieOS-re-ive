@@ -13,7 +13,8 @@
  *                                          .konsoleAbbruch(nr), .konsoleVervollstaendigen(nr, vor), .erfolgeListe(),
  *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .sicherungTeile(), .sicherungErstellen(…), .sicherungLaden(…), .sicherungAbbrechen(), .hintergrundListe(), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modInstallierenNetz(nr, name, quelle), .modAntwort(id, ok),
- *                                          .freundeStand(), .freundLesen(nr, text), .freundBild(nr), .freundAktion(art, daten)
+ *                                          .freundeStand(), .freundLesen(nr, text), .freundBild(nr), .freundAktion(art, daten),
+ *                                          .zusammenErlauben(an), .zusammenTun(nr, art, daten), .zusammenBild(hash, breite), .raumAntwort(nr, status, text), .raumStrom(nr, art, text)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -30,6 +31,7 @@
 
     // Die Hülle hat Internet nur für ihre eigenen Dienste (Netz.cs). fetch, Bilder und WebSocket sperrt sie selbst;
     // WebRTC geht daran vorbei: ohne Server und nur über „relay“ baut es keine einzige Verbindung auf.
+    // Ausnahme ist „Zusammen gestalten“ (unten): Zusammen.js bekommt die echte Klasse, wenn es in der Hülle erlaubt ist.
     const Rtc = window.RTCPeerConnection;
     if (Rtc) window.RTCPeerConnection = window.webkitRTCPeerConnection = class extends Rtc {
         constructor() { super({ iceServers: [], iceTransportPolicy: 'relay' }); }
@@ -345,6 +347,216 @@
     const bannerSchluessel = konto => {
         const url = String(konto?.bannerUrl || 'standard');
         return `${konto?.id || ''}:${url.length}:${url.slice(-48)}`;
+    };
+
+    // ------------------------------------------------------------------ Zusammen gestalten (Apps/Zusammen.js)
+
+    // Der Raum lebt hier im Web, denn hier liegen die Einstellungen; die Hülle zeigt ihn und erreicht den Heimnetz-Server.
+    let zusammenAn = false, zusammenBereit = false, zusammenWarten = 0, zusammenLetzter = '';
+    let raumStrom = null, raumNr = 0;
+    const raumFragen = new Map();     // Nummer → Antwort der Hülle
+    const freundFragen = new Set();   // Geräte, die gern Freund wären
+    let zEinladung = null;            // vom Gast gelesen, noch nicht angenommen
+    // Verbinden ohne Server, Schritt für Schritt: { seite: gastgeber|gast, phase: code|warte|symbole|fertig|fehler, … }
+    let zPruefung = null;
+
+    /** Wie EventSource, nur kommt der Strom über die Hülle. */
+    class HuellenStrom {
+        constructor(pfad) {
+            raumStrom?.close();
+            this.nr = ++raumNr;
+            this.readyState = 0;
+            raumStrom = this;
+            melden('raumstrom', { nr: this.nr, pfad });
+        }
+
+        vonHuelle(art, text) {
+            if (this.readyState === 2) return;
+            if (art === 'offen') { this.readyState = 1; this.onopen?.(); }
+            else if (art === 'zeile') this.onmessage?.({ data: text });
+            else { this.readyState = 2; this.onerror?.(); }
+        }
+
+        close() {
+            this.readyState = 2;
+            melden('raumstromzu', { nr: this.nr });
+            if (raumStrom === this) raumStrom = null;
+        }
+    }
+
+    const zusammenEinrichten = () => {
+        if (zusammenBereit) return;
+        zusammenBereit = true;
+        Zusammen.netz = {
+            frage: (pfad, o = {}) => new Promise((ok, nein) => {
+                const nr = ++raumNr;
+                raumFragen.set(nr, a => (a.status ? ok({ ok: a.status >= 200 && a.status < 300, status: a.status, json: async () => JSON.parse(a.text) }) : nein(new Error('nicht erreichbar'))));
+                melden('raumfrage', { nr, pfad, art: o.method || 'GET', text: o.body || '' });
+            }),
+            strom: pfad => new HuellenStrom(pfad),
+            leitung: o => {
+                if (!zusammenAn) throw new Error('Zusammen gestalten ist ausgeschaltet.');
+                return new Rtc(o);
+            },
+            adresse: () => window.AstrieNativ.ADRESSE
+        };
+        if (window.ZusammenUI) ZusammenUI.nativ = true;
+        window.addEventListener('astrie-zusammen', e => {
+            const d = e.detail || {};
+            if (d.typ === 'freundFrage') freundFragen.add(d.person.id);
+            if (['bild', 'zeiger'].includes(d.typ)) return;
+            if (zusammenWarten) return;
+            zusammenWarten = window.setTimeout(zusammenStand, 100);
+        });
+    };
+
+    const qrZeilen = text => QR.matrix(text, 'L').module.map(z => z.map(m => (m ? '1' : '0')).join(''));
+
+    const zusammenStand = () => {
+        window.clearTimeout(zusammenWarten);
+        zusammenWarten = 0;
+        const Z = window.Zusammen, U = window.ZusammenUI;
+        if (!Z) return;
+        const wert = (k, w) => ({ wert: U?.wertText(k, w) || '', farbe: U?.istFarbe(w) ? w : '' });
+        const s = { an: zusammenAn, internet: localStorage.getItem('astrieos_zusammen_stun') === 'an', ohneklopfen: window.Freunde?.autoRein?.() ?? false, raum: null, pruefung: zPruefung?.zeigen || null };
+        if (Z.raum) {
+            const g = Z.gastgeber(), ich = Z.ich();
+            const wie = p => {
+                if (Z.leitungen.get(p.id)?.offen) return 'direkt';
+                if (p.ueber === '_server') return 'über den Heimnetz-Server';
+                const ueber = p.ueber && Z.leute.get(p.ueber)?.name;
+                return ueber ? `über ${ueber}` : '';
+            };
+            Object.assign(s, {
+                raum: { code: Z.raum.code, art: Z.raum.art, drin: Z.erlaubt.has(Z.id), server: Boolean(Z._serverOffen) },
+                ich: { id: Z.id, name: ich.name, bild: ich.pb || '', banner: ich.bn || '', leitet: g === Z.id },
+                leute: [...Z.leute.values()].filter(p => p.name).sort((a, b) => a.beitritt - b.beitritt).map(p => ({
+                    id: p.id, name: p.name, drin: Z.erlaubt.has(p.id), weg: Boolean(p.weg), seit: p.weg ? p.wegSeit || p.zuletzt : 0, wie: wie(p), leitet: g === p.id,
+                    bild: p.bild ? p.bildHash : '', banner: p.banner ? p.bannerHash : '', freund: Boolean(p.freund), ausweis: Boolean(p.karte),
+                    gefragt: Z._freundAnfragen.has(p.id), fragt: freundFragen.has(p.id) && !p.freund
+                })),
+                allein: Z._allein ? { eigene: Z._allein.eigene.size, netz: Z._allein.netz } : null,
+                konflikte: Z.konflikte.map(c => ({
+                    k: c.k, name: Z.name(c.k), meins: Z.doc[c.k]?.g === Z.id, von: c.deins.n || '?',
+                    a: { ...wert(c.k, c.meins.w), zeit: c.meins.z }, b: { ...wert(c.k, c.deins.w), zeit: c.deins.z }
+                })),
+                neuladen: Z.neustart?.size || 0,
+                gesperrt: Boolean(Z.webrtcGesperrt),
+                schnappschuesse: Z.schnappschuesse.map((x, i) => ({ i, zeit: x.z, grund: x.grund })).reverse(),
+                verlauf: Z.verlauf.slice(-60).reverse().map(v => ({ wer: v.g === Z.id ? '' : v.n || '?', was: Z.name(v.k), zeit: v.z, ...wert(v.k, v.w) }))
+            });
+        }
+        const text = JSON.stringify(s);
+        if (text === zusammenLetzter) return;
+        zusammenLetzter = text;
+        melden('zusammen', s);
+    };
+
+    /** Schritt beim Verbinden ohne Server zeigen; Leitung und Einladung bleiben hier. */
+    const pruefungZeigen = (zeigen, rest = {}) => {
+        zPruefung = { ...zPruefung, ...rest, zeigen: { ...zPruefung?.zeigen, ...zeigen } };
+        zusammenStand();
+    };
+
+    /** Steht die Leitung, sehen beide dieselben vier Symbole. */
+    const symboleAbwarten = async (p, leitung) => {
+        for (let i = 0; i < 1200 && !leitung.offen && !leitung.zu && zPruefung?.nr === p; i++) {
+            // Der Gast zeigt seinen Code, bis ihn jemand einliest; der Gastgeber wartet nur auf die Verbindung
+            if (i === 100 && zPruefung.zeigen.seite === 'gastgeber') break;
+            await new Promise(r => window.setTimeout(r, 150));
+        }
+        if (zPruefung?.nr !== p) return;
+        const symbole = leitung.offen ? await Zusammen.symbole(leitung) : null;
+        if (zPruefung?.nr !== p) return;
+        if (!symbole) { pruefungZeigen({ phase: 'fehler', fehler: 'Die Verbindung kam nicht zustande. Seid ihr im selben WLAN? Sonst schaltet „Auch über das Internet“ ein.' }); return; }
+        pruefungZeigen({ phase: 'symbole', symbole: symbole.map(i => Zusammen.SYMBOLE[i]) });
+    };
+
+    let pruefungNr = 0;
+
+    const zusammenArbeit = async (nr, art, daten) => {
+        const Z = window.Zusammen;
+        if (!Z || !window.SetupTeilen?.intern) throw new Error('AstrieOS lädt noch.');
+        const lesen = async text => {
+            text = String(text || '').trim();
+            const raum = text.match(/#raum=([A-Za-z]{3,8}-[0-9]{2})/);
+            // Ein Raum-Link nennt den Heimnetz-Server gleich mit: Den merkt sich die Hülle (und prüft ihn)
+            if (raum) return { art: 'raum', code: raum[1].toUpperCase(), adresse: text.split('#')[0] };
+            if (/#zusammen=/.test(text)) {
+                zEinladung = await Z.einladungLesen(text);
+                return { art: 'einladung', code: zEinladung.code, name: zEinladung.name, leute: zEinladung.leute };
+            }
+            if (/^astrie-antwort:/.test(text)) {
+                const { leitung, name } = await Z.antwortAnnehmen(text);
+                const p = ++pruefungNr;
+                zPruefung = null;
+                pruefungZeigen({ seite: 'gastgeber', phase: 'warte', name, code: Z.raum?.code || '' }, { nr: p, leitung });
+                symboleAbwarten(p, leitung);
+                return { art: 'antwort', name };
+            }
+            if (/#freund=/.test(text)) throw new Error('Das ist ein Freundes-Code. Öffne ihn in der App „Freunde“.');
+            if (/#(setup|studio-tv)=/.test(text)) throw new Error('Dieser Code ist kein Raum.');
+            throw new Error('Das ist kein Code von „Zusammen gestalten“.');
+        };
+        switch (art) {
+            case 'oeffnen': Z._serverDa = undefined; await Z.raumOeffnen(); return { code: Z.raum.code, art: Z.raum.art };
+            case 'server': Z._serverDa = undefined; return { da: await Z.serverDa() };
+            case 'beitreten': Z._serverDa = undefined; await Z.beitreten(daten.code); return null;
+            case 'qr': return { qr: qrZeilen(String(daten.text)) };
+            case 'code': return lesen(daten.text);
+            case 'bild': return lesen(await window.AstrieNativ._codeAusBild(nr));
+            case 'einladen': {
+                const e = await Z.einladen(), p = ++pruefungNr;
+                zPruefung = null;
+                pruefungZeigen({ seite: 'gastgeber', phase: 'code', code: Z.raum.code, text: e.link, qr: qrZeilen(e.link), ablauf: e.ablauf }, { nr: p, leitung: e.leitung });
+                return null;
+            }
+            case 'annehmen': {
+                const e = zEinladung;
+                if (!e) throw new Error('Lies die Einladung noch einmal.');
+                const a = await Z.einladungAnnehmen(e), p = ++pruefungNr;
+                zEinladung = null;
+                zPruefung = null;
+                pruefungZeigen({ seite: 'gast', phase: 'code', code: e.code, name: e.name, text: a.text, qr: qrZeilen(a.text) }, { nr: p, leitung: a.leitung });
+                symboleAbwarten(p, a.leitung);
+                return null;
+            }
+            case 'passt': {
+                const p = zPruefung;
+                if (!p?.leitung || p.zeigen.phase !== 'symbole') return null;
+                if (daten.ja) { Z.bestaetigen(p.leitung); pruefungZeigen({ phase: 'fertig' }); return null; }
+                Z.trennen(p.leitung);
+                pruefungZeigen({ phase: 'fehler', fehler: 'Getrennt. Jemand könnte dazwischenhängen. Versucht es noch einmal, am besten nebeneinander.' });
+                return null;
+            }
+            case 'pruefungweg': {
+                const p = zPruefung;
+                zPruefung = null;
+                // Als Gast nie reingekommen: dann auch kein halber Raum
+                if (p?.zeigen.seite === 'gast' && Z.raum && !Z.erlaubt.has(Z.id) && p.zeigen.phase !== 'fertig') await Z.verlassen({ behalten: true, still: true });
+                return null;
+            }
+            case 'reinlassen': Z.reinlassen(daten.id); return null;
+            case 'ablehnen': Z.ablehnen(daten.id); return null;
+            case 'freund': if (!Z.freundWerden(daten.id)) throw new Error('Dafür braucht ihr eine direkte Verbindung.'); return null;
+            case 'freundantwort': freundFragen.delete(daten.id); await Z.freundAntworten(daten.id, Boolean(daten.ja)); return null;
+            case 'rolle': if (!Z.rolleAbgeben()) throw new Error('Gerade ist niemand sonst da.'); return null;
+            case 'konflikt': Z.konfliktLoesen(daten.k, daten.wahl === 'meins' ? 'meins' : 'deins'); return null;
+            case 'schnappschuss': if (!Z.schnappschussZurueck(daten.i)) throw new Error('Diesen Stand gibt es nicht mehr.'); return null;
+            case 'verlassen': {
+                zPruefung = null;
+                freundFragen.clear();
+                // Das Web lädt danach neu und bekäme das Design der Hülle: Die muss das alte also zuerst kennen
+                const alt = Z.raum?.vorher;
+                if (daten.behalten === false && alt) melden('zusammenzurueck', { design: alt.touchDesign || 'material', schema: alt.touchSchema || 'system' });
+                await Z.verlassen({ behalten: daten.behalten !== false });
+                return null;
+            }
+            case 'internet': localStorage.setItem('astrieos_zusammen_stun', daten.an ? 'an' : 'aus'); return null;
+            case 'ohneklopfen': window.Freunde?.autoReinSetzen?.(Boolean(daten.an)); return null;
+            case 'neuladen': window.setTimeout(() => location.reload(), 300); return null;
+            default: throw new Error('Das kann die Hülle noch nicht.');
+        }
     };
 
     let hintergrundAbo = false, hintergrundWarten = 0, hintergrundHolt = false;
@@ -1216,6 +1428,13 @@
 
         /** Einen QR-Code auf einem Bild suchen (liegt unter _datei/<nr>), dann wie freundLesen. */
         async freundBild(nr) {
+            let text;
+            try { text = await this._codeAusBild(nr); } catch (fehler) { melden('freundkarte', { nr, fehler: fehler.message }); return; }
+            await this.freundLesen(nr, text);
+        },
+
+        /** Text des QR-Codes auf dem Bild unter _datei/<nr>; wirft mit einem Satz für den Nutzer. */
+        async _codeAusBild(nr) {
             let text = null;
             try {
                 const bild = await createImageBitmap(await (await fetch(`/_datei/${nr}`)).blob());
@@ -1232,9 +1451,9 @@
                     await new Promise(r => setTimeout(r));
                 }
                 bild.close();
-            } catch (fehler) { melden('freundkarte', { nr, fehler: 'Das Bild ließ sich nicht öffnen.' }); return; }
-            if (!text) { melden('freundkarte', { nr, fehler: 'Auf dem Bild ist kein QR-Code zu finden. Geh näher heran und halt das Handy ruhig.' }); return; }
-            await this.freundLesen(nr, text);
+            } catch { throw new Error('Das Bild ließ sich nicht öffnen.'); }
+            if (!text) throw new Error('Auf dem Bild ist kein QR-Code zu finden. Geh näher heran und halt das Handy ruhig.');
+            return text;
         },
 
         /** 'dazu' { code } oder 'weg' { id }. Der neue Stand kommt von selbst, ein Fehler als 'freundfehler'. */
@@ -1245,6 +1464,58 @@
                 else if (art === 'weg') Freunde.entfernen(String(daten.id || ''));
             } catch (fehler) { melden('freundfehler', { fehler: fehler?.message || 'Das ging nicht.' }); }
         },
+
+        // ------------------------------------------------------------------ Zusammen nativ (Huelle/Nativ/Zusammen)
+
+        /** Darf „Zusammen gestalten“ sich verbinden? Der Schalter liegt in der Hülle, anfangs aus. */
+        zusammenErlauben(an) {
+            zusammenAn = Boolean(an) && Boolean(window.Zusammen && Rtc);
+            sessionStorage.setItem('astrieos_zusammen_an', zusammenAn ? '1' : ''); // nach einem Neuladen geht der Raum gleich weiter
+            if (!window.Zusammen) return;
+            zusammenEinrichten();
+            if (!zusammenAn && Zusammen.raum) Zusammen.verlassen({ behalten: true, still: true });
+            zusammenStand();
+        },
+
+        /** Knopf „Zusammen gestalten“ im Web: Die Hülle hat dafür eine eigene App. */
+        zusammenZeigen() { melden('zusammenzeigen'); },
+
+        /**
+         * Etwas im Raum tun; danach 'zusammenantwort' { nr, fehler, … }. Der Stand kommt von selbst als 'zusammen'.
+         * oeffnen · code {text} · bild (QR-Foto unter _datei/<nr>) · einladen · annehmen · passt {ja} · pruefungweg
+         * reinlassen / ablehnen / freund {id} · freundantwort {id, ja} · rolle · konflikt {k, wahl} · schnappschuss {i}
+         * verlassen {behalten} · internet {an} · ohneklopfen {an} · server · neuladen
+         */
+        async zusammenTun(nr, art, daten = {}) {
+            try {
+                if (!zusammenAn) throw new Error('Zusammen gestalten ist ausgeschaltet.');
+                if (kontoGesperrt()) throw new Error('Melde dich zuerst im Konto an.');
+                melden('zusammenantwort', { nr, fehler: '', ...(await zusammenArbeit(nr, art, daten) || {}) });
+            } catch (fehler) { melden('zusammenantwort', { nr, fehler: fehler?.message || 'Das ging nicht.' }); }
+            zusammenStand();
+        },
+
+        /** Profilbild oder Banner aus dem Raum, höchstens so breit: 'zusammenbild' { hash, daten }. */
+        async zusammenBild(hash, breite) {
+            const blob = window.Zusammen?._bilder.get(hash);
+            let daten = '';
+            try {
+                const bild = await createImageBitmap(blob);
+                const k = Math.min(1, breite / bild.width);
+                const c = new OffscreenCanvas(Math.max(1, Math.round(bild.width * k)), Math.max(1, Math.round(bild.height * k)));
+                c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
+                bild.close();
+                const url = URL.createObjectURL(await c.convertToBlob({ type: 'image/png' }));
+                daten = await alsBase64(url).finally(() => URL.revokeObjectURL(url));
+            } catch { /* kein Bild, das sich zeigen lässt */ }
+            melden('zusammenbild', { hash, daten });
+        },
+
+        /** Antwort des Heimnetz-Servers auf 'raumfrage' (status 0 = nicht erreichbar). */
+        raumAntwort(nr, status, text) { raumFragen.get(nr)?.({ status, text }); raumFragen.delete(nr); },
+
+        /** Vom Strom des Heimnetz-Servers: 'offen', 'zeile' (mit Text) oder 'zu'. */
+        raumStrom(nr, art, text) { if (raumStrom?.nr === nr) raumStrom.vonHuelle(art, text); },
 
         // ------------------------------------------------------------------ Hintergründe nativ (Huelle/Nativ/Hintergrund)
 
@@ -1746,6 +2017,12 @@
     };
 
     document.documentElement.classList.add('nativ');
+    // Ein Raum macht nach dem Neuladen von selbst weiter: Bis dahin müssen seine Wege stehen
+    document.addEventListener('DOMContentLoaded', () => {
+        if (!window.Zusammen) return;
+        zusammenAn = Boolean(Rtc) && sessionStorage.getItem('astrieos_zusammen_an') === '1';
+        zusammenEinrichten();
+    }, { once: true });
     // Zum Messen: wann der Ladebildschirm fertig ist (danach läuft RenderKern.nachStart)
     window.addEventListener('astrie-bereit', () => melden('gestartet', { ms: Math.round(performance.now()) }), { once: true });
 
@@ -1791,7 +2068,7 @@
         // Neue Mitteilung: Die Hülle zeigt sie als Banner, solange keine App vorn ist (sonst zeigt das Web sie selbst)
         document.addEventListener('astrie-benachrichtigung', event => {
             const e = event.detail || {};
-            melden('mitteilung', { id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info' });
+            melden('mitteilung', { id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', art: e.art || '' });
         });
     };
 
