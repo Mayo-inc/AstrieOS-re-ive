@@ -14,7 +14,7 @@
  *                                          .kontoStand(), .kontoAktion(art, daten), .kontoBanner(), .kontoSpeicher(), .sicherungTeile(), .sicherungErstellen(…), .sicherungLaden(…), .sicherungAbbrechen(), .hintergrundListe(), .hintergrundDatei(id), .hintergrundBild(id, breite), .hintergrundAktion(art, daten), .klangToene(skin), .werkstatt(art, projekt), .osuDateien(id), .osuBilder(id, pfade), .osuImport(nr), .osuSkins(), .osuSkin(id), .osuSkinImport(nr), .osuSkinEntfernen(id), .modsListe(),
  *                                          .modAktion(art, daten), .modCover(id), .modInstallieren(nr), .modInstallierenNetz(nr, name, quelle), .modAntwort(id, ok),
  *                                          .freundeStand(), .freundLesen(nr, text), .freundBild(nr), .freundAktion(art, daten),
- *                                          .zusammenErlauben(an), .zusammenTun(nr, art, daten), .zusammenBild(hash, breite), .raumAntwort(nr, status, text), .raumStrom(nr, art, text), .codeTun(nr, art, daten)
+ *                                          .zusammenErlauben(an), .zusammenTun(nr, art, daten), .zusammenBild(hash, breite), .raumAntwort(nr, status, text), .raumStrom(nr, art, text), .codeTun(nr, art, daten), .studioTun(nr, art, daten)
  * Web → Hülle: über einen MessagePort, den die Hülle nach dem Laden schickt (vorher als Abruf an /_nativ/…, den sie
  *              abfängt): bereit, zu {id}, zurueck {erledigt}, stand {…}, bild {daten}, mitteilung {…}, speichern …
  *
@@ -652,6 +652,28 @@
         window.clearTimeout(listeWarten);
         listeWarten = window.setTimeout(() => window.AstrieNativ?.musikListe(), 400);
     });
+    // Astrie Studio nativ: Stand für die Hülle, sobald sie einmal danach gefragt hat
+    let studioAbo = false, studioWarten = 0;
+    const studioStand = async () => {
+        const S = window.Studio;
+        if (!S) return;
+        const d = S.daten(), bilder = await S.Bilder.liste();
+        melden('studiostand', {
+            konto: String(S.kontoId()), einrasten: d.einrasten, elemente: d.bildschirme.handy.elemente,
+            bilder: bilder.map(b => ({ id: b.id, name: b.name, b: b.b, h: b.h, privat: Boolean(b.privat) })),
+            mods: (window.AstrieMods?.alleWidgets?.() || []).map(w => ({
+                mod: w.modId, widget: w.schluessel, titel: String(w.titel || ''), zahl: String(w.zahl ?? ''), einheit: String(w.einheit || ''), unter: String(w.untertitel || ''),
+                zeilen: (w.zeilen || []).slice(0, 4).map(z => [String(z.text ?? ''), String(z.wert ?? '')]),
+                knoepfe: (w.knoepfe || []).slice(0, 3).map(k => [String(k.id), String(k.text)])
+            }))
+        });
+    };
+    ['astrie-studio', 'astrie-studio-bilder', 'astrie-mod-widgets', 'astrie-mods-changed', 'astrie-account-changed'].forEach(typ => window.addEventListener(typ, () => {
+        if (!studioAbo) return;
+        window.clearTimeout(studioWarten);
+        studioWarten = window.setTimeout(studioStand, 150);
+    }));
+
     /** Welcher Hintergrund ist eingestellt? '' = der Standard. Ändert er sich, holt die Hülle das Bild für ihre Startseite. */
     const hintergrundSchluessel = () => {
         const h = ns()?.hintergrundLaden?.();
@@ -1526,6 +1548,52 @@
 
         /** Vom Strom des Heimnetz-Servers: 'offen', 'zeile' (mit Text) oder 'zu'. */
         raumStrom(nr, art, text) { if (raumStrom?.nr === nr) raumStrom.vonHuelle(art, text); },
+
+        // ------------------------------------------------------------------ Astrie Studio nativ (Huelle/Nativ/Studio)
+
+        /**
+         * stand {} → 'studiostand' (danach nach jeder Änderung von selbst) · speichern {elemente, einrasten}: nur der Handy-Bildschirm,
+         * Desktop, Big Screen, System-Teile und Schriften bleiben, wie sie sind · bild {id} → 'studiobild' { id, daten } ·
+         * import {datei, name, typ, b, h, privat} (die Hülle hat es schon neu gezeichnet, also ohne EXIF und Ort) ·
+         * privat {id, an} · loeschen {id} · modknopf {mod, widget, knopf}
+         * Antwort 'studioantwort' { nr, fehler, id }.
+         */
+        async studioTun(nr, art, daten = {}) {
+            const S = window.Studio;
+            let fehler = '', id = '';
+            try {
+                if (!S) throw new Error('Das Studio fehlt.');
+                if (art === 'stand') { studioAbo = true; await studioStand(); } else if (art === 'speichern') {
+                    const d = structuredClone(S.daten());
+                    d.bildschirme.handy.elemente = Array.isArray(daten.elemente) ? daten.elemente : [];
+                    d.einrasten = daten.einrasten !== false;
+                    S.speichern(d);
+                } else if (art === 'bild') {
+                    const b = await S.Bilder.holen(daten.id);
+                    let inhalt = '';
+                    if (b?.blob && b.konto === S.kontoId()) {
+                        const url = URL.createObjectURL(b.blob);
+                        try { inhalt = await alsBase64(url); } finally { URL.revokeObjectURL(url); }
+                    }
+                    melden('studiobild', { id: String(daten.id), konto: String(S.kontoId()), daten: inhalt });
+                } else if (art === 'import') {
+                    const a = await fetch(`/_datei/${Number(daten.datei)}`);
+                    if (!a.ok) throw new Error('Die Datei kam nicht an.');
+                    const eintrag = {
+                        id: `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, konto: S.kontoId(),
+                        name: String(daten.name || 'Bild').replace(/\.[a-z0-9]+$/i, '').slice(0, 80),
+                        blob: new Blob([await a.arrayBuffer()], { type: String(daten.typ || 'image/jpeg') }),
+                        b: Number(daten.b) || 1, h: Number(daten.h) || 1, privat: daten.privat === true, zeit: Date.now()
+                    };
+                    await S.req((await S.store('readwrite')).put(eintrag));
+                    id = eintrag.id;
+                    window.dispatchEvent(new CustomEvent('astrie-studio-bilder'));
+                } else if (art === 'privat') await S.Bilder.setzen(daten.id, { privat: daten.an === true });
+                else if (art === 'loeschen') await S.Bilder.entfernen(daten.id);
+                else if (art === 'modknopf') { if (!window.AstrieMods?.widgetKnopf?.(daten.mod, daten.widget, daten.knopf)) throw new Error('Die Mod antwortet nicht.'); }
+            } catch (f) { fehler = String(f?.message || f || 'Fehler'); }
+            melden('studioantwort', { nr, fehler, id });
+        },
 
         // ------------------------------------------------------------------ Hintergründe nativ (Huelle/Nativ/Hintergrund)
 
