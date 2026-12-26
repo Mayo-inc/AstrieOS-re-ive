@@ -4,9 +4,10 @@
  *   WallpaperFenster.zeigen(eintrag, bilder)   Eintrag aus der Galerie (AstrieNativ.wallpaperEintrag), null = nichts; Bilder pro Sekunde
  *   WallpaperFenster.werte(neu)        Regler geändert
  *   WallpaperFenster.ton(werte), .lied(lied), .cover(url), .finger(art, x, y)   Musik und Finger aus der App
+ *   WallpaperFenster.live(neu), .text(neu)   Wetter erlaubt? Ort, Liedtext
  *   WallpaperFenster.stand()           'laedt' | 'da' | 'kaputt' und so oft kam es in der Sekunde zum Zeichnen */
 (() => {
-    let eintrag = null, datenbank = null;
+    let eintrag = null, datenbank = null, live = {};
     const holen = id => new Promise((ja, nein) => {
         datenbank ||= new Promise((ok, fehler) => {
             const a = indexedDB.open('astrieos_wallpaper_files', 1);
@@ -26,6 +27,8 @@
         speichereWallpaperListe: () => true,
         hintergrundLaden: () => ({}),
         laden: () => ({}),
+        // Für Live_daten.js: Schalter und Ort kommen aus der App (live unten)
+        getSetting: (name, sonst) => name === 'hintergrundLiveDaten' ? Boolean(live.an) : name === 'hintergrundOrt' ? live.ort : sonst,
         _wallpaperObjectUrls: new Map(),
         ladeWebPaket: async (id, teil = '') => (await holen(`${id}_web${teil}`))?.web || null,
         _loadWallpaperBlob: async id => (await holen(id))?.blob || null,
@@ -52,7 +55,42 @@
         currentIndex: 0,
         get coverArtUrl() { return cover; }
     };
+    // Liedtexte: Die App hat sie schon. Fragt ein Wallpaper LRCLIB, bekommt es die des laufenden Lieds (wie Lyrics.js im Web).
+    let text = { art: '' }, warten = [], zeileJetzt = -2;
+    const uhrzeit = t => `[${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(2).padStart(5, '0')}]`;
+    const stelle = () => { const t = window.Mediaplayer.audio.currentTime + (text.versatz || 0); let i = -1; while (i + 1 < (text.zeilen || []).length && text.zeilen[i + 1][0] <= t + 0.02) i++; return i; };
+    window.Lyrics = {
+        get an() { return Boolean(live.lyrics); },
+        async antwort(adresse) {
+            let pfad = '';
+            try { const u = new URL(String(adresse)); if (u.origin === 'https://lrclib.net') pfad = u.pathname; } catch { /* keine Adresse */ }
+            if (!this.an || !/^\/api\/(get|get-cached|search)$/.test(pfad)) return { status: 403, text: '{}' };
+            if (text.art === 'sucht') await Promise.race([new Promise(ok => warten.push(ok)), new Promise(ok => setTimeout(ok, 12000))]);
+            const z = text.zeilen || [], satz = ['zeilen', 'text', 'instrumental'].includes(text.art) ? {
+                id: 1, name: text.titel, trackName: text.titel, artistName: text.kuenstler, albumName: '', duration: Math.round(text.dauer || 0), instrumental: text.art === 'instrumental',
+                plainLyrics: text.art === 'zeilen' ? z.map(x => x[1]).join('\n') : text.text || null, syncedLyrics: text.art === 'zeilen' ? z.map(x => `${uhrzeit(Math.max(0, x[0] - (text.versatz || 0)))} ${x[1]}`).join('\n') : null
+            } : null;
+            if (pfad === '/api/search') return { status: 200, text: JSON.stringify(satz ? [satz] : []) };
+            return satz ? { status: 200, text: JSON.stringify(satz) } : { status: 404, text: '{"code":404,"name":"TrackNotFound","message":"Failed to find specified track"}' };
+        },
+        fuerWallpaper() { const i = stelle(), z = this.an && text.art === 'zeilen' ? text.zeilen : [], a = z[i], n = z[i + 1]; return { zeile: a?.[1] || '', danach: n?.[1] || '', beginn: a?.[0] ?? null, ende: n?.[0] ?? null }; }
+    };
+    setInterval(() => {
+        if (text.art !== 'zeilen' || !window.WebWallpaper?.lauf?.wille.has('lyrics')) return;
+        const i = stelle();
+        if (i !== zeileJetzt) { zeileJetzt = i; window.WebWallpaper.lyricsZeile(); }
+    }, 100);
+
     window.WallpaperFenster = {
+        /** Schalter und Ort { an, lyrics, ort: { name, breite, laenge } | null } */
+        live(neu) { live = neu || {}; window.WebWallpaper.liveAuffrischen(); },
+        /** Text des laufenden Lieds { art: 'zeilen' | 'text' | 'instrumental' | 'sucht' | '', zeilen: [[Sekunde, Text]], … } */
+        text(neu) {
+            text = neu;
+            zeileJetzt = -2;
+            if (text.art !== 'sucht') { warten.forEach(ok => ok()); warten = []; }
+            window.WebWallpaper.lyricsZeile();
+        },
         zeigen(neu, bilder = 30) {
             const W = window.WebWallpaper;
             window.RenderKern = { fpsLimit: bilder };
