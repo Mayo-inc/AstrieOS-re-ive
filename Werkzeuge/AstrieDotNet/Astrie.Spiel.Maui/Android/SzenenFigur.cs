@@ -18,13 +18,14 @@ public sealed unsafe partial class SzenenBild
         public bool HatZiel;
     }
     private sealed class Knochen { public int Eltern; public float[] Ruhe = [], Zurueck = [], Stellung = [], Welt = new float[9]; public Feder? Feder; }
-    private sealed class Film { public string Modus = ""; public float Fps; public int Bilder; public float[]?[] Spuren = []; }
-    private sealed class FilmEbene { public Film Film = null!; public float Frame, Menge, Tempo; public bool Dazu, Rueck, Laeuft = true; }
+    private sealed class Film { public int Id; public string Modus = ""; public float Fps; public int Bilder; public float[]?[] Spuren = []; }
+    private sealed class FilmEbene { public Film Film = null!; public float Frame, Menge, Tempo; public bool Dazu, Rueck, Laeuft = true, Da = true; }
 
     private sealed class Figur
     {
         public Knochen[] Gerippe = [];
         public FilmEbene[] Ebenen = [];
+        public Film[] Filme = [];
         public float[] Netz = [], Werte = [];
         public ushort[] Wer = [], Ecken = [];
         public uint Vao;
@@ -55,7 +56,7 @@ public sealed unsafe partial class SzenenBild
         {
             foreach (var e in Ebenen)
             {
-                if (!e.Laeuft) continue;
+                if (!e.Laeuft || !e.Da) continue;
                 var (f, n) = (e.Film, e.Film.Bilder);
                 var neu = e.Frame + dt * f.Fps * e.Tempo * (e.Rueck ? -1 : 1);
                 if (neu >= n || neu < 0)
@@ -72,6 +73,22 @@ public sealed unsafe partial class SzenenBild
             return true;
         }
 
+        /// <summary>Was Skripte an den Animationen geändert haben: [film, bild oder null, läuft, tempo, menge, sichtbar, dazu, rückwärts].</summary>
+        public void EbenenSetzen(JsonElement liste)
+        {
+            var alt = Ebenen;
+            var neu = new List<FilmEbene>();
+            foreach (var z in liste.EnumerateArray())
+            {
+                var film = Array.Find(Filme, f => f.Id == z[0].GetInt32());
+                var e = neu.Count < alt.Length && alt[neu.Count].Film == film ? alt[neu.Count] : new FilmEbene { Film = film! };
+                if (z[1].ValueKind == JsonValueKind.Number) (e.Frame, e.Laeuft, e.Rueck) = (z[1].GetSingle(), z[2].GetBoolean(), z[7].GetBoolean());
+                (e.Tempo, e.Menge, e.Dazu, e.Da) = (z[3].GetSingle(), z[4].GetSingle(), z[6].GetBoolean(), film != null && z[5].GetBoolean());
+                neu.Add(e);
+            }
+            (Ebenen, _neu) = ([.. neu], true);
+        }
+
         private void Stellen(float dt)
         {
             _neu = _wach = false;
@@ -83,7 +100,7 @@ public sealed unsafe partial class SzenenBild
                 r.AsSpan().CopyTo(t);
                 foreach (var e in Ebenen)
                 {
-                    if (e.Film.Spuren[k] is not { } d) continue;
+                    if (!e.Da || e.Film.Spuren[k] is not { } d) continue;
                     var letzte = d.Length / 5 - 1;
                     var i = Math.Min(letzte, (int)MathF.Floor(e.Frame));
                     var (j, z) = (Math.Min(letzte, i + 1), Math.Min(1, e.Frame - i));
@@ -224,10 +241,11 @@ public sealed unsafe partial class SzenenBild
         if (f.Wer.Any(x => x >= f.Gerippe.Length)) throw new InvalidDataException("Rezept: Figur kaputt");
         Film[] filme = [.. e.GetProperty("filme").EnumerateArray().Select(x => new Film
         {
-            Modus = Text(x, "modus"), Fps = Zahl(x, "fps"), Bilder = Math.Max(1, x.GetProperty("bilder").GetInt32()),
+            Id = (int)Zahl(x, "id"), Modus = Text(x, "modus"), Fps = Zahl(x, "fps"), Bilder = Math.Max(1, x.GetProperty("bilder").GetInt32()),
             Spuren = [.. x.GetProperty("spuren").EnumerateArray().Select(s => s.GetInt32() is >= 0 and var nr && Roh<float>(datei, daten, nr) is { Length: >= 5 } w ? w : null)]
         })];
         if (filme.Any(x => x.Spuren.Length != f.Gerippe.Length)) throw new InvalidDataException("Rezept: Figur kaputt");
+        f.Filme = filme;
         f.Ebenen = [.. e.GetProperty("ebenen").EnumerateArray().Select(x => new FilmEbene { Film = filme[x.GetProperty("film").GetInt32()], Frame = Zahl(x, "frame"), Menge = Zahl(x, "menge"), Tempo = Zahl(x, "tempo"), Dazu = Ja(x, "dazu") })];
         f.Vorbereiten();
         return f;

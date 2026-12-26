@@ -16,7 +16,7 @@ namespace AstrieOS.Spiele;
 /// </summary>
 public sealed unsafe partial class SzenenBild
 {
-    public const int Fassung = 2;
+    public const int Fassung = 3;
     private static readonly float[] Gespiegelt = [2, 0, 0, 0, -2, 0, 0, 0, 1], Einheit4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
     // ------------------------------------------------------------------ Rezept
@@ -25,7 +25,7 @@ public sealed unsafe partial class SzenenBild
     // Ebene: das fertige Bild einer anderen Ebene (ihre Nr); Cover: 1 = vom laufenden Lied, 2 = vom Lied davor, Tex ist der Ersatz
     private sealed record Ausschnitt(int Tex, float U, float V, int Ebene, int Cover);
     private sealed class Maske { public string Name = "", Mass = "", Aufl = "", Bild = ""; public int Tex, Ebene, Cover; public float U, V, B, H; }
-    private sealed class Wert { public string Name = "", Ein = ""; public int N; public bool Mat, Ganz; public float Teiler = 1; public float[] W = []; public int[] Zahlen = []; }
+    private sealed class Wert { public string Name = "", Ein = ""; public int N; public bool Mat, Ganz; public float Teiler = 1; public float[] W = []; public int[] Zahlen = []; public (int E, int P, string Name, int Stelle)?[] Quellen = []; }
     private sealed class Programm { public uint Id; public object? Besitzer; public readonly Dictionary<string, int> Orte = []; }
     private sealed class Stufe { public Programm Prog = null!; public int Vert, Frag; public float Teiler; public string Ziel = ""; public bool Fremd; public Maske[] Masken = []; public Wert[] Werte = []; }
     private sealed record GifBild(float Bis, int Bild, float[] Aus, float[] Dreh);
@@ -41,6 +41,16 @@ public sealed unsafe partial class SzenenBild
         public GifBild[] Gif = [];
         public Stufe[] Stufen = [];
         public Ding[] Kinder = [];
+        // Nur mit Skripten (SzenenSkript.cs)
+        public Objekt? Obj;
+        public Objekt[] Kette = [];
+        public bool Da = true, Neu, AnKnochen, Halb, Still, Wirkungslos, IstText;
+        public string Schalter = "";
+        public int VorlageNr, Folge = -1;
+        public double Rege = -9;
+        public uint TextTex;
+        public ((int, int, string) Wo, float[] Wie)[] Krumm = []; // Werte, die umgerechnet im Shader stehen
+        public Dictionary<(int, int, string), List<(Wert W, int I, int J)>> Quellen = [];
         public int Nr;
         public float Last, Teil = 1; // geschätzte Rechenlast; so viel kleiner als sichtbar wird sie gerechnet
         public bool Benutzt; // eine andere Ebene zeigt ihr Bild
@@ -54,15 +64,17 @@ public sealed unsafe partial class SzenenBild
     private readonly string _pfad;
     private readonly Textur[] _texturen;
     private readonly string[] _texte;
-    private readonly Ding[] _dinge, _quellen;
+    private Ding[] _dinge, _quellen;
     private readonly Dictionary<int, Ding> _nachNr = [];
-    private readonly Ding[] _figuren, _haengende;
+    private Ding[] _figuren, _haengende;
     private readonly (long Ab, int Lang)[] _rohes;
-    private readonly float[] _gross, _mitte, _auge, _farbe;
-    private readonly float[]? _leuchten;
-    private readonly float _par, _lage;
+    private readonly float[] _gross, _mitte;
+    private float[] _auge, _farbe;
+    private float[]? _leuchten;
+    private float _par;
+    private readonly float _lage;
     private readonly bool _ganz, _zeiger;
-    private readonly int _still;
+    private int _still;
 
     /// <summary>Rezept lesen und prüfen, ohne Grafik; darf auf jedem Thread laufen. Wirft, wenn die Datei nicht passt.</summary>
     public static SzenenBild Lesen(string pfad) => new(pfad);
@@ -77,7 +89,7 @@ public sealed unsafe partial class SzenenBild
         if (lang is <= 2 or > 64_000_000) throw new InvalidDataException("Rezept: Kopf kaputt");
         var kopf = new byte[lang];
         datei.ReadExactly(kopf);
-        using var json = JsonDocument.Parse(kopf);
+        var json = JsonDocument.Parse(kopf);
         var r = json.RootElement;
         if (r.GetProperty("fassung").GetInt32() != Fassung) throw new InvalidDataException("Rezept: andere Fassung");
         (_gross, _mitte, _auge, _farbe) = (Zahlen(r, "gross"), Zahlen(r, "mitte"), Zahlen(r, "auge"), Zahlen(r, "farbe"));
@@ -102,22 +114,30 @@ public sealed unsafe partial class SzenenBild
         })];
         _rohes = [.. r.GetProperty("daten").EnumerateArray().Select(d => { var (von, n) = (ab, d.GetInt32()); ab += (n + 3L) / 4 * 4; return (von, n); })];
         if (ab != datei.Length) throw new InvalidDataException("Rezept: Länge passt nicht");
-        _dinge = [.. r.GetProperty("dinge").EnumerateArray().Select(d => DingLesen(d, datei))];
-        _quellen = [.. r.GetProperty("quellen").EnumerateArray().Select(d => DingLesen(d, datei))];
+        _mitSkript = Ja(r, "mitSkript");
+        if (_mitSkript)
+        {
+            _kopf = json;
+            (_dinge, _quellen, _still) = ([], [], 0);
+            SkriptTeilLesen(r, datei);
+        }
+        else _dinge = [.. r.GetProperty("dinge").EnumerateArray().Select(d => DingLesen(d, datei))];
+        if (!_mitSkript) _quellen = [.. r.GetProperty("quellen").EnumerateArray().Select(d => DingLesen(d, datei))];
         foreach (var d in Jedes) _nachNr[d.Nr] = d;
         // Figuren, die man nicht sieht, an denen aber etwas hängt: nur ihre Knochen
         var verborgen = r.GetProperty("knochen").EnumerateArray().Select(d => new Ding { Nr = d.GetProperty("nr").GetInt32(), Figur = FigurLesen(d.GetProperty("figur"), datei, _rohes) }).ToArray();
         foreach (var d in verborgen) _nachNr[d.Nr] = d;
         _figuren = [.. Jedes.Where(d => d.Figur != null), .. verborgen];
         _haengende = [.. Jedes.Where(d => d.Haengt.Length > 0)];
-        foreach (var s in _dinge.SelectMany(d => Alle([d])).Select(d => d.Schwarm)) s?.Vorlaufen();
+        foreach (var s in Jedes.Select(d => d.Schwarm).ToList()) s?.Vorlaufen();
         WillTon = Jedes.SelectMany(d => d.Stufen.SelectMany(s => s.Werte).Concat(Schwaerme(d.Schwarm).SelectMany(s => s.Werte))).Any(w => w.Ein is "puls" or "spektrum");
         WillCover = Jedes.Any(d => d.Bilder.Any(b => b.Cover > 0) || d.Stufen.Any(s => s.Masken.Any(m => m.Cover > 0)));
-        _zeiger = _par != 0 || Jedes.SelectMany(d => d.Stufen).SelectMany(s => s.Werte).Any(w => w.Ein == "blick" || w.Ein.StartsWith("g_Pointer", StringComparison.Ordinal) || w.Ein.StartsWith("g_Parallax", StringComparison.Ordinal));
+        if (!_mitSkript) json.Dispose();
+        _zeiger = Jedes.SelectMany(d => d.Stufen).SelectMany(s => s.Werte).Any(w => w.Ein == "blick" || w.Ein.StartsWith("g_Pointer", StringComparison.Ordinal) || w.Ein.StartsWith("g_Parallax", StringComparison.Ordinal));
     }
 
     /// <summary>Jede Ebene, auch die in Gruppen und die, die nur andere als Bild benutzen.</summary>
-    private IEnumerable<Ding> Jedes => Alle(_dinge).Concat(Alle(_quellen));
+    private IEnumerable<Ding> Jedes => _mitSkript ? _alle : Alle(_dinge!).Concat(Alle(_quellen!));
     private static IEnumerable<Schwarm> Schwaerme(Schwarm? s) => s == null ? [] : s.Kinder.SelectMany(Schwaerme).Prepend(s);
     /// <summary>Hört die Szene auf Musik (<see cref="Ton"/>), zeigt sie das Cover (<see cref="CoverSetzen"/>)?</summary>
     public bool WillTon { get; }
@@ -129,7 +149,7 @@ public sealed unsafe partial class SzenenBild
     private static bool Ja(JsonElement e, string n) => e.TryGetProperty(n, out var w) && w.ValueKind == JsonValueKind.True;
     private static string Text(JsonElement e, string n) => e.TryGetProperty(n, out var w) && w.ValueKind == JsonValueKind.String ? w.GetString()! : "";
 
-    private Ding DingLesen(JsonElement e, FileStream datei)
+    private Ding DingLesen(JsonElement e, FileStream? datei)
     {
         var gif = e.GetProperty("gif");
         return new Ding
@@ -137,7 +157,8 @@ public sealed unsafe partial class SzenenBild
             Lokal = Zahlen(e, "lokal"), Tiefe = Zahlen(e, "tiefe"), Groesse = Zahlen(e, "groesse"), Versatz = Zahlen(e, "versatz"), Toenung = Zahlen(e, "toenung"),
             Voll = Ja(e, "voll"), Gruppe = Ja(e, "gruppe"), Eigen = Ja(e, "eigen"), Additiv = Ja(e, "additiv"), Kopie = Ja(e, "kopie"), Ruhig = Ja(e, "ruhig"), Misch = Text(e, "misch"), Felder = Zahlen(e, "felder"),
             Nr = e.GetProperty("nr").GetInt32(), Last = Zahl(e, "last"), Teil = Zahl(e, "teil") is > 0 and var teil ? teil : 1, Benutzt = Ja(e, "benutzt"), Schwarm = e.TryGetProperty("teilchen", out var teilchen) ? SchwarmLesen(teilchen) : null,
-            Figur = e.TryGetProperty("figur", out var figur) && figur.ValueKind == JsonValueKind.Object ? FigurLesen(figur, datei, _rohes) : null,
+            Figur = e.TryGetProperty("figur", out var figur) && figur.ValueKind == JsonValueKind.Object && datei != null ? FigurLesen(figur, datei, _rohes) : null,
+            VorlageNr = _mitSkript ? e.GetProperty("onr").GetInt32() : 0,
             Haengt = [.. e.GetProperty("haengt").EnumerateArray().Select(x => x.TryGetProperty("m", out _) ? (Zahlen(x, "m"), 0, 0) : ((float[]?)null, x.GetProperty("figur").GetInt32(), x.GetProperty("knochen").GetInt32()))],
             Bilder = [.. e.GetProperty("bilder").EnumerateArray().Select(b => new Ausschnitt(b.GetProperty("tex").GetInt32(), Zahl(b, "u"), Zahl(b, "v"), (int)Zahl(b, "ebene"), (int)Zahl(b, "cover")))],
             GifDauer = gif.ValueKind == JsonValueKind.Object ? Zahl(gif, "dauer") : 0,
@@ -154,7 +175,7 @@ public sealed unsafe partial class SzenenBild
 
     private static Wert[] WerteLesen(JsonElement e) => [.. e.GetProperty("werte").EnumerateArray().Select(w =>
     {
-        var x = new Wert { Name = Text(w, "name"), Ein = Text(w, "ein"), N = w.GetProperty("n").GetInt32(), Mat = Ja(w, "mat"), Ganz = Ja(w, "ganz"), Teiler = Math.Max(1, Zahl(w, "teiler")), W = Zahlen(w, "w") };
+        var x = new Wert { Name = Text(w, "name"), Ein = Text(w, "ein"), N = w.GetProperty("n").GetInt32(), Mat = Ja(w, "mat"), Ganz = Ja(w, "ganz"), Teiler = Math.Max(1, Zahl(w, "teiler")), W = Zahlen(w, "w"), Quellen = QuellenLesen(w) };
         if (x.Ganz) x.Zahlen = [.. x.W.Select(f => (int)f)];
         return x;
     })];
@@ -242,7 +263,8 @@ public sealed unsafe partial class SzenenBild
     public string Kaputt { get; private set; } = "";
 
     /// <summary>Bewegt sich etwas, auch ohne Finger? Sonst reicht ein Bild.</summary>
-    public bool Lebt => _still < _dinge.Length;
+    public bool Lebt => _still < _dinge.Length || HatNeues;
+    private Textur[] _ladeliste = [];
 
     /// <summary>Der nächste Teil vom Laden: erst alle Shader, dann je Aufruf eine Textur. true = fertig (oder <see cref="Kaputt"/>).</summary>
     public bool Weiter(IPlattform plattform, int breite, int hoehe)
@@ -278,12 +300,23 @@ public sealed unsafe partial class SzenenBild
                     _blick.SafeMemoryMappedViewHandle.AcquirePointer(ref d);
                     _daten = d + _blick.PointerOffset;
                 }
+                _ladeliste = _texturen;
+                if (_mitSkript) VariantenAnstossen();
             }
-            else if (_schritt <= _texturen.Length) Hochladen(_texturen[_schritt - 1]);
+            else if (_mitSkript && !_angefangen)
+            {
+                // Erst wissen, was die Skripte am Anfang zeigen: Nur das wird geladen
+                if (_post.IsEmpty) return false;
+                PostLesen();
+                if (Kaputt.Length > 0) return true;
+                _angefangen = true;
+                _ladeliste = [.. _alle.Where(d => d.Da || d.Benutzt).SelectMany(TexturenVon).Distinct()];
+            }
+            else if (_schritt - (_mitSkript ? 2 : 1) is var nr && nr < _ladeliste.Length) Hochladen(_ladeliste[nr]);
             else if (!FilmeDa()) return false;
             else
             {
-                KarteZu();
+                if (!_mitSkript) KarteZu();
                 foreach (var p in _programme.Values)
                 {
                     int gut;
@@ -307,6 +340,14 @@ public sealed unsafe partial class SzenenBild
         }
         finally { Aufraeumen(); }
         return Fertig || Kaputt.Length > 0;
+    }
+
+    // Shader für andere Stellungen der Effekte schon jetzt übersetzen lassen, sonst hakt es beim Umschalten
+    private void VariantenAnstossen()
+    {
+        foreach (var e in _kopf!.RootElement.GetProperty("dinge").EnumerateArray())
+            if (e.TryGetProperty("varianten", out var v))
+                foreach (var s in v.EnumerateArray().SelectMany(x => x.GetProperty("stufen").EnumerateArray())) Bauen(s.GetProperty("v").GetInt32(), s.GetProperty("f").GetInt32());
     }
 
     // Videos brauchen einen Moment bis zum ersten Bild
@@ -419,6 +460,7 @@ public sealed unsafe partial class SzenenBild
     private readonly List<Zwischen> _gruppen = [];
     private uint _schirm, _fertig, _ausgabe;
     private bool _fertigGilt, _gemalt, _schirmGilt;
+    private int _fertigZahl;
     private double _uhr;
     private float _mx, _my, _zx, _zy; // Blick jetzt und wohin er will, −0,5 bis 0,5
     private float[] _kamera = new float[9];
@@ -493,7 +535,7 @@ public sealed unsafe partial class SzenenBild
     public void Wecken() => _gl.BildAnfordern();
 
     /// <summary>Folgt der Blick gerade noch dem Finger?</summary>
-    public bool Folgt => _zeiger && (_mx != _zx || _my != _zy);
+    public bool Folgt => (_zeiger || _par != 0) && (_mx != _zx || _my != _zy);
 
     public void Zeichnen(float dt)
     {
@@ -502,8 +544,14 @@ public sealed unsafe partial class SzenenBild
         // Nach Stunden reicht die Genauigkeit im Shader nicht mehr
         if (_uhr > 14400) _uhr = 0;
         _uhr += dt;
+        if (_mitSkript)
+        {
+            PostLesen();
+            if (Kaputt.Length > 0) { Aufraeumen(); return; }
+            if (Math.Abs(_uhr - _stillUhr) > 1) StillRechnen();
+        }
         var (vx, vy) = (_mx, _my);
-        if (_zeiger)
+        if (_zeiger || _par != 0)
         {
             _mx = MathF.Abs(_zx - _mx) < 2e-4f ? _zx : _mx + (_zx - _mx) * Math.Min(1, dt * 4);
             _my = MathF.Abs(_zy - _my) < 2e-4f ? _zy : _my + (_zy - _my) * Math.Min(1, dt * 4);
@@ -549,6 +597,7 @@ public sealed unsafe partial class SzenenBild
 
     private void LageRechnen(Ding d)
     {
+        if (d.AnKnochen) d.Lokal = LokalVon(d);
         if (d.Haengt.Length > 0)
         {
             float[]? l = null;
@@ -579,7 +628,7 @@ public sealed unsafe partial class SzenenBild
             glDisable(0x0BE2);
             GanzesBild(_kopie ??= Kopierer(KopieF), _fertig, 0, 0, 0, 0);
             glEnable(0x0BE2);
-            ab = _still;
+            ab = _fertigZahl;
         }
         else
         {
@@ -594,7 +643,7 @@ public sealed unsafe partial class SzenenBild
             if (i == _still && i > ab && !blick && _dinge.Take(i).Sum(d => d.Draussen ? 0 : d.Stufen.Length) > 1)
             {
                 SchirmKopieren(ref _fertig);
-                _fertigGilt = true;
+                (_fertigGilt, _fertigZahl) = (true, i);
             }
             DingZeichnen(_dinge[i], 0);
         }
@@ -605,6 +654,7 @@ public sealed unsafe partial class SzenenBild
     private void DingZeichnen(Ding d, int tiefe)
     {
         if (d.Schwarm != null) { d.Schwarm.Schritt(_dt); SchwarmZeichnen(d.Schwarm, d); return; }
+        if (d.Wirkungslos && d.Gruppe && !d.Eigen && !d.Benutzt) return; // spart das Kopieren des ganzen Bilds
         _schirmGilt = false;
         if (d.Draussen) return;
         uint bild = 0;
@@ -665,10 +715,10 @@ public sealed unsafe partial class SzenenBild
             if (d.Gif.Length > 0)
             {
                 var jetzt = (float)(_uhr % Math.Max(0.01f, d.GifDauer));
-                gif = Array.Find(d.Gif, f => jetzt < f.Bis) ?? d.Gif[0];
+                gif = d.Folge >= 0 ? d.Gif[Math.Min(d.Folge, d.Gif.Length - 1)] : Array.Find(d.Gif, f => jetzt < f.Bis) ?? d.Gif[0];
                 b = d.Bilder[Math.Clamp(gif.Bild, 0, d.Bilder.Length - 1)];
             }
-            (quelle, u, v, _, _) = Herkunft(b.Tex, b.Ebene, b.Cover, b.U, b.V, 0, 0);
+            (quelle, u, v, _, _) = d.TextTex != 0 ? (d.TextTex, 1f, 1f, 0f, 0f) : Herkunft(b.Tex, b.Ebene, b.Cover, b.U, b.V, 0, 0);
         }
         var platz = 0;
         Dictionary<string, (uint Tex, float Teil)>? eigene = null;
@@ -1074,6 +1124,7 @@ public sealed unsafe partial class SzenenBild
     public void Freigeben()
     {
         KarteZu();
+        _kopf?.Dispose();
         foreach (var t in _texturen) { t.Video?.Freigeben(); t.Video = null; }
         if (_gl != null && _kontext == _gl.Kontext)
         {
@@ -1081,6 +1132,7 @@ public sealed unsafe partial class SzenenBild
             void Fbo(uint f) { if (f != 0) glDeleteFramebuffers(1, &f); }
             foreach (var t in _texturen) Tex(t.Id);
             foreach (var c in _cover) if (c != null) Tex(c.Tex);
+            foreach (var d in _alle) Tex(d.TextTex);
             foreach (var z in _zwischen.Values.Concat(_gruppen).Concat(Jedes.Select(d => d.Abbild).OfType<Zwischen>()).Concat(_probe != null ? [_probe] : [])) { Tex(z.Tex); Fbo(z.Fbo); }
             Tex(_schirm);
             Tex(_fertig);

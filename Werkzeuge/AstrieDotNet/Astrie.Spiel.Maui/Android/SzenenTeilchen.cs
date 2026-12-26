@@ -11,7 +11,7 @@ public sealed unsafe partial class SzenenBild
     private static float Zufall() => Random.Shared.NextSingle();
 
     private sealed record Anfang(string Art, float[] A, float[] B, float Hoch);
-    private sealed record Quelle(int Stoss, float Dauer, float Rate, bool Kasten, float[] Ort, float[] Mass, float[] Richtung, float[] Seite, float[] Weite, float[] Tempo);
+    private sealed record Quelle(int Stoss, float Dauer, float Rate, float RohStoss, float RohRate, bool Kasten, float[] Ort, float[] Mass, float[] Richtung, float[] Seite, float[] Weite, float[] Tempo);
     private sealed record Schwingung(float F0, float F1, float Tief, float Hoch, float[] Maske)
     {
         public float Jetzt(Teilchen p) => MathF.Sin(p.Alter * (F0 + p.Z2 * (F1 - F0)) + p.Z);
@@ -63,7 +63,36 @@ public sealed unsafe partial class SzenenBild
         private readonly List<Teilchen> _liste = [];
         private readonly List<Gruppe> _gruppen = [];
         private float _offen;
-        private bool _stoss = true;
+        private bool _stoss = true, _aus;
+        public float RohHoechstens, RohLeben;
+        public float[] RohFarbe = [1, 1, 1];
+
+        /// <summary>Skripte verstellen Menge, Tempo, Größe … (instanceoverride). Dieselbe Rechnung wie werte() im Web.</summary>
+        public void Einstellen(float menge, float rate, float tempo, float leben, float groesse, float alpha, float[] farbe)
+        {
+            foreach (var k in Kinder) k.Einstellen(menge, rate, tempo, leben, groesse, alpha, farbe);
+            (Tempo, Leben, Groesse, Alpha) = (tempo, leben, groesse, alpha);
+            Farbe = [farbe[0] * RohFarbe[0], farbe[1] * RohFarbe[1], farbe[2] * RohFarbe[2]];
+            menge = Math.Max(0, menge);
+            Hoechstens = Math.Min(GrenzeAlle, Math.Max(1, (int)MathF.Round(RohHoechstens * menge)));
+            Quellen = [.. Quellen.Select(q => q with { Stoss = (int)MathF.Round(q.RohStoss * menge), Rate = menge > 0 ? Math.Min(q.RohRate * menge * Math.Max(0, rate), Hoechstens / Math.Max(0.1f, RohLeben * leben)) : 0 })];
+        }
+
+        public void Befehl(string was, int n)
+        {
+            switch (was)
+            {
+                case "play": if (_aus) _stoss = true; _aus = false; break;
+                case "pause": _aus = true; break;
+                case "stop":
+                    _aus = true;
+                    _liste.Clear();
+                    _gruppen.Clear();
+                    foreach (var k in Kinder) { k.Befehl("stop", 0); k._aus = false; }
+                    break;
+                case "emit": for (var i = 0; Quellen.Length > 0 && i < n && _liste.Count < Hoechstens; i++) Dazu(Neu(Quellen[i % Quellen.Length])); break;
+            }
+        }
 
         public List<Teilchen> Liste => _liste;
 
@@ -220,6 +249,7 @@ public sealed unsafe partial class SzenenBild
             }
             _liste.RemoveRange(n, _liste.Count - n);
             if (Ereignis.Length > 0) { GruppenSchritt(dt); return; }
+            if (_aus) return;
             foreach (var e in Quellen)
             {
                 if (_stoss) for (var i = 0; i < e.Stoss && _liste.Count < Hoechstens; i++) Dazu(Neu(e));
@@ -370,11 +400,12 @@ public sealed unsafe partial class SzenenBild
         static float[] Eins(JsonElement x, string n) => x.GetProperty(n).ValueKind == JsonValueKind.Array ? Zahlen(x, n) : [Zahl(x, n)];
         static Verlauf[] Verlaeufe(JsonElement e, string n) => [.. e.GetProperty(n).EnumerateArray().Select(x => new Verlauf(Zahl(x, "ab"), Zahl(x, "bis"), Eins(x, "a"), Eins(x, "b")))];
         var eigen = e.GetProperty("eigen");
+        var roh = e.TryGetProperty("roh", out var r) ? r : default;
         var hatEigen = eigen.ValueKind == JsonValueKind.Object;
         var s = new Schwarm
         {
             Start = [.. e.GetProperty("start").EnumerateArray().Select(x => new Anfang(Text(x, "art"), Zahlen(x, "a"), Zahlen(x, "b"), Zahl(x, "hoch")))],
-            Quellen = [.. e.GetProperty("emitter").EnumerateArray().Select(x => new Quelle((int)Zahl(x, "stoss"), Zahl(x, "dauer"), Zahl(x, "rate"), Ja(x, "kasten"), Zahlen(x, "ort"), Zahlen(x, "mass"), Zahlen(x, "richtung"), Zahlen(x, "seite"), Zahlen(x, "weite"), Zahlen(x, "tempo")))],
+            Quellen = [.. e.GetProperty("emitter").EnumerateArray().Select((x, i) => new Quelle((int)Zahl(x, "stoss"), Zahl(x, "dauer"), Zahl(x, "rate"), roh.ValueKind == JsonValueKind.Object ? roh.GetProperty("emitter")[i][0].GetSingle() : 0, roh.ValueKind == JsonValueKind.Object ? roh.GetProperty("emitter")[i][1].GetSingle() : 0, Ja(x, "kasten"), Zahlen(x, "ort"), Zahlen(x, "mass"), Zahlen(x, "richtung"), Zahlen(x, "seite"), Zahlen(x, "weite"), Zahlen(x, "tempo")))],
             Farbe = Zahlen(e, "farbe"), Tempo = Zahl(e, "tempo"), Leben = Zahl(e, "leben"), Groesse = Zahl(e, "groesse"), Alpha = Zahl(e, "alpha"),
             Hoechstens = (int)Zahl(e, "hoechstens"), GrenzeAlle = Math.Clamp((int)Zahl(e, "grenzeAlle"), 1, 5000), Schwer = Zahlen(e, "schwer"), Bremse = Zahl(e, "bremse"), Wirbel = Zahlen(e, "wirbel"), Blende = Zahlen(e, "blende"),
             SchwingAlpha = Schwing(e, "schwingAlpha"), SchwingGroesse = Schwing(e, "schwingGroesse"), SchwingOrt = Schwing(e, "schwingOrt"),
@@ -389,6 +420,7 @@ public sealed unsafe partial class SzenenBild
             Kinder = [.. e.GetProperty("kinder").EnumerateArray().Select(SchwarmLesen)]
         };
         s.Hoechstens = Math.Min(s.Hoechstens, s.GrenzeAlle);
+        if (roh.ValueKind == JsonValueKind.Object) (s.RohHoechstens, s.RohLeben, s.RohFarbe) = (Zahl(roh, "hoechstens"), Zahl(roh, "leben"), Zahlen(roh, "farbe"));
         s.Weit = (s.Spur.Length > 0 ? Math.Max(1, s.Spur[2]) : 1) * (s.SchwingGroesse != null ? Math.Max(1, s.SchwingGroesse.Hoch) : 1) * s.Gr.Aggregate(1f, (x, g) => x * Math.Max(1, Math.Max(g.A[0], g.B[0])));
         s.Daten = new float[s.GrenzeAlle * s.Felder];
         return s;

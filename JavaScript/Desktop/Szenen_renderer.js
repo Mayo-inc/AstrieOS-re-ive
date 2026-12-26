@@ -745,7 +745,7 @@ void main() {
 
         // -------------------------------------------------- Texte
 
-        const schriften = new Map();
+        const schriften = new Map(), schriftBytes = new Map();
         let sprache = window.astrieSprache || 'de-de', lied = {};
         const farbeCss = v => `rgb(${v.map(x => Math.round(Math.max(0, Math.min(1, x)) * 255)).join(' ')})`;
         /** Schrift aus dem Paket, oder eine vom Gerät („systemfont_arial“) */
@@ -753,6 +753,7 @@ void main() {
             name = String(name || '');
             if (!schriften.has(name)) schriften.set(name, (async () => {
                 const bytes = paket.get(name);
+                if (bytes) schriftBytes.set(name, bytes.slice());
                 if (bytes) try {
                     const f = new FontFace(`szene${schriften.size}`, bytes.slice().buffer);
                     document.fonts.add(await f.load());
@@ -2186,6 +2187,8 @@ void main() {
                 mitte = vektor(erstes?.origin, [gross[0] / 2, gross[1] / 2]);
             }
             nachId = new Map(objekte.map(o => [o?.id, o]));
+            objekte.forEach((o, i) => { if (o && typeof o === 'object') nummer.set(o, i + 1); });
+            allgemeinText = JSON.stringify(szene.general || {});
             if (raumBauer && objekte.some(o => typeof o?.model === 'string')) {
                 raum = raumBauer().bauen({ gl, wert, zahl, vektor, sichtbar, json, textur, programm, programmFertig, ganzesBild, fremde, fremdWert, setzen, tonAn: () => { tonGefragt = true; }, KOPIEREN: GENAU, GESPIEGELT, TOUCH, Bewegt, figuren, paket: () => paket, szene: () => szene, objekte: () => objekte, nachId: () => nachId, kette: ketteVon, uhr: () => uhr,
                     kamera2d: () => rechnung._kamera, versatz2d: o => { const t = vektor(o.parallaxDepth, [1, 1]), p = rechnung._par; return [-maus.x * t[0] * p * gross[0], maus.y * t[1] * p * gross[1]]; } });
@@ -2293,7 +2296,9 @@ void main() {
 
         // -------------------------------------------------- Anschluss an die Skripte (Szenen_skripte.js)
 
-        let skriptText = '';
+        let skriptText = '', allgemeinText = '{}';
+        const nummer = new WeakMap();            // Objekt → Nummer für die Android-App, siehe rezept()
+        const objektNr = o => !o ? 0 : nummer.get(o) || (o.id < 0 ? 100000 - o.id : 0);        // von Skripten erzeugte zählen in der Reihenfolge, in der sie entstehen
         const schmutzig = new Set();             // Dinge, die ein Skript seit dem letzten Bild geändert hat
         let nachfahren = null;                   // Objekt → Dinge, die an ihm hängen
         const folgen = new WeakMap();            // Objekt → vom Skript gesteuerte Bildfolge
@@ -3203,10 +3208,15 @@ void main() { ${text} }`;
         /** Alles, was zum Zeichnen nötig ist, fertig ausgerechnet: Ebenen, Shader, Werte und Pixel. Die App zeichnet die Szene danach
          *  selbst, ohne Browser. Was sie noch nicht kann, steht in `grund`, dann läuft sie weiter hier.
          *  → { grund } oder { rezept, pixel: [Uint8Array je Textur, RGBA] } */
-        const REZEPT = 2;
+        const REZEPT = 3;
         async function rezept() {
-            const teile = [...dinge.filter(d => d.da), ...rechnung._quellen], stufenAlle = teile.flatMap(d => d.stufen || []);
-            const grund = laufzeit?.steuert ? 'Skripte' : raum ? '3D' : teile.some(d => d.text?.skript) ? 'Uhr' : stufenAlle.some(s => s.uniformen.some(u => u.live && !u.ein)) ? 'Unbekannter Wert' : '';
+            // Mit Skripten kann jede Ebene jederzeit auftauchen: dann alle mitgeben. Die App lässt die Skripte selbst laufen (Szenen_nativ.js).
+            // Holt ein Skript Bilder, die in keiner Ebene der Szene stehen, kommen später noch andere: Die alle mitzugeben wäre zu viel.
+            const nachgeladen = () => { const da = new Set(JSON.parse(skriptText).map(o => o?.image)); return objekte.some(o => o?.id < 0 && typeof o.image === 'string' && !da.has(o.image) && !/^models\/util\//.test(o.image)); };
+            const mitSkript = Boolean(laufzeit?.steuert), kannSein = d => (d.partikel || d.stufen) && !d.kaputt;
+            const teile = mitSkript ? dinge.filter(kannSein) : [...dinge.filter(d => d.da), ...rechnung._quellen], stufenAlle = teile.flatMap(d => d.stufen || []);
+            const grund = raum ? '3D' : mitSkript && /BoneTransform|LocalBone|BonePhysics|getAttachment(Origin|Angles|Matrix)/.test(skriptText) ? 'Knochen durch Skripte' : mitSkript && filme.length && /getVideoTexture/.test(skriptText) ? 'Video durch Skripte' : mitSkript && nachgeladen() ? 'Neue Bilder durch Skripte'
+                : teile.some(d => d.text?.skript) ? 'Uhr' : stufenAlle.some(s => s.uniformen.some(u => u.live && !u.ein)) ? 'Unbekannter Wert' : '';
             if (grund) return { grund };
             const texte = [], texturenListe = [], nummern = new Map();
             const text = s => { let i = texte.indexOf(s); if (i < 0) i = texte.push(s) - 1; return i; };
@@ -3220,8 +3230,34 @@ void main() { ${text} }`;
                 const q = t.ebene?.();
                 return q && benutzt(q) ? { tex: -1, ebene: dinge.indexOf(q) + 1 } : { tex: tex(t.bilder[0]) };
             };
+            /** Welcher Wert der Szene steckt in welchem Wert der Shader? Ausprobieren statt nachbauen: einen Wert verstellen und sehen, was sich ändert.
+             *  quellen: Uniform → je Zahl [Effekt, Durchgang, Name, Stelle] oder 0. → [[Effekt, Durchgang, Name, jetziger Wert]], die umgerechnet ankommen: Ändert ein Skript sie, geht es nativ nicht. */
+            const quellen = new Map();
+            const zuordnen = (o, liste) => {
+                const lesen = () => liste.map(u => u.teil || u.live && !u.angaben ? null : zahlen(u.ein ? u.angaben() : u.wert())), vorher = lesen(), krumm = [];
+                (o.effects || []).forEach((e, ei) => (e?.passes || []).forEach((p, pi) => {
+                    const c = p?.constantshadervalues;
+                    for (const k of Object.keys(c || {})) {
+                        const alt = c[k], jetzt = wert(alt), l = typeof jetzt === 'number' ? [jetzt] : Array.isArray(jetzt) ? jetzt : typeof jetzt === 'string' ? zahlenAus(jetzt) : [], schalter = typeof jetzt === 'boolean';
+                        if (!schalter && (!l.length || l.length > 4 || !l.every(Number.isFinite))) continue;
+                        const probe = l.length > 1 ? [1001.125, 1002.25, 1003.5, 1004.75].slice(0, l.length) : [1001.125];
+                        let neu, aus = vorher;
+                        try { c[k] = schalter ? true : l.length > 1 ? probe : probe[0]; neu = lesen(); if (schalter) { c[k] = false; aus = lesen(); } } finally { c[k] = alt; }
+                        let schief = false;
+                        liste.forEach((u, i) => neu[i]?.forEach((x, n) => {
+                            if (x === aus[i][n] || Number.isNaN(x) && Number.isNaN(aus[i][n])) return;
+                            const j = schalter ? (x === 1 && aus[i][n] === 0 ? 0 : -1) : probe.findIndex(y => Math.abs(y - x) < 1e-3);
+                            if (j < 0) { schief = true; return; }
+                            if (!quellen.has(u)) quellen.set(u, vorher[i].map(() => 0));
+                            quellen.get(u)[n] = [ei, pi, k, j];
+                        }));
+                        if (schief) krumm.push([ei, pi, k, schalter ? [Number(jetzt)] : l]);
+                    }
+                }));
+                return krumm;
+            };
             const werte = (liste, L = null) => liste.map(u => ({ name: u.name, n: u.n, mat: Boolean(u.mat), ganz: Boolean(u.art) && !u.mat && u.art.includes('i'),
-                ...(u.teil ? u.lage ? { ein: 'lage', w: [] } : { w: zahlen(u.teil(L)) } : u.ein ? { ein: u.ein, teiler: u.teiler || 1, w: u.angaben ? zahlen(u.angaben()) : [] } : { w: zahlen(L ? u.wert(L.d) : u.jetzt) }) }));
+                ...(u.teil ? u.lage ? { ein: 'lage', w: [] } : { w: zahlen(u.teil(L)) } : u.ein ? { ein: u.ein, teiler: u.teiler || 1, w: u.angaben ? zahlen(u.angaben()) : [] } : { w: zahlen(L ? u.wert(L.d) : mitSkript ? u.wert() : u.jetzt) }), ...(quellen.has(u) && { q: quellen.get(u) }) }));
             /** Ein Teilchen-System samt Kindern: seine Zahlen, nicht die Teilchen selbst */
             const teilchen = p => {
                 const k = p.werte(), v = p.v, o = p.o, br = p.brechung, nb = p.nebel, lang = p.spur && [zahl(p.spur.length, 0.05), zahl(p.spur.minlength, 0), zahl(p.spur.maxlength, 10)];
@@ -3237,7 +3273,8 @@ void main() { ${text} }`;
                     if (art === 'turbulentvelocityrandom') return aus([zahl(i.speedmin, 100)], [zahl(i.speedmax, 250)], Math.min(1, zahl(i.scale, 1)));
                     return null;
                 }).filter(Boolean);
-                const emitter = k.emitter.map(({ e, stoss, dauer, rate }) => ({ stoss, dauer, rate, kasten: e.name === 'boxrandom', ort: vektor(e.origin, [0, 0, 0]), mass: vektor(e.distancemax, [0, 0, 0]), richtung: vektor(e.directions, [1, 1, 0]), seite: vektor(e.sign, [0, 0, 0]),
+                const alleE = mitSkript && !k.emitter.length ? (v.emitter || []).filter(Boolean).map(e => ({ e, stoss: 0, dauer: zahl(e.duration, 1), rate: 0 })) : k.emitter;
+                const emitter = alleE.map(({ e, stoss, dauer, rate }) => ({ stoss, dauer, rate, kasten: e.name === 'boxrandom', ort: vektor(e.origin, [0, 0, 0]), mass: vektor(e.distancemax, [0, 0, 0]), richtung: vektor(e.directions, [1, 1, 0]), seite: vektor(e.sign, [0, 0, 0]),
                     weite: [zahl(e.distancemin, 0), zahl(e.distancemax, 0)], tempo: [zahl(e.speedmin, 0), zahl(e.speedmax, 0)] }));
                 const farbe = [o.instanceoverride?.colorn, p.regler].filter(Boolean).map(f => vektor(f, [1, 1, 1])).reduce((a, b) => a.map((x, i) => x * b[i]), [1, 1, 1]);
                 const e = p.eigen, frag = nb ? NEBEL_F : br ? BRECHUNG_F : PARTIKEL_F, L = e && p.eigenLage(VOLLBILD, false, lang);
@@ -3246,6 +3283,8 @@ void main() { ${text} }`;
                     hoechstens: k.hoechstens, grenzeAlle: PARTIKEL_MAX, schwer: k.schwer, bremse: k.bremse, wirbel: k.wirbel || [], blende: k.blende || [], schwingAlpha: k.alpha, schwingGroesse: k.groesse, schwingOrt: k.ort,
                     treiben: k.treiben, gr: k.gr || [], al: k.al || [], fa: k.fa || [],
                     welt: p.welt, zufallsbild: p.zufallsbild, folgeTempo: p.folgeTempo, spur: lang || [], schweif: p.schweif ? [p.schweif.n, p.schweif.dauer, Number(Boolean(p.tex.eigen))] : [], additiv: p.additiv, vorlauf: p.ereignis ? 0 : Math.min(120, zahl(v.starttime, 0)),
+                    ...(mitSkript && { roh: { hoechstens: zahl(v.maxcount, 100), leben: (l => (zahl(l?.min, 1) + zahl(l?.max, 1)) / 2)((v.initializer || []).find(i => i?.name === 'lifetimerandom')), farbe: p.regler ? vektor(p.regler, [1, 1, 1]) : [1, 1, 1],
+                        emitter: (v.emitter || []).filter(Boolean).map(e => [zahl(e.instantaneous, 0), zahl(e.rate, 5)]) } }),
                     ereignis: p.ereignis || '', versatz: p.versatz, mass: p.mass, grenze: p.grenze, chance: p.chance,
                     v: text(e ? e.prog.quellen[0] : PARTIKEL_V), f: text(e ? e.prog.quellen[1] : frag), tex: tex(p.tex.bilder[0]), feld: p.feld(), art: e ? 'eigen' : nb ? 'nebel' : br ? 'brechung' : '',
                     optik: br ? [tex(br.normal.bilder[0]), zahl(br.staerke, 0.05), zahl(br.hell, 1)] : nb ? [0, 0, zahl(nb.hell, 1)] : [],
@@ -3257,12 +3296,12 @@ void main() { ${text} }`;
             const figur = async d => {
                 const g = d.figur, f = g.f;
                 const ebenen = (d.o.animationlayers || []).map(a => [a, a && g.ebene(a)]).filter(([a, e]) => e?.film && sichtbar(a.visible));
-                const filme = [...new Set(ebenen.map(([, e]) => e.film))], aus = [];
-                for (const x of filme) { const spuren = []; for (const y of x.daten) spuren.push(y ? await dazu(y) : -1); aus.push({ modus: x.modus, fps: x.fps, bilder: x.bilder, spuren }); }
+                const filme = mitSkript ? f.filme : [...new Set(ebenen.map(([, e]) => e.film))], aus = [];
+                for (const x of filme) { const spuren = []; for (const y of x.daten) spuren.push(y ? await dazu(y) : -1); aus.push({ id: x.id, modus: x.modus, fps: x.fps, bilder: x.bilder, spuren }); }
                 return {
                     ort: await dazu(f.ort), uv: await dazu(f.uv), knochen: await dazu(f.knochen), gewicht: await dazu(f.gewicht), ecken: await dazu(f.ecken), filme: aus,
                     gerippe: f.gerippe.map(k => ({ eltern: k.eltern, ruhe: zahlen(k.ruhe), feder: k.feder && { ...k.feder, kraft: Math.min(1e9, k.feder.kraft) } })),
-                    ebenen: ebenen.map(([a, e]) => ({ film: filme.indexOf(e.film), frame: e.frame, menge: zahl(a.blend, 1), tempo: zahl(a.rate, 1), dazu: wert(a.additive) === true }))
+                    ebenen: mitSkript ? [] : ebenen.map(([a, e]) => ({ film: filme.indexOf(e.film), frame: e.frame, menge: zahl(a.blend, 1), tempo: zahl(a.rate, 1), dazu: wert(a.additive) === true }))
                 };
             };
             /** Hängt es an einem Knochen? Dann die Kette in Stücken: feste Matrizen, dazwischen Knochen. */
@@ -3283,27 +3322,68 @@ void main() { ${text} }`;
                 masken: s.masken.map(m => ({ name: m.name, mass: m.mass, aufl: m.aufl || '', bild: m.bild || '', ...(m.bild ? { tex: -1 } : herkunft(m.t)), u: m.t.bilder[0].u, v: m.t.bilder[0].v, b: m.t.b, h: m.t.h })),
                 werte: werte(s.uniformen)
             });
+            /** Schaltet ein Skript Effekte an und aus, braucht die Ebene je Stellung andere Shader. Bis zu drei Schalter, also acht Stellungen. */
+            const varianten = async d => {
+                const o = d.o, roh = JSON.parse(skriptText)[objektNr(o) - 1], hat = w => Boolean(w && typeof w === 'object' && (typeof w.script === 'string' || w.animation || hat(w.value)));
+                const schalter = (roh?.effects || []).flatMap((e, i) => hat(e?.visible) && o.effects?.[i] ? [i] : []);
+                if (!schalter.length) return [];
+                if (schalter.length > 3) throw new Error('Viele Effekte durch Skripte');
+                const jetzt = effektSchalter(o), vorher = schalter.map(i => o.effects[i].visible), aus = [];
+                try {
+                    for (let n = 0; n < 1 << schalter.length; n++) {
+                        schalter.forEach((i, k) => { o.effects[i].visible = Boolean(n >> k & 1); });
+                        if (effektSchalter(o) === jetzt) continue;
+                        const neu = await stufenFertig({ o, kette: d.kette, ...await (d.text ? textBauen(o) : typeof o.image === 'string' ? bildBauen(o) : formBauen(o)) });
+                        aus.push(neu?.stufen ? await ding({ ...neu, figur: d.figur, groesse: d.groesse, toenung: d.toenung }, true) : { schalter: effektSchalter(o), stufen: [] });
+                    }
+                } finally { schalter.forEach((i, k) => { o.effects[i].visible = vorher[k]; }); }
+                return aus;
+            };
             const alleVon = async liste => { const aus = []; for (const d of liste) aus.push(await ding(d)); return aus; };
-            const ding = async d => {
-                const nr = dinge.indexOf(d) + 1;
-                if (d.partikel) return { nr, haengt: haengt(d), lokal: zahlen(d.lokal), tiefe: zahlen(d.tiefe), groesse: [1, 1], versatz: [0, 0], toenung: [1, 1, 1, 1], teilchen: teilchen(d.partikel), felder: [], bilder: [], gif: null, stufen: [], kinder: [] };
-                const kurz = d.kurz && (d.teil || 1) === 1 && !benutzt(d), g = d.t0.gif;
+            const ding = async (d, alsVariante = false) => {
+                const nr = dinge.indexOf(d) + 1, o = d.o, extra = mitSkript && { onr: objektNr(o), da: Boolean(d.da), vorlage: String(o.image || o.particle || (o.text != null ? 'text' : '')) };
+                if (d.partikel) return { nr, ...extra, haengt: [], lokal: zahlen(ketteRechnen(d.kette)), tiefe: vektor(o.parallaxDepth, [1, 1]), groesse: [1, 1], versatz: [0, 0], toenung: [1, 1, 1, 1], teilchen: teilchen(d.partikel), felder: [], bilder: [], gif: null, stufen: [], kinder: [] };
+                const kurz = d.kurz && (d.teil || 1) === 1 && !benutzt(d), g = d.t0.gif, stufen = kurz ? d.kurz : d.stufen;
+                const groesse = d.groesse || (d.text ? [d.t0.b, d.t0.h] : vektor(o.size, d.mass || [d.t0.b, d.t0.h]));
+                if (mitSkript) {
+                    Object.assign(extra, { krumm: zuordnen(o, stufen.flatMap(s => s.uniformen)), schalter: effektSchalter(o), halb: Boolean(d.halb), still: Boolean(d.still) });
+                    if (!alsVariante) extra.varianten = await varianten(d);
+                }
                 return {
-                    nr, last: d.last || 0, teil: d.teil || 1, haengt: haengt(d), benutzt: benutzt(d), figur: d.figur ? await figur(d) : null,
-                    lokal: zahlen(d.lokal), tiefe: zahlen(d.tiefe), groesse: zahlen(d.groesse), versatz: d.text?.versatz || ausrichtung(d.o, ...d.groesse), toenung: zahlen(d.toenung), voll: Boolean(d.ganz) || /fullscreenlayer/.test(d.o.image || ''),
+                    ...extra,
+                    nr, last: d.last || 0, teil: d.teil || 1, haengt: mitSkript ? [] : haengt(d), benutzt: benutzt(d), figur: d.figur && !alsVariante ? await figur(d) : null,
+                    lokal: zahlen(d.lokal || ketteRechnen(d.kette)), tiefe: zahlen(d.tiefe || vektor(o.parallaxDepth, [1, 1])), groesse: zahlen(groesse), versatz: d.text?.versatz || ausrichtung(d.o, ...groesse), toenung: zahlen(d.toenung || [1, 1, 1, 1]), voll: Boolean(d.ganz) || /fullscreenlayer/.test(d.o.image || ''),
                     gruppe: Boolean(d.gruppe), eigen: Boolean(d.eigen), misch: d.misch || '', additiv: Boolean(d.additiv), kopie: Boolean(d.kopie) && !kurz, felder: d.felder ? d.felder.ecken : [], ruhig: Boolean(d.ruhig),
                     bilder: d.gruppe ? [] : d.t0.lebt ? [{ ...herkunft(d.t0), u: d.t0.bilder[0].u, v: d.t0.bilder[0].v }] : d.t0.bilder.map(b => ({ tex: tex(b), u: b.u, v: b.v })),
                     gif: g ? { dauer: g.dauer, bilder: g.bilder.map(f => ({ bis: f.bis, bild: f.bild, aus: [f.x / d.t0.tb, f.y / d.t0.th, f.bx / d.t0.tb, f.hy / d.t0.th], dreh: [f.by / d.t0.th, f.hx / d.t0.tb] })) } : null,
-                    stufen: (kurz ? d.kurz : d.stufen).map(stufe), kinder: await alleVon((d.kinder || []).filter(zeigen))
+                    stufen: stufen.map(stufe), kinder: mitSkript ? [] : await alleVon((d.kinder || []).filter(zeigen))
                 };
             };
             const zeigen = d => d.partikel || d.stufen && !(d.gruppe && !d.eigen && !benutzt(d) && d.o.effects?.every(wirkungslos));
             const auge = objekte.find(o => o?.camera && sichtbar(o.visible)), g = szene.general || {};
+            if (mitSkript) cancelAnimationFrame(laeuft);
             const aus = {
-                fassung: REZEPT, gross, mitte, auge: auge ? [...vektor(auge.origin, [0, 0]), Math.max(0.05, zahl(auge.zoom, 1))] : [0, 0, 1], farbe: rechnung._farbe, par: rechnung._par, still: rechnung._dinge.slice(0, rechnung._still).filter(zeigen).length,
+                fassung: REZEPT, mitSkript, gross, mitte, auge: auge ? [...vektor(auge.origin, [0, 0]), Math.max(0.05, zahl(auge.zoom, 1))] : [0, 0, 1], farbe: rechnung._farbe, par: rechnung._par, still: rechnung._dinge.slice(0, rechnung._still).filter(zeigen).length,
                 ganz: einstellungen._astrie_anpassen === 'ganz', lage: Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1, leuchten: rechnung._leuchtet ? [zahl(g.bloomthreshold, 0.65), zahl(g.bloomstrength, 2)] : null,
-                dinge: await alleVon(rechnung._dinge.filter(zeigen)), quellen: await alleVon(rechnung._quellen), texte
+                dinge: await alleVon(mitSkript ? teile : rechnung._dinge.filter(zeigen)), quellen: mitSkript ? [] : await alleVon(rechnung._quellen), texte
             };
+            if (mitSkript) {
+                laeuft = requestAnimationFrame(bild);
+                const info = d => ({ mass: d.mass || (d.t0 && !d.text ? [d.t0.b, d.t0.h] : null), gif: (g => g && { dauer: g.dauer, bis: g.bilder.map(b => b.bis) })(d.t0?.gif), gruppe: Boolean(d.gruppe && !d.eigen), text: d.text ? geeicht.get(d.o) || null : null, partikel: Boolean(d.partikel) });
+                const infosAus = {}, vorlagen = {}, figurenAus = {}, halter = {};
+                for (const d of teile) { infosAus[objektNr(d.o)] = info(d); if (d.o.image && !d.gruppe) vorlagen[d.o.image] ||= info(d); }
+                for (const g of figuren.values()) figurenAus[objektNr(g.o)] = g.f.filme.map(x => ({ id: x.id, fps: x.fps, bilder: x.bilder, modus: x.modus, ereignisse: x.ereignisse || [] }));
+                for (const o of objekte) {
+                    const e = o?.attachment != null && nachId.get(o.parent), h = e && figuren.get(e)?.f?.halter?.get(String(o.attachment));
+                    if (h) halter[objektNr(o)] = { figur: objektNr(e), knochen: h.knochen, m: zahlen(h.m), jetzt: zahlen(figuren.get(e).halt(o.attachment) || h.m) };
+                }
+                if (/\.font\s*=/.test(skriptText) && paket) for (const [n, b] of paket) if (/\.(ttf|otf)$/i.test(n) && !schriftBytes.has(n)) schriftBytes.set(n, b.slice());
+                aus.schriften = {};
+                for (const [n, b] of schriftBytes) aus.schriften[n] = await dazu(b);
+                const rest = { allgemein: JSON.parse(allgemeinText), einstellungen, sprache, ablage: window.astrieAblage || '', gross, mitte, pixelMass, infos: infosAus, vorlagen, figuren: figurenAus, halter };
+                aus.halter = halter;
+                aus.skript = await dazu(new TextEncoder().encode(`{"objekte":${skriptText},${JSON.stringify(rest).slice(1)}`));
+            }
             aus.knochen = [];
             for (const d of verborgen) aus.knochen.push({ nr: dinge.indexOf(d) + 1, figur: await figur({ o: d.o, figur: figuren.get(d.o) }) });
             // Pixel zurückholen, eine Textur nach der anderen. Über einen Shader, weil gepackte Texturen (PC) kein Ziel sein können.
@@ -3317,7 +3397,7 @@ out vec4 farbe;
 void main() { ivec2 g = textureSize(t0, 0); farbe = art == 0 ? vec4(g.x & 255, g.x >> 8, g.y & 255, g.y >> 8) / 255.0 : texelFetch(t0, ivec2(gl_FragCoord.xy), 0); }`;
             const p = programm(ECKEN, LESEN);
             await programmFertig(p);
-            let seit = performance.now();
+            let seit = performance.now(), gesamt = 0;
             for (const q of texturenListe) {
                 const film = filme.find(f => f.tex === q);
                 if (film) { angaben.push({ b: film.v.videoWidth, h: film.v.videoHeight, film: await dazu(new Uint8Array(await film.blob.arrayBuffer())) }); continue; }
@@ -3345,6 +3425,7 @@ void main() { ivec2 g = textureSize(t0, 0); farbe = art == 0 ? vec4(g.x & 255, g
                     return px;
                 };
                 const m = lesen(0, 1, 1), b = m[0] | m[1] << 8, h = m[2] | m[3] << 8;
+                if ((gesamt += b * h * 4) > 4e8) { gl.deleteFramebuffer(puffer); stand++; throw new Error('Zu viele Bilder'); }
                 gl.bindTexture(gl.TEXTURE_2D, q);
                 const min = gl.getTexParameter(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER);
                 angaben.push({ b, h, pixelig: min === gl.NEAREST, mips: min === gl.LINEAR_MIPMAP_LINEAR, kacheln: gl.getTexParameter(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S) === gl.REPEAT });
@@ -3357,7 +3438,8 @@ void main() { ivec2 g = textureSize(t0, 0); farbe = art == 0 ? vec4(g.x & 255, g
             for (const w of daten) { const b = new Uint8Array(w.buffer, w.byteOffset, w.byteLength), voll = new Uint8Array(Math.ceil(b.length / 4) * 4); voll.set(b); pixel.push(voll); }
             return { rezept: { ...aus, texturen: angaben, daten: daten.map(w => w.byteLength) }, pixel };
         }
-        window.astrieRezept = rezept;
+        // Geht mittendrin etwas schief, muss die Szene hier weiterlaufen
+        window.astrieRezept = () => rezept().catch(fehler => { cancelAnimationFrame(laeuft); laeuft = requestAnimationFrame(bild); return { grund: fehler.message }; });
 
         return async function starten() {
             const name = window.astrieSzene.datei;

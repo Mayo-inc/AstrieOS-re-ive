@@ -65,9 +65,14 @@ public class Gruppe : Objekt
     {
         var ruhe = base.Schritt(dt);
         // Mit Zähler: Ein Kind darf beim Schritt Geschwister hinzufügen (etwa ein Klick, der eine neue Seite öffnet)
-        for (var i = 0; i < _kinder.Count; i++) ruhe = Math.Min(ruhe, _kinder[i].Schritt(dt));
-        return ruhe;
+        var kinder = float.PositiveInfinity;
+        for (var i = 0; i < _kinder.Count; i++) kinder = Math.Min(kinder, _kinder[i].Schritt(dt));
+        // Eine geschlossene App: Ihr Inhalt läuft mit, soll aber niemanden wachhalten. Nur Animationen müssen zu Ende kommen.
+        if (!Sichtbar && !_kinder.Exists(k => k.NochAnimiert)) return ruhe;
+        return Math.Min(ruhe, kinder);
     }
+
+    internal override bool NochAnimiert => base.NochAnimiert || _kinder.Exists(k => k.NochAnimiert);
 
     /// <summary>Nur bei <see cref="Spiel.Wurzel"/> gesetzt.</summary>
     internal Spiel? Besitzer { get; set; }

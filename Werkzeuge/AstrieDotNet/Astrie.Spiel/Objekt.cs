@@ -279,6 +279,9 @@ public class Objekt
         return unruhig || BrauchtBilder ? 0 : NaechsteAenderung ?? float.PositiveInfinity;
     }
 
+    /// <summary>Läuft hier oder in einem Kind gerade eine Animation (<see cref="Animieren"/>)?</summary>
+    internal virtual bool NochAnimiert => _animationen is { Count: > 0 };
+
     /// <summary>Ändert es sich von selbst in so vielen Sekunden (etwa ein blinkender Cursor)? Dann weckt die Engine es rechtzeitig.</summary>
     protected virtual float? NaechsteAenderung => null;
 
