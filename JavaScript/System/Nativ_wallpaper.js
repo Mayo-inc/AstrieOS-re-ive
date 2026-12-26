@@ -2,6 +2,8 @@
  * der liest, aber nichts schreibt (außer verkleinerten Texturen). Einträge und Regler gehören dem AstrieOS im anderen Fenster; schrieben beide, ginge etwas verloren.
  *
  *   WallpaperFenster.zeigen(eintrag, bilder)   Eintrag aus der Galerie (AstrieNativ.wallpaperEintrag), null = nichts; Bilder pro Sekunde
+ *   WallpaperFenster.werte(neu)        Regler geändert
+ *   WallpaperFenster.ton(werte), .lied(lied), .cover(url), .finger(art, x, y)   Musik und Finger aus der App
  *   WallpaperFenster.stand()           'laedt' | 'da' | 'kaputt' und so oft kam es in der Sekunde zum Zeichnen */
 (() => {
     let eintrag = null, datenbank = null;
@@ -36,6 +38,20 @@
         }, nein)) : true,
         _storeWallpaperBlob: async () => true
     };
+    // So viel vom Mediaplayer, wie Web_wallpaper.js davon liest. Gespielt wird in der App.
+    let lied = null, cover = '';
+    window.WallpaperTon = new Float32Array(128);
+    window.Mediaplayer = {
+        audio: {
+            src: 'app', addEventListener() { /* Änderungen kommen über lied() */ },
+            get paused() { return !lied?.spielt; },
+            get duration() { return lied?.dauer || NaN; },
+            get currentTime() { return lied ? Math.min(lied.dauer || Infinity, lied.stelle + (lied.spielt ? (performance.now() - lied.um) / 1000 : 0)) : 0; }
+        },
+        get tracks() { return lied ? [{ title: lied.titel, artist: lied.kuenstler, album: lied.album }] : []; },
+        currentIndex: 0,
+        get coverArtUrl() { return cover; }
+    };
     window.WallpaperFenster = {
         zeigen(neu, bilder = 30) {
             const W = window.WebWallpaper;
@@ -45,9 +61,30 @@
             eintrag = neu?.web ? neu : null;
             if (eintrag) W.schauen(eintrag.id);
         },
+        /** Regler geändert: { Name: { value } } */
+        werte(neu) {
+            if (!eintrag) return;
+            eintrag.web = { ...eintrag.web, werte: { ...eintrag.web.werte, ...Object.fromEntries(Object.entries(neu).map(([k, v]) => [k, v.value])) } };
+            window.WebWallpaper.lauf?.port?.postMessage({ t: 'werte', werte: neu });
+        },
+        /** 128 Werte in Hundertsteln, wie sie Wallpaper Engine liefert */
+        ton(werte) { window.WallpaperTon = Float32Array.from(werte, w => w / 100); },
+        /** Das laufende Lied { titel, kuenstler, album, spielt, stelle, dauer } oder null */
+        lied(neu) {
+            const vorher = lied;
+            lied = neu && { ...neu, um: performance.now() };
+            if (!neu) cover = '';
+            if (vorher?.titel !== neu?.titel || vorher?.spielt !== neu?.spielt) window.dispatchEvent(new CustomEvent('astrie-titel'));
+        },
+        cover(url) { cover = url; window.dispatchEvent(new CustomEvent('astrie-cover-art')); },
+        /** Finger auf der Startseite: 'down' | 'move' | 'up' | 'weg' */
+        finger(art, x, y) {
+            if (art === 'move') window.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y }));
+            else window.WebWallpaper.zeiger(art, { clientX: x, clientY: y });
+        },
         stand() {
-            const W = window.WebWallpaper, l = W?.lauf;
-            return JSON.stringify({ id: eintrag?.id || '', stand: l?.fertig ? 'da' : l ? 'laedt' : 'kaputt', bilder: Math.round(l?.geschafft || 0), stufe: l?.stufe ?? -1 });
+            const W = window.WebWallpaper, l = W?.lauf, will = [...l?.wille || []];
+            return JSON.stringify({ ton: will.includes('audio'), angaben: will.some(w => ['status', 'titel', 'cover', 'wiedergabe', 'zeit', 'bild'].includes(w)), id: eintrag?.id || '', stand: l?.fertig ? 'da' : l ? 'laedt' : 'kaputt', bilder: Math.round(l?.geschafft || 0), stufe: l?.stufe ?? -1 });
         }
     };
 })();

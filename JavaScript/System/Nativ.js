@@ -563,6 +563,18 @@
     };
 
     const wallpaperFunde = new Map();   // Nummer der Datei → was darin steckt, bis die Hülle damit fertig ist
+    let reglerPaket = { id: '', liste: [] };   // Regler des zuletzt gefragten Wallpapers: Sein Paket kann über 100 MB haben
+    const reglerVon = async id => {
+        const w = ns()?.ladeWallpaperListe?.().find(x => x.id === id && x.web);
+        if (!w) throw new Error('Das Wallpaper gibt es nicht mehr.');
+        if (reglerPaket.id !== id) reglerPaket = { id, liste: (await ns().ladeWebPaket(id))?.eigenschaften || [] };
+        return { w, liste: reglerPaket.liste, werte: { ...w.web.werte } };
+    };
+    /** Stellen der Regler, deren Bedingung gerade nicht passt */
+    const reglerVersteckt = (liste, werte) => {
+        const { wertVon, bedingung } = window.WebWallpaper.hilfen, alle = Object.fromEntries(liste.filter(e => e.wert !== null).map(e => [e.name, wertVon(e, werte)]));
+        return liste.flatMap((e, i) => e.wenn && !bedingung(e.wenn, alle) || e.art === 'scenetexture' ? [i] : []);
+    };
     let schauZu = null;                 // beendet die Vorschau im Vollbild
     let hintergrundAbo = false, hintergrundWarten = 0, hintergrundHolt = false;
     window.addEventListener('astrie-background-changed', () => {
@@ -1968,6 +1980,56 @@
             }
             melden('wallpaperimport', { nr, fehler, id });
         },
+        /**
+         * Regler eines Wallpapers: 'wallpaperregler' { nr, fehler, regler: [{ name, art, text, wert, standard, sichtbar, … }] }.
+         * Überschriften (text, group) stehen mit in der Liste. Welche Dateien gewählt sind, steht in `datei`.
+         */
+        async wallpaperRegler(nr, { id }) {
+            try {
+                const { liste, werte } = await reglerVon(id), { wertVon, einstellbar, DATEIARTEN } = window.WebWallpaper.hilfen, weg = new Set(reglerVersteckt(liste, werte));
+                const namen = (await ns().ladeWebPaket(id, '_nutzer').catch(() => null))?.dateien || {};
+                melden('wallpaperregler', { nr, fehler: '', regler: liste.map((e, i) => ({
+                    name: e.name, art: e.art, text: e.text, sichtbar: !weg.has(i),
+                    ...(einstellbar(e) ? { wert: wertVon(e, werte), standard: e.wert } : {}), ...(e.art === 'slider' ? { min: e.min, max: e.max, schritt: e.schritt } : {}),
+                    ...(e.art === 'combo' ? { optionen: e.optionen } : {}), ...(namen[e.name] ? { datei: namen[e.name].name } : {}),
+                    ...(e.art === 'file' ? { endungen: DATEIARTEN[e.dateiart][0] } : e.art === 'directory' ? { endungen: [...DATEIARTEN.bild[0], ...DATEIARTEN.video[0]] } : {})
+                })) });
+            } catch (grund) { melden('wallpaperregler', { nr, fehler: grund?.message || 'Die Regler ließen sich nicht lesen.' }); }
+        },
+
+        /** Werte speichern { id, werte: { Name: Wert }, zurueck }: 'wallpaperregler' { nr, fehler, versteckt: [Stelle in der Liste] } */
+        async wallpaperWert(nr, { id, werte: neue, zurueck }) {
+            try {
+                const { w, liste } = await reglerVon(id), W = window.WebWallpaper, eigene = { ...w.web.werte };
+                for (const [name, wert] of Object.entries(neue)) {
+                    const e = liste.find(x => x.name === name);
+                    if (!e || !W.hilfen.einstellbar(e)) continue;
+                    if (zurueck) {
+                        if (e.art === 'file') await W._nutzerdatei(id, e, null).catch(() => {});
+                        if (e.art === 'directory') await W._nutzerordner(id, e, []).catch(() => {});
+                        delete eigene[name];
+                    } else if (W.hilfen.wertVon(e, { [name]: wert }) === wert) eigene[name] = wert;
+                }
+                if (!W._werteSpeichern(id, eigene)) throw new Error('Das ließ sich nicht speichern.');
+                melden('wallpaperregler', { nr, fehler: '', versteckt: reglerVersteckt(liste, eigene) });
+            } catch (grund) { melden('wallpaperregler', { nr, fehler: grund?.message || 'Das ließ sich nicht speichern.' }); }
+        },
+
+        /** Eigene Dateien für einen Regler { id, name, dateien: [{ nr, name }] }: 'wallpaperregler' { nr, fehler, wert, datei, versteckt } */
+        async wallpaperDatei(nr, { id, name, dateien }) {
+            try {
+                const { w, liste } = await reglerVon(id), W = window.WebWallpaper, e = liste.find(x => x.name === name && ['file', 'directory'].includes(x.art));
+                if (!e || !dateien?.length) throw new Error('Den Regler gibt es nicht.');
+                const da = [];
+                for (const d of dateien) da.push(new File([await (await fetch(`/_datei/${Number(d.nr)}`)).blob()], String(d.name)));
+                const mb = e.art === 'file' ? W.hilfen.DATEIARTEN[e.dateiart][1] : 500;
+                if (da.reduce((s, f) => s + f.size, 0) > mb * 1048576) throw new Error(`Das ist zu groß (höchstens ${mb} MB).`);
+                const wert = e.art === 'file' ? await W._nutzerdatei(id, e, da[0]) : await W._nutzerordner(id, e, da), eigene = { ...w.web.werte, [name]: wert };
+                W._werteSpeichern(id, eigene);
+                melden('wallpaperregler', { nr, fehler: '', wert, datei: e.art === 'file' ? da[0].name : `${da.length} Dateien`, versteckt: reglerVersteckt(liste, eigene) });
+            } catch (grund) { melden('wallpaperregler', { nr, fehler: grund?.message || 'Die Datei ließ sich nicht speichern.' }); }
+        },
+
         /** Der Eintrag eines Web-Wallpapers oder einer Szene fürs eigene Fenster (nativ-wallpaper.html): 'wallpapereintrag' { nr, fehler, eintrag } */
         async wallpaperEintrag(nr, { id }) {
             const w = ns()?.ladeWallpaperListe?.().find(x => x.id === id && x.web && !x.info?.nur);

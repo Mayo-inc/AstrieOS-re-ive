@@ -193,6 +193,7 @@
             if (k) try { k.quelle.disconnect(k.stereo); } catch { /* schon weg */ }
         },
         lesen() {
+            if (window.WallpaperTon) return window.WallpaperTon;     // Nativ_wallpaper.js: Die Android-App rechnet selbst
             const aus = new Float32Array(128);
             const mp = window.Mediaplayer;
             const k = this.verbinden();
