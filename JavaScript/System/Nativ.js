@@ -751,6 +751,46 @@
         });
     };
 
+    /** Eine große Datei an die Hülle geben: je Stück eine Frage, erst nach der Antwort (geschrieben) das nächste. */
+    const stueckweise = async (datei, befehl, nr, signal, weiter) => {
+        const STUECK = 1536 * 1024; // durch 3 teilbar: Base64 ohne Rest
+        for (let ab = 0; ab < datei.size; ab += STUECK) {
+            if (signal.abgebrochen) throw Object.assign(new Error('abgebrochen'), { abbruch: true });
+            const daten = await new Promise((ok, nein) => {
+                const leser = new FileReader();
+                leser.onload = () => ok(String(leser.result).split(',')[1] || '');
+                leser.onerror = () => nein(leser.error);
+                leser.readAsDataURL(datei.slice(ab, ab + STUECK));
+            });
+            const r = await frage(befehl, { nr, daten });
+            if (!r.ok) throw new Error(r.fehler || 'Schreiben fehlgeschlagen');
+            weiter((ab + STUECK) / datei.size);
+        }
+    };
+    /** Ein Stück der Datei, die die Hülle unter _datei/<nr> freigibt. */
+    const dateiStueck = async (nr, von, bis) => {
+        if (bis <= von) return new Blob([]);
+        const a = await fetch(`/_datei/${nr}/${von}/${bis}`);
+        if (!a.ok) throw new Error('Die Datei ließ sich nicht lesen.');
+        return a.blob();
+    };
+
+    // Setups (setupSammeln … setupAnwenden): was gerade geteilt oder angesehen wird
+    let setupAngebot = null, setupModell = null;
+    /** Hintergrund eines Setups klein zum Ansehen (JPEG, Base64). '' = keins, oder nur im Netz (dort fragt niemand ungefragt an). */
+    const setupBild = async h => {
+        try {
+            if (!h || h.type === 'video' || h.art === 'url' && !h.url.startsWith('/')) return '';
+            const bild = await createImageBitmap(h.blob || await (await fetch(h.url)).blob());
+            const k = Math.min(1, 720 / bild.width);
+            const c = new OffscreenCanvas(Math.max(1, Math.round(bild.width * k)), Math.max(1, Math.round(bild.height * k)));
+            c.getContext('2d').drawImage(bild, 0, 0, c.width, c.height);
+            bild.close();
+            const url = URL.createObjectURL(await c.convertToBlob({ type: 'image/jpeg', quality: 0.85 }));
+            return await alsBase64(url).finally(() => URL.revokeObjectURL(url));
+        } catch { return ''; }
+    };
+
     // Dateien einer Beatmap an die Hülle (siehe osuBilder), immer eine Anfrage nach der anderen
     let osuKette = Promise.resolve();
     const osuBilderSchicken = async (id, pfade) => {
@@ -1375,19 +1415,7 @@
                 const { datei, name } = await S._bauen(art, gewaehlt, f, dazu);
                 const g = this._sicherungStand(nr, 0.35, 1);
                 g.setzen(0, '', 'Schreibe die Datei …');
-                const STUECK = 1536 * 1024; // durch 3 teilbar: Base64 ohne Rest
-                for (let ab = 0; ab < datei.size; ab += STUECK) {
-                    if (signal.abgebrochen) throw Object.assign(new Error('abgebrochen'), { abbruch: true });
-                    const daten = await new Promise((ok, nein) => {
-                        const leser = new FileReader();
-                        leser.onload = () => ok(String(leser.result).split(',')[1] || '');
-                        leser.onerror = () => nein(leser.error);
-                        leser.readAsDataURL(datei.slice(ab, ab + STUECK));
-                    });
-                    const r = await frage('sicherungstueck', { nr, daten });
-                    if (!r.ok) throw new Error(r.fehler || 'Schreiben fehlgeschlagen');
-                    g.setzen((ab + STUECK) / datei.size);
-                }
+                await stueckweise(datei, 'sicherungstueck', nr, signal, anteil => g.setzen(anteil));
                 ende({ name, bytes: datei.size });
                 window.dispatchEvent(new CustomEvent('astrie-sicherung', { detail: { art: 'export', groesse: datei.size, teile: gewaehlt } }));
             } catch (fehler) {
@@ -1405,13 +1433,7 @@
             S._laeuft = true;
             S._signal = { abgebrochen: false };
             try {
-                const holen = async (von, bis) => {
-                    if (bis <= von) return new Blob([]);
-                    const a = await fetch(`/_datei/${nr}/${von}/${bis}`);
-                    if (!a.ok) throw new Error('Die Datei ließ sich nicht lesen.');
-                    return a.blob();
-                };
-                const leser = await new S._ZipLeser({ size: groesse, holen }).oeffnen();
+                const leser = await new S._ZipLeser({ size: groesse, holen: (von, bis) => dateiStueck(nr, von, bis) }).oeffnen();
                 const manifest = await leser.json('manifest.json');
                 if (manifest?.format !== 'astrie-sicherung' || manifest.version > 1) throw new Error('Das ist keine Sicherung, die diese Version lesen kann.');
                 const f = this._sicherungStand(nr);
@@ -1500,6 +1522,131 @@
                 if (art === 'dazu') await Freunde.hinzufuegen(await Freunde.linkLesen(daten.code));
                 else if (art === 'weg') Freunde.entfernen(String(daten.id || ''));
             } catch (fehler) { melden('freundfehler', { fehler: fehler?.message || 'Das ging nicht.' }); }
+        },
+
+        // ------------------------------------------------------------------ Setups nativ (Huelle/Nativ/Freunde/Setup*.cs)
+        // Bauen, Verschlüsseln und Prüfen macht Apps/Setup_teilen.js, die Hülle zeigt es. Bis setupAnwenden ändert sich nichts.
+
+        /** Was sich teilen lässt: 'setupangebot' { nr, fehler, name, einstellungen, gruppen, farbe, hintergrund, studio, mods, bild }. */
+        async setupSammeln(nr) {
+            try {
+                if (kontoGesperrt()) throw new Error('Melde dich zuerst im Konto an.');
+                const S = window.SetupTeilen, a = setupAngebot = await S._sammeln(), h = a.hintergrund;
+                melden('setupangebot', {
+                    nr, fehler: '', name: a.name, einstellungen: Object.keys(a.einstellungen).length, gruppen: S.intern.gruppenText(a.einstellungen),
+                    hintergrund: h ? { eigen: h.art === 'datei', quelle: h.quelle || '', bytes: h.blob?.size || 0, video: h.type === 'video' } : null,
+                    studio: a.studio?.elemente ? { elemente: a.studio.elemente, bilder: a.studio.bilder.length, privat: a.studio.privat, bytes: a.studio.bilder.reduce((n, b) => n + b.blob.size, 0) } : null,
+                    mods: a.alleMods.map(m => ({ id: m.id, name: m.name, an: m.aktiv, bytes: m.groesse, rechte: m.erlaubnisse.map(S.intern.erlaubnisName) })),
+                    bild: await setupBild(h)
+                });
+            } catch (fehler) { melden('setupangebot', { nr, fehler: fehler?.message || 'Das ging nicht.' }); }
+        },
+
+        /**
+         * wahl: { name, weg: 'freunde' | 'datei' | 'link', hintergrund, studio, mods: [id], freunde: [id] }, nativ: Aussehen der Hülle.
+         * Eine Datei kommt in Stücken ('setupstueck', die Hülle antwortet), am Ende 'setupende' { nr, fehler, name, bytes, abdruck, fuer, link, qr }.
+         */
+        async setupBauen(nr, { wahl, nativ }) {
+            const S = window.Sicherung, T = window.SetupTeilen;
+            const ende = daten => melden('setupende', { nr, fehler: '', name: '', bytes: 0, abdruck: '', fuer: 0, link: '', qr: [], ...daten });
+            if (kontoGesperrt() || !setupAngebot) { ende({ fehler: 'Melde dich zuerst im Konto an.' }); return; }
+            if (S._laeuft) { ende({ fehler: 'Gerade läuft schon etwas anderes. Versuch es gleich noch einmal.' }); return; }
+            S._laeuft = true;
+            const signal = S._signal = { abgebrochen: false };
+            try {
+                const zustand = { ...wahl, mods: new Set(wahl.mods), freunde: new Set(wahl.freunde) };
+                if (wahl.weg === 'link') {
+                    const { link, abdruck } = await T._linkBauen(zustand, setupAngebot, nativ);
+                    let qr = [];
+                    if (link.length <= T.intern.MAX_QR) try { qr = QR.matrix(link, 'L').module.map(z => z.map(m => (m ? '1' : '0')).join('')); } catch { /* zu lang */ }
+                    ende({ link, abdruck, qr });
+                    return;
+                }
+                if (wahl.weg === 'freunde' && !wahl.freunde.some(id => window.Freunde?.finden(id))) throw new Error('Wähle mindestens einen Freund.');
+                const f = { setzen: (anteil, info) => melden('setupstand', { nr, anteil: Math.min(1, anteil) * 0.6, info: info || '' }) };
+                const { datei, dateiname, abdruck, fuer } = await T._packen(zustand, setupAngebot, f, nativ);
+                await stueckweise(datei, 'setupstueck', nr, signal, anteil => melden('setupstand', { nr, anteil: 0.6 + 0.4 * anteil, info: '' }));
+                ende({ name: dateiname, bytes: datei.size, abdruck, fuer });
+            } catch (fehler) {
+                if (!fehler?.abbruch) console.error('[Nativ] Setup:', fehler);
+                ende({ fehler: fehler?.abbruch ? 'Abgebrochen.' : fehler?.message || 'Das ging nicht.' });
+            } finally { S._laeuft = false; }
+        },
+
+        /** Eine .astrie unter _datei/<nr> (mit { groesse }) oder einen Link ({ link }) prüfen: 'setupmodell'. Gespeichert wird nichts. */
+        async setupLesen(nr, { groesse = 0, link = '' }) {
+            setupModell = null;
+            try {
+                if (kontoGesperrt()) throw new Error('Melde dich zuerst im Konto an.');
+                const S = window.SetupTeilen, i = S.intern;
+                await window.AstrieMods?.init?.();
+                let m;
+                if (link) {
+                    const teil = String(link).split(i.LINK_PRAEFIX)[1]?.match(/^[A-Za-z0-9_-]+/)?.[0];
+                    if (!teil) throw new Error('Das ist kein Link zu einem Setup.');
+                    m = await S._modellAusLink(teil).catch(fehler => { throw new Error(`Der Link ist kaputt. Er wurde vielleicht nicht ganz kopiert. (${fehler?.message || fehler})`); });
+                } else m = await S._modellAusZip(await new window.Sicherung._ZipLeser({ size: groesse, holen: (von, bis) => dateiStueck(nr, von, bis) }).oeffnen(), groesse);
+                setupModell = { nr, m };
+                const a = m.absender, h = m.hintergrund, st = m.studio, e = m.einstellungen;
+                melden('setupmodell', {
+                    nr, fehler: '', name: m.name, von: m.von, link: m.quelle === 'link', erstellt: String(m.erstellt || ''), bytes: m.groesse, abdruck: m.abdruck,
+                    einstellungen: Object.keys(e).length, gruppen: i.gruppenText(e), ignoriert: m.ignoriert,
+                    absender: a ? { art: a.ich ? 'ich' : a.freund ? 'freund' : 'fremd', name: a.freund?.n || a.n, fuer: Math.max(1, (a.fuer || 1) - 1) } : null,
+                    hintergrund: h ? { kaputt: Boolean(h.kaputt), grund: h.grund || '', name: h.format?.name || '', bytes: h.groesse || 0, quelle: h.quelle || '', url: h.quelle && h.quelle !== 'astrie' ? h.url : '' } : null,
+                    studio: st ? { elemente: st.elemente, bilder: st.bilder.length, kaputt: st.kaputt, lua: st.lua, schirme: st.schirme } : null,
+                    mods: m.mods.map(x => ({ id: x.id, name: x.name, version: x.version || '', kaputt: x.kaputt || '', vorhanden: x.vorhanden || '', bytes: x.groesse || 0,
+                        rechte: (x.erlaubnisse || []).map(i.erlaubnisName), heikel: (x.erlaubnisse || []).some(r => i.HEIKEL.has(r)) })),
+                    // Ohne eigenen Teil für die App (aus dem Browser geteilt) nimmt sie, was ihrem Aussehen entspricht
+                    nativ: m.nativ, design: String(e.touchDesign || ''), schema: String(e.touchSchema || ''),
+                    farbe: e.materialYouEnabled !== false && /^#[0-9a-f]{6}$/i.test(e.materialYouColor || '') ? e.materialYouColor : '',
+                    bild: await setupBild(h?.kaputt ? null : h && { ...h, type: h.format?.type || h.type })
+                });
+            } catch (fehler) {
+                console.warn('[Nativ] Setup lesen:', fehler);
+                melden('setupmodell', { nr, fehler: fehler?.nichtFuerMich
+                    ? `${fehler.absender?.n || 'Jemand'} hat dieses Setup nur für bestimmte Leute verschlüsselt, und du bist nicht dabei. Schickt euch eure Freundes-Codes und versucht es noch einmal.`
+                    : fehler?.message || 'Das ging nicht.' });
+            }
+        },
+
+        /** Das zuletzt gelesene Setup übernehmen: { gelesen, vorschau, studio, bild, mods: { id: 'weg' | 'aus' | 'an' } } → 'setupfertig' { nr, fehler, mods }, dann lädt AstrieOS neu. */
+        async setupAnwenden(nr, { gelesen, vorschau, studio, bild, mods }) {
+            const S = window.Sicherung;
+            try {
+                if (kontoGesperrt()) throw new Error('Melde dich zuerst im Konto an.');
+                if (setupModell?.nr !== gelesen) throw new Error('Das Setup ist nicht mehr geladen. Öffne es noch einmal.');
+                if (S._laeuft) throw new Error('Gerade läuft schon etwas anderes. Versuch es gleich noch einmal.');
+                S._laeuft = true;
+                const m = setupModell.m;
+                if (m.studio) m.studio.wahl = studio ? 'an' : 'weg';
+                // Ein Bild aus dem Netz kann das Web hier nicht laden: Die Hülle hat es geholt (_datei/<nr>), sonst bleibt der Hintergrund, wie er ist
+                if (m.hintergrund?.art === 'url' && m.hintergrund.quelle !== 'astrie') {
+                    const blob = bild ? await (await fetch(`/_datei/${nr}`)).blob() : null;
+                    const format = blob && await window.SetupTeilen.intern.formatErkennen(blob);
+                    m.hintergrund = format ? { art: 'datei', format, blob: new Blob([blob], { type: format.mime }), groesse: blob.size } : null;
+                }
+                m.mods.forEach(x => { x.wahl = !x.kaputt && ['aus', 'an'].includes(mods?.[x.id]) ? mods[x.id] : 'weg'; });
+                const namen = await window.SetupTeilen._uebernehmen(m, { vorschau, f: { setzen() {} } });
+                setupModell = null;
+                melden('setupfertig', { nr, fehler: '', mods: namen });
+                window.setTimeout(() => location.reload(), 300);
+            } catch (fehler) {
+                melden('setupfertig', { nr, fehler: fehler?.message || 'Das ging nicht.' });
+            } finally { S._laeuft = false; }
+        },
+
+        /** Aussehen vor dem letzten Setup zurückholen: 'setupfertig', dann lädt AstrieOS neu. */
+        async setupZurueck(nr) {
+            try {
+                if (kontoGesperrt()) throw new Error('Melde dich zuerst im Konto an.');
+                const wo = window.SetupTeilen.intern.VORHER;
+                const vorher = JSON.parse(localStorage.getItem(wo) || 'null');
+                if (!vorher) throw new Error('Es ist kein früheres Aussehen gespeichert.');
+                await window.SetupTeilen._zurueckdrehen(vorher, { neuLaden: false });
+                localStorage.removeItem(wo);
+                melden('setupfertig', { nr, fehler: '', mods: [] });
+                window.setTimeout(() => location.reload(), 300);
+            } catch (fehler) { melden('setupfertig', { nr, fehler: fehler?.message || 'Das ging nicht.' }); }
         },
 
         // ------------------------------------------------------------------ Zusammen nativ (Huelle/Nativ/Zusammen)

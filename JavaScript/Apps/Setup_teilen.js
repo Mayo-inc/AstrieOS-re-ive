@@ -6,7 +6,8 @@
  *
  * Datei (ZIP wie bei der Sicherung, Format „astrie-setup“):
  *   manifest.json        { format, version, name, von, erstellt, inhalt: { einstellungen, hintergrund, mods } }
- *   setup.json           { einstellungen: { schluessel: wert } }   – nur Aussehen (Liste unten)
+ *   setup.json           { einstellungen: { schluessel: wert }, nativ? }   – nur Aussehen (Liste unten); nativ: Farben und
+ *                        Formen der Android-App, das Web liest darüber hinweg
  *   hintergrund          das Bild/Video, ohne EXIF
  *   mods/<id>.json       mod.json der Mod, mods/<id>/<pfad> ihre Dateien – nie, was die Mod gespeichert hat
  *   studio.json          { daten, bilder: [{ id, name }] } – Astrie-Studio-Layout; studio/<id> die Bilder (nie private)
@@ -200,18 +201,24 @@
     // ------------------------------------------------------------------ Teilen (Export)
 
     const SetupTeilen = {
+        /** Was sich gerade teilen lässt (auch für die Android-App, Nativ.js). */
+        async _sammeln() {
+            const konto = ns()?.getAktivesKonto?.();
+            return {
+                einstellungen: aussehenJetzt(), hintergrund: await hintergrundJetzt(), alleMods: modsJetzt(),
+                studio: await window.Studio?.teilenPaket?.().catch(() => null) || null,
+                name: konto?.username ? T('Setup von {1}', konto.username) : T('Mein Setup')
+            };
+        },
+
         async teilen() {
             const S = sg();
             if (!S) return;
             const d = S._dialog('Setup teilen', 'Dein Aussehen als Datei oder Link – ohne Konto, Passwort oder Privates');
             d.huelle.classList.add('St');
-            const einstellungen = aussehenJetzt();
-            const hintergrund = await hintergrundJetzt();
-            const alleMods = modsJetzt();
-            const studio = await window.Studio?.teilenPaket?.().catch(() => null) || null;
-            const konto = ns()?.getAktivesKonto?.();
+            const { einstellungen, hintergrund, alleMods, studio, name } = await this._sammeln();
             const zustand = {
-                name: konto?.username ? T('Setup von {1}', konto.username) : T('Mein Setup'),
+                name,
                 weg: 'datei',
                 hintergrund: Boolean(hintergrund),
                 mods: new Set(alleMods.filter(m => m.aktiv).map(m => m.id)),
@@ -321,74 +328,82 @@
             zeichnen();
         },
 
-        async _erstellen(zustand, { einstellungen, hintergrund, alleMods, studio }) {
+        /** Die .astrie-Datei bauen, ohne etwas anzuzeigen: { datei, dateiname, abdruck, fuer }. f: Fortschritt mit setzen(anteil, info). */
+        async _packen(zustand, { einstellungen, hintergrund, alleMods, studio }, f, nativ = null) {
             const S = sg();
             const von = ns()?.getAktivesKonto?.()?.username || 'Gast!';
             const name = String(zustand.name).slice(0, 40);
             const mitStudio = zustand.studio && studio?.elemente ? studio : null;
-            if (zustand.weg === 'link') return this._linkErstellen(name, von, einstellungen, zustand.hintergrund && hintergrund?.art === 'url' ? hintergrund : null, mitStudio ? Studio.ohneBilder(mitStudio.daten) : null);
+            const zip = new S._ZipSchreiber(S._signal);
+            const mitBild = zustand.hintergrund && hintergrund ? hintergrund : null;
+            let bildBlob = null;
+            if (mitBild?.art === 'datei') bildBlob = await S._ohneExif(mitBild.blob);
+            const gewaehlt = alleMods.filter(m => zustand.mods.has(m.id));
+            const setupJson = JSON.stringify({ einstellungen, hintergrundUrl: mitBild?.art === 'url' ? mitBild.url : undefined, nativ: nativ || undefined });
+            const manifest = {
+                format: FORMAT, version: VERSION, name, von, erstellt: new Date().toISOString(),
+                app: document.querySelector('meta[name="version"]')?.content || '',
+                inhalt: {
+                    einstellungen: Object.keys(einstellungen).length,
+                    hintergrund: mitBild ? { art: mitBild.art, type: mitBild.type, groesse: bildBlob?.size || 0 } : null,
+                    mods: gewaehlt.map(m => ({ id: m.id, name: m.name, version: m.version, sprache: m.sprache, erlaubnisse: m.erlaubnisse, groesse: m.groesse })),
+                    studio: mitStudio ? { elemente: mitStudio.elemente, bilder: mitStudio.bilder.length } : null
+                }
+            };
+            const teile = [setupJson];
+            if (bildBlob) teile.push(bildBlob);
+            const gesamt = (bildBlob?.size || 0) + gewaehlt.reduce((s, m) => s + m.groesse, 0) + setupJson.length
+                + (mitStudio ? mitStudio.bilder.reduce((n, b) => n + b.blob.size, 0) : 0);
+            let fertig = 0;
+            const weiter = n => { fertig += n; f.setzen(fertig / Math.max(1, gesamt), `${mb(fertig)} / ${mb(gesamt)}`); };
+            await zip.hinzufuegen('manifest.json', JSON.stringify(manifest, null, 1));
+            await zip.hinzufuegen('setup.json', setupJson, weiter);
+            if (bildBlob) await zip.hinzufuegen('hintergrund', bildBlob, weiter);
+            for (const m of gewaehlt) {
+                const mj = JSON.stringify(m.manifest);
+                teile.push(mj);
+                await zip.hinzufuegen(`mods/${m.id}.json`, mj);
+                for (const [pfad, blob] of Object.entries(m.dateien)) {
+                    if (!(blob instanceof Blob)) continue;
+                    teile.push(blob);
+                    await zip.hinzufuegen(`mods/${m.id}/${pfad}`, blob, weiter);
+                }
+            }
+            if (mitStudio) {
+                const sj = JSON.stringify({ daten: mitStudio.daten, bilder: mitStudio.bilder.map(b => ({ id: b.id, name: b.name })) });
+                teile.push(sj);
+                await zip.hinzufuegen('studio.json', sj);
+                for (const b of mitStudio.bilder) {
+                    teile.push(b.blob);
+                    await zip.hinzufuegen(`studio/${b.id}`, b.blob, weiter);
+                }
+            }
+            const abdruck = await fingerabdruck(teile);
+            let datei = zip.abschliessen();
+            let fuer = 0;
+            if (zustand.weg === 'freunde') {
+                f.setzen(1, T('Verschlüssele …'));
+                const { kopf, inhalt, fuer: n } = await Freunde.einpacken(datei, [...zustand.freunde], name);
+                const huelle = new S._ZipSchreiber(S._signal);
+                await huelle.hinzufuegen('manifest.json', JSON.stringify(kopf));
+                await huelle.hinzufuegen('inhalt', inhalt);
+                datei = huelle.abschliessen();
+                fuer = n;
+            }
+            const dateiname = `setup-${name.replace(/[^\w\-äöüÄÖÜß]+/g, '_').slice(0, 30) || 'astrie'}.astrie`;
+            return { datei, dateiname, abdruck, fuer };
+        },
+
+        async _erstellen(zustand, { einstellungen, hintergrund, alleMods, studio }) {
+            const S = sg();
+            if (zustand.weg === 'link') return this._linkErstellen(zustand, { einstellungen, hintergrund, studio });
 
             S._signal = { abgebrochen: false };
             S._laeuft = true;
             const f = S._fortschritt(T('Packe dein Setup …'));
             try {
-                const zip = new S._ZipSchreiber(S._signal);
-                const mitBild = zustand.hintergrund && hintergrund ? hintergrund : null;
-                let bildBlob = null;
-                if (mitBild?.art === 'datei') bildBlob = await S._ohneExif(mitBild.blob);
-                const gewaehlt = alleMods.filter(m => zustand.mods.has(m.id));
-                const setupJson = JSON.stringify({ einstellungen, hintergrundUrl: mitBild?.art === 'url' ? mitBild.url : undefined });
-                const manifest = {
-                    format: FORMAT, version: VERSION, name, von, erstellt: new Date().toISOString(),
-                    app: document.querySelector('meta[name="version"]')?.content || '',
-                    inhalt: {
-                        einstellungen: Object.keys(einstellungen).length,
-                        hintergrund: mitBild ? { art: mitBild.art, type: mitBild.type, groesse: bildBlob?.size || 0 } : null,
-                        mods: gewaehlt.map(m => ({ id: m.id, name: m.name, version: m.version, sprache: m.sprache, erlaubnisse: m.erlaubnisse, groesse: m.groesse })),
-                        studio: mitStudio ? { elemente: mitStudio.elemente, bilder: mitStudio.bilder.length } : null
-                    }
-                };
-                const teile = [setupJson];
-                if (bildBlob) teile.push(bildBlob);
-                const gesamt = (bildBlob?.size || 0) + gewaehlt.reduce((s, m) => s + m.groesse, 0) + setupJson.length
-                    + (mitStudio ? mitStudio.bilder.reduce((n, b) => n + b.blob.size, 0) : 0);
-                let fertig = 0;
-                const weiter = n => { fertig += n; f.setzen(fertig / Math.max(1, gesamt), `${mb(fertig)} / ${mb(gesamt)}`); };
-                await zip.hinzufuegen('manifest.json', JSON.stringify(manifest, null, 1));
-                await zip.hinzufuegen('setup.json', setupJson, weiter);
-                if (bildBlob) await zip.hinzufuegen('hintergrund', bildBlob, weiter);
-                for (const m of gewaehlt) {
-                    const mj = JSON.stringify(m.manifest);
-                    teile.push(mj);
-                    await zip.hinzufuegen(`mods/${m.id}.json`, mj);
-                    for (const [pfad, blob] of Object.entries(m.dateien)) {
-                        if (!(blob instanceof Blob)) continue;
-                        teile.push(blob);
-                        await zip.hinzufuegen(`mods/${m.id}/${pfad}`, blob, weiter);
-                    }
-                }
-                if (mitStudio) {
-                    const sj = JSON.stringify({ daten: mitStudio.daten, bilder: mitStudio.bilder.map(b => ({ id: b.id, name: b.name })) });
-                    teile.push(sj);
-                    await zip.hinzufuegen('studio.json', sj);
-                    for (const b of mitStudio.bilder) {
-                        teile.push(b.blob);
-                        await zip.hinzufuegen(`studio/${b.id}`, b.blob, weiter);
-                    }
-                }
-                const abdruck = await fingerabdruck(teile);
-                let datei = zip.abschliessen();
-                let fuer = 0;
-                if (zustand.weg === 'freunde') {
-                    f.setzen(1, T('Verschlüssele …'));
-                    const { kopf, inhalt, fuer: n } = await Freunde.einpacken(datei, [...zustand.freunde], name);
-                    const huelle = new S._ZipSchreiber(S._signal);
-                    await huelle.hinzufuegen('manifest.json', JSON.stringify(kopf));
-                    await huelle.hinzufuegen('inhalt', inhalt);
-                    datei = huelle.abschliessen();
-                    fuer = n;
-                }
-                const dateiname = `setup-${name.replace(/[^\w\-äöüÄÖÜß]+/g, '_').slice(0, 30) || 'astrie'}.astrie`;
+                const { datei, dateiname, abdruck, fuer } = await this._packen(zustand, { einstellungen, hintergrund, alleMods, studio }, f);
+                const name = String(zustand.name).slice(0, 40);
                 const url = URL.createObjectURL(datei);
                 const a = el('a');
                 a.href = url;
@@ -412,18 +427,32 @@
             }
         },
 
-        async _linkErstellen(name, von, einstellungen, hintergrund, studio = null) {
-            const S = sg();
-            const daten = { f: LINK_FORMAT, v: VERSION, name, von, erstellt: new Date().toISOString(), e: einstellungen, h: hintergrund ? { url: hintergrund.url, type: hintergrund.type } : null };
-            if (studio) daten.s = studio;
+        /** Link bauen, ohne etwas anzuzeigen: { link, abdruck }. Eigene Bilder und Mods passen nicht hinein. */
+        async _linkBauen(zustand, { einstellungen, hintergrund, studio }, nativ = null) {
+            const h = zustand.hintergrund && hintergrund?.art === 'url' ? hintergrund : null;
+            const daten = {
+                f: LINK_FORMAT, v: VERSION, name: String(zustand.name).slice(0, 40), von: ns()?.getAktivesKonto?.()?.username || 'Gast!',
+                erstellt: new Date().toISOString(), e: einstellungen, h: h ? { url: h.url, type: h.type } : null
+            };
+            if (zustand.studio && studio?.elemente) daten.s = Studio.ohneBilder(studio.daten);
+            if (nativ) daten.n = nativ;
             let link;
             try {
                 link = `${window.AstrieNativ?.ADRESSE || location.origin}/${LINK_PRAEFIX}${await packen(JSON.stringify(daten))}`;
             } catch (fehler) {
-                return S._fertig(T('Das hat nicht geklappt'), T('Dein Browser kann keine Links packen ({1}). Nimm „Als Datei“.', fehler.message), true);
+                throw new Error(T('Dein Browser kann keine Links packen ({1}). Nimm „Als Datei“.', fehler.message));
             }
-            if (link.length > MAX_LINK) return S._fertig(T('Zu viel für einen Link'), T('Dieses Setup ist {1} Zeichen lang. Nimm „Als Datei“ – die passt immer.', link.length), true);
-            const abdruck = await fingerabdruck([JSON.stringify(daten)]);
+            if (link.length > MAX_LINK) throw new Error(T('Dieses Setup ist {1} Zeichen lang. Nimm „Als Datei“ – die passt immer.', link.length));
+            return { link, abdruck: await fingerabdruck([JSON.stringify(daten)]) };
+        },
+
+        async _linkErstellen(zustand, daten) {
+            const S = sg();
+            const name = String(zustand.name).slice(0, 40);
+            let link, abdruck;
+            try { ({ link, abdruck } = await this._linkBauen(zustand, daten)); } catch (fehler) {
+                return S._fertig(T('Das hat nicht geklappt'), fehler.message, true);
+            }
             const d = S._d;
             d.inhalt.replaceChildren();
             const box = el('div', 'St-link');
@@ -462,12 +491,7 @@
             d.inhalt.append(el('p', 'Sg-leise', T('Astrie prüft die Unterschrift und entschlüsselt – es wird noch nichts geändert.')));
             try {
                 if (!window.Freunde) throw new Error(T('Freunde sind hier nicht verfügbar.'));
-                const inhalt = await leser.blob('inhalt');
-                if (!inhalt) throw new Error(T('Die Datei ist kaputt.'));
-                const { blob, absender } = await Freunde.auspacken(manifest, inhalt);
-                const innen = await new S._ZipLeser(blob).oeffnen();
-                const m = await innen.json('manifest.json');
-                if (m?.format !== FORMAT) throw new Error(T('Die Datei ist kaputt.'));
+                const { innen, m, absender } = await this._entschluesseln(leser, manifest);
                 return this.ausDatei(innen, m, datei, { absender });
             } catch (fehler) {
                 if (fehler.nichtFuerMich) {
@@ -478,86 +502,113 @@
             }
         },
 
+        async _entschluesseln(leser, manifest) {
+            const inhalt = await leser.blob('inhalt');
+            if (!inhalt) throw new Error(T('Die Datei ist kaputt.'));
+            const { blob, absender } = await Freunde.auspacken(manifest, inhalt);
+            const innen = await new (sg()._ZipLeser)(blob).oeffnen();
+            const m = await innen.json('manifest.json');
+            if (m?.format !== FORMAT) throw new Error(T('Die Datei ist kaputt.'));
+            return { innen, m, absender };
+        },
+
+        /** Eine .astrie mit einem Setup lesen und prüfen, ohne etwas anzuzeigen oder zu speichern (für die Android-App). */
+        async _modellAusZip(leser, groesse) {
+            let manifest = await leser.json('manifest.json'), absender = null;
+            if (manifest?.format === 'astrie-setup-geschuetzt') {
+                if (!window.Freunde) throw new Error(T('Freunde sind hier nicht verfügbar.'));
+                ({ innen: leser, m: manifest, absender } = await this._entschluesseln(leser, manifest));
+            }
+            if (manifest?.format !== FORMAT) throw new Error(T('Das ist kein gültiges Setup'));
+            return this._modell(leser, manifest, groesse, absender);
+        },
+
         async ausDatei(leser, manifest, datei, { absender = null } = {}) {
             const S = sg();
             const d = S._dialog('Setup prüfen …', datei?.name || 'Setup');
             d.huelle.classList.add('St');
             d.inhalt.append(el('p', 'Sg-leise', T('Astrie schaut sich das Setup an – es wird noch nichts geändert.')));
             try {
-                if (manifest.version > VERSION) throw new Error(T('Dieses Setup stammt von einer neueren AstrieOS-Version.'));
-                const setupText = await (await leser.blob('setup.json'))?.text();
-                if (!setupText || setupText.length > 2e6) throw new Error(T('In der Datei fehlt setup.json.'));
-                const setup = JSON.parse(setupText);
-                const teile = [setupText];
-                const { ok, ignoriert } = einstellungenPruefen(setup.einstellungen);
-                const modell = {
-                    quelle: 'datei', name: String(manifest.name || 'Setup').slice(0, 40), von: String(manifest.von || '?').slice(0, 30),
-                    erstellt: manifest.erstellt, einstellungen: ok, ignoriert, hintergrund: null, mods: [], groesse: datei?.size || 0
-                };
-                // Hintergrund
-                const bild = await leser.blob('hintergrund');
-                if (bild) {
-                    teile.push(bild);
-                    const format = await formatErkennen(bild);
-                    if (!format) modell.hintergrund = { kaputt: true };
-                    else if (bild.size > MAX_HINTERGRUND) modell.hintergrund = { kaputt: true, grund: T('größer als {1}', mb(MAX_HINTERGRUND)) };
-                    else modell.hintergrund = { art: 'datei', format, blob: await S._ohneExif(new Blob([bild], { type: format.mime })), groesse: bild.size };
-                } else if (setup.hintergrundUrl) {
-                    const u = urlPruefen(setup.hintergrundUrl);
-                    modell.hintergrund = u ? { art: 'url', ...u, type: /\.(mp4|webm)$/i.test(u.url) ? 'video' : 'static' } : { kaputt: true, grund: T('Adresse nicht erlaubt') };
-                }
-                // Mods
-                const liste = Array.isArray(manifest.inhalt?.mods) ? manifest.inhalt.mods.slice(0, 50) : [];
-                for (const info of liste) {
-                    const id = String(info?.id || '');
-                    if (!/^[\w.-]{1,80}$/.test(id)) continue;
-                    const eintrag = { id, name: String(info.name || id).slice(0, 60), wahl: 'aus' };
-                    try {
-                        const mjText = await (await leser.blob(`mods/${id}.json`))?.text();
-                        if (!mjText) throw new Error(T('mod.json fehlt'));
-                        teile.push(mjText);
-                        const dateien = {};
-                        const praefix = `mods/${id}/`;
-                        for (const name of leser.eintraege.keys()) {
-                            if (!name.startsWith(praefix)) continue;
-                            const pfad = name.slice(praefix.length);
-                            if (!pfad || !mods()?._sichererPfad?.(pfad)) continue;
-                            const blob = await leser.blob(name);
-                            dateien[pfad] = blob;
-                            teile.push(blob);
-                        }
-                        const geprueft = mods()._pruefeManifest(JSON.parse(mjText), dateien);
-                        if (geprueft.id !== id) throw new Error(T('Mod-ID passt nicht'));
-                        Object.assign(eintrag, {
-                            manifest: geprueft, dateien, name: geprueft.name || id, version: geprueft.version || '',
-                            erlaubnisse: geprueft.erlaubnisse || [], groesse: Object.values(dateien).reduce((s, b) => s + b.size, 0)
-                        });
-                        const vorhanden = mods().mods?.get(id);
-                        if (vorhanden) { eintrag.vorhanden = vorhanden.paket.manifest.version || '?'; eintrag.wahl = 'weg'; }
-                    } catch (fehler) {
-                        eintrag.kaputt = fehler.message || String(fehler);
-                        eintrag.wahl = 'weg';
-                    }
-                    modell.mods.push(eintrag);
-                }
-                // Astrie Studio
-                const studioText = await (await leser.blob('studio.json'))?.text();
-                if (studioText && window.Studio) {
-                    if (studioText.length > 3e6) throw new Error(T('studio.json ist zu groß.'));
-                    teile.push(studioText);
-                    modell.studio = await this._studioPruefen(JSON.parse(studioText), async id => {
-                        const b = await leser.blob(`studio/${id}`);
-                        if (b) teile.push(b);
-                        return b;
-                    });
-                }
-                modell.abdruck = await fingerabdruck(teile);
-                if (absender) { modell.absender = absender; modell.von = absender.n; }
-                this._popup(modell);
+                this._popup(await this._modell(leser, manifest, datei?.size || 0, absender));
             } catch (fehler) {
                 console.error('[Setup] Prüfen fehlgeschlagen:', fehler);
                 S._fertig(T('Das ist kein gültiges Setup'), fehler.message || String(fehler), true);
             }
+        },
+
+        /** Alles aus der Datei holen und prüfen. Wirft mit einem Satz für den Menschen davor. */
+        async _modell(leser, manifest, groesse, absender) {
+            const S = sg();
+            if (manifest.version > VERSION) throw new Error(T('Dieses Setup stammt von einer neueren AstrieOS-Version.'));
+            const setupText = await (await leser.blob('setup.json'))?.text();
+            if (!setupText || setupText.length > 2e6) throw new Error(T('In der Datei fehlt setup.json.'));
+            const setup = JSON.parse(setupText);
+            const teile = [setupText];
+            const { ok, ignoriert } = einstellungenPruefen(setup.einstellungen);
+            const modell = {
+                quelle: 'datei', name: String(manifest.name || 'Setup').slice(0, 40), von: String(manifest.von || '?').slice(0, 30),
+                erstellt: manifest.erstellt, einstellungen: ok, ignoriert, hintergrund: null, mods: [], groesse, nativ: sauber(setup.nativ) || null
+            };
+            // Hintergrund
+            const bild = await leser.blob('hintergrund');
+            if (bild) {
+                teile.push(bild);
+                const format = await formatErkennen(bild);
+                if (!format) modell.hintergrund = { kaputt: true };
+                else if (bild.size > MAX_HINTERGRUND) modell.hintergrund = { kaputt: true, grund: T('größer als {1}', mb(MAX_HINTERGRUND)) };
+                else modell.hintergrund = { art: 'datei', format, blob: await S._ohneExif(new Blob([bild], { type: format.mime })), groesse: bild.size };
+            } else if (setup.hintergrundUrl) {
+                const u = urlPruefen(setup.hintergrundUrl);
+                modell.hintergrund = u ? { art: 'url', ...u, type: /\.(mp4|webm)$/i.test(u.url) ? 'video' : 'static' } : { kaputt: true, grund: T('Adresse nicht erlaubt') };
+            }
+            // Mods
+            const liste = Array.isArray(manifest.inhalt?.mods) ? manifest.inhalt.mods.slice(0, 50) : [];
+            for (const info of liste) {
+                const id = String(info?.id || '');
+                if (!/^[\w.-]{1,80}$/.test(id)) continue;
+                const eintrag = { id, name: String(info.name || id).slice(0, 60), wahl: 'aus' };
+                try {
+                    const mjText = await (await leser.blob(`mods/${id}.json`))?.text();
+                    if (!mjText) throw new Error(T('mod.json fehlt'));
+                    teile.push(mjText);
+                    const dateien = {};
+                    const praefix = `mods/${id}/`;
+                    for (const name of leser.eintraege.keys()) {
+                        if (!name.startsWith(praefix)) continue;
+                        const pfad = name.slice(praefix.length);
+                        if (!pfad || !mods()?._sichererPfad?.(pfad)) continue;
+                        const blob = await leser.blob(name);
+                        dateien[pfad] = blob;
+                        teile.push(blob);
+                    }
+                    const geprueft = mods()._pruefeManifest(JSON.parse(mjText), dateien);
+                    if (geprueft.id !== id) throw new Error(T('Mod-ID passt nicht'));
+                    Object.assign(eintrag, {
+                        manifest: geprueft, dateien, name: geprueft.name || id, version: geprueft.version || '',
+                        erlaubnisse: geprueft.erlaubnisse || [], groesse: Object.values(dateien).reduce((s, b) => s + b.size, 0)
+                    });
+                    const vorhanden = mods().mods?.get(id);
+                    if (vorhanden) { eintrag.vorhanden = vorhanden.paket.manifest.version || '?'; eintrag.wahl = 'weg'; }
+                } catch (fehler) {
+                    eintrag.kaputt = fehler.message || String(fehler);
+                    eintrag.wahl = 'weg';
+                }
+                modell.mods.push(eintrag);
+            }
+            // Astrie Studio
+            const studioText = await (await leser.blob('studio.json'))?.text();
+            if (studioText && window.Studio) {
+                if (studioText.length > 3e6) throw new Error(T('studio.json ist zu groß.'));
+                teile.push(studioText);
+                modell.studio = await this._studioPruefen(JSON.parse(studioText), async id => {
+                    const b = await leser.blob(`studio/${id}`);
+                    if (b) teile.push(b);
+                    return b;
+                });
+            }
+            modell.abdruck = await fingerabdruck(teile);
+            if (absender) { modell.absender = absender; modell.von = absender.n; }
+            return modell;
         },
 
         /** Aus einem Link (#setup=…). */
@@ -567,24 +618,28 @@
             const d = S._dialog('Setup prüfen …', T('Aus einem Link'));
             d.huelle.classList.add('St');
             try {
-                const text = await entpacken(teil);
-                const daten = JSON.parse(text);
-                if (daten?.f !== LINK_FORMAT) throw new Error(T('Das ist kein AstrieOS-Setup-Link.'));
-                if (daten.v > VERSION) throw new Error(T('Dieser Link stammt von einer neueren AstrieOS-Version.'));
-                const { ok, ignoriert } = einstellungenPruefen(daten.e);
-                let hintergrund = null;
-                if (daten.h) {
-                    const u = urlPruefen(daten.h.url);
-                    hintergrund = u ? { art: 'url', ...u, type: daten.h.type === 'video' ? 'video' : 'static' } : { kaputt: true, grund: T('Adresse nicht erlaubt') };
-                }
-                this._popup({
-                    quelle: 'link', name: String(daten.name || 'Setup').slice(0, 40), von: String(daten.von || '?').slice(0, 30), erstellt: daten.erstellt,
-                    einstellungen: ok, ignoriert, hintergrund, mods: [], groesse: teil.length, abdruck: await fingerabdruck([text]),
-                    studio: daten.s && window.Studio ? await this._studioPruefen({ daten: daten.s, bilder: [] }) : null
-                });
+                this._popup(await this._modellAusLink(teil));
             } catch (fehler) {
                 S._fertig(T('Der Link ist kaputt'), T('Er wurde vielleicht nicht vollständig kopiert. ({1})', fehler.message || fehler), true);
             }
+        },
+
+        async _modellAusLink(teil) {
+            const text = await entpacken(teil);
+            const daten = JSON.parse(text);
+            if (daten?.f !== LINK_FORMAT) throw new Error(T('Das ist kein AstrieOS-Setup-Link.'));
+            if (daten.v > VERSION) throw new Error(T('Dieser Link stammt von einer neueren AstrieOS-Version.'));
+            const { ok, ignoriert } = einstellungenPruefen(daten.e);
+            let hintergrund = null;
+            if (daten.h) {
+                const u = urlPruefen(daten.h.url);
+                hintergrund = u ? { art: 'url', ...u, type: daten.h.type === 'video' ? 'video' : 'static' } : { kaputt: true, grund: T('Adresse nicht erlaubt') };
+            }
+            return {
+                quelle: 'link', name: String(daten.name || 'Setup').slice(0, 40), von: String(daten.von || '?').slice(0, 30), erstellt: daten.erstellt,
+                einstellungen: ok, ignoriert, hintergrund, mods: [], groesse: teil.length, abdruck: await fingerabdruck([text]), nativ: sauber(daten.n) || null,
+                studio: daten.s && window.Studio ? await this._studioPruefen({ daten: daten.s, bilder: [] }) : null
+            };
         },
 
         /** Studio-Layout aus einem Setup: Elemente geprüft (Studio.saeubern), Bilder am Format erkannt, nur echte Bilder. */
@@ -733,10 +788,28 @@
 
         async _anwenden(m, { vorschau }) {
             const S = sg();
-            const N = ns();
             S._laeuft = true;
             S._signal = { abgebrochen: false };
             const f = S._fortschritt(T(vorschau ? 'Vorschau wird vorbereitet …' : 'Setup wird übernommen …'));
+            try {
+                const uebernommen = await this._uebernehmen(m, { vorschau, f });
+                if (vorschau) sessionStorage.setItem(VORSCHAU, JSON.stringify({ ende: Date.now() + 30 * 60000, name: m.name, mods: m.mods.filter(x => !x.kaputt && x.wahl !== 'weg').length }));
+                else sessionStorage.setItem(FERTIG, JSON.stringify({ name: m.name, von: m.von, mods: uebernommen }));
+                S._laeuft = false;
+                f.setzen(1, T('Lädt neu …'));
+                window.setTimeout(() => location.reload(), 350);
+            } catch (fehler) {
+                S._laeuft = false;
+                S._fertig(T('Das hat nicht geklappt'), T('Es wurde alles zurückgesetzt. ({1})', fehler.message || fehler), true);
+            }
+        },
+
+        /**
+         * Speichert, was gewählt ist, und merkt sich das Aussehen davor (rueckgaengig). Danach muss AstrieOS neu laden.
+         * Geht etwas schief, ist alles wieder wie vorher. Gibt die Namen der übernommenen Mods zurück.
+         */
+        async _uebernehmen(m, { vorschau, f }) {
+            const N = ns();
             const alt = N.laden();
             const vorher = {
                 zeit: Date.now(), name: m.name,
@@ -780,17 +853,12 @@
                     }
                 }
                 localStorage.setItem(VORHER, JSON.stringify(vorher));
-                if (vorschau) sessionStorage.setItem(VORSCHAU, JSON.stringify({ ende: Date.now() + 30 * 60000, name: m.name, mods: m.mods.filter(x => !x.kaputt && x.wahl !== 'weg').length }));
-                else sessionStorage.setItem(FERTIG, JSON.stringify({ name: m.name, von: m.von, mods: uebernommen }));
-                S._laeuft = false;
-                f.setzen(1, T('Lädt neu …'));
-                window.setTimeout(() => location.reload(), 350);
+                return uebernommen;
             } catch (fehler) {
-                S._laeuft = false;
                 console.error('[Setup] Übernehmen fehlgeschlagen:', fehler);
                 // Halb Übernommenes zurückdrehen
                 try { await this._zurueckdrehen(vorher, { neuLaden: false }); } catch { /* bestmöglich */ }
-                S._fertig(T('Das hat nicht geklappt'), T('Es wurde alles zurückgesetzt. ({1})', fehler.message || fehler), true);
+                throw fehler;
             }
         },
 
@@ -936,7 +1004,8 @@
     // Für „Zusammen gestalten“ (Zusammen.js): dieselben Prüfungen, dieselbe Liste
     SetupTeilen.intern = {
         AUSSEHEN, HINTERGRUND_SCHLUESSEL, GRUPPE, istAussehen, sauber, einstellungenPruefen, urlPruefen, formatErkennen,
-        fingerabdruck, packen, entpacken, b64, unb64, aussehenJetzt, hintergrundJetzt, ICONS, VORHER
+        fingerabdruck, packen, entpacken, b64, unb64, aussehenJetzt, hintergrundJetzt, ICONS, VORHER,
+        gruppenText, erlaubnisName, HEIKEL, LINK_PRAEFIX, MAX_QR
     };
     window.SetupTeilen = SetupTeilen;
 
