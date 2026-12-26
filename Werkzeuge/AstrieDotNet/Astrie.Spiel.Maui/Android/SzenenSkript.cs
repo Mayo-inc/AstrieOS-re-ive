@@ -37,6 +37,7 @@ public sealed unsafe partial class SzenenBild
     private int _textNr, _skriptChunk = -1;
     private double _stillUhr;
     private bool _angefangen;
+    private volatile bool _bewegtSich;
 
     /// <summary>Braucht die Szene Skripte? Dann muss jemand <see cref="SkriptDaten"/> laufen lassen und <see cref="Nachricht"/> füttern.</summary>
     public bool MitSkript => _mitSkript;
@@ -64,7 +65,7 @@ public sealed unsafe partial class SzenenBild
     {
         if (liste.Length == 0) return;
         _post.Enqueue(JsonDocument.Parse(liste));
-        if (Fertig) Wecken();
+        if (Fertig && !_bewegtSich) Wecken(); // sonst kommt das nächste Bild ohnehin gleich
     }
 
     /// <summary>Von jedem Thread: ein gemalter Text. → Nummer für die Liste</summary>
@@ -382,5 +383,6 @@ public sealed unsafe partial class SzenenBild
         if (n < 0) n = _dinge.Length;
         if (n != _still) _fertigGilt = false;
         _still = n;
+        _bewegtSich = n < _dinge.Length;
     }
 }
