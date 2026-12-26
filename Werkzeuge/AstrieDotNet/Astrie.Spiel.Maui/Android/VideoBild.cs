@@ -58,9 +58,10 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
 
     /// <summary>Video aus einer Datei. null = diese Plattform kann keine Videos (nicht OpenGL auf Android).</summary>
     /// <param name="groesste">Längste Seite des Bilds in Pixeln; größere Videos werden verkleinert kopiert.</param>
+    /// <param name="ab">Mit <paramref name="lang"/>: Das Video steckt mitten in einer Datei.</param>
     /// <param name="wecken">Bei jedem neuen Videobild ein Bild der App anfordern (für Spiele, die nur bei Änderungen zeichnen).</param>
-    public static VideoBild? Erstellen(IPlattform plattform, string datei, int groesste = 1280, bool wecken = false) =>
-        plattform is GlPlattform gl ? new VideoBild(gl, datei, groesste, wecken) : null;
+    public static VideoBild? Erstellen(IPlattform plattform, string datei, int groesste = 1280, bool wecken = false, long ab = 0, long lang = 0) =>
+        plattform is GlPlattform gl ? new VideoBild(gl, datei, groesste, wecken, ab, lang) : null;
 
     /// <summary>Eine Fläche, in die etwas anderes zeichnet (ein WebView über ein VirtualDisplay). Jedes neue Bild weckt die App.</summary>
     public static VideoBild? Flaeche(IPlattform plattform, int breite, int hoehe) => plattform is GlPlattform gl ? new VideoBild(gl, breite, hoehe) : null;
@@ -83,7 +84,7 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
     private readonly int _groesste;
     private readonly bool _wecken;
 
-    private VideoBild(GlPlattform gl, string datei, int groesste, bool wecken)
+    private VideoBild(GlPlattform gl, string datei, int groesste, bool wecken, long ab, long lang)
     {
         (_gl, _groesste, _wecken) = (gl, groesste, wecken);
         _spieler = new MediaPlayer();
@@ -102,7 +103,13 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
         };
         try
         {
-            _spieler.SetDataSource(datei);
+            if (lang > 0)
+            {
+                using var strom = new Java.IO.FileInputStream(datei);
+                _spieler.SetDataSource(strom.FD!, ab, lang);
+                strom.Close();
+            }
+            else _spieler.SetDataSource(datei);
             _spieler.SetVolume(0, 0);
             GlAnlegen();
             _spieler.PrepareAsync();

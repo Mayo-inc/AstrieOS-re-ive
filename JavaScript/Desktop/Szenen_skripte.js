@@ -892,6 +892,8 @@ window.SzenenSkripte = function (K, u) {
         bild, maus, medien, klang,
         hoert: name => eigenschaften.some(p => p.rufe[name]),
         get anzahl() { return eigenschaften.filter(p => p.laeuft).length; },
+        /** Steuert hier wirklich etwas die Szene? Knochen-Animationen allein brauchen uns nicht. */
+        get steuert() { return eigenschaften.some(p => p.laeuft || p.anim); },
         get dauer() { return dauer; },
         willKlang: () => Object.keys(toene).length > 0,
         /** Schreibt dieses Skript den Text selbst? Sonst macht es der Renderer (Uhr, Titel). */

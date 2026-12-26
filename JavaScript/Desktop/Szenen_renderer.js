@@ -661,7 +661,7 @@ void main() {
             let d = null, wann = -1;
             const von = () => { if (wann !== stand || !d) { d = quelle(); wann = stand; } return d; };
             return {
-                lebt: true, gif: null,
+                lebt: true, gif: null, ebene: von,
                 get bilder() { const q = von(); return q?.abbild ? [q.abbild] : q?.t0?.bilder && !abgebildet(q) ? q.t0.bilder : [leer]; },
                 get b() { return von()?.groesse?.[0] || von()?.t0?.b || 1; }, get h() { return von()?.groesse?.[1] || von()?.t0?.h || 1; }
             };
@@ -670,7 +670,7 @@ void main() {
         async function coverTextur(art, ersatz, ziel) {
             const t = await textur(ersatz || 'util/white', ziel), von = () => cover[art] || t;
             coverGefragt = true;
-            return { lebt: true, gif: null, get bilder() { return von().bilder; }, get b() { return von().b; }, get h() { return von().h; } };
+            return { lebt: true, gif: null, cover: Object.keys(cover).indexOf(art), ersatz: t, get bilder() { return von().bilder; }, get b() { return von().b; }, get h() { return von().h; } };
         }
         let coverGefragt = false, coverNr = 0;
         async function coverSetzen(w) {
@@ -705,7 +705,7 @@ void main() {
             const v = document.createElement('video');
             v.muted = v.loop = v.playsInline = true;
             v.preload = 'auto';
-            const url = URL.createObjectURL(new Blob([t.video], { type: 'video/mp4' }));
+            const blob = new Blob([t.video], { type: 'video/mp4' }), url = URL.createObjectURL(blob);
             await new Promise((ok, fehler) => {
                 const uhr = setTimeout(() => fehler(new Error('Das Video lädt nicht.')), 15000);
                 v.onloadeddata = () => { clearTimeout(uhr); ok(); };
@@ -713,7 +713,7 @@ void main() {
                 v.src = url;
             });
             v.onloadeddata = v.onerror = null;
-            const film = { v, tex: gl.createTexture(), neu: true, zeit: -1 };
+            const film = { v, blob, tex: gl.createTexture(), neu: true, zeit: -1 };
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, film.tex);
             einfach();
@@ -1047,7 +1047,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                 // Die Musik ist für alle Pixel gleich: einmal je Bild hier ausrechnen statt im Shader.
                 const puls = () => {
                     const name = `w${uniformen.length}`, kanal = combo.AUDIOPROCESSING;
-                    uniformen.push({ name, n: 1, live: true, wert: () => {
+                    uniformen.push({ name, n: 1, live: true, ein: 'puls', angaben: () => [zahl(konst.frequencymin, 0) | 0, zahl(konst.frequencymax, 1) | 0, kanal, ...vektor(konst.audiobounds, art === 'shake' ? [0, 1.2] : [0.5, 1]), zahl(konst.audioexponent, 1), zahl(konst.audioamount, 1)], wert: () => {
                         const von = Math.max(0, Math.min(15, zahl(konst.frequencymin, 0) | 0)), bis = Math.max(von, Math.min(15, zahl(konst.frequencymax, 1) | 0));
                         let summe = 0, n = 0;
                         for (let i = von; i <= bis; i++) { if (kanal !== 2) { summe += ton[i]; n++; } if (kanal !== 1) { summe += ton[16 + i]; n++; } }
@@ -1433,7 +1433,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
         function fremdWert(x, angabe, quellen, teiler) {
             const mat = x.typ.b === 'm', n = mat ? x.typ.n * x.typ.z : x.typ.n, aus = { name: x.glsl, n, fremd: true, art: mat ? `Matrix${x.typ.n === x.typ.z ? x.typ.n : `${x.typ.n}x${x.typ.z}`}fv` : `${n}${x.typ.b === 'f' ? 'f' : 'i'}v`, mat };
             const ton = x.name.match(/^g_AudioSpectrum(\d+)(Left|Right)$/);
-            if (ton) return { ...aus, live: true, wert: () => spektrumVon(Number(ton[1]), ton[2]) };
+            if (ton) return { ...aus, live: true, ein: 'spektrum', angaben: () => [Number(ton[1]), Number(ton[2] === 'Right')], wert: () => spektrumVon(Number(ton[1]), ton[2]) };
             if (!angabe?.material && EINGEBAUT[x.name]) {
                 const fn = EINGEBAUT[x.name], gross = x.feld ? x.feld * n : n;
                 return { ...aus, live: true, ein: x.name, teiler, zeiger: /^g_(Pointer|Parallax)/.test(x.name), wert: d => passend(fn(d, teiler), mat ? n : gross) };
@@ -2015,11 +2015,10 @@ void main() {
                     gl.uniform1i(pr.ort('normal'), 1);
                     gl.uniform1i(pr.ort('dahinter'), 2);
                     gl.uniform4f(pr.ort('optik'), 1 / breite, 1 / hoehe, zahl(br.staerke, 0.05), zahl(br.hell, 1));
-                    gl.uniform1f(pr.ort('form'), hoehe / breite);
+                    gl.uniform2f(pr.ort('form'), hoehe / breite, 1);
                 }
-                const gif = this.tex.gif;
                 // Bogen mit mehreren Bildern: gleich große Felder. Schweif: Streifen von vorn nach hinten. Unsere eigenen Punkte sind in der Mitte am hellsten, dort fängt er an.
-                if (schweif) { const n = this.tex.eigen ? schweif.n * 2 : schweif.n; gl.uniform4f(pr.ort('feld'), t.u, t.v / n, n, 1); } else gl.uniform4f(pr.ort('feld'), gif ? gif.b / this.tex.tb : t.u, gif ? gif.h / this.tex.th : t.v, gif ? gif.bilder.length : 1, gif ? Math.max(1, Math.round(this.tex.tb / gif.b)) : 1);
+                gl.uniform4fv(pr.ort('feld'), this.feld());
                 if (nebel) { gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA); } else mischen(this.additiv);
                 gl.bindVertexArray(this.vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.puffer);
@@ -2032,8 +2031,13 @@ void main() {
                     ganzesBild(KOPIE, klein.tex, GESPIEGELT);
                 }
             }
-            eigenZeichnen(m, im, d, i, zahlT, lang, breite, hoehe) {
-                const { prog, uniformen, texturen } = this.eigen, t = this.tex.bilder[0], gif = this.tex.gif, b = this.tex.b, h = this.tex.h;
+            feld() {
+                const { tex, schweif } = this, t = tex.bilder[0], gif = tex.gif, n = schweif && (tex.eigen ? schweif.n * 2 : schweif.n);
+                return schweif ? [t.u, t.v / n, n, 1] : [gif ? gif.b / tex.tb : t.u, gif ? gif.h / tex.th : t.v, gif ? gif.bilder.length : 1, gif ? Math.max(1, Math.round(tex.tb / gif.b)) : 1];
+            }
+            /** Alles, was ein Shader aus dem Paket über die Lage und das Bild wissen will */
+            eigenLage(m, im, lang) {
+                const t = this.tex.bilder[0], gif = this.tex.gif, b = this.tex.b, h = this.tex.h;
                 let lage;
                 if (im) lage = raum.teilchenLage(this.o);
                 else {
@@ -2042,8 +2046,11 @@ void main() {
                     w[2] = -Math.sin(wy) * s[0]; w[6] = Math.cos(wy) * Math.sin(wx) * s[1]; w[10] = Math.cos(wy) * Math.cos(wx) * s[2]; w[14] = vektor(this.o.origin, [0, 0, 0])[2];
                     lage = { welt: w, alles: gross4(m), rechts: [1, 0, 0], oben: [0, 1, 0], vorn: [0, 0, 1], auge: [0, 0, 1000] };
                 }
-                const L = { ...lage, d: { groesse: [b, h], m, lokal: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, bild: [b / (t.u || 1), h / (t.v || 1), b, h], spur: lang ? [lang[0], lang[2], lang[1], 0] : [0, 1, 0, 0],
+                return { ...lage, d: { groesse: [b, h], m, lokal: [1, 0, 0, 0, 1, 0, 0, 0, 1] }, bild: [b / (t.u || 1), h / (t.v || 1), b, h], spur: lang ? [lang[0], lang[2], lang[1], 0] : [0, 1, 0, 0],
                     bogen: gif ? [gif.b / this.tex.tb, gif.h / this.tex.th, gif.bilder.length, gif.h / gif.b] : [1, 1, 1, h / b] };
+            }
+            eigenZeichnen(m, im, d, i, zahlT, lang, breite, hoehe) {
+                const { prog, uniformen, texturen } = this.eigen, L = this.eigenLage(m, im, lang);
                 // Große weiche Kreise liegen oft zwanzigfach übereinander: dann in halber Größe sammeln und einmal dazuzählen
                 let klein = null;
                 if (!im && this.additiv) {
@@ -2085,7 +2092,7 @@ void main() {
                 if (u.ton) tonGefragt = true;
                 return { prog, texturen, uniformen: u.uniformen.map(x => {
                     const nr = Number(x.name.match(/^g_Texture([1-9])Resolution$/)?.[1]), t = nr && texturen.find(t => t.name.endsWith(`g_Texture${nr}`))?.t, fn = t ? () => [t.b, t.h, t.b, t.h] : u.werte[x.name]?.material ? null : TEILWERT[x.name], aus = fremdWert(x, u.werte[x.name], quellen, 1);
-                    return fn ? { ...aus, teil: L => passend(fn(L), aus.n) } : aus;
+                    return fn ? { ...aus, teil: L => passend(fn(L), aus.n), lage: !t && x.name === 'g_ModelViewProjectionMatrix' } : aus;
                 }) };
             } catch (fehler) { console.warn('[Szene] Teilchen-Shader', mat?.shader, fehler.message); return null; }
         }
@@ -2134,14 +2141,14 @@ uniform sampler2D t0;
 uniform sampler2D normal;
 uniform sampler2D dahinter;
 uniform vec4 optik;        // Punktgröße, Stärke, Helligkeit
-uniform float form;
+uniform vec2 form;       // Seitenverhältnis, und wo oben ist
 out vec4 farbe;
 void main() {
     vec4 c = texture(t0, uv0) * f;
     if (c.a < 0.004) discard;
     vec2 n = texture(normal, uv0).ag * 2.0 - 1.0;
     n = vec2(n.x * achse.x + n.y * achse.y, n.x * achse.y - n.y * achse.x);       // mit dem Tropfen gedreht, y nach oben
-    vec3 b = texture(dahinter, clamp(gl_FragCoord.xy * optik.xy + n * optik.z * vec2(form, 1.0), 0.001, 0.999)).rgb;
+    vec3 b = texture(dahinter, clamp(gl_FragCoord.xy * optik.xy + n * optik.z * form, 0.001, 0.999)).rgb;
     farbe = vec4(b * c.rgb * optik.w, c.a);
 }`;
 
@@ -3196,38 +3203,109 @@ void main() { ${text} }`;
         /** Alles, was zum Zeichnen nötig ist, fertig ausgerechnet: Ebenen, Shader, Werte und Pixel. Die App zeichnet die Szene danach
          *  selbst, ohne Browser. Was sie noch nicht kann, steht in `grund`, dann läuft sie weiter hier.
          *  → { grund } oder { rezept, pixel: [Uint8Array je Textur, RGBA] } */
-        const REZEPT = 1;
+        const REZEPT = 2;
         async function rezept() {
-            const teile = dinge.filter(d => d.da), alle = teile.flatMap(d => d.stufen || []), t = d => d.t0;
-            const grund = laufzeit ? 'Skripte' : raum ? '3D' : filme.length ? 'Video' : teile.some(d => d.partikel) ? 'Partikel' : teile.some(d => d.text) ? 'Text' : teile.some(d => d.figur) ? 'Knochen'
-                : gefragt.size || coverGefragt || teile.some(d => t(d)?.lebt) || alle.some(s => s.masken.some(m => lebt(m.t))) ? 'Verbundene Ebenen' : alle.some(s => s.uniformen.some(u => u.live && !u.ein)) ? 'Musik' : '';
+            const teile = [...dinge.filter(d => d.da), ...rechnung._quellen], stufenAlle = teile.flatMap(d => d.stufen || []);
+            const grund = laufzeit?.steuert ? 'Skripte' : raum ? '3D' : teile.some(d => d.text?.skript) ? 'Uhr' : stufenAlle.some(s => s.uniformen.some(u => u.live && !u.ein)) ? 'Unbekannter Wert' : '';
             if (grund) return { grund };
             const texte = [], texturenListe = [], nummern = new Map();
             const text = s => { let i = texte.indexOf(s); if (i < 0) i = texte.push(s) - 1; return i; };
             const tex = x => { if (!x?.tex) return -1; if (!nummern.has(x.tex)) { nummern.set(x.tex, texturenListe.length); texturenListe.push(x.tex); } return nummern.get(x.tex); };
             const zahlen = w => Array.from(w, Number);
-            const stufe = s => ({
-                v: text(s.prog.quellen[0]), f: text(s.prog.quellen[1]), teiler: s.teiler || 1, ziel: s.ziel || '', fremd: Boolean(s.fremd),
-                masken: s.masken.map(m => ({ name: m.name, mass: m.mass, aufl: m.aufl || '', bild: m.bild || '', tex: m.bild ? -1 : tex(m.t.bilder[0]), u: m.t.bilder[0].u, v: m.t.bilder[0].v, b: m.t.b, h: m.t.h })),
-                werte: s.uniformen.map(u => ({ name: u.name, n: u.n, mat: Boolean(u.mat), ganz: Boolean(u.art) && !u.mat && u.art.includes('i'), ...(u.ein ? { ein: u.ein, teiler: u.teiler || 1, w: u.angaben ? zahlen(u.angaben()) : [] } : { w: zahlen(u.jetzt) }) }))
-            });
-            const ding = d => {
-                const kurz = d.kurz && (d.teil || 1) === 1, g = d.t0.gif;
+            const daten = [], dazu = async w => { daten.push(w); return daten.length - 1; };
+            /** Woher ein Bild kommt: feste Textur, das fertige Bild einer anderen Ebene oder das Cover vom laufenden Lied */
+            const benutzt = d => gefragt.has(d.o.id) && abgebildet(d);
+            const herkunft = t => {
+                if (t.cover >= 0) return { tex: tex(t.ersatz.bilder[0]), cover: t.cover + 1 };
+                const q = t.ebene?.();
+                return q && benutzt(q) ? { tex: -1, ebene: dinge.indexOf(q) + 1 } : { tex: tex(t.bilder[0]) };
+            };
+            const werte = (liste, L = null) => liste.map(u => ({ name: u.name, n: u.n, mat: Boolean(u.mat), ganz: Boolean(u.art) && !u.mat && u.art.includes('i'),
+                ...(u.teil ? u.lage ? { ein: 'lage', w: [] } : { w: zahlen(u.teil(L)) } : u.ein ? { ein: u.ein, teiler: u.teiler || 1, w: u.angaben ? zahlen(u.angaben()) : [] } : { w: zahlen(L ? u.wert(L.d) : u.jetzt) }) }));
+            /** Ein Teilchen-System samt Kindern: seine Zahlen, nicht die Teilchen selbst */
+            const teilchen = p => {
+                const k = p.werte(), v = p.v, o = p.o, br = p.brechung, nb = p.nebel, lang = p.spur && [zahl(p.spur.length, 0.05), zahl(p.spur.minlength, 0), zahl(p.spur.maxlength, 10)];
+                const start = (v.initializer || []).filter(Boolean).map(i => {
+                    const art = i.name, aus = (a, b, hoch = 1) => ({ art, a, b, hoch });
+                    if (art === 'lifetimerandom') return aus([zahl(i.min, 1)], [zahl(i.max, 1)]);
+                    if (art === 'sizerandom') return aus([zahl(i.min, 0)], [zahl(i.max, 20)], zahl(i.exponent, 1));
+                    if (art === 'velocityrandom') return aus(vektor(i.min ?? '-32 -32 0', [0, 0, 0]), vektor(i.max ?? '32 32 0', [0, 0, 0]));
+                    if (art === 'colorrandom') return aus(vektor(i.min, [0, 0, 0]), vektor(i.max, [255, 255, 255]));
+                    if (art === 'alpharandom') return aus([zahl(i.min, 0.05)], [zahl(i.max, 1)]);
+                    if (art === 'rotationrandom') return aus(vektor(i.min, [0, 0, 0]), vektor(i.max, [0, 0, TAU]), zahl(i.exponent, 1));
+                    if (art === 'angularvelocityrandom') return aus(vektor(i.min, [0, 0, -5]), vektor(i.max, [0, 0, 5]), zahl(i.exponent, 1));
+                    if (art === 'turbulentvelocityrandom') return aus([zahl(i.speedmin, 100)], [zahl(i.speedmax, 250)], Math.min(1, zahl(i.scale, 1)));
+                    return null;
+                }).filter(Boolean);
+                const emitter = k.emitter.map(({ e, stoss, dauer, rate }) => ({ stoss, dauer, rate, kasten: e.name === 'boxrandom', ort: vektor(e.origin, [0, 0, 0]), mass: vektor(e.distancemax, [0, 0, 0]), richtung: vektor(e.directions, [1, 1, 0]), seite: vektor(e.sign, [0, 0, 0]),
+                    weite: [zahl(e.distancemin, 0), zahl(e.distancemax, 0)], tempo: [zahl(e.speedmin, 0), zahl(e.speedmax, 0)] }));
+                const farbe = [o.instanceoverride?.colorn, p.regler].filter(Boolean).map(f => vektor(f, [1, 1, 1])).reduce((a, b) => a.map((x, i) => x * b[i]), [1, 1, 1]);
+                const e = p.eigen, frag = nb ? NEBEL_F : br ? BRECHUNG_F : PARTIKEL_F, L = e && p.eigenLage(VOLLBILD, false, lang);
                 return {
-                    lokal: zahlen(d.lokal), tiefe: zahlen(d.tiefe), groesse: zahlen(d.groesse), versatz: ausrichtung(d.o, ...d.groesse), toenung: zahlen(d.toenung), voll: Boolean(d.ganz) || /fullscreenlayer/.test(d.o.image || ''),
-                    gruppe: Boolean(d.gruppe), eigen: Boolean(d.eigen), misch: d.misch || '', additiv: Boolean(d.additiv), kopie: Boolean(d.kopie) && !kurz, felder: d.felder ? d.felder.ecken : [], ruhig: Boolean(d.ruhig),
-                    bilder: d.gruppe ? [] : d.t0.bilder.map(b => ({ tex: tex(b), u: b.u, v: b.v })),
-                    gif: g ? { dauer: g.dauer, bilder: g.bilder.map(f => ({ bis: f.bis, bild: f.bild, aus: [f.x / d.t0.tb, f.y / d.t0.th, f.bx / d.t0.tb, f.hy / d.t0.th], dreh: [f.by / d.t0.th, f.hx / d.t0.tb] })) } : null,
-                    stufen: (kurz ? d.kurz : d.stufen).map(stufe), kinder: (d.kinder || []).filter(zeigen).map(ding)
+                    start, emitter, farbe, tempo: p.faktor('speed'), leben: p.faktor('lifetime'), groesse: p.faktor('size'), alpha: p.faktor('alpha'),
+                    hoechstens: k.hoechstens, grenzeAlle: PARTIKEL_MAX, schwer: k.schwer, bremse: k.bremse, wirbel: k.wirbel || [], blende: k.blende || [], schwingAlpha: k.alpha, schwingGroesse: k.groesse, schwingOrt: k.ort,
+                    treiben: k.treiben, gr: k.gr || [], al: k.al || [], fa: k.fa || [],
+                    welt: p.welt, zufallsbild: p.zufallsbild, folgeTempo: p.folgeTempo, spur: lang || [], schweif: p.schweif ? [p.schweif.n, p.schweif.dauer, Number(Boolean(p.tex.eigen))] : [], additiv: p.additiv, vorlauf: p.ereignis ? 0 : Math.min(120, zahl(v.starttime, 0)),
+                    ereignis: p.ereignis || '', versatz: p.versatz, mass: p.mass, grenze: p.grenze, chance: p.chance,
+                    v: text(e ? e.prog.quellen[0] : PARTIKEL_V), f: text(e ? e.prog.quellen[1] : frag), tex: tex(p.tex.bilder[0]), feld: p.feld(), art: e ? 'eigen' : nb ? 'nebel' : br ? 'brechung' : '',
+                    optik: br ? [tex(br.normal.bilder[0]), zahl(br.staerke, 0.05), zahl(br.hell, 1)] : nb ? [0, 0, zahl(nb.hell, 1)] : [],
+                    eigen: e ? { masken: e.texturen.map(x => ({ name: x.name, tex: tex((x.t || p.tex).bilder[0]) })), werte: werte(e.uniformen, L) } : null, bild: [p.tex.b, p.tex.h],
+                    kinder: p.kinder.map(teilchen)
                 };
             };
-            const zeigen = d => d.stufen && !(d.gruppe && !d.eigen && d.o.effects?.every(wirkungslos));
+            /** Knochen-Figur: Netz und Bewegungen als rohe Zahlen, weil es viele sind */
+            const figur = async d => {
+                const g = d.figur, f = g.f;
+                const ebenen = (d.o.animationlayers || []).map(a => [a, a && g.ebene(a)]).filter(([a, e]) => e?.film && sichtbar(a.visible));
+                const filme = [...new Set(ebenen.map(([, e]) => e.film))], aus = [];
+                for (const x of filme) { const spuren = []; for (const y of x.daten) spuren.push(y ? await dazu(y) : -1); aus.push({ modus: x.modus, fps: x.fps, bilder: x.bilder, spuren }); }
+                return {
+                    ort: await dazu(f.ort), uv: await dazu(f.uv), knochen: await dazu(f.knochen), gewicht: await dazu(f.gewicht), ecken: await dazu(f.ecken), filme: aus,
+                    gerippe: f.gerippe.map(k => ({ eltern: k.eltern, ruhe: zahlen(k.ruhe), feder: k.feder && { ...k.feder, kraft: Math.min(1e9, k.feder.kraft) } })),
+                    ebenen: ebenen.map(([a, e]) => ({ film: filme.indexOf(e.film), frame: e.frame, menge: zahl(a.blend, 1), tempo: zahl(a.rate, 1), dazu: wert(a.additive) === true }))
+                };
+            };
+            /** Hängt es an einem Knochen? Dann die Kette in Stücken: feste Matrizen, dazwischen Knochen. */
+            const verborgen = new Set();        // Figuren, die man nicht sieht, an denen aber etwas hängt
+            const haengt = d => {
+                const teile = [];
+                let m = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+                for (const o of d.kette) {
+                    const g = o.attachment != null && figuren.get(nachId.get(o.parent)), h = g?.f?.halter?.get(String(o.attachment)), nr = h && dinge.findIndex(x => x.o === g.o) + 1;
+                    if (!nr && g?.halt?.(o.attachment)) m = mal(m, g.halt(o.attachment));       // Figur ohne eigene Ebene: bleibt so stehen
+                    if (nr && g.welt?.[h.knochen]) { if (!dinge[nr - 1].da) verborgen.add(dinge[nr - 1]); teile.push({ m: zahlen(m) }, { figur: nr, knochen: h.knochen }); m = h.m; }
+                    m = mal(m, lokal(o));
+                }
+                return teile.length ? [...teile, { m: zahlen(m) }] : [];
+            };
+            const stufe = s => ({
+                v: text(s.prog.quellen[0]), f: text(s.prog.quellen[1]), teiler: s.teiler || 1, ziel: s.ziel || '', fremd: Boolean(s.fremd),
+                masken: s.masken.map(m => ({ name: m.name, mass: m.mass, aufl: m.aufl || '', bild: m.bild || '', ...(m.bild ? { tex: -1 } : herkunft(m.t)), u: m.t.bilder[0].u, v: m.t.bilder[0].v, b: m.t.b, h: m.t.h })),
+                werte: werte(s.uniformen)
+            });
+            const alleVon = async liste => { const aus = []; for (const d of liste) aus.push(await ding(d)); return aus; };
+            const ding = async d => {
+                const nr = dinge.indexOf(d) + 1;
+                if (d.partikel) return { nr, haengt: haengt(d), lokal: zahlen(d.lokal), tiefe: zahlen(d.tiefe), groesse: [1, 1], versatz: [0, 0], toenung: [1, 1, 1, 1], teilchen: teilchen(d.partikel), felder: [], bilder: [], gif: null, stufen: [], kinder: [] };
+                const kurz = d.kurz && (d.teil || 1) === 1 && !benutzt(d), g = d.t0.gif;
+                return {
+                    nr, last: d.last || 0, teil: d.teil || 1, haengt: haengt(d), benutzt: benutzt(d), figur: d.figur ? await figur(d) : null,
+                    lokal: zahlen(d.lokal), tiefe: zahlen(d.tiefe), groesse: zahlen(d.groesse), versatz: d.text?.versatz || ausrichtung(d.o, ...d.groesse), toenung: zahlen(d.toenung), voll: Boolean(d.ganz) || /fullscreenlayer/.test(d.o.image || ''),
+                    gruppe: Boolean(d.gruppe), eigen: Boolean(d.eigen), misch: d.misch || '', additiv: Boolean(d.additiv), kopie: Boolean(d.kopie) && !kurz, felder: d.felder ? d.felder.ecken : [], ruhig: Boolean(d.ruhig),
+                    bilder: d.gruppe ? [] : d.t0.lebt ? [{ ...herkunft(d.t0), u: d.t0.bilder[0].u, v: d.t0.bilder[0].v }] : d.t0.bilder.map(b => ({ tex: tex(b), u: b.u, v: b.v })),
+                    gif: g ? { dauer: g.dauer, bilder: g.bilder.map(f => ({ bis: f.bis, bild: f.bild, aus: [f.x / d.t0.tb, f.y / d.t0.th, f.bx / d.t0.tb, f.hy / d.t0.th], dreh: [f.by / d.t0.th, f.hx / d.t0.tb] })) } : null,
+                    stufen: (kurz ? d.kurz : d.stufen).map(stufe), kinder: await alleVon((d.kinder || []).filter(zeigen))
+                };
+            };
+            const zeigen = d => d.partikel || d.stufen && !(d.gruppe && !d.eigen && !benutzt(d) && d.o.effects?.every(wirkungslos));
             const auge = objekte.find(o => o?.camera && sichtbar(o.visible)), g = szene.general || {};
             const aus = {
                 fassung: REZEPT, gross, mitte, auge: auge ? [...vektor(auge.origin, [0, 0]), Math.max(0.05, zahl(auge.zoom, 1))] : [0, 0, 1], farbe: rechnung._farbe, par: rechnung._par, still: rechnung._dinge.slice(0, rechnung._still).filter(zeigen).length,
                 ganz: einstellungen._astrie_anpassen === 'ganz', lage: Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1, leuchten: rechnung._leuchtet ? [zahl(g.bloomthreshold, 0.65), zahl(g.bloomstrength, 2)] : null,
-                dinge: rechnung._dinge.filter(zeigen).map(ding), texte
+                dinge: await alleVon(rechnung._dinge.filter(zeigen)), quellen: await alleVon(rechnung._quellen), texte
             };
+            aus.knochen = [];
+            for (const d of verborgen) aus.knochen.push({ nr: dinge.indexOf(d) + 1, figur: await figur({ o: d.o, figur: figuren.get(d.o) }) });
             // Pixel zurückholen, eine Textur nach der anderen. Über einen Shader, weil gepackte Texturen (PC) kein Ziel sein können.
             const pixel = [], angaben = [], puffer = gl.createFramebuffer();
             const LESEN = `#version 300 es
@@ -3239,7 +3317,10 @@ out vec4 farbe;
 void main() { ivec2 g = textureSize(t0, 0); farbe = art == 0 ? vec4(g.x & 255, g.x >> 8, g.y & 255, g.y >> 8) / 255.0 : texelFetch(t0, ivec2(gl_FragCoord.xy), 0); }`;
             const p = programm(ECKEN, LESEN);
             await programmFertig(p);
+            let seit = performance.now();
             for (const q of texturenListe) {
+                const film = filme.find(f => f.tex === q);
+                if (film) { angaben.push({ b: film.v.videoWidth, h: film.v.videoHeight, film: await dazu(new Uint8Array(await film.blob.arrayBuffer())) }); continue; }
                 const lesen = (art, b, h) => {
                     const z = gl.createTexture(), px = new Uint8Array(b * h * 4);
                     gl.activeTexture(gl.TEXTURE0);
@@ -3268,11 +3349,13 @@ void main() { ivec2 g = textureSize(t0, 0); farbe = art == 0 ? vec4(g.x & 255, g
                 const min = gl.getTexParameter(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER);
                 angaben.push({ b, h, pixelig: min === gl.NEAREST, mips: min === gl.LINEAR_MIPMAP_LINEAR, kacheln: gl.getTexParameter(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S) === gl.REPEAT });
                 pixel.push(lesen(1, b, h));
-                await new Promise(ok => setTimeout(ok, 0));      // das Wallpaper läuft dabei weiter
+                if (performance.now() - seit > 40) { await new Promise(ok => setTimeout(ok, 0)); seit = performance.now(); }      // das Wallpaper läuft dabei weiter
             }
             gl.deleteFramebuffer(puffer);
             stand++;
-            return { rezept: { ...aus, texturen: angaben }, pixel };
+            // Danach rohe Zahlen und Videos, jeweils auf 4 Byte aufgefüllt
+            for (const w of daten) { const b = new Uint8Array(w.buffer, w.byteOffset, w.byteLength), voll = new Uint8Array(Math.ceil(b.length / 4) * 4); voll.set(b); pixel.push(voll); }
+            return { rezept: { ...aus, texturen: angaben, daten: daten.map(w => w.byteLength) }, pixel };
         }
         window.astrieRezept = rezept;
 
