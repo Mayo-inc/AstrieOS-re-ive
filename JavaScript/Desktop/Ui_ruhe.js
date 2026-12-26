@@ -182,6 +182,7 @@ const UiRuhe = {
     _gestoert() {
         const html = document.documentElement.classList;
         if (document.hidden || document.fullscreenElement ) return true;
+        if (html.contains('nativ-schau')) return true;      // Vorschau der Android-App: Da gehört jeder Tipp dem Wallpaper
         // Touch ohne Hintergrundbild: Es bliebe nur eine leere Fläche
         if (html.contains('touch') && !html.contains('touch-hg')) return true;
         // In einem fremden Rahmen (Browser-App, Mod-Fenster) bekommen wir die Maus nicht mit

@@ -265,6 +265,30 @@
         return aus;
     }
 
+    /**
+     * Ein Wallpaper aus finden() in die Galerie legen, ohne es einzustellen → der neue Eintrag, null = abgebrochen.
+     * netz: false lädt nichts nach (die Android-App sperrt das Internet hier); fehlt(hosts) meldet, was nicht kam.
+     */
+    async function speichern(w, { abgebrochen = () => false, fehlt = () => {}, netz = true } = {}) {
+        const standbild = w.status === 'standbild' || Boolean(w.web);
+        if (w.netz && !w.web.netz && netz) {
+            const n = await window.WallpaperNetz.holen(w.web.dateien, w.netz, { abgebrochen });
+            if (abgebrochen()) return null;
+            w.web = { ...w.web, netz: n.netz, dateien: [...w.web.dateien, ...n.dateien] };
+            if (n.fehlt.length) fehlt(n.fehlt);
+        }
+        const bild = w.vorschau || (w.web ? await ersatzbild() : null);
+        return window.Nutzerspeicher.importiereWallpaper({
+            name: w.name,
+            blob: standbild ? bild : w.datei,
+            type: !standbild ? 'video' : bild.type === 'image/gif' ? 'live' : 'static',
+            vorschau: standbild ? null : w.vorschau,
+            web: w.web,
+            // Läuft es nicht, soll die Galerie das auch sagen.
+            info: w.status === 'standbild' ? { nur: true, ...(w.art === 'scene' ? { art: 'szene' } : w.art === 'web' ? { art: 'web' } : {}), geht: w.urteil?.fehlt?.length ? [['teils', 'Noch ohne: {1}', w.urteil.fehlt.slice(0, 5).join(', ')]] : [] } : null
+        });
+    }
+
     // ------------------------------------------------------------------ Dialog
 
     function oeffnen() {
@@ -414,23 +438,8 @@
                     if (signal.abgebrochen) break;
                     f.setzen(i / auswahl.length, w.name);
                     try {
-                        const standbild = w.status === 'standbild' || Boolean(w.web);
-                        if (w.netz && !w.web.netz) {
-                            const n = await window.WallpaperNetz.holen(w.web.dateien, w.netz, { abgebrochen: () => signal.abgebrochen });
-                            if (signal.abgebrochen) break;
-                            w.web = { ...w.web, netz: n.netz, dateien: [...w.web.dateien, ...n.dateien] };
-                            if (n.fehlt.length) fehler.push(T('„{1}“: Von {2} kamen nicht alle Dateien. Vielleicht fehlt etwas im Bild.', w.name, n.fehlt.join(', ')));
-                        }
-                        const bild = w.vorschau || (w.web ? await ersatzbild() : null);
-                        const eintrag = await N.importiereWallpaper({
-                            name: w.name,
-                            blob: standbild ? bild : w.datei,
-                            type: !standbild ? 'video' : bild.type === 'image/gif' ? 'live' : 'static',
-                            vorschau: standbild ? null : w.vorschau,
-                            web: w.web,
-                            // Läuft es nicht, soll die Galerie das auch sagen.
-                            info: w.status === 'standbild' ? { nur: true, ...(w.art === 'scene' ? { art: 'szene' } : w.art === 'web' ? { art: 'web' } : {}), geht: w.urteil?.fehlt?.length ? [['teils', 'Noch ohne: {1}', w.urteil.fehlt.slice(0, 5).join(', ')]] : [] } : null
-                        });
+                        const eintrag = await speichern(w, { abgebrochen: () => signal.abgebrochen, fehlt: hosts => fehler.push(T('„{1}“: Von {2} kamen nicht alle Dateien. Vielleicht fehlt etwas im Bild.', w.name, hosts.join(', '))) });
+                        if (!eintrag) break;
                         ids.push(eintrag.id);
                     } catch (e) {
                         console.error('[Wallpaper_import]', e);
@@ -453,5 +462,5 @@
         ablage.focus();
     }
 
-    window.WallpaperImport = { oeffnen, finden, pfadPruefen, ersatzbild };
+    window.WallpaperImport = { oeffnen, finden, zipsAuspacken, speichern, pfadPruefen, ersatzbild };
 })();

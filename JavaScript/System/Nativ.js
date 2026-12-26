@@ -562,6 +562,8 @@
         }
     };
 
+    const wallpaperFunde = new Map();   // Nummer der Datei → was darin steckt, bis die Hülle damit fertig ist
+    let schauZu = null;                 // beendet die Vorschau im Vollbild
     let hintergrundAbo = false, hintergrundWarten = 0, hintergrundHolt = false;
     window.addEventListener('astrie-background-changed', () => {
         window.clearTimeout(hintergrundWarten);
@@ -1804,12 +1806,12 @@
                 });
             };
             await schicken();
-            // Älteren Einträgen fehlen Größe und Vorschaubild: eins nach dem anderen nachholen. Szenen und Web-Wallpaper sieht das Web selbst nach.
+            // Neuen und älteren Einträgen fehlen Größe, Vorschaubild oder „Was läuft davon?“: einmal nachholen, eins nach dem anderen.
             if (hintergrundHolt) return;
             hintergrundHolt = true;
             try {
                 let neu = false;
-                for (const w of n.ladeWallpaperListe()) if (!w.web && w.info?.v !== H.VERSION) { await H.nachsehen(w); neu = true; }
+                for (const w of n.ladeWallpaperListe()) if (w.info?.v !== H.VERSION) { await H.nachsehen(w); neu = true; }
                 if (neu) await schicken();
             } finally { hintergrundHolt = false; }
         },
@@ -1924,6 +1926,111 @@
             melden('hintergrundantwort', { nr: Number(daten.nr) || 0, fehler, id: neueKennung });
             standSchicken();
             await this.hintergrundListe();
+        },
+
+        // ------------------------------------------------------------------ Wallpaper Engine nativ (Huelle/Nativ/Hintergrund/Wallpaper*.cs)
+
+        /** Was steckt in dieser Datei (_datei/<nr>, ZIP oder Video)? Speichert nichts. 'wallpaperfund' { nr, fehler, liste } */
+        async wallpaperPruefen(nr, { name }) {
+            const I = window.WallpaperImport, liste = [];
+            let fehler = '';
+            try {
+                const a = await fetch(`/_datei/${Number(nr)}`);
+                if (!a.ok) throw new Error('Die Datei kam nicht an.');
+                const funde = await I.finden(await I.zipsAuspacken([{ pfad: String(name).replace(/[\\/]/g, ' '), blob: await a.blob() }]));
+                wallpaperFunde.set(Number(nr), funde);
+                for (const w of funde) {
+                    let bild = '';
+                    if (w.vorschau) try {
+                        const klein = URL.createObjectURL(await window.Hintergruende.vorschaubild(w.vorschau, 'static', 320));
+                        try { bild = await alsBase64(klein); } finally { URL.revokeObjectURL(klein); }
+                    } catch { /* ohne Bild */ }
+                    const gut = w.status !== 'fehler', regler = (w.web?.eigenschaften || []).filter(e => !['group', 'text'].includes(e.art)).length;
+                    liste.push({ name: w.name, art: w.art, status: w.status, regler, bild, teils: Boolean(w.urteil?.fehlt?.length) || w.status === 'standbild' || Boolean(w.netz),
+                        grund: gut && w.netz ? 'Lädt sonst etwas aus dem Internet nach. Das fehlt hier.' : gut && w.art === 'video' ? '' : w.art === 'application' ? 'Windows-Programme laufen nicht am Handy.' : w.grund, bytes: w.web ? w.groesse || 0 : w.datei?.size || 0 });
+                }
+                if (!funde.length) fehler = 'Darin ist kein Wallpaper. Es braucht eine project.json, ein Live2D-Modell oder ein Video.';
+            } catch (grund) { fehler = grund?.message || 'Das ließ sich nicht lesen.'; }
+            melden('wallpaperfund', { nr, fehler, liste });
+        },
+
+        /** Den i-ten Fund in die Sammlung: 'wallpaperimport' { nr, fehler, id } */
+        async wallpaperImport(nr, { datei, i }) {
+            let fehler = '', id = '';
+            try {
+                await ns()._wallpaperStorageReady;
+                const w = wallpaperFunde.get(Number(datei))?.[i];
+                if (!w || w.status === 'fehler') throw new Error('Das Wallpaper ist nicht mehr da. Wähle es noch einmal.');
+                id = (await window.WallpaperImport.speichern(w, { netz: false })).id;
+            } catch (grund) {
+                console.error('[Nativ] Wallpaper:', grund);
+                fehler = grund?.name === 'QuotaExceededError' ? 'Der Speicher ist voll.' : grund?.message || 'Das ließ sich nicht speichern.';
+            }
+            melden('wallpaperimport', { nr, fehler, id });
+        },
+        wallpaperWeg() { wallpaperFunde.clear(); },
+
+        /**
+         * Ein Wallpaper im Vollbild, ohne Oberfläche und zum Anfassen; id '' = Schluss. Die Hülle zeigt das Web erst bei
+         * 'wallpaperschau' { nr, fehler: '' }. Danach kommt ab und zu { nr, fps }.
+         */
+        async wallpaperAnsehen(nr, { id }) {
+            const W = window.WebWallpaper, n = ns(), root = document.documentElement;
+            schauZu?.();
+            schauZu = null;
+            if (!id) return;
+            let zu = false, uhr = 0;
+            const ebene = document.createElement('div');
+            ebene.className = 'Nativ-schau';
+            const hinweis = document.createElement('p');
+            hinweis.textContent = 'Zurück beendet die Vorschau';
+            const da = () => {
+                if (zu) return;
+                melden('wallpaperschau', { nr, fehler: '' });
+                window.setTimeout(() => hinweis.classList.add('weg'), 4000);
+            };
+            const kaputt = text => { if (!zu) melden('wallpaperschau', { nr, fehler: text }); };
+            schauZu = () => {
+                zu = true;
+                window.clearInterval(uhr);
+                ebene.querySelector('video')?.removeAttribute('src');
+                ebene.remove();
+                root.classList.remove('nativ-schau');
+                if (W.schau) W.schauen('');
+            };
+            try {
+                await n._wallpaperStorageReady;
+                const w = n.ladeWallpaperListe().find(x => x.id === id);
+                if (!w) throw new Error('Den Hintergrund gibt es nicht mehr.');
+                if (zu) return;
+                root.classList.add('nativ-schau');
+                document.body.append(ebene);
+                if (w.web && !w.info?.nur) {
+                    // Finger gehen als Maus weiter, wie am Desktop; Bewegungen hört Web_wallpaper.js selbst mit
+                    const finger = art => e => { if (!e.isPrimary) return; if (art === 'down') ebene.setPointerCapture(e.pointerId); W.zeiger(art, e); };
+                    ebene.addEventListener('pointerdown', finger('down'));
+                    ebene.addEventListener('pointerup', finger('up'));
+                    ebene.addEventListener('pointercancel', finger('weg'));
+                    W.schauen(id);
+                    let fertig = false, gemeldet = 0;
+                    const start = performance.now();
+                    uhr = window.setInterval(() => {
+                        const l = W.lauf;
+                        if (!fertig && l?.id === id && l.fertig) { fertig = true; window.setTimeout(da, 150); }
+                        // Zu schwer, kaputt oder hängt: Dann hat es sich selbst beendet
+                        else if (l?.id !== id || !fertig && performance.now() - start > 45000) { window.clearInterval(uhr); kaputt('Dieses Wallpaper lässt sich auf deinem Handy nicht bewegt zeigen.'); }
+                        else if (fertig && l.geschafft && l.geschafft !== gemeldet) { gemeldet = l.geschafft; melden('wallpaperschau', { nr, fehler: '', fps: Math.round(gemeldet), stufe: l.stufe }); }
+                    }, 100);
+                } else {
+                    const video = w.type === 'video', bild = document.createElement(video ? 'video' : 'img');
+                    if (video) Object.assign(bild, { muted: true, loop: true, autoplay: true, playsInline: true });
+                    bild.addEventListener(video ? 'loadeddata' : 'load', da, { once: true });
+                    bild.addEventListener('error', () => kaputt('Das lässt sich nicht öffnen.'), { once: true });
+                    bild.src = await n.resolveWallpaperUrl(w.url);
+                    ebene.append(bild);
+                }
+                ebene.append(hinweis);
+            } catch (grund) { kaputt(grund?.message || 'Das ging nicht.'); }
         },
 
         // ------------------------------------------------------------------ Mod Loader nativ (Huelle/Nativ/Mods)

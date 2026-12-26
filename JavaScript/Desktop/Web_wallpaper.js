@@ -285,6 +285,7 @@
         eigenschaften,
         lauf: null,              // { id, rahmen, port, wille:Set, gesperrt:Set, … }
         gezeigt: '',             // Adresse des zuletzt gesetzten Hintergrunds
+        schau: '',               // Kennung, die die Android-App gerade im Vollbild ansieht
         sperre: '',              // dieses Wallpaper hat gehangen
         mods: new Map(),         // Adresse des Bildes → Wallpaper aus einer Mod
 
@@ -332,6 +333,7 @@
 
         _soll() {
             const N = ns();
+            if (N && this.schau) return this.sperre !== this.schau && N.ladeWallpaperListe().find(x => x.id === this.schau && x.web) || null;
             // Nur die selbst gewählte „Leistung“ schaltet ab. Senkt die Automatik die Qualität, wird das Wallpaper sparsamer.
             if (!N || window.RenderQualitaet?.mode === 'leistung' || window.Animationen?.ruhig?.()) return null;
             const vonMod = this.mods.get(this.gezeigt);
@@ -419,6 +421,7 @@
 
         /** 'desktop' | 'touch' | 'tv' – oder 'zu', wenn der Modus gerade einen anderen Hintergrund zeigt. */
         _modus() {
+            if (this.schau) return 'touch';
             const tv = window.TVModus;
             // Ist die Oberfläche ausgeblendet (Ui_ruhe.js), sieht man am Big Screen den Desktop: scharf und nicht abgedunkelt
             if (tv?.aktiv && (window.UiRuhe?.ruht || this.ansicht)) return 'desktop';
@@ -480,6 +483,7 @@
             if (l.zeit < MESSEN_MS || l.takte < 3) return;
             const geschafft = l.takte / l.zeit * 1000;
             l.takte = l.zeit = 0;
+            l.geschafft = geschafft;
             // Auf der kleinsten Stufe immer noch eine Diashow: Das wird nichts, kostet aber Akku.
             if (this._stufe(l) >= STUFEN.length - 1 && geschafft < 7) {
                 if (++l.diashow < 3) return;
@@ -659,6 +663,7 @@
 
         _pauseNoetig() {
             if (document.hidden) return true;
+            if (this.schau) return false;
             if (this._akku && !this._akku.charging && this._akku.level <= 0.2) return true;
             const modus = this._modus();
             if (modus === 'zu') return true;
@@ -970,6 +975,13 @@
         /** Zahnrad-Fenster (Wallpaper_regler.js) */
         regler(id) { return window.WallpaperRegler?.oeffnen(id); },
         hilfen: { T, el, NAMEN, LEISTUNG, DATEIARTEN, wertVon, bedingung, einstellbar, alleWerte, zuHex, vonHex },
+        /** Vorschau der Android-App (Nativ.js): dieses Wallpaper zeigen, egal was eingestellt ist. '' = wieder das eingestellte. */
+        schauen(id) {
+            this.schau = id;
+            if (id) this.freigeben(id);
+            this.pruefen();
+            this._modusPruefen();
+        },
         /** Solange die Regler offen sind, zeigen Touch und Big Screen das Wallpaper scharf und ohne Schleier. */
         ansichtSetzen(an) { this.ansicht = an; this._modusPruefen(); }
     };

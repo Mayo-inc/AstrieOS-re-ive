@@ -45,6 +45,14 @@ html.ww-tv .Tv-start > .Tv-hg { background: none; filter: none; }
 @media (hover: none) { .wallpaper-actions { opacity: 1; } }
 :is(html.touch, html.tv-modus) .wallpaper-actions { opacity: 1; }
 
+/* Vorschau in der Android-App (JavaScript/System/Nativ.js): nur das Wallpaper, der Finger gehört ganz ihm. */
+html.nativ-schau body > :not(.Ww-buehne, .Nativ-schau) { visibility: hidden !important; }
+html.nativ-schau .Ww-buehne { z-index: 40000; background: #000; }
+.Nativ-schau { position: fixed; inset: 0; z-index: 40001; touch-action: none; user-select: none; }
+.Nativ-schau > :is(img, video) { display: block; width: 100%; height: 100%; object-fit: cover; background: #000; pointer-events: none; }
+.Nativ-schau > p { position: absolute; left: 50%; bottom: 48px; translate: -50%; width: max-content; max-width: 86vw; box-sizing: border-box; margin: 0; padding: 14px 22px; border-radius: 28px; background: rgb(10 14 24 / .8); color: #fff; font: 500 15px Google-sans, system-ui, sans-serif; text-align: center; pointer-events: none; transition: opacity .4s ease; }
+.Nativ-schau > p.weg { opacity: 0; }
+
 /* Workshop-Link (JavaScript/Apps/Wallpaper_workshop.js) */
 .Wi [hidden] { display: none !important; }
 .Ws-feld { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; margin: 0; }
