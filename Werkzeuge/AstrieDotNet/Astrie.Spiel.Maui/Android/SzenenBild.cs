@@ -16,7 +16,7 @@ namespace AstrieOS.Spiele;
 /// </summary>
 public sealed unsafe partial class SzenenBild
 {
-    public const int Fassung = 3;
+    public const int Fassung = 4;
     private static readonly float[] Gespiegelt = [2, 0, 0, 0, -2, 0, 0, 0, 1], Einheit4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
     // ------------------------------------------------------------------ Rezept
@@ -72,8 +72,9 @@ public sealed unsafe partial class SzenenBild
     private float[] _auge, _farbe;
     private float[]? _leuchten;
     private float _par;
-    private readonly float _lage;
-    private readonly bool _ganz, _zeiger;
+    private float _lage;
+    private bool _ganz;
+    private readonly bool _zeiger;
     private int _still;
 
     /// <summary>Rezept lesen und prüfen, ohne Grafik; darf auf jedem Thread laufen. Wirft, wenn die Datei nicht passt.</summary>
@@ -114,7 +115,7 @@ public sealed unsafe partial class SzenenBild
         })];
         _rohes = [.. r.GetProperty("daten").EnumerateArray().Select(d => { var (von, n) = (ab, d.GetInt32()); ab += (n + 3L) / 4 * 4; return (von, n); })];
         if (ab != datei.Length) throw new InvalidDataException("Rezept: Länge passt nicht");
-        _mitSkript = Ja(r, "mitSkript");
+        (_mitSkript, Steuert, Standard) = (Ja(r, "mitSkript"), Ja(r, "steuert"), Text(r, "standard") is { Length: > 0 } standard ? standard : "{}");
         if (_mitSkript)
         {
             _kopf = json;
@@ -347,7 +348,7 @@ public sealed unsafe partial class SzenenBild
     {
         foreach (var e in _kopf!.RootElement.GetProperty("dinge").EnumerateArray())
             if (e.TryGetProperty("varianten", out var v))
-                foreach (var s in v.EnumerateArray().SelectMany(x => x.GetProperty("stufen").EnumerateArray())) Bauen(s.GetProperty("v").GetInt32(), s.GetProperty("f").GetInt32());
+                foreach (var s in v.EnumerateArray().Take(Steuert ? 8 : 0).SelectMany(x => x.GetProperty("stufen").EnumerateArray())) Bauen(s.GetProperty("v").GetInt32(), s.GetProperty("f").GetInt32());
     }
 
     // Videos brauchen einen Moment bis zum ersten Bild
@@ -482,7 +483,7 @@ public sealed unsafe partial class SzenenBild
         if (Soll <= 0 || _tempoSeit == 0 || jetzt - _tempoLetztes > 400) { (_tempoSeit, _tempoLetztes, _tempoBilder) = (jetzt, jetzt, 0); return; } // Start oder Pause
         _tempoLetztes = jetzt;
         _tempoBilder++;
-        if (jetzt - _tempoSeit < 1500) return;
+        if (jetzt - _tempoSeit < 1000) return;
         var fps = _tempoBilder * 1000f / (jetzt - _tempoSeit);
         _tempoSeit = 0;
         if (_versuch is { } v)
@@ -497,6 +498,8 @@ public sealed unsafe partial class SzenenBild
             }
         }
         if (fps >= Soll * 0.85f) { _tempoSchlecht = 0; return; }
+        // Weit weg vom Soll: nicht erst an einzelnen Ebenen sparen
+        if (fps < Soll * 0.6f && _verkleinert < 2) { Verkleinern(fps); return; }
         if (++_tempoSchlecht < 2) return;
         static float Flaeche(Ding d) => d.Last * d.Teil * d.Teil * Math.Min(1, d.Anteil[0]) * Math.Min(1, d.Anteil[1]);
         var schwer = Jedes.Where(d => d.Last > 0 && !d.Draussen && d.Teil > 0.35f && d.Stufen.Length > 1).MaxBy(Flaeche);
@@ -509,6 +512,9 @@ public sealed unsafe partial class SzenenBild
     }
 
     private int _verkleinert;
+
+    /// <summary>So breit rechnet sie gerade, vielleicht kleiner als am Anfang verlangt.</summary>
+    public int Breite => _b;
 
     // Keine Ebene hilft mehr: das ganze Bild etwas kleiner, höchstens zweimal. Das Rezept gilt für jede Größe.
     private void Verkleinern(float fps)

@@ -517,7 +517,7 @@
             // Szenen: Die Seite mit unserem Renderer entsteht erst jetzt, so gilt immer seine neueste Fassung.
             const szene = l.paket.szene;
             const suchen = szene && l.vorschau && !Object.hasOwn(this._werte(l.id), '_astrie_lage') ? 'astrie-vorschau' : '';
-            const dateien = szene ? [...l.paket.dateien, { pfad: 'astrie-szene.html', blob: new Blob([SzenenRenderer.quelltext(szene, suchen)]) }, ...(suchen ? [{ pfad: suchen, blob: l.vorschau }] : [])] : l.paket.dateien;
+            const dateien = szene ? [...l.paket.dateien, { pfad: 'astrie-szene.html', blob: new Blob([SzenenRenderer.quelltext(szene, suchen, this.szenenFein || 1)]) }, ...(suchen ? [{ pfad: suchen, blob: l.vorschau }] : [])] : l.paket.dateien;
             fenster.postMessage({
                 dateien, netz: l.paket.netz || null, ordner: l.ordner, einstieg: szene ? 'astrie-szene.html' : l.paket.einstieg, szene: Boolean(szene || l.paket.live2d), live2d: Boolean(l.paket.live2d), ohneBild: Boolean(l.paket.live2d && !this._finden(l.id)?.web?.vorschau), sparsam: l.stufe >= 2,
                 werte: alleWerte(l.paket.eigenschaften, this._werte(l.id)), ablage: szene ? this._finden(l.id)?.web?.ablage || '' : '',

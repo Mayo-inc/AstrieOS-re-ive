@@ -327,10 +327,12 @@
         // -------------------------------------------------- Werte: Zahl, "r g b", { user, value } oder { script, value }
 
         const einstellungen = {};
+        let lauscht = null;         // Menge: welche Regler gerade gelesen werden (rezept)
         function wert(w) {
             if (!w || typeof w !== 'object' || Array.isArray(w)) return w;
             if (w.user != null) {
                 const name = typeof w.user === 'object' ? w.user.name : w.user;
+                lauscht?.add(String(name));
                 if (Object.hasOwn(einstellungen, name)) {
                     const e = einstellungen[name];
                     return typeof w.user === 'object' && w.user.condition != null ? String(e) === String(w.user.condition) : e;
@@ -879,12 +881,13 @@ void main() {
         // -------------------------------------------------- Töne
 
         const TONARTEN = { mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac', m4a: 'audio/mp4' };
-        const toene = [];
+        const toene = [], tonBytes = new Map();
         let tonAn = false;
         function tonBauen(o) {
             const dateien = [o.sound].flat().filter(n => typeof n === 'string' && paket.has(n));
             const still = wert(o.startsilent) === true;         // den Ton startet erst ein Skript
             if (!dateien.length || still && !laufzeit) return;
+            for (const n of dateien) if (!tonBytes.has(n)) tonBytes.set(n, new Blob([paket.get(n)]));
             const adressen = dateien.map(n => URL.createObjectURL(new Blob([paket.get(n)], { type: TONARTEN[n.split('.').pop().toLowerCase()] || '' })));
             const a = new Audio(), art = wert(o.playbackmode) || 'loop', t = { o, a, art, adressen, nr: -1, uhr: 0, laeuft: false, gespielt: false, kaputt: 0, gewollt: !still };
             a.preload = 'auto';
@@ -1023,7 +1026,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                 const combo = {};
                 for (const [k, v] of Object.entries(p.combos || {})) combo[k.toUpperCase()] = Number(v) || 0;
                 const namen = [...p.textures || []];
-                (p.usertextures || []).forEach((n, i) => { const w = typeof n === 'object' ? n?.name : n; if (w in cover) namen[i] = `${w}|${namen[i] || ''}`; });
+                (p.usertextures || []).forEach((n, i) => { const w = typeof n === 'object' ? n?.name : n; if (typeof w === 'string' && !(w in cover)) starr.add(w); if (w in cover) namen[i] = `${w}|${namen[i] || ''}`; });
                 const neueTexturen = [];
                 const U = (name, sonst) => {
                     const n = `w${uniformen.length}`;
@@ -2197,7 +2200,7 @@ void main() {
                 raumMass();
             }
             if (skripte && /"(script|animation)":/.test(JSON.stringify(objekte))) laufzeit = skripte(K, umgebung());
-            const pixel = Math.max(innerWidth / gross[0], innerHeight / gross[1]) * Math.min(2, devicePixelRatio || 1);
+            const pixel = Math.max(innerWidth / gross[0], innerHeight / gross[1]) * Math.min(2, devicePixelRatio || 1) * (window.astrieSzene?.fein || 1);
             pixelMass = pixel;
             for (const o of objekte) if (typeof o?.image === 'string') {
                 const b = zielBreite(o);
@@ -2276,6 +2279,7 @@ void main() {
             const p = new Partikel(o, vorlage, tex, mat?.blending === 'additive', brechung, await teilchenEigen(mat, tex, art.length > 0 && art.every(r => r.name === 'spritetrail')));
             const r = fremde?.vonReglern(mat || {});
             p.regler = r && (r.tint || r.color);
+            for (const w of Object.values(r || {})) if (w?.user) starr.add(String(w.user));
             p.ereignis = ereignis;
             if (tiefe < 3) for (const kind of vorlage.children || []) {
                 const art = EREIGNIS[kind?.type];
@@ -2297,6 +2301,7 @@ void main() {
         // -------------------------------------------------- Anschluss an die Skripte (Szenen_skripte.js)
 
         let skriptText = '', allgemeinText = '{}';
+        const starr = new Set();                 // Regler, die beim Bauen stecken bleiben: Für sie braucht die App ein neues Rezept
         const nummer = new WeakMap();            // Objekt → Nummer für die Android-App, siehe rezept()
         const objektNr = o => !o ? 0 : nummer.get(o) || (o.id < 0 ? 100000 - o.id : 0);        // von Skripten erzeugte zählen in der Reihenfolge, in der sie entstehen
         const schmutzig = new Set();             // Dinge, die ein Skript seit dem letzten Bild geändert hat
@@ -3208,14 +3213,15 @@ void main() { ${text} }`;
         /** Alles, was zum Zeichnen nötig ist, fertig ausgerechnet: Ebenen, Shader, Werte und Pixel. Die App zeichnet die Szene danach
          *  selbst, ohne Browser. Was sie noch nicht kann, steht in `grund`, dann läuft sie weiter hier.
          *  → { grund } oder { rezept, pixel: [Uint8Array je Textur, RGBA] } */
-        const REZEPT = 3;
-        async function rezept() {
-            // Mit Skripten kann jede Ebene jederzeit auftauchen: dann alle mitgeben. Die App lässt die Skripte selbst laufen (Szenen_nativ.js).
+        const REZEPT = 4;
+        async function rezept(knapp = false) {
+            // Skripte und Regler können jede Ebene jederzeit zeigen: dann alle mitgeben, das Rezept gilt für jede Stellung der Regler.
+            // Die App rechnet Änderungen selbst (Szenen_nativ.js). knapp: nur, was man jetzt sieht, für Szenen, die sonst zu groß wären.
             // Holt ein Skript Bilder, die in keiner Ebene der Szene stehen, kommen später noch andere: Die alle mitzugeben wäre zu viel.
             const nachgeladen = () => { const da = new Set(JSON.parse(skriptText).map(o => o?.image)); return objekte.some(o => o?.id < 0 && typeof o.image === 'string' && !da.has(o.image) && !/^models\/util\//.test(o.image)); };
-            const mitSkript = Boolean(laufzeit?.steuert), kannSein = d => (d.partikel || d.stufen) && !d.kaputt;
+            const steuert = Boolean(laufzeit?.steuert), mitSkript = !knapp && !raum, kannSein = d => (d.partikel || d.stufen) && !d.kaputt;
             const teile = mitSkript ? dinge.filter(kannSein) : [...dinge.filter(d => d.da), ...rechnung._quellen], stufenAlle = teile.flatMap(d => d.stufen || []);
-            const grund = raum ? '3D' : mitSkript && /BoneTransform|LocalBone|BonePhysics|getAttachment(Origin|Angles|Matrix)/.test(skriptText) ? 'Knochen durch Skripte' : mitSkript && filme.length && /getVideoTexture/.test(skriptText) ? 'Video durch Skripte' : mitSkript && nachgeladen() ? 'Neue Bilder durch Skripte'
+            const grund = raum ? '3D' : steuert && /BoneTransform|LocalBone|BonePhysics|getAttachment(Origin|Angles|Matrix)/.test(skriptText) ? 'Knochen durch Skripte' : steuert && filme.length && /getVideoTexture/.test(skriptText) ? 'Video durch Skripte' : steuert && nachgeladen() ? 'Neue Bilder durch Skripte'
                 : teile.some(d => d.text?.skript) ? 'Uhr' : stufenAlle.some(s => s.uniformen.some(u => u.live && !u.ein)) ? 'Unbekannter Wert' : '';
             if (grund) return { grund };
             const texte = [], texturenListe = [], nummern = new Map();
@@ -3254,8 +3260,29 @@ void main() { ${text} }`;
                         if (schief) krumm.push([ei, pi, k, schalter ? [Number(jetzt)] : l]);
                     }
                 }));
+                // Werte aus dem Material hängen direkt an einem Regler, nicht an der Ebene
+                lauscht = new Set();
+                lesen();
+                const namen = [...lauscht].filter(n => Object.hasOwn(einstellungen, n));
+                lauscht = null;
+                for (const n of namen) {
+                    const alt = einstellungen[n], l = typeof alt === 'number' ? [alt] : typeof alt === 'string' ? zahlenAus(alt) : [], schalter = typeof alt === 'boolean';
+                    if (!schalter && (!l.length || l.length > 4 || !l.every(Number.isFinite))) { starr.add(n); continue; }
+                    const probe = l.length > 1 ? [1001.125, 1002.25, 1003.5, 1004.75].slice(0, l.length) : [1001.125];
+                    let neu, aus = vorher;
+                    try { einstellungen[n] = schalter ? true : l.length > 1 ? probe.join(' ') : probe[0]; neu = lesen(); if (schalter) { einstellungen[n] = false; aus = lesen(); } } finally { einstellungen[n] = alt; }
+                    liste.forEach((u, i) => neu[i]?.forEach((x, k) => {
+                        if (x === aus[i][k] || Number.isNaN(x) && Number.isNaN(aus[i][k]) || quellen.get(u)?.[k]) return;
+                        const j = schalter ? (x === 1 && aus[i][k] === 0 ? 0 : -1) : probe.findIndex(y => Math.abs(y - x) < 1e-3);
+                        if (j < 0) { if (!krumm.length) starr.add(n); return; }
+                        if (!quellen.has(u)) quellen.set(u, vorher[i].map(() => 0));
+                        quellen.get(u)[k] = [-1, 0, n, j];
+                        reglerDirekt.add(n);
+                    }));
+                }
                 return krumm;
             };
+            const reglerDirekt = new Set();
             const werte = (liste, L = null) => liste.map(u => ({ name: u.name, n: u.n, mat: Boolean(u.mat), ganz: Boolean(u.art) && !u.mat && u.art.includes('i'),
                 ...(u.teil ? u.lage ? { ein: 'lage', w: [] } : { w: zahlen(u.teil(L)) } : u.ein ? { ein: u.ein, teiler: u.teiler || 1, w: u.angaben ? zahlen(u.angaben()) : [] } : { w: zahlen(L ? u.wert(L.d) : mitSkript ? u.wert() : u.jetzt) }), ...(quellen.has(u) && { q: quellen.get(u) }) }));
             /** Ein Teilchen-System samt Kindern: seine Zahlen, nicht die Teilchen selbst */
@@ -3322,23 +3349,33 @@ void main() { ${text} }`;
                 masken: s.masken.map(m => ({ name: m.name, mass: m.mass, aufl: m.aufl || '', bild: m.bild || '', ...(m.bild ? { tex: -1 } : herkunft(m.t)), u: m.t.bilder[0].u, v: m.t.bilder[0].v, b: m.t.b, h: m.t.h })),
                 werte: werte(s.uniformen)
             });
-            /** Schaltet ein Skript Effekte an und aus, braucht die Ebene je Stellung andere Shader. Bis zu drei Schalter, also acht Stellungen. */
+            /** Lassen sich Effekte an- und ausschalten, braucht die Ebene je Stellung andere Shader. Skripte: alle Stellungen von bis zu drei Schaltern.
+             *  Regler: ebenso, bei mehr nur jeder einzeln umgelegt. Fehlt eine Stellung, holt sich die App ein neues Rezept. */
+            let uebrig = 40;
             const varianten = async d => {
-                const o = d.o, roh = JSON.parse(skriptText)[objektNr(o) - 1], hat = w => Boolean(w && typeof w === 'object' && (typeof w.script === 'string' || w.animation || hat(w.value)));
-                const schalter = (roh?.effects || []).flatMap((e, i) => hat(e?.visible) && o.effects?.[i] ? [i] : []);
-                if (!schalter.length) return [];
-                if (schalter.length > 3) throw new Error('Viele Effekte durch Skripte');
-                const jetzt = effektSchalter(o), vorher = schalter.map(i => o.effects[i].visible), aus = [];
+                const o = d.o, roh = original[objektNr(o) - 1], jetzt = effektSchalter(o), aus = [];
+                const hat = (w, was) => Boolean(w && typeof w === 'object' && (was(w) || hat(w.value, was))), finden = was => (roh?.effects || []).flatMap((e, i) => hat(e?.visible, was) && o.effects?.[i] ? [i] : []);
+                const vomSkript = steuert ? finden(w => typeof w.script === 'string' || w.animation) : [], vomRegler = finden(w => w.user != null).filter(i => !vomSkript.includes(i));
+                if (vomSkript.length > 3) throw new Error('Viele Effekte durch Skripte');
+                const alle = [...vomSkript, ...vomRegler], stellungen = new Set(), an = i => jetzt[i] === '1';
+                if (!alle.length) return [];
+                const stellung = f => alle.map(i => Number(f(i))).join('');
+                if (alle.length <= 3) for (let n = 0; n < 1 << alle.length; n++) stellungen.add(stellung(i => n >> alle.indexOf(i) & 1));
+                else for (let n = 0; n < 1 << vomSkript.length; n++) for (const um of [-1, ...vomRegler]) stellungen.add(stellung(i => vomSkript.includes(i) ? n >> vomSkript.indexOf(i) & 1 : an(i) !== (i === um)));
+                const vorher = alle.map(i => o.effects[i].visible);
                 try {
-                    for (let n = 0; n < 1 << schalter.length; n++) {
-                        schalter.forEach((i, k) => { o.effects[i].visible = Boolean(n >> k & 1); });
+                    for (const x of stellungen) {
+                        if (!vomSkript.length && uebrig <= 0) break;
+                        alle.forEach((i, k) => { o.effects[i].visible = x[k] === '1'; });
                         if (effektSchalter(o) === jetzt) continue;
+                        if (!vomSkript.length) uebrig--;
                         const neu = await stufenFertig({ o, kette: d.kette, ...await (d.text ? textBauen(o) : typeof o.image === 'string' ? bildBauen(o) : formBauen(o)) });
                         aus.push(neu?.stufen ? await ding({ ...neu, figur: d.figur, groesse: d.groesse, toenung: d.toenung }, true) : { schalter: effektSchalter(o), stufen: [] });
                     }
-                } finally { schalter.forEach((i, k) => { o.effects[i].visible = vorher[k]; }); }
+                } finally { alle.forEach((i, k) => { o.effects[i].visible = vorher[k]; }); }
                 return aus;
             };
+            const original = JSON.parse(skriptText);
             const alleVon = async liste => { const aus = []; for (const d of liste) aus.push(await ding(d)); return aus; };
             const ding = async (d, alsVariante = false) => {
                 const nr = dinge.indexOf(d) + 1, o = d.o, extra = mitSkript && { onr: objektNr(o), da: Boolean(d.da), vorlage: String(o.image || o.particle || (o.text != null ? 'text' : '')) };
@@ -3363,7 +3400,7 @@ void main() { ${text} }`;
             const auge = objekte.find(o => o?.camera && sichtbar(o.visible)), g = szene.general || {};
             if (mitSkript) cancelAnimationFrame(laeuft);
             const aus = {
-                fassung: REZEPT, mitSkript, gross, mitte, auge: auge ? [...vektor(auge.origin, [0, 0]), Math.max(0.05, zahl(auge.zoom, 1))] : [0, 0, 1], farbe: rechnung._farbe, par: rechnung._par, still: rechnung._dinge.slice(0, rechnung._still).filter(zeigen).length,
+                fassung: REZEPT, mitSkript, steuert, gross, mitte, auge: auge ? [...vektor(auge.origin, [0, 0]), Math.max(0.05, zahl(auge.zoom, 1))] : [0, 0, 1], farbe: rechnung._farbe, par: rechnung._par, still: rechnung._dinge.slice(0, rechnung._still).filter(zeigen).length,
                 ganz: einstellungen._astrie_anpassen === 'ganz', lage: Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1, leuchten: rechnung._leuchtet ? [zahl(g.bloomthreshold, 0.65), zahl(g.bloomstrength, 2)] : null,
                 dinge: await alleVon(mitSkript ? teile : rechnung._dinge.filter(zeigen)), quellen: mitSkript ? [] : await alleVon(rechnung._quellen), texte
             };
@@ -3380,7 +3417,11 @@ void main() { ${text} }`;
                 if (/\.font\s*=/.test(skriptText) && paket) for (const [n, b] of paket) if (/\.(ttf|otf)$/i.test(n) && !schriftBytes.has(n)) schriftBytes.set(n, b.slice());
                 aus.schriften = {};
                 for (const [n, b] of schriftBytes) aus.schriften[n] = await dazu(b);
-                const rest = { allgemein: JSON.parse(allgemeinText), einstellungen, sprache, ablage: window.astrieAblage || '', gross, mitte, pixelMass, infos: infosAus, vorlagen, figuren: figurenAus, halter };
+                // Töne: nur die Dateien, wann sie laufen, sagt Szenen_nativ.js
+                aus.toene = {};
+                let laut = 0;
+                for (const [n, b] of tonBytes) if ((laut += b.size) < 4e7) aus.toene[n] = await dazu(new Uint8Array(await b.arrayBuffer()));
+                const rest = { reglerDirekt: [...reglerDirekt], starr: [...starr], allgemein: JSON.parse(allgemeinText), einstellungen, sprache, ablage: window.astrieAblage || '', gross, mitte, pixelMass, infos: infosAus, vorlagen, figuren: figurenAus, halter };
                 aus.halter = halter;
                 aus.skript = await dazu(new TextEncoder().encode(`{"objekte":${skriptText},${JSON.stringify(rest).slice(1)}`));
             }
@@ -3439,7 +3480,11 @@ void main() { ivec2 g = textureSize(t0, 0); farbe = art == 0 ? vec4(g.x & 255, g
             return { rezept: { ...aus, texturen: angaben, daten: daten.map(w => w.byteLength) }, pixel };
         }
         // Geht mittendrin etwas schief, muss die Szene hier weiterlaufen
-        window.astrieRezept = () => rezept().catch(fehler => { cancelAnimationFrame(laeuft); laeuft = requestAnimationFrame(bild); return { grund: fehler.message }; });
+        window.astrieRezept = async () => {
+            const versuch = knapp => rezept(knapp).catch(fehler => { lauscht = null; cancelAnimationFrame(laeuft); laeuft = requestAnimationFrame(bild); return { grund: fehler.message }; });
+            const r = await versuch(false);
+            return r.grund && !raum && !laufzeit?.steuert && r.grund !== 'Uhr' ? versuch(true) : r;
+        };
 
         return async function starten() {
             const name = window.astrieSzene.datei;
@@ -3570,8 +3615,8 @@ void main() { ivec2 g = textureSize(t0, 0); farbe = art == 0 ? vec4(g.x & 255, g
         ],
 
         /** suchen: Pfad des Vorschaubilds, wenn der Ausschnitt noch von selbst gewählt werden soll */
-        quelltext({ datei, lose }, suchen = '') {
-            const skript = `window.astrieSzene = ${JSON.stringify({ datei, lose, suchen })};\nconst K = (${kern})();\nwindow.astrieBereit = (async () => (${zeichner})(K, ${window.SzenenSkripte || 'null'}, ${window.SzenenShader || 'null'}, ${window.SzenenRaum || 'null'})())();\nwindow.astrieBereit.catch(() => {});`;
+        quelltext({ datei, lose }, suchen = '', fein = 1) {
+            const skript = `window.astrieSzene = ${JSON.stringify({ datei, lose, suchen, fein })};\nconst K = (${kern})();\nwindow.astrieBereit = (async () => (${zeichner})(K, ${window.SzenenSkripte || 'null'}, ${window.SzenenShader || 'null'}, ${window.SzenenRaum || 'null'})())();\nwindow.astrieBereit.catch(() => {});`;
             return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style></head><body><canvas id="szene"></canvas><script>${skript.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script></body></html>`;
         }
     };

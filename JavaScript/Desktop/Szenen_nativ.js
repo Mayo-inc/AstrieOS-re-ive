@@ -2,16 +2,19 @@
  * in einer JavaScript-Maschine ohne Browser (Hülle: SkriptLauf.cs, Jint). Diese Datei sitzt dazwischen: Sie gibt der Laufzeit
  * (Szenen_skripte.js, unverändert) die Umgebung, die sonst Szenen_renderer.js liefert, und meldet nur, was sich geändert hat.
  *
- *   window.SzenenNativ(daten, wirt)  → { start(), bild(dt), maus(art, x, y, sx, sy), medien(art, json), klang(werte), willKlang }
- *   daten: JSON aus rezept() (Szenen_renderer.js, `skript`)
+ *   window.SzenenNativ(daten, wirt, standard, werte)  → { start(), bild(dt), regler(json), maus(art, x, y, sx, sy), medien(art, json), klang(werte), tonFertig(nr), willKlang }
+ *   daten: JSON aus rezept() (Szenen_renderer.js, `skript`); standard, werte: Regler als JSON { Name: Wert }, unverstellt und verstellte
  *   wirt:  { text(json) → 'Nummer Breite Höhe', ablage(text), melden(text) }
  *
- * start() und bild() liefern eine Liste als JSON, oder '' wenn sich nichts geändert hat:
- *   ['k', farbe, blick, auge, leuchten]                                 Kamera und Einstellungen der Szene
+ * Auch Szenen ohne Skripte laufen hier durch: Dann zählt nur start() und danach regler().
+ * start(), bild() und regler() liefern eine Liste als JSON, oder '' wenn sich nichts geändert hat:
+ *   ['k', farbe, blick, auge, leuchten, ausschnitt, ganz]                                 Kamera und Einstellungen der Szene
  *   ['o', nr, eltern, x, y, sx, sy, winkel, sichtbar, alpha, hell, r, g, b, tx, ty, breite, höhe, versatzX, versatzY, eigeneFarbe]
  *   ['w', nr, effekt, durchgang, name, [werte]]   ['s', nr, schalter]   ['l', nr, wirkungslos]   ['t', nr, bild]   ['b', nr, einzelbild]
  *   ['f', nr, [[film, bild | null, läuft, tempo, menge, sichtbar, dazu]]]   ['p', nr, menge, rate, tempo, leben, größe, alpha, r, g, b]
  *   ['P', nr, befehl, zahl]   ['n', nr, vorlage]   ['x', nr]   ['r', [nr …]]   ['nein', warum]
+ *   ['R', regler, [werte]]   ['neu', warum]: diese Stellung der Regler steht nicht im Rezept
+ *   ['T', nr, soll laufen, laut, neustart, art, von, bis, [dateien]]
  * Was rechnerisch auch im Renderer steht (wert, vektor, ketteRechnen, ausrichtung, textJetzt, Bewegt.schritt, wirkungslos), muss gleich bleiben. */
 (() => {
     'use strict';
@@ -25,8 +28,12 @@
     G.performance ??= { now: () => Date.now() };
     G.matchMedia ??= frage => ({ matches: /coarse/.test(frage) });
 
-    G.SzenenNativ = function (daten, wirt) {
-        const d = JSON.parse(daten), { einstellungen, infos, vorlagen, figuren, halter, gross, mitte, pixelMass } = d, allgemein = d.allgemein || {};
+    G.SzenenNativ = function (daten, wirt, standard = '{}', werte = '{}') {
+        const d = JSON.parse(daten);
+        // Den Ausschnitt hat die Szene beim ersten Mal selbst gefunden: Er gilt, bis ihn jemand verstellt
+        const lage = d.einstellungen._astrie_lage;
+        Object.assign(d.einstellungen, JSON.parse(standard), lage !== undefined && { _astrie_lage: lage }, JSON.parse(werte));
+        const { einstellungen, infos, vorlagen, figuren, halter, gross, mitte, pixelMass } = d, allgemein = d.allgemein || {};
         const TAU = Math.PI * 2;
         const objekte = d.objekte.slice(0, 2000), nummern = new Map(), nachId = new Map(objekte.map(o => [o?.id, o]));
         objekte.forEach((o, i) => { if (o && typeof o === 'object') nummern.set(o, i + 1); });
@@ -104,7 +111,7 @@
 
         let aus = [];
         const schmutzig = new Map();            // Objekt → Arten
-        let kamera = true, ordnung = true;
+        let kamera = true, ordnung = true, gestartet = false;
         const merken = (o, art) => { if (!nr(o)) return; const a = schmutzig.get(o); if (a) a.add(art); else schmutzig.set(o, new Set([art])); };
         const zuletzt = new Map();              // Schlüssel → was die App schon weiß
         const neu = (schluessel, w) => { const t = typeof w === 'string' ? w : JSON.stringify(w); if (zuletzt.get(schluessel) === t) return false; zuletzt.set(schluessel, t); return true; };
@@ -142,8 +149,19 @@
         function einstellungenSenden() {
             const g = allgemein, auge = objekte.find(o => o?.camera && sichtbar(o.visible));
             const w = ['k', vektor(g.clearcolor, [0, 0, 0]), wert(g.cameraparallax) === true ? zahl(g.cameraparallaxamount, 0.5) * zahl(g.cameraparallaxmouseinfluence, 0.5) * 0.1 : 0,
-                auge ? [...vektor(auge.origin, [0, 0]), Math.max(0.05, zahl(auge.zoom, 1))] : [0, 0, 1], sichtbar(g.bloom ?? false) && zahl(g.bloomstrength, 2) > 0 ? [zahl(g.bloomthreshold, 0.65), zahl(g.bloomstrength, 2)] : null];
+                auge ? [...vektor(auge.origin, [0, 0]), Math.max(0.05, zahl(auge.zoom, 1))] : [0, 0, 1], sichtbar(g.bloom ?? false) && zahl(g.bloomstrength, 2) > 0 ? [zahl(g.bloomthreshold, 0.65), zahl(g.bloomstrength, 2)] : null,
+                Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1, einstellungen._astrie_anpassen === 'ganz'];
             if (neu('k', w)) aus.push(w);
+            for (const n of d.reglerDirekt) {
+                const e = einstellungen[n], l = typeof e === 'number' ? [e] : typeof e === 'boolean' ? [Number(e)] : typeof e === 'string' ? zahlenAus(e) : [];
+                if (l.length && l.every(Number.isFinite) && neu(`R${n}`, l)) aus.push(['R', n, l]);
+            }
+        }
+        /** Ein Ton ist gewollt, wenn er von selbst läuft oder ein Skript ihn startet. Ob man ihn hört, entscheidet die App. */
+        function tonSenden(o) {
+            const t = tonVon(o), art = wert(o.playbackmode) || 'loop', von = art === 'random' ? Math.max(0, zahl(o.mintime, 0)) : 0;
+            const w = ['T', nr(o), t.an && !t.gespielt && sichtbar(o.visible), Math.max(0, Math.min(1, zahl(o.volume, 1))), t.neustart, art, von, art === 'random' ? Math.max(von, zahl(o.maxtime, von)) : 0, [o.sound].flat().filter(n => typeof n === 'string')];
+            if (neu(`T${w[1]}`, w)) aus.push(w);
         }
         function teilchenSenden(o) {
             const f = n => zahl(o.instanceoverride?.[n], 1), w = ['p', nr(o), f('count'), f('rate'), f('speed'), f('lifetime'), f('size'), f('alpha'), ...vektor(o.instanceoverride?.colorn ?? '1 1 1', [1, 1, 1])];
@@ -159,10 +177,11 @@
             for (const [o, arten] of schmutzig) {
                 const alles = arten.has('alles');
                 if (istText(o) && (alles || arten.has('text') || arten.has('textneu') || arten.has('farbe') && texte.get(o)?.deckend)) textMalen(o);
+                if (o.sound) { tonSenden(o); continue; }
                 zustand(o);
                 if (o.effects?.length) {
                     if (alles || arten.has('werte') || arten.has('neubau')) werteSenden(o);
-                    if (alles || arten.has('schalter')) { const s = effektSchalter(o); if (neu(`s${nr(o)}`, s)) aus.push(['s', nr(o), s]); }
+                    if (alles || arten.has('schalter')) { const s = effektSchalter(o); if (neu(`s${nr(o)}`, s)) aus.push(infos[nr(o)] || nr(o) > 100000 ? ['s', nr(o), s] : /1/.test(s) && gestartet ? ['neu', 'Ebene fehlt'] : ['s', nr(o), s]); }
                     if (info(o).gruppe) { const l = o.effects.every(wirkungslos); if (neu(`l${nr(o)}`, String(l))) aus.push(['l', nr(o), l]); }
                 }
                 if (o.particle && (alles || arten.has('partikel'))) teilchenSenden(o);
@@ -170,6 +189,7 @@
             schmutzig.clear();
             if (kamera) { kamera = false; einstellungenSenden(); }
             for (const o of figurenObjekte) figurSenden(o);
+            gestartet = true;
             if (!aus.length) return '';
             const text = JSON.stringify(aus);
             aus = [];
@@ -217,6 +237,14 @@
         // -------------------------------------------------- Umgebung der Laufzeit
 
         const folgen = new Map(), toene = new Map(), systeme = new Map();
+        function tonVon(o) {
+            if (!toene.has(o)) toene.set(o, {
+                an: wert(o.startsilent) !== true, gespielt: false, neustart: 0, auffrischen() { merken(o, 'ton'); },
+                play() { if (this.gespielt || this.an && wert(o.playbackmode) === 'single') { this.gespielt = false; this.neustart++; } this.an = true; merken(o, 'ton'); },
+                pause() { this.an = false; merken(o, 'ton'); }, stop() { if (this.an || this.gespielt) this.neustart++; this.an = this.gespielt = false; merken(o, 'ton'); }, isPlaying() { return this.an && !this.gespielt; }
+            });
+            return toene.get(o);
+        }
         const umgebung = {
             objekte, wert, vektor, einstellungen, gross, allgemein, matrix, groesseVon, ablage: d.ablage, ablageMerken: text => wirt.ablage(text), sprache: () => d.sprache,
             umsortiert() { ordnung = true; },
@@ -229,7 +257,7 @@
                 nachId.set(o.id, o);
                 nummern.set(o, 100000 - o.id);
                 ordnung = true;
-                if (o.sound) return;
+                if (o.sound) { merken(o, 'alles'); return; }
                 const vorlage = String(o.image || o.particle || (o.text != null ? 'text' : ''));
                 aus.push(['n', nr(o), vorlage]);
                 merken(o, 'alles');
@@ -246,12 +274,7 @@
             },
             figurEbene(o, a) { if (!figuren[nr(o)]) return null; const z = uhr(o, a); if (!z.film) return null; z.angefasst = z.gesprungen = true; return z; },
             figur: () => null, schirmFaktor: () => 1, kameraLesen: () => null, kameraSetzen: () => false, film: () => null,
-            /** Töne spielt die App hinter der Startseite nicht ab. Die Skripte sollen trotzdem weiterkommen. */
-            tonVon(o) {
-                if (!o.sound) return null;
-                if (!toene.has(o)) toene.set(o, { an: wert(o.startsilent) !== true, bis: 0, auffrischen() {}, play() { this.an = true; this.bis = zeit + 3; }, pause() { this.an = false; }, stop() { this.an = false; }, isPlaying() { return this.an && (wert(o.playbackmode) !== 'single' || zeit < this.bis); } });
-                return toene.get(o);
-            },
+            tonVon: o => o.sound ? tonVon(o) : null,
             partikelVon(o) {
                 if (!o.particle) return null;
                 if (!systeme.has(o)) {
@@ -305,6 +328,21 @@
                 for (const z of uhren.values()) uhrSchritt(z, dt);
                 return sammeln();
             },
+            /** Verstellte Regler { Name: { value } } */
+            regler(json) {
+                const anders = [];
+                for (const [k, v] of Object.entries(JSON.parse(json))) if (einstellungen[k] !== v?.value) { einstellungen[k] = v?.value; anders.push(k); }
+                if (!anders.length) return '';
+                aus.push(['regler']);
+                const fest = anders.find(n => d.starr.includes(n));
+                if (fest) aus.push(['neu', fest]);
+                lauf.regler(anders);
+                kamera = true;
+                for (const o of objekte) if (o && typeof o === 'object') merken(o, 'alles');
+                return sammeln();
+            },
+            /** Ein einmaliger Ton ist durch */
+            tonFertig(n) { for (const [o, t] of toene) if (nr(o) === n) t.gespielt = true; },
             maus: (art, x, y, sx, sy) => { lauf.maus(art, x, y, [sx, sy]); },
             medien: (art, json) => { lauf.medien(art, JSON.parse(json)); },
             klang: werte => { lauf.klang(werte); },

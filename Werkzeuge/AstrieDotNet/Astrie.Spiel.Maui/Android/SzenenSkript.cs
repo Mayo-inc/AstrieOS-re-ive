@@ -35,12 +35,46 @@ public sealed unsafe partial class SzenenBild
     private readonly Dictionary<string, (long Ab, int Lang)> _schriften = [];
     private int[] _ordnung = [];
     private int _textNr, _skriptChunk = -1;
+    private bool _vomRegler; // die Änderungen, die gerade kommen, hat jemand am Regler gemacht
+    private readonly Dictionary<string, float[]> _regler = [];
     private double _stillUhr;
     private bool _angefangen;
     private volatile bool _bewegtSich;
 
-    /// <summary>Braucht die Szene Skripte? Dann muss jemand <see cref="SkriptDaten"/> laufen lassen und <see cref="Nachricht"/> füttern.</summary>
+    /// <summary>
+    /// Stehen alle Ebenen und Regler im Rezept (der Normalfall)? Dann muss jemand <see cref="SkriptDaten"/> laufen lassen und <see cref="Nachricht"/>
+    /// füttern, mindestens einmal am Anfang. Sonst ist die Szene genau so, wie sie beim Rezept stand.
+    /// </summary>
     public bool MitSkript => _mitSkript;
+
+    /// <summary>Hat sie Skripte, die in jedem Bild laufen? Sonst ändert sich nur bei Reglern etwas.</summary>
+    public bool Steuert { get; }
+
+    /// <summary>Alle Regler, wie sie unverstellt stehen (JSON, Name → Wert).</summary>
+    public string Standard { get; }
+
+    /// <summary>Diese Stellung der Regler steht nicht im Rezept: Es braucht ein neues ("" = passt).</summary>
+    public string Veraltet { get; private set; } = "";
+
+    /// <summary>Gilt das Rezept für jede Stellung der Regler? Liest nur den Anfang der Datei.</summary>
+    public static bool FuerAlleRegler(string pfad)
+    {
+        using var datei = File.OpenRead(pfad);
+        var anfang = new byte[64];
+        var n = datei.ReadAtLeast(anfang, 64, throwOnEndOfStream: false);
+        return Encoding.UTF8.GetString(anfang, 4, Math.Max(0, n - 4)).Contains("\"mitSkript\":true", StringComparison.Ordinal);
+    }
+
+    /// <summary>Ein Ton der Szene, wie er gerade laufen soll. Abspielen muss ihn die App (Hülle: SzenenKlang.cs).</summary>
+    public sealed record Ton1(int Nr, bool An, float Laut, int Neustart, string Art, float Von, float Bis, string[] Dateien);
+    private readonly Dictionary<int, Ton1> _toene = [];
+    private readonly Dictionary<string, (long Ab, int Lang)> _tonDateien = [];
+    public IReadOnlyCollection<Ton1> Toene => _toene.Values;
+    /// <summary>Zählt hoch, wenn sich an <see cref="Toene"/> etwas ändert.</summary>
+    public int TonStand { get; private set; }
+    public string Datei => _pfad;
+    /// <summary>Wo der Ton in <see cref="Datei"/> steht, null = fehlt.</summary>
+    public (long Ab, int Lang)? TonDatei(string name) => _tonDateien.TryGetValue(name, out var t) ? t : null;
 
     /// <summary>Alles für Szenen_nativ.js: Objekte der Szene samt Skripten, Regler, Angaben zu Bildern. Liest von der Platte.</summary>
     public string SkriptDaten()
@@ -88,6 +122,7 @@ public sealed unsafe partial class SzenenBild
     {
         _skriptChunk = r.GetProperty("skript").GetInt32();
         foreach (var s in r.GetProperty("schriften").EnumerateObject()) _schriften[s.Name] = _rohes[s.Value.GetInt32()];
+        foreach (var s in r.GetProperty("toene").EnumerateObject()) _tonDateien[s.Name] = _rohes[s.Value.GetInt32()];
         foreach (var h in r.GetProperty("halter").EnumerateObject())
         {
             var o = ObjektVon(int.Parse(h.Name));
@@ -142,6 +177,7 @@ public sealed unsafe partial class SzenenBild
         var (ordnen, kamera) = (false, false);
         while (_post.TryDequeue(out var brief))
         {
+            _vomRegler = !Steuert; // ohne Skripte kann es sonst niemand gewesen sein
             using (brief) foreach (var z in brief.RootElement.EnumerateArray()) Zeile(z, ref ordnen, ref kamera);
             gab = true;
         }
@@ -202,6 +238,18 @@ public sealed unsafe partial class SzenenBild
             case "k":
                 float[] Reihe(int i) => [.. z[i].EnumerateArray().Select(x => x.GetSingle())];
                 (_farbe, _par, _auge, _leuchten, kamera) = (Reihe(1), F(2), Reihe(3), z[4].ValueKind == JsonValueKind.Array ? Reihe(4) : null, true);
+                (_lage, _ganz) = (F(5), z[6].GetBoolean());
+                break;
+            case "regler": _vomRegler = true; break;
+            case "neu": Veraltet = z[1].GetString() ?? "?"; break;
+            case "R":
+                float[] neu = [.. z[2].EnumerateArray().Select(x => x.GetSingle())];
+                _regler[z[1].GetString()!] = neu;
+                foreach (var d in _nachObjekt.Values) WertSetzen(d, (-1, 0, z[1].GetString()!), neu);
+                break;
+            case "T":
+                _toene[nr] = new(nr, z[2].GetBoolean(), F(3), z[4].GetInt32(), z[5].GetString()!, F(6), F(7), [.. z[8].EnumerateArray().Select(x => x.GetString()!)]);
+                TonStand++;
                 break;
             case "nein": Aufgeben(z[1].GetString() ?? "?"); break;
         }
@@ -257,7 +305,11 @@ public sealed unsafe partial class SzenenBild
     private void WertSetzen(Ding d, (int, int, string) stelle, float[] werte)
     {
         foreach (var (wo, wie) in d.Krumm)
-            if (wo == stelle && !wie.SequenceEqual(werte)) { Aufgeben("Effekt-Wert durch Skript"); return; }
+            if (wo == stelle && !wie.SequenceEqual(werte))
+            {
+                if (_vomRegler) Veraltet = "Wert"; else Aufgeben("Effekt-Wert durch Skript");
+                return;
+            }
         if (!d.Quellen.TryGetValue(stelle, out var ziele)) return;
         var anders = false;
         foreach (var (w, i, j) in ziele)
@@ -279,7 +331,11 @@ public sealed unsafe partial class SzenenBild
         if (d.Schalter == schalter || d.Schwarm != null) return;
         var vorlage = _vorlagen[$"#{d.VorlageNr}"];
         var e = Text(vorlage, "schalter") == schalter ? vorlage : vorlage.GetProperty("varianten").EnumerateArray().FirstOrDefault(v => Text(v, "schalter") == schalter);
-        if (e.ValueKind != JsonValueKind.Object) { Aufgeben("Effekt durch Skript geschaltet"); return; }
+        if (e.ValueKind != JsonValueKind.Object)
+        {
+            if (_vomRegler) Veraltet = "Effekte"; else Aufgeben("Effekt durch Skript geschaltet");
+            return;
+        }
         Ungueltig(d);
         if (e.GetProperty("stufen").GetArrayLength() == 0) (d.Schalter, d.Stufen, d.Krumm, d.Quellen) = (schalter, [], [], []);
         else
@@ -289,6 +345,7 @@ public sealed unsafe partial class SzenenBild
             StellungLesen(d, e);
             DingBauen(d);
             foreach (var (stelle, werte) in d.Obj!.Werte) WertSetzen(d, stelle, werte);
+            foreach (var (name, werte) in _regler) WertSetzen(d, (-1, 0, name), werte);
             if (d.Da) TexturenHolen(d);
         }
         d.Neu = true;
@@ -325,6 +382,7 @@ public sealed unsafe partial class SzenenBild
         if (d.Schwarm != null) SchwarmBauen(d.Schwarm);
         if (d.Figur != null) FigurBauen(d.Figur);
         d.Neu = true;
+        foreach (var (name, werte) in _regler) WertSetzen(d, (-1, 0, name), werte);
         _nachObjekt[nr] = d;
         if (d.Figur != null) _figuren = [.. _figuren, d];
     }
@@ -337,6 +395,7 @@ public sealed unsafe partial class SzenenBild
             if (d.Figur != null) _figuren = [.. _figuren.Where(x => x != d)];
         }
         _objekte.Remove(nr);
+        if (_toene.Remove(nr)) TonStand++;
     }
 
     // Shader und Felder einer Ebene auf die Grafikkarte

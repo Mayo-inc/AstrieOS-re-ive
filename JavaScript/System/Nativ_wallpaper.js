@@ -91,8 +91,10 @@
             if (text.art !== 'sucht') { warten.forEach(ok => ok()); warten = []; }
             window.WebWallpaper.lyricsZeile();
         },
-        zeigen(neu, bilder = 30) {
+        /** fein: Texturen und Texte so viel feiner als dieses Fenster, weil die App das Rezept auch größer zeigt */
+        zeigen(neu, bilder = 30, fein = 1) {
             const W = window.WebWallpaper;
+            W.szenenFein = fein;
             window.RenderKern = { fpsLimit: bilder };
             W.texturHoechstens = 4096;
             if (eintrag && W.schau) W.schauen('');
@@ -110,6 +112,9 @@
             rezept = null;
             window.WebWallpaper.rezeptDa = n => {
                 if (n.grund || !n.rezept) { rezept = { grund: String(n.grund || 'leer') }; return; }
+                // So steht jeder Regler, wenn ihn niemand verstellt hat
+                const W = window.WebWallpaper;
+                n.rezept.standard = JSON.stringify(Object.fromEntries(Object.entries(W.hilfen.alleWerte(W.lauf?.paket?.eigenschaften || [], {})).map(([k, v]) => [k, v.value])));
                 // Länge des Kopfs (4 Byte), Kopf als JSON, dann die Pixel aller Texturen
                 const kopf = new TextEncoder().encode(JSON.stringify(n.rezept)), lang = new DataView(new ArrayBuffer(4));
                 lang.setInt32(0, kopf.length, true);
@@ -121,6 +126,22 @@
         /** Ein Stück davon als Base64; vorbereiten() macht das nächste fertig, weil die App nur sofortige Antworten abholen kann */
         vorbereiten(ab, bis) { stueck = null; const r = new FileReader(); r.onload = () => { stueck = r.result.slice(r.result.indexOf(',') + 1); }; r.readAsDataURL(rezept.daten.slice(ab, bis)); },
         stueck() { return stueck; },
+        /** Alles auf einmal als rohe Bytes, wo die Web-Ansicht das kann (rezeptPost): das nächste Stück, wenn das vorige gespeichert ist */
+        async schicken() {
+            const S = 4 * 1024 * 1024, d = rezept.daten;
+            let weiter = null, ab = 0;
+            window.rezeptPost.onmessage = () => weiter?.();
+            // Zwei Stücke voraus lesen, damit niemand wartet
+            let naechstes = d.slice(0, S).arrayBuffer();
+            while (ab < d.size) {
+                const b = await naechstes;
+                ab += b.byteLength;
+                naechstes = d.slice(ab, ab + S).arrayBuffer();
+                const da = new Promise(ok => { weiter = ok; });
+                window.rezeptPost.postMessage(b);
+                if (ab < d.size) await da;
+            }
+        },
         /** 128 Werte in Hundertsteln, wie sie Wallpaper Engine liefert */
         ton(werte) { window.WallpaperTon = Float32Array.from(werte, w => w / 100); },
         /** Das laufende Lied { titel, kuenstler, album, spielt, stelle, dauer } oder null */
