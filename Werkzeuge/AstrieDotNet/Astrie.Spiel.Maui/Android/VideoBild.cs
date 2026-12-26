@@ -10,6 +10,7 @@ namespace AstrieOS.Spiele;
 /// Videobild in ein normales Bild kopiert wird. So zeichnet man es wie jedes andere Bild (abdunkeln, zuschneiden,
 /// unter allem anderen) und die Shader der Engine bleiben gleich. Ohne Ton: Den spielt das Spiel selbst.
 /// Alles außer den Meldungen von MediaPlayer läuft auf dem Zeichen-Thread.
+/// Mit <see cref="Flaeche"/> gibt es statt eines Videos eine leere <see cref="Surface"/>, in die jemand anders zeichnet.
 /// </summary>
 public sealed class VideoBild : Java.Lang.Object, SurfaceTexture.IOnFrameAvailableListener
 {
@@ -35,7 +36,7 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
 """;
 
     private readonly GlPlattform _gl;
-    private readonly MediaPlayer _spieler = new();
+    private readonly MediaPlayer _spieler = null!; // null bei einer Fläche: dann nur Schleife, nie Abgleichen
     private SurfaceTexture? _flaeche;
     private Surface? _surface;
     private int _kontext = -1, _oes, _programm, _uSt, _vao, _fbo;
@@ -61,12 +62,31 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
     public static VideoBild? Erstellen(IPlattform plattform, string datei, int groesste = 1280, bool wecken = false) =>
         plattform is GlPlattform gl ? new VideoBild(gl, datei, groesste, wecken) : null;
 
+    /// <summary>Eine Fläche, in die etwas anderes zeichnet (ein WebView über ein VirtualDisplay). Jedes neue Bild weckt die App.</summary>
+    public static VideoBild? Flaeche(IPlattform plattform, int breite, int hoehe) => plattform is GlPlattform gl ? new VideoBild(gl, breite, hoehe) : null;
+
+    private VideoBild(GlPlattform gl, int breite, int hoehe)
+    {
+        (_gl, _groesste, _wecken) = (gl, Math.Max(breite, hoehe), true);
+        (_breite, _hoehe, _bereit) = (breite, hoehe, true);
+        GlAnlegen();
+        _flaeche!.SetDefaultBufferSize(breite, hoehe);
+    }
+
+    /// <summary>Wohin gezeichnet wird, wenn es eine <see cref="Flaeche"/> ist.</summary>
+    public Surface? Ziel => _surface;
+
+    /// <summary>Wie viele Bilder schon kamen.</summary>
+    public int Bilder => _bilder;
+    private volatile int _bilder;
+
     private readonly int _groesste;
     private readonly bool _wecken;
 
     private VideoBild(GlPlattform gl, string datei, int groesste, bool wecken)
     {
         (_gl, _groesste, _wecken) = (gl, groesste, wecken);
+        _spieler = new MediaPlayer();
         _spieler.Error += (_, e) =>
         {
             global::Android.Util.Log.Warn("AstrieSpiel", $"Video: Fehler {e.What}/{e.Extra}");
@@ -97,6 +117,7 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
     public void OnFrameAvailable(SurfaceTexture? flaeche)
     {
         _neu = true;
+        _bilder++;
         if (_wecken) _gl.BildAnfordern();
     }
 
@@ -118,7 +139,7 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
             _flaeche = new SurfaceTexture(_oes);
             _flaeche.SetOnFrameAvailableListener(this);
             _surface = new Surface(_flaeche);
-            _spieler.SetSurface(_surface);
+            _spieler?.SetSurface(_surface);
         }
         else
         {
@@ -213,7 +234,7 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
         if (_kaputt || _flaeche == null) return;
         if (_kontext != _gl.Kontext) GlAnlegen();
         if (!_bereit) return;
-        try
+        if (_spieler != null) try
         {
             if (laeuft && !_spielt) { _spieler.Looping = true; _spieler.Start(); }
             else if (!laeuft && _spielt) _spieler.Pause();
@@ -226,7 +247,7 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
     /// <summary>Anhalten, ohne zu zeichnen (die App geht in den Hintergrund). <see cref="Schleife"/> lässt es weiterlaufen.</summary>
     public void Halten()
     {
-        if (!_spielt || _kaputt) return;
+        if (!_spielt || _kaputt || _spieler == null) return;
         try { _spieler.Pause(); } catch (Java.Lang.IllegalStateException) { }
         _spielt = false;
     }
@@ -317,8 +338,8 @@ void main() { ergebnis = vec4(texture(bild, uv).rgb, 1.0); }
     /// <summary>Alles freigeben (Zeichen-Thread). Danach nicht mehr benutzen.</summary>
     public void Freigeben()
     {
-        try { _spieler.Stop(); } catch (Java.Lang.IllegalStateException) { }
-        _spieler.Release();
+        try { _spieler?.Stop(); } catch (Java.Lang.IllegalStateException) { }
+        _spieler?.Release();
         _surface?.Release();
         _flaeche?.Release();
         (_surface, _flaeche) = (null, null);

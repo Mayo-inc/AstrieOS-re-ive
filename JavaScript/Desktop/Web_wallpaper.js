@@ -286,6 +286,7 @@
         lauf: null,              // { id, rahmen, port, wille:Set, gesperrt:Set, … }
         gezeigt: '',             // Adresse des zuletzt gesetzten Hintergrunds
         schau: '',               // Kennung, die die Android-App gerade im Vollbild ansieht
+        texturHoechstens: Infinity,     // Nativ_wallpaper.js: Am Handy blieben Live2D-Figuren mit 8192er Texturen schwarz
         sperre: '',              // dieses Wallpaper hat gehangen
         mods: new Map(),         // Adresse des Bildes → Wallpaper aus einer Mod
 
@@ -334,6 +335,8 @@
         _soll() {
             const N = ns();
             if (N && this.schau) return this.sperre !== this.schau && N.ladeWallpaperListe().find(x => x.id === this.schau && x.web) || null;
+            // In der Android-App läuft es im eigenen Fenster hinter ihrer Startseite (nativ-wallpaper.html), hier nur für die Regler.
+            if (window.AstrieNativ && !this.ansicht) return null;
             // Nur die selbst gewählte „Leistung“ schaltet ab. Senkt die Automatik die Qualität, wird das Wallpaper sparsamer.
             if (!N || window.RenderQualitaet?.mode === 'leistung' || window.Animationen?.ruhig?.()) return null;
             const vonMod = this.mods.get(this.gezeigt);
@@ -380,7 +383,7 @@
                 l.vorschau = w.paket ? w.vorschau : await ns()._loadWallpaperBlob(String(w.url).replace('indexeddb:', '')).catch(() => null);
                 if (this.lauf !== l) return;
             }
-            const limit = STUFEN[l.stufe].textur;
+            const limit = Math.min(STUFEN[l.stufe].textur, this.texturHoechstens);
             if (limit < Infinity) {
                 const klein = await this._kleineTexturen(w.id, paket, limit).catch(fehler => { console.warn('[WebWallpaper] Texturen:', fehler); return {}; });
                 if (this.lauf !== l) return;
@@ -983,7 +986,11 @@
             this._modusPruefen();
         },
         /** Solange die Regler offen sind, zeigen Touch und Big Screen das Wallpaper scharf und ohne Schleier. */
-        ansichtSetzen(an) { this.ansicht = an; this._modusPruefen(); }
+        ansichtSetzen(an) {
+            this.ansicht = an;
+            if (window.AstrieNativ) this.pruefen();
+            this._modusPruefen();
+        }
     };
 
     window.WebWallpaper = WebWallpaper;

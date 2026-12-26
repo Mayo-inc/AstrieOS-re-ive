@@ -1968,6 +1968,11 @@
             }
             melden('wallpaperimport', { nr, fehler, id });
         },
+        /** Der Eintrag eines Web-Wallpapers oder einer Szene fürs eigene Fenster (nativ-wallpaper.html): 'wallpapereintrag' { nr, fehler, eintrag } */
+        async wallpaperEintrag(nr, { id }) {
+            const w = ns()?.ladeWallpaperListe?.().find(x => x.id === id && x.web && !x.info?.nur);
+            melden('wallpapereintrag', { nr, fehler: w ? '' : 'Gibt es nicht.', eintrag: w ? { id: w.id, name: w.name, url: w.url, type: w.type, web: w.web } : null });
+        },
         wallpaperWeg() { wallpaperFunde.clear(); },
 
         /**
