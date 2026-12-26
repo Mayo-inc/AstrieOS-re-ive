@@ -41,8 +41,10 @@ void main() {
     float c = cos(drehung), s = sin(drehung);
     p = mitte + vec2(p.x * c - p.y * s, p.x * s + p.y * c);
     gl_Position = vec4(p.x / flaeche.x * 2.0 - 1.0, 1.0 - p.y / flaeche.y * 2.0, 0.0, 1.0);
-    uv = mix(ausschnitt.xy, ausschnitt.zw, ecke);
-    ton = vec4(farbe.rgb * farbe.a, farbe.a);
+    // Leuchtend (Leuchten.Von): Der Ausschnitt ist um 4 verschoben. Ohne Alpha addiert sich die Farbe auf das, was darunter liegt
+    float hell = ausschnitt.x > 2.5 ? 1.0 : 0.0;
+    uv = mix(ausschnitt.xy, ausschnitt.zw, ecke) - vec2(hell * 4.0, 0.0);
+    ton = vec4(farbe.rgb * farbe.a, farbe.a * (1.0 - hell));
 }
 """;
 

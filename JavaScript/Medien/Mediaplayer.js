@@ -408,7 +408,8 @@ const Mediaplayer = {
                 continue;
             }
             const blob = new Blob([data]);
-            entries.push({ name, blob, file: new File([blob], name.split('/').pop()) });
+            // Bilder behalten ihren Ordner: Im Storyboard gibt es oft „lyrics/1.png“ und „sb/1.png“ zugleich
+            entries.push({ name, blob, file: new File([blob], /\.(png|jpe?g)$/i.test(name) ? name.replace(/\\/g, '/') : name.split('/').pop()) });
             cursor += 46 + nameLength + extraLength + commentLength;
         }
         return entries;
