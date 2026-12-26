@@ -10,7 +10,8 @@ namespace AstrieOS.Spiele;
 /// Eine Szene aus Wallpaper Engine als Bild der Engine, ohne Browser. Gezeichnet wird nach einem fertigen Rezept, das der Renderer
 /// im Web einmal schreibt (AstrieOS, JavaScript/Desktop/Szenen_renderer.js, <c>rezept()</c>): Ebenen, übersetzte Shader, Werte, Pixel.
 /// Hier steht nur noch, was sich je Bild ändert: Zeit, Blick und Finger. Die Namen sind dieselben wie dort, Änderungen immer an beiden Stellen.
-/// Datei: Länge des Kopfs (4 Byte), Kopf als JSON, dann die Pixel aller Texturen hintereinander (RGBA, Zeile 0 zuerst).
+/// Datei: Länge des Kopfs (4 Byte), Kopf als JSON, dann die Pixel aller Texturen hintereinander (RGBA, Zeile 0 zuerst), nach
+/// <see cref="Packen"/> die großen als ETC2 mit allen kleineren Stufen.
 /// Alles läuft auf dem Zeichen-Thread, nur <see cref="Lesen"/> nicht.
 /// </summary>
 public sealed unsafe class SzenenBild
@@ -20,7 +21,7 @@ public sealed unsafe class SzenenBild
 
     // ------------------------------------------------------------------ Rezept
 
-    private sealed class Textur { public int B, H; public bool Pixelig, Mips, Kacheln; public long Ab; public uint Id; }
+    private sealed class Textur { public int B, H; public bool Pixelig, Mips, Kacheln; public long Ab; public uint Id; public int Art; public (int B, int H, int Lang)[] Stufen = []; } // Art: 0 = RGBA, 1 = ETC2, 2 = ETC2 mit Deckkraft
     private sealed record Ausschnitt(int Tex, float U, float V);
     private sealed class Maske { public string Name = "", Mass = "", Aufl = "", Bild = ""; public int Tex; public float U, V, B, H; }
     private sealed class Wert { public string Name = "", Ein = ""; public int N; public bool Mat, Ganz; public float Teiler = 1; public float[] W = []; public int[] Zahlen = []; }
@@ -76,7 +77,14 @@ public sealed unsafe class SzenenBild
         {
             var x = new Textur { B = t.GetProperty("b").GetInt32(), H = t.GetProperty("h").GetInt32(), Pixelig = Ja(t, "pixelig"), Mips = Ja(t, "mips"), Kacheln = Ja(t, "kacheln"), Ab = ab };
             if (x.B is < 1 or > 16384 || x.H is < 1 or > 16384) throw new InvalidDataException("Rezept: Textur kaputt");
-            ab += (long)x.B * x.H * 4;
+            if (t.TryGetProperty("art", out var art))
+            {
+                x.Art = art.GetInt32();
+                x.Stufen = [.. t.GetProperty("stufen").EnumerateArray().Select(s => (s[0].GetInt32(), s[1].GetInt32(), s[2].GetInt32()))];
+                if (x.Art is < 1 or > 2 || x.Stufen.Length == 0 || x.Stufen.Any(s => s.Lang != Etc2.Groesse(s.B, s.H, x.Art == 2))) throw new InvalidDataException("Rezept: Textur kaputt");
+                ab += x.Stufen.Sum(s => (long)s.Lang);
+            }
+            else ab += (long)x.B * x.H * 4;
             return x;
         })];
         if (ab != datei.Length) throw new InvalidDataException("Rezept: Länge passt nicht");
@@ -113,6 +121,67 @@ public sealed unsafe class SzenenBild
             })],
             Kinder = [.. e.GetProperty("kinder").EnumerateArray().Select(DingLesen)]
         };
+    }
+
+    /// <summary>
+    /// Die großen Texturen eines frischen Rezepts packen (dauert Sekunden, nicht auf dem Zeichen-Thread). Kleine bleiben, wie sie sind:
+    /// Rauschen und Richtungskarten vertragen das nicht, und sie wiegen kaum etwas.
+    /// </summary>
+    public static void Packen(string von, string nach, int gleichzeitig)
+    {
+        using var ein = File.OpenRead(von);
+        var vier = new byte[4];
+        ein.ReadExactly(vier);
+        var kopf = new byte[Math.Clamp(BitConverter.ToInt32(vier), 0, 64_000_000)];
+        ein.ReadExactly(kopf);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(kopf)!;
+        // Der neue Kopf ist erst am Ende bekannt: Pixel solange daneben ablegen
+        var pixel = nach + ".pixel";
+        try
+        {
+            using (var daneben = File.Create(pixel))
+                foreach (var t in json["texturen"]!.AsArray())
+                {
+                    var (b, h) = (t!["b"]!.GetValue<int>(), t["h"]!.GetValue<int>());
+                    if (b is < 1 or > 16384 || h is < 1 or > 16384) throw new InvalidDataException("Rezept: Textur kaputt");
+                    var px = new byte[b * h * 4];
+                    ein.ReadExactly(px);
+                    if ((long)b * h < 300_000 || t["pixelig"]!.GetValue<bool>()) { daneben.Write(px); continue; }
+                    var deckkraft = !Etc2.Deckend(px);
+                    var stufen = new System.Text.Json.Nodes.JsonArray();
+                    for (var (sb, sh) = (b, h); ; (sb, sh) = (Math.Max(1, sb / 2), Math.Max(1, sh / 2)))
+                    {
+                        if (sb != b || sh != h) px = Halb(px, sb, sh, stufen[^1]!.AsArray());
+                        var gepackt = Etc2.Packen(px, sb, sh, deckkraft, gleichzeitig);
+                        daneben.Write(gepackt);
+                        stufen.Add(new System.Text.Json.Nodes.JsonArray(sb, sh, gepackt.Length));
+                        if (sb == 1 && sh == 1 || !t["mips"]!.GetValue<bool>()) break;
+                    }
+                    (t["art"], t["stufen"]) = (deckkraft ? 2 : 1, stufen);
+                }
+            using var aus = File.Create(nach);
+            var neu = Encoding.UTF8.GetBytes(json.ToJsonString());
+            aus.Write(BitConverter.GetBytes(neu.Length));
+            aus.Write(neu);
+            using (var daneben = File.OpenRead(pixel)) daneben.CopyTo(aus, 1 << 20);
+        }
+        finally { File.Delete(pixel); }
+    }
+
+    /// <summary>Die nächstkleinere Stufe: je vier Pixel gemittelt, wie glGenerateMipmap.</summary>
+    private static byte[] Halb(byte[] px, int b, int h, System.Text.Json.Nodes.JsonArray vorige)
+    {
+        var (vb, vh) = (vorige[0]!.GetValue<int>(), vorige[1]!.GetValue<int>());
+        var aus = new byte[b * h * 4];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < b; x++)
+            {
+                var (x0, y0) = (Math.Min(vb - 1, x * 2), Math.Min(vh - 1, y * 2));
+                var (x1, y1) = (Math.Min(vb - 1, x0 + 1), Math.Min(vh - 1, y0 + 1));
+                for (var c = 0; c < 4; c++)
+                    aus[(y * b + x) * 4 + c] = (byte)((px[(y0 * vb + x0) * 4 + c] + px[(y0 * vb + x1) * 4 + c] + px[(y1 * vb + x0) * 4 + c] + px[(y1 * vb + x1) * 4 + c] + 2) / 4);
+            }
+        return aus;
     }
 
     // ------------------------------------------------------------------ Auf die Grafikkarte, ein Stück je Bild
@@ -247,8 +316,22 @@ public sealed unsafe class SzenenBild
         glActiveTexture(0x84C0);
         glBindTexture(0x0DE1, id);
         glPixelStorei(0x0CF5, 4);
-        glTexImage2D(0x0DE1, 0, 0x8058, t.B, t.H, 0, 0x1908, 0x1401, _daten + t.Ab);
-        if (t.Mips) glGenerateMipmap(0x0DE1);
+        if (t.Art == 0)
+        {
+            glTexImage2D(0x0DE1, 0, 0x8058, t.B, t.H, 0, 0x1908, 0x1401, _daten + t.Ab);
+            if (t.Mips) glGenerateMipmap(0x0DE1);
+        }
+        else
+        {
+            var ab = t.Ab;
+            for (var k = 0; k < t.Stufen.Length; k++)
+            {
+                var (b, h, lang) = t.Stufen[k];
+                glCompressedTexImage2D(0x0DE1, k, t.Art == 1 ? 0x9274u : 0x9278u, b, h, 0, lang, _daten + ab);
+                ab += lang;
+            }
+            glTexParameteri(0x0DE1, 0x813D, t.Stufen.Length - 1); // mehr Stufen gibt es nicht
+        }
         glTexParameteri(0x0DE1, 0x2801, t.Pixelig ? 0x2600 : t.Mips ? 0x2703 : 0x2601);
         glTexParameteri(0x0DE1, 0x2800, t.Pixelig ? 0x2600 : 0x2601);
         glTexParameteri(0x0DE1, 0x2802, t.Kacheln ? 0x2901 : 0x812F);
@@ -761,6 +844,7 @@ public sealed unsafe class SzenenBild
     [DllImport(L)] private static extern void glClear(uint a);
     [DllImport(L)] private static extern void glClearColor(float r, float g, float b, float a);
     [DllImport(L)] private static extern void glCompileShader(uint s);
+    [DllImport(L)] private static extern void glCompressedTexImage2D(uint a, int l, uint innen, int b, int h, int rand, int n, void* p);
     [DllImport(L)] private static extern void glCopyTexSubImage2D(uint a, int l, int x, int y, int vx, int vy, int b, int h);
     [DllImport(L)] private static extern uint glCreateProgram();
     [DllImport(L)] private static extern uint glCreateShader(uint a);
