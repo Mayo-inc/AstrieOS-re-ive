@@ -1057,8 +1057,8 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                     } });
                     return name;
                 };
-                /** Wert, der je Bild einmal hier statt für jeden Punkt im Shader gerechnet wird. zeiger: ändert sich nur mit der Maus. */
-                const L = (n, fn, zeiger = false) => { const name = `w${uniformen.length}`; uniformen.push({ name, n, live: true, zeiger, wert: fn }); return name; };
+                /** Wert, der je Bild einmal hier statt für jeden Punkt im Shader gerechnet wird. zeiger: ändert sich nur mit der Maus. ein und angaben: So heißt er im Rezept, dort rechnet ihn die App. */
+                const L = (n, fn, zeiger = false, ein = '', angaben = null) => { const name = `w${uniformen.length}`; uniformen.push({ name, n, live: true, zeiger, wert: fn, ein, angaben }); return name; };
                 let k = '';
                 if (art === 'shake') {
                     const fluss = T(1, 'util/noflow'), phase = T(2), m = T(3);
@@ -1252,7 +1252,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                         let x = Math.max(0, Math.min(1, (0.5 - 0.5 * Math.cos((t - n) * Math.PI) - ruhe) / (1 - ruhe)));
                         x = x * x * (3 - 2 * x);
                         return [(von[0] + (nach[0] - von[0]) * x + Math.sin(t) * wackeln) * gx * 0.001, (von[1] + (nach[1] - von[1]) * x + Math.cos(t) * wackeln) * gy * 0.001];
-                    });
+                    }, false, 'iris', () => [zahl(konst.speed, 1), zahl(konst.phase, 0), ...vektor(konst.scale, [1, 1]), zahl(konst.noiseamount, 0.5), zahl(konst.rough, 0.2)]);
                     k = `vec2 p = u + ${weg} * ${maske(m)}; vec4 c = ${vorher}(p);
     ${combo.BACKGROUND && m ? `c.rgb = mix(${U('color', [1, 1, 1])}, c.rgb, ${maske(m, 'p')});` : ''}
     return c;`;
@@ -1267,7 +1267,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
                     // Tiefe aus einer Graustufen-Karte: Wir gehen den Blick Schicht für Schicht entlang, bis wir auf etwas treffen.
                     const karte = T(1), m = T(2);
                     if (!karte) { ausgelassen.push(art); continue; }
-                    const blick = L(2, () => [0.5 + maus.x, 0.5 + maus.y], true), gross = U('scale', [1, 1]), persp = U('sens', 1), zoom = U('zoom', 1), N = (combo.QUALITY === 2 ? 40 : 20) * (TOUCH ? 0.6 : 1);      // am Handy gröber, das gleicht der letzte Schritt aus
+                    const blick = L(2, () => [0.5 + maus.x, 0.5 + maus.y], true, 'blick'), gross = U('scale', [1, 1]), persp = U('sens', 1), zoom = U('zoom', 1), N = (combo.QUALITY === 2 ? 40 : 20) * (TOUCH ? 0.6 : 1);      // am Handy gröber, das gleicht der letzte Schritt aus
                     k = combo.QUALITY === 0 ? `return ${vorher}(u + (${maske(karte)} * 2.0 - 1.0) * (vec2(u.x, 1.0 - u.y) - vec2(${blick}.x, 1.0 - ${blick}.y)) * vec2(-0.08, 0.08) * ${gross} * ${maske(m)});`
                     : `vec2 z = ${blick} - 0.5;
     float vorn = step(0.0, ${persp}), st = clamp(abs(${persp}), 0.0, 1.0);
@@ -1436,7 +1436,7 @@ vec4 hochz(vec4 v, float p) { return pow(abs(v), vec4(p)) * sign(v); }
             if (ton) return { ...aus, live: true, wert: () => spektrumVon(Number(ton[1]), ton[2]) };
             if (!angabe?.material && EINGEBAUT[x.name]) {
                 const fn = EINGEBAUT[x.name], gross = x.feld ? x.feld * n : n;
-                return { ...aus, live: true, zeiger: /^g_(Pointer|Parallax)/.test(x.name), wert: d => passend(fn(d, teiler), mat ? n : gross) };
+                return { ...aus, live: true, ein: x.name, teiler, zeiger: /^g_(Pointer|Parallax)/.test(x.name), wert: d => passend(fn(d, teiler), mat ? n : gross) };
             }
             const lesbar = w => typeof w === 'string' ? w.replace(/,/g, ' ') : w, kurz = angabe?.material ? schluesselKurz(angabe.material) : null;
             const sonst = passend(vektor(lesbar(angabe?.default ?? 0), Array(n).fill(0)), n);
@@ -1479,7 +1479,7 @@ void main() { farbe = vec4(texture(q0, uv0 * s0).r, texture(q1, uv0 * s1).r, tex
             gl.bindAttribLocation(p, 0, 'ecke');
             gl.linkProgram(p);
             const orte = {};
-            const aus = { p, teile, besitzer: null, ort: n => n in orte ? orte[n] : (orte[n] = gl.getUniformLocation(p, n)) };
+            const aus = { p, teile, quellen: [vert, frag], besitzer: null, ort: n => n in orte ? orte[n] : (orte[n] = gl.getUniformLocation(p, n)) };
             programme.set(s, aus);
             return aus;
         }
@@ -2607,7 +2607,7 @@ void main() {
             gl.enableVertexAttribArray(0);
             gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
             gl.bindVertexArray(null);
-            return t.felder = { vao, zahl: ecken.length / 2, flaeche: flaeche / FELD / FELD };
+            return t.felder = { vao, ecken, zahl: ecken.length / 2, flaeche: flaeche / FELD / FELD };
         }
 
         /** Zwischenbilder teilen sich alle Ebenen. Auf 64 Pixel gerundet, damit es wenige verschiedene Größen gibt. */
@@ -3190,6 +3190,91 @@ void main() { ${text} }`;
         for (const [typ, art] of [['mousedown', 'down'], ['mouseup', 'up'], ['click', 'click']]) window.addEventListener(typ, e => { if (laufzeit) mausMelden(art, e); });
         window.addEventListener('resize', () => laufzeit?.groesse());
         leinwand.addEventListener('webglcontextlost', e => e.preventDefault());
+
+        // -------------------------------------------------- Rezept für die Android-App (Huelle: SzenenBild.cs)
+
+        /** Alles, was zum Zeichnen nötig ist, fertig ausgerechnet: Ebenen, Shader, Werte und Pixel. Die App zeichnet die Szene danach
+         *  selbst, ohne Browser. Was sie noch nicht kann, steht in `grund`, dann läuft sie weiter hier.
+         *  → { grund } oder { rezept, pixel: [Uint8Array je Textur, RGBA] } */
+        const REZEPT = 1;
+        async function rezept() {
+            const teile = dinge.filter(d => d.da), alle = teile.flatMap(d => d.stufen || []), t = d => d.t0;
+            const grund = laufzeit ? 'Skripte' : raum ? '3D' : filme.length ? 'Video' : teile.some(d => d.partikel) ? 'Partikel' : teile.some(d => d.text) ? 'Text' : teile.some(d => d.figur) ? 'Knochen'
+                : gefragt.size || coverGefragt || teile.some(d => t(d)?.lebt) || alle.some(s => s.masken.some(m => lebt(m.t))) ? 'Verbundene Ebenen' : alle.some(s => s.uniformen.some(u => u.live && !u.ein)) ? 'Musik' : '';
+            if (grund) return { grund };
+            const texte = [], texturenListe = [], nummern = new Map();
+            const text = s => { let i = texte.indexOf(s); if (i < 0) i = texte.push(s) - 1; return i; };
+            const tex = x => { if (!x?.tex) return -1; if (!nummern.has(x.tex)) { nummern.set(x.tex, texturenListe.length); texturenListe.push(x.tex); } return nummern.get(x.tex); };
+            const zahlen = w => Array.from(w, Number);
+            const stufe = s => ({
+                v: text(s.prog.quellen[0]), f: text(s.prog.quellen[1]), teiler: s.teiler || 1, ziel: s.ziel || '', fremd: Boolean(s.fremd),
+                masken: s.masken.map(m => ({ name: m.name, mass: m.mass, aufl: m.aufl || '', bild: m.bild || '', tex: m.bild ? -1 : tex(m.t.bilder[0]), u: m.t.bilder[0].u, v: m.t.bilder[0].v, b: m.t.b, h: m.t.h })),
+                werte: s.uniformen.map(u => ({ name: u.name, n: u.n, mat: Boolean(u.mat), ganz: Boolean(u.art) && !u.mat && u.art.includes('i'), ...(u.ein ? { ein: u.ein, teiler: u.teiler || 1, w: u.angaben ? zahlen(u.angaben()) : [] } : { w: zahlen(u.jetzt) }) }))
+            });
+            const ding = d => {
+                const kurz = d.kurz && (d.teil || 1) === 1, g = d.t0.gif;
+                return {
+                    lokal: zahlen(d.lokal), tiefe: zahlen(d.tiefe), groesse: zahlen(d.groesse), versatz: ausrichtung(d.o, ...d.groesse), toenung: zahlen(d.toenung), voll: Boolean(d.ganz) || /fullscreenlayer/.test(d.o.image || ''),
+                    gruppe: Boolean(d.gruppe), eigen: Boolean(d.eigen), misch: d.misch || '', additiv: Boolean(d.additiv), kopie: Boolean(d.kopie) && !kurz, felder: d.felder ? d.felder.ecken : [], ruhig: Boolean(d.ruhig),
+                    bilder: d.gruppe ? [] : d.t0.bilder.map(b => ({ tex: tex(b), u: b.u, v: b.v })),
+                    gif: g ? { dauer: g.dauer, bilder: g.bilder.map(f => ({ bis: f.bis, bild: f.bild, aus: [f.x / d.t0.tb, f.y / d.t0.th, f.bx / d.t0.tb, f.hy / d.t0.th], dreh: [f.by / d.t0.th, f.hx / d.t0.tb] })) } : null,
+                    stufen: (kurz ? d.kurz : d.stufen).map(stufe), kinder: (d.kinder || []).filter(zeigen).map(ding)
+                };
+            };
+            const zeigen = d => d.stufen && !(d.gruppe && !d.eigen && d.o.effects?.every(wirkungslos));
+            const auge = objekte.find(o => o?.camera && sichtbar(o.visible)), g = szene.general || {};
+            const aus = {
+                fassung: REZEPT, gross, mitte, auge: auge ? [...vektor(auge.origin, [0, 0]), Math.max(0.05, zahl(auge.zoom, 1))] : [0, 0, 1], farbe: rechnung._farbe, par: rechnung._par, still: rechnung._dinge.slice(0, rechnung._still).filter(zeigen).length,
+                ganz: einstellungen._astrie_anpassen === 'ganz', lage: Math.max(0, Math.min(100, zahl(einstellungen._astrie_lage, 50))) / 50 - 1, leuchten: rechnung._leuchtet ? [zahl(g.bloomthreshold, 0.65), zahl(g.bloomstrength, 2)] : null,
+                dinge: rechnung._dinge.filter(zeigen).map(ding), texte
+            };
+            // Pixel zurückholen, eine Textur nach der anderen. Über einen Shader, weil gepackte Texturen (PC) kein Ziel sein können.
+            const pixel = [], angaben = [], puffer = gl.createFramebuffer();
+            const LESEN = `#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D t0;
+uniform int art;
+out vec4 farbe;
+void main() { ivec2 g = textureSize(t0, 0); farbe = art == 0 ? vec4(g.x & 255, g.x >> 8, g.y & 255, g.y >> 8) / 255.0 : texelFetch(t0, ivec2(gl_FragCoord.xy), 0); }`;
+            const p = programm(ECKEN, LESEN);
+            await programmFertig(p);
+            for (const q of texturenListe) {
+                const lesen = (art, b, h) => {
+                    const z = gl.createTexture(), px = new Uint8Array(b * h * 4);
+                    gl.activeTexture(gl.TEXTURE0);
+                    gl.bindTexture(gl.TEXTURE_2D, z);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, b, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+                    einfach();
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, puffer);
+                    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, z, 0);
+                    gl.viewport(0, 0, b, h);
+                    gl.disable(gl.BLEND);
+                    gl.useProgram(p.p);
+                    gl.uniformMatrix3fv(p.ort('lage'), false, [2, 0, 0, 0, 2, 0, 0, 0, 1]);
+                    gl.uniform1i(p.ort('t0'), 0);
+                    gl.uniform1i(p.ort('art'), art);
+                    gl.bindTexture(gl.TEXTURE_2D, q);
+                    gl.bindVertexArray(eckVao);
+                    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                    gl.pixelStorei(gl.PACK_ALIGNMENT, 1);
+                    gl.readPixels(0, 0, b, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+                    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                    gl.deleteTexture(z);
+                    return px;
+                };
+                const m = lesen(0, 1, 1), b = m[0] | m[1] << 8, h = m[2] | m[3] << 8;
+                gl.bindTexture(gl.TEXTURE_2D, q);
+                const min = gl.getTexParameter(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER);
+                angaben.push({ b, h, pixelig: min === gl.NEAREST, mips: min === gl.LINEAR_MIPMAP_LINEAR, kacheln: gl.getTexParameter(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S) === gl.REPEAT });
+                pixel.push(lesen(1, b, h));
+                await new Promise(ok => setTimeout(ok, 0));      // das Wallpaper läuft dabei weiter
+            }
+            gl.deleteFramebuffer(puffer);
+            stand++;
+            return { rezept: { ...aus, texturen: angaben }, pixel };
+        }
+        window.astrieRezept = rezept;
 
         return async function starten() {
             const name = window.astrieSzene.datei;

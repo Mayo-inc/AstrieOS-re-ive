@@ -7,7 +7,7 @@
  *   WallpaperFenster.live(neu), .text(neu)   Wetter erlaubt? Ort, Liedtext
  *   WallpaperFenster.stand()           'laedt' | 'da' | 'kaputt' und so oft kam es in der Sekunde zum Zeichnen */
 (() => {
-    let eintrag = null, datenbank = null, live = {};
+    let eintrag = null, datenbank = null, live = {}, rezept = null, stueck = null;
     const holen = id => new Promise((ja, nein) => {
         datenbank ||= new Promise((ok, fehler) => {
             const a = indexedDB.open('astrieos_wallpaper_files', 1);
@@ -105,6 +105,22 @@
             eintrag.web = { ...eintrag.web, werte: { ...eintrag.web.werte, ...Object.fromEntries(Object.entries(neu).map(([k, v]) => [k, v.value])) } };
             window.WebWallpaper.lauf?.port?.postMessage({ t: 'werte', werte: neu });
         },
+        /** Rezept der laufenden Szene holen, danach rezeptStand() fragen: '' = noch nicht, sonst { grund } oder { bytes } */
+        rezept() {
+            rezept = null;
+            window.WebWallpaper.rezeptDa = n => {
+                if (n.grund || !n.rezept) { rezept = { grund: String(n.grund || 'leer') }; return; }
+                // Länge des Kopfs (4 Byte), Kopf als JSON, dann die Pixel aller Texturen
+                const kopf = new TextEncoder().encode(JSON.stringify(n.rezept)), lang = new DataView(new ArrayBuffer(4));
+                lang.setInt32(0, kopf.length, true);
+                rezept = { daten: new Blob([lang, kopf, ...n.pixel]) };
+            };
+            window.WebWallpaper.lauf?.port?.postMessage({ t: 'rezept' });
+        },
+        rezeptStand() { return JSON.stringify(!rezept ? {} : rezept.grund ? { grund: rezept.grund } : { bytes: rezept.daten.size }); },
+        /** Ein Stück davon als Base64; vorbereiten() macht das nächste fertig, weil die App nur sofortige Antworten abholen kann */
+        vorbereiten(ab, bis) { stueck = null; const r = new FileReader(); r.onload = () => { stueck = r.result.slice(r.result.indexOf(',') + 1); }; r.readAsDataURL(rezept.daten.slice(ab, bis)); },
+        stueck() { return stueck; },
         /** 128 Werte in Hundertsteln, wie sie Wallpaper Engine liefert */
         ton(werte) { window.WallpaperTon = Float32Array.from(werte, w => w / 100); },
         /** Das laufende Lied { titel, kuenstler, album, spielt, stelle, dauer } oder null */

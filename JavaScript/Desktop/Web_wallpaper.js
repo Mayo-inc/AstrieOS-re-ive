@@ -575,6 +575,8 @@
                 this._webMerken(l.id, { ablage: n.text });
             } else if (n.t === 'vorschaubild' && l.paket.live2d) {
                 this._vorschaubild(l, n.bild);
+            } else if (n.t === 'rezept') {
+                this.rezeptDa?.(n);         // Nativ_wallpaper.js: Die Android-App zeichnet die Szene danach selbst
             } else if (n.t === 'neustart') {
                 // Verliert es immer wieder die Grafikkarte, ist es selbst schuld. Endlos neu starten würde den ganzen Browser bremsen.
                 const jetzt = performance.now();

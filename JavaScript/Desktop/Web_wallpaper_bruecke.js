@@ -688,6 +688,7 @@ import(${JSON.stringify(modulUrl(f.datei))}).then(los, e => { los(); setTimeout(
             else if (n.t === 'live') Object.assign(live, { an: n.an, ort: n.ort, lyrics: n.lyrics });
             else if (n.t === 'liveAntwort') { const fn = liveOffen.get(n.nr); liveOffen.delete(n.nr); fn?.(n); }
             else if (n.t === 'pause') pauseSetzen(n.an);
+            else if (n.t === 'rezept') (window.astrieRezept?.() ?? Promise.resolve({ grund: 'Keine Szene' })).then(r => sagen('rezept', r), f => sagen('rezept', { grund: String(f?.message || f) }));      // Nativ_wallpaper.js
             else if (n.t === 'ton') { ton = n.ton; tonAnwenden(); }
             else if (n.t === 'maus') { if (!pausiert) maus(n); }
             else if (n.t === 'audio') { if (!pausiert) rufen('audio', Array.from(n.werte)); }
