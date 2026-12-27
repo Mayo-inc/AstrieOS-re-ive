@@ -2310,7 +2310,7 @@ void main() {
         const infos = new Map();
         /** Größe und Einzelbilder einer Textur, ohne sie zu laden */
         function texturInfo(o) {
-            const name = folgenName.get(o) || (paket ? String(grundTextur(o).name) : '');
+            const name = folgenName.get(o) || (paket ? String(grundTextur(o).name).replace(/^\$\w+\|/, '') : '');
             folgenName.set(o, name);
             if (!infos.has(name)) {
                 let i = null;
@@ -2353,7 +2353,7 @@ void main() {
         const abgelegt = [];
         function texturAblegen(d) {
             const name = folgenName.get(d.o);
-            if (!name || !d.t0 || d.gruppe || d.t0.film || !texturen.has(name) || dinge.some(x => x !== d && (x.t0 === d.t0 || x.partikel?.tex === d.t0 || x.stufen?.some(s => s.masken.some(m => m.t === d.t0))))) return;
+            if (!name || !d.t0 || d.gruppe || d.t0.film || d.t0.lebt || !texturen.has(name) || dinge.some(x => x !== d && (x.t0 === d.t0 || x.partikel?.tex === d.t0 || x.stufen?.some(s => s.masken.some(m => m.t === d.t0))))) return;
             abgelegt.push({ name, t: d.t0 });
             while (abgelegt.length > 6) {
                 const x = abgelegt.shift();
@@ -2460,7 +2460,8 @@ void main() {
         function grundTextur(o) {
             const modell = paket.has(o.image) ? json(paket.get(o.image)) : {};
             const pass = paket.has(modell.material) ? json(paket.get(modell.material)).passes?.[0] || {} : {};
-            return { pass, modell, name: o.instance?.textures?.[0] || pass.textures?.[0] || 'util/white' };
+            const name = o.instance?.textures?.[0] || pass.textures?.[0] || 'util/white', von = (o.instance?.usertextures || pass.usertextures)?.[0], art = von?.name ?? von;
+            return { pass, modell, name: typeof art === 'string' && art in cover ? `${art}|${name}` : name };       // Cover vom laufenden Lied, sonst das Ersatzbild
         }
         const effektSchalter = o => (o.effects || []).map(e => e && sichtbar(e.visible) ? 1 : 0).join('');
 
@@ -2483,7 +2484,7 @@ void main() {
             const felder = !gruppe && !selbst && !figur && !t0.gif && !t0.film && !t0.lebt && wirkt.every(e => ['opacity', 'pulse', 'tint', 'chromaticaberration', 'filmgrain'].includes(effektName(e.file))) ? leereFelder(t0) : null;
             const klein = gruppe && !eigen && /fullscreenlayer/.test(o.image) && stufen.length === 1 && !misch && wirkt.length > 0 && wirkt.every(kleinesBild);
             // Ältere Szenen nennen die Größe nur in der Modelldatei.
-            const mass = !gruppe && Number(modell.width) > 0 && Number(modell.height) > 0 ? [Number(modell.width), Number(modell.height)] : null;
+            const mass = !gruppe && Number(modell.width) > 0 && Number(modell.height) > 0 ? [Number(modell.width), Number(modell.height)] : t0.ersatz ? [t0.ersatz.b, t0.ersatz.h] : null;
             return { mass, ganz: selbst?.ganz || false, felder, klein, kopie: s.kopie, direkt, kurz: direkt && [...stufen.slice(0, -2), direkt], t0, stufen, schalter, gruppe, eigen, misch, figur, pruefeTiefe: pass.depthtest === 'enabled' || !pass.shader && /depthtest/.test(modell.material || ''), zahl: s.zahl, last: s.last, teil: s.teil, ruhig: !t0.gif && !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), still: !t0.film && stufen.every(x => x.ruhig && !x.masken.some(m => lebt(m.t))), halb: modus === 24, additiv: pass.blending === 'additive' || modus === 9 };
         }
 
