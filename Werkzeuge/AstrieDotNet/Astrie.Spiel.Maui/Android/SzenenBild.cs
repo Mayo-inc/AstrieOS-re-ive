@@ -480,7 +480,7 @@ public sealed unsafe partial class SzenenBild
     private void Leichter()
     {
         var jetzt = Environment.TickCount64;
-        if (Soll <= 0 || _tempoSeit == 0 || jetzt - _tempoLetztes > 400) { (_tempoSeit, _tempoLetztes, _tempoBilder) = (jetzt, jetzt, 0); return; } // Start oder Pause
+        if (_sparVersuch != null || Soll <= 0 || _tempoSeit == 0 || jetzt - _tempoLetztes > 400) { (_tempoSeit, _tempoLetztes, _tempoBilder) = (jetzt, jetzt, 0); return; } // Start oder Pause
         _tempoLetztes = jetzt;
         _tempoBilder++;
         if (jetzt - _tempoSeit < 1000) return;
@@ -501,7 +501,6 @@ public sealed unsafe partial class SzenenBild
         // Weit weg vom Soll: nicht erst an einzelnen Ebenen sparen
         if (fps < Soll * 0.6f && _verkleinert < 2) { Verkleinern(fps); return; }
         if (++_tempoSchlecht < 2) return;
-        static float Flaeche(Ding d) => d.Last * d.Teil * d.Teil * Math.Min(1, d.Anteil[0]) * Math.Min(1, d.Anteil[1]);
         var schwer = Jedes.Where(d => d.Last > 0 && !d.Draussen && d.Teil > 0.35f && d.Stufen.Length > 1).MaxBy(Flaeche);
         if (schwer == null || Flaeche(schwer) < 10) { Verkleinern(fps); return; }
         _versuch = (schwer, schwer.Teil, fps);
@@ -563,7 +562,7 @@ public sealed unsafe partial class SzenenBild
             _my = MathF.Abs(_zy - _my) < 2e-4f ? _zy : _my + (_zy - _my) * Math.Min(1, dt * 4);
         }
         foreach (var t in _texturen) t.Video?.Schleife(true);
-        if (dt > 0) Leichter();
+        if (dt > 0) { Leichter(); Sparen(); }
         var neu = _kamera[8] == 0;
         var bewegt = neu || vx != _mx || vy != _my;
         var geregt = false;
@@ -577,7 +576,7 @@ public sealed unsafe partial class SzenenBild
         }
         else if (geregt) foreach (var d in _haengende) LageRechnen(d);
         else if (_gemalt) return;
-        try { Malen(bewegt && !neu); }
+        try { MessenAnfang(); Malen(bewegt && !neu); MessenEnde(); }
         finally { Aufraeumen(); }
     }
 
@@ -1144,6 +1143,7 @@ public sealed unsafe partial class SzenenBild
             Tex(_fertig);
             Fbo(_fbo);
             foreach (var p in _programme.Values.Concat(new[] { _kopie, _helles, _weich }.OfType<Programm>())) glDeleteProgram(p.Id);
+            SparenFreigeben();
             foreach (var v in Jedes.Select(d => d.FelderVao).Concat(_vaos).Append(_ecken)) { var w = v; if (w != 0) glDeleteVertexArrays(1, &w); }
             foreach (var b in _puffer.Append(_probePuffer)) { var w = b; if (w != 0) glDeleteBuffers(1, &w); }
             Aufraeumen();
