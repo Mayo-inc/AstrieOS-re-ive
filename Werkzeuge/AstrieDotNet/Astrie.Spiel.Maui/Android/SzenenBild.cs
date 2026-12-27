@@ -263,8 +263,8 @@ public sealed unsafe partial class SzenenBild
     /// <summary>Shader oder Grafikkarte wollten nicht, oder der Grafik-Kontext ist weg: neu anfangen oder etwas anderes nehmen.</summary>
     public string Kaputt { get; private set; } = "";
 
-    /// <summary>Bewegt sich etwas, auch ohne Finger? Sonst reicht ein Bild.</summary>
-    public bool Lebt => _still < _dinge.Length || HatNeues;
+    /// <summary>Bewegt sich etwas, auch ohne Finger, oder fehlt noch ein Bild (neues Cover)? Sonst reicht das gemalte.</summary>
+    public bool Lebt => _still < _dinge.Length || HatNeues || !_gemalt;
     private Textur[] _ladeliste = [];
 
     /// <summary>Der nächste Teil vom Laden: erst alle Shader, dann je Aufruf eine Textur. true = fertig (oder <see cref="Kaputt"/>).</summary>
@@ -952,6 +952,7 @@ public sealed unsafe partial class SzenenBild
         foreach (var p in _programme.Values) p.Besitzer = null; // die Größe hat sich geändert
         _fertigGilt = _gemalt = false;
         Aufraeumen();
+        Wecken(); // eine Szene, die stillsteht, malt sonst nicht
     }
 
     /// <summary>Augen springen kurz von Punkt zu Punkt und ruhen dazwischen.</summary>
