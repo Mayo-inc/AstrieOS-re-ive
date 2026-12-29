@@ -217,7 +217,8 @@ const UserStatus = {
         const now = Date.now();
         this.accountId = accountId;
         this.data = this._loadForAccount(accountId);
-        this._recordVisit(now);
+        // Die Android-App macht das Web zwischendurch zu, um Speicher zu sparen: Das Wiederkommen ist kein neuer Besuch
+        if (new URLSearchParams(location.search).get('wieder') !== '1') this._recordVisit(now);
         this.lastTick = now;
         this.lastActivity = now;
 

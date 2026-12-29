@@ -932,6 +932,19 @@
         },
 
         /** Zurück-Taste: erst eine Ebene in der App. Ging das nicht, schließt die Hülle die App (zur Startseite). */
+        /**
+         * Die Hülle will das Web zumachen, um Speicher zu sparen: "ja", oder was hier noch läuft. Bei "ja" ist alles
+         * gespeichert, gleich danach kommt eine leere Seite.
+         */
+        feierabend() {
+            if (offen.size) return 'Web-App offen';
+            if ([...document.querySelectorAll('audio, video')].some(a => !a.paused && !a.ended)) return 'Ton oder Video';
+            if (hochladen.size) return 'Datei kommt an';
+            if ([...(window.AstrieMods?.mods?.values?.() || [])].some(m => m.paket?.aktiv)) return 'Mods laufen';
+            if ([...konsolen.values()].some(k => k.abbruch)) return 'Konsole arbeitet';
+            window.UserStatus?._save?.();
+            return 'ja';
+        },
         zurueck() {
             const erledigt = Boolean(T()?.zurueckInApp?.());
             melden('zurueck', { erledigt });
