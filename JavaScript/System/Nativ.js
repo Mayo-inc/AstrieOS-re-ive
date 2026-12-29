@@ -716,7 +716,7 @@
             wechselUm: window.HintergrundWechsel?.naechster?.()?.getTime?.() || 0,
             fortschritt: { frei: snap?.unlockedCount || 0, gesamt: snap?.totalCount || 0 },
             ungelesen: bn?.ungelesen?.() || 0,
-            mitteilungen: (bn?.verlauf || []).slice(0, 20).map(e => ({ id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', zeit: e.zeit, gelesen: Boolean(e.gelesen) })),
+            mitteilungen: (bn?.verlauf || []).slice(0, 20).map(e => ({ id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', zeit: e.zeit, gelesen: Boolean(e.gelesen), quelle: e.quelle || '' })),
             lied: lied ? liedStand(lied) : null,
             design: t ? { name: t.designWahl?.() || 'material', schema: t.schema?.() || 'system' } : null,
             einstellungen: einstellungenStand()
@@ -2569,7 +2569,7 @@
         // Neue Mitteilung: Die Hülle zeigt sie als Banner, solange keine App vorn ist (sonst zeigt das Web sie selbst)
         document.addEventListener('astrie-benachrichtigung', event => {
             const e = event.detail || {};
-            melden('mitteilung', { id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', art: e.art || '' });
+            melden('mitteilung', { id: String(e.id), titel: e.titel || '', text: e.text || e.quelle || '', typ: e.typ || 'info', art: e.art || '', quelle: e.quelle || '' });
         });
     };
 
