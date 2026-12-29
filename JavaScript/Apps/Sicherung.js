@@ -824,6 +824,9 @@
                         const auspacken = async rohSatz => {
                             const satz = await deserialisieren(rohSatz, leser, 'blobs/');
                             if (id === 'mods') return { ...satz, aktiv: false, aktualisiertAm: Date.now() }; // neuer Stand: ein alter An/Aus-Eintrag im Mod-Kern gilt nicht mehr
+                            // Die Ereignisse einer Beatmap teilen sich ihre Noten; in der Sicherung steht jede nur beim ersten Mal, danach
+                            // null. Als alte Fassung markiert liest Osu.upgradeTrack sie beim Abspielen neu aus der .osu-Datei
+                            if (satz.beatmap) satz.beatmap.version = 1;
                             return id === 'dateien' ? { ...satz, accountId: besitzer } : satz;
                         };
                         // Neu Angelegtes wird sofort vermerkt – so kann ein Abbruch mitten im Teil aufräumen
