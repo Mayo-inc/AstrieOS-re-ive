@@ -34,7 +34,15 @@ public static class Stil
     public const float TextKlein = 14, TextNormal = 16, TextGross = 22, Titel = 32;
 
     /// <summary>Wie lange Rückmeldungen dauern, in Sekunden.</summary>
-    public const float Schnell = 0.12f, Mittel = 0.3f, Langsam = 0.5f;
+    public static float Schnell => 0.12f / Tempo;
+    public static float Mittel => 0.3f / Tempo;
+    public static float Langsam => 0.5f / Tempo;
+
+    /// <summary>Tempo der Rückmeldungen: 1 = normal, 2 = doppelt so schnell.</summary>
+    public static float Tempo { get; set => field = Math.Clamp(value, 0.25f, 4); } = 1;
+
+    /// <summary>Wie stark Bausteine nachfedern (<see cref="Objekt.SkalierenAuf"/> mit <see cref="Kurve.AusElastisch"/>): 0 = gar nicht, 1 = normal.</summary>
+    public static float Federung { get; set => field = Math.Clamp(value, 0, 3); } = 1;
 }
 
 /// <summary>Ein Symbol aus einer SVG-Datei (Material Symbols), quadratisch und eingefärbt.</summary>

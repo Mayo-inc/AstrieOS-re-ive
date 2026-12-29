@@ -216,7 +216,13 @@ public class Objekt
     public Animation Ausblenden(float dauer = 0.25f, Kurve kurve = Kurve.AusQuint, float warten = 0) => AlphaAuf(0, dauer, kurve, warten);
 
     public Animation SkalierenAuf(float ziel, float dauer, Kurve kurve = Kurve.AusQuint, float warten = 0) =>
-        Animieren(nameof(Skalierung), dauer, kurve, () => { var von = Skalierung; return t => Skalierung = von + (ziel - von) * t; }, warten);
+        kurve == Kurve.AusElastisch && Stil.Federung != 1
+            ? Animieren(nameof(Skalierung), dauer, Kurve.Linear, () =>
+            {
+                var (von, feder) = (Skalierung, Stil.Federung);
+                return t => Skalierung = von + (ziel - von) * Kurven.Elastisch(t, feder);
+            }, warten)
+            : Animieren(nameof(Skalierung), dauer, kurve, () => { var von = Skalierung; return t => Skalierung = von + (ziel - von) * t; }, warten);
 
     public Animation GroesseAuf(Vector2 ziel, float dauer, Kurve kurve = Kurve.AusQuint, float warten = 0) =>
         Animieren(nameof(Groesse), dauer, kurve, () => { var von = Groesse; return t => Groesse = Vector2.Lerp(von, ziel, t); }, warten);

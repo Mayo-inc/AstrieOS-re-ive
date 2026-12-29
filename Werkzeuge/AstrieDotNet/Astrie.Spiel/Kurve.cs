@@ -48,6 +48,13 @@ public static class Kurven
         };
     }
 
+    /// <summary><see cref="Kurve.AusElastisch"/> mit wählbarer Stärke: 0 = sanft ankommen, 1 = wie gewohnt, darüber stärker.</summary>
+    public static float Elastisch(float t, float staerke)
+    {
+        var sanft = Kurve.AusQuint.Wert(t);
+        return sanft + (Kurve.AusElastisch.Wert(t) - sanft) * staerke;
+    }
+
     private static float Sprung(float t)
     {
         const float n = 7.5625f, d = 2.75f;
