@@ -932,6 +932,11 @@
         },
 
         /** Zurück-Taste: erst eine Ebene in der App. Ging das nicht, schließt die Hülle die App (zur Startseite). */
+        /** Speicher lesen und schreiben für den Umzug in die App (Nativ_speicher.js); Antworten gehen über „speicherPost“ */
+        async speicher(nr, art, daten) {
+            if (!window.AstrieSpeicher) await window.AstrieRuntime.loadScript('/JavaScript/System/Nativ_speicher.js');
+            await window.AstrieSpeicher.tun(nr, art, daten);
+        },
         /**
          * Die Hülle will das Web zumachen, um Speicher zu sparen: "ja", oder was hier noch läuft. Bei "ja" ist alles
          * gespeichert, gleich danach kommt eine leere Seite.
