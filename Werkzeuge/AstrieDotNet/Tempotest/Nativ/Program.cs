@@ -73,7 +73,7 @@ Pruefen(Math.Abs(probe.Eingabe.Richtung.Length() - 1) < 1e-5, "schräg nicht sch
 probe.Eingabe.AllesLoslassen();
 Pruefen(probe.Eingabe.Richtung == Vector2.Zero, "Fokus weg: nichts hängt");
 for (var i = 0; i < 500; i++) { probe.Anzeige = $"{i}"; schleife.Bild(100000 + i); }
-Pruefen(merker.Texte is > 0 and <= 129, $"alte Texte werden freigegeben ({merker.Texte})");
+Pruefen(merker.Texte is > 100 and <= 400, $"alte Texte werden freigegeben ({merker.Texte})");
 schleife.Groesse(50, 50);
 Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
 
@@ -130,6 +130,16 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     Pruefen(Math.Abs(knopf.Skalierung - 1) < 1e-3 && !knopf.Animiert, "Knopf federt zurück");
     Tippen(new(50, 50), new(50, 95));
     Pruefen(klicks == 1, "hinausgezogen: kein Klick");
+    // Die Zurück-Geste nimmt den Finger weg: kein Klick, auch nicht wenn alles zwischen zwei Bildern passiert
+    ui.Eingabe.FingerMelden(1, new(50, 50), Phase.Beginn);
+    Bild();
+    ui.Eingabe.FingerAbbrechen(1);
+    Bild(2);
+    Pruefen(!knopf.Gedrueckt && klicks == 1 && ui.Eingabe.Finger.Count == 0, "abgebrochen: kein Klick");
+    ui.Eingabe.FingerMelden(1, new(50, 50), Phase.Beginn);
+    ui.Eingabe.FingerAbbrechen(1);
+    Bild(3);
+    Pruefen(!knopf.Gedrueckt && klicks == 1 && ui.Eingabe.Finger.Count == 0, "sofort abgebrochen: kein Klick");
     ui.Eingabe.FingerMelden(1, new(50, 50), Phase.Beginn);
     Bild();
     sl.Pause();
@@ -196,6 +206,18 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     var weich = new Stift();
     weich.Schatten(default, new(10), 2, 6, Farbe.Schwarz);
     Pruefen(weich.Sprites[0] is { U0: -1, V0: 6, U1: 2 }, "Schatten: Weichheit steht in V0");
+
+    // Umbrechen misst nur, gemalt wird allein, was zu sehen ist
+    var gm = new OhneGrafik { Misst = true };
+    var um = new Leer();
+    var sm = new Spielschleife(um, gm, 100, 100);
+    um.Wurzel.Hinzufuegen(new Schrift("eins zwei drei vier", 5) { Relativ = Achsen.X, Groesse = new(1, 0), AutoGroesse = Achsen.Y });
+    um.Wurzel.Hinzufuegen(new Schrift("weit unten", 5) { Position = new(0, 900) });
+    sm.Bild(16);
+    Pruefen(um.Wurzel.Kinder[0].Mass.Y == 5 && gm.Texte == 1, $"nur sichtbarer Text wird gemalt ({gm.Texte})");
+    ((Schrift)um.Wurzel.Kinder[0]).Text = "eins zwei drei vier fünf sechs";
+    sm.Bild(32);
+    Pruefen(um.Wurzel.Kinder[0].Mass.Y == 10 && gm.Texte == 2, $"Umbruch malt nur die neue Zeile ({gm.Texte})");
 
     // Nur bei Änderung zeichnen
     var ruhig = new Ruhig();
@@ -353,6 +375,61 @@ Pruefen(merker.Texte == 0, "neue Auflösung: Texte neu malen");
     Pruefen(sl.Laeuft && ui.Zurueckgegangen == 1, "Zurück: Spiel erledigt es selbst");
     Pruefen(sl.Leistung.Bilder > 0 && sl.Leistung.Rechenzeit >= 0, "Leistung wird gemessen");
 }
+
+// ---------------------------------------------------------------- Zufall: wilde Finger auf einer Oberfläche, die sich dauernd ändert
+for (var saat = 1; saat <= 8; saat++)
+{
+    var r = new Random(saat);
+    var ui = new Leer();
+    var g = new OhneGrafik();
+    var sl = new Spielschleife(ui, g, 400, 800);
+    double z = 0;
+    var alle = new List<Gruppe> { ui.Wurzel };
+    void Neues()
+    {
+        var wo = alle[r.Next(alle.Count)];
+        if (wo != ui.Wurzel && wo.Spiel == null) { alle.Remove(wo); return; }
+        Objekt neu = r.Next(7) switch
+        {
+            0 => new Fluss { Abstand = 4, Innen = r.Next(8), Waagrecht = r.Next(2) == 0 },
+            1 => new Rolle { Relativ = Achsen.X, Groesse = new(1, 200) },
+            2 => new Gruppe { Groesse = new(r.Next(200), r.Next(200)), Beschneiden = r.Next(2) == 0, Skalierung = r.NextSingle() * 2 },
+            3 => new Textfeld { Relativ = Achsen.X, Groesse = new(1, 40) },
+            _ => new Knopf($"K{r.Next(900)}", () => { if (r.Next(3) == 0) Neues(); else if (r.Next(9) == 0) Weg(); })
+        };
+        (neu.Position, neu.Alpha) = (new(r.Next(300), r.Next(600)), r.Next(5) == 0 ? 0 : 1);
+        wo.Hinzufuegen(neu);
+        if (neu is Rolle ro) alle.Add(ro.Inhalt); else if (neu is Gruppe gr) alle.Add(gr);
+    }
+    void Weg()
+    {
+        var wo = alle[r.Next(alle.Count)];
+        if (wo.Kinder.Count > 0 && wo is not Rolle) wo.Entfernen(wo.Kinder[r.Next(wo.Kinder.Count)]);
+    }
+    for (var n = 0; n < 4000; n++)
+    {
+        if (r.Next(4) == 0) Neues();
+        if (r.Next(5) == 0) Weg();
+        for (var f = r.Next(3); f > 0; f--)
+        {
+            var (id, ort) = (r.Next(4), new Vector2(r.Next(-20, 420), r.Next(-20, 820)));
+            if (r.Next(12) == 0) ui.Eingabe.FingerAbbrechen(id); else ui.Eingabe.FingerMelden(id, ort, (Phase)r.Next(3));
+        }
+        if (r.Next(30) == 0) ui.Eingabe.TextMelden(new TextAenderung(TextArt.Einfuegen, "äß😀"));
+        if (r.Next(30) == 0) ui.Eingabe.TasteMelden(r.Next(3) switch { 0 => "Backspace", 1 => "Tab", _ => "Enter" }, true);
+        if (r.Next(200) == 0) { sl.Pause(); sl.MenueKnopf(0); }
+        if (r.Next(300) == 0) sl.Groesse(r.Next(1, 900), r.Next(1, 900));
+        if (r.Next(400) == 0) sl.GrafikNeu();
+        if (ui.Wurzel.AnzahlAlle() > 400) { ui.Wurzel.Leeren(); alle.RemoveRange(1, alle.Count - 1); }
+        sl.Bild(z += r.Next(50) == 0 ? 900 : 16);
+        Pruefen(alle.TrueForAll(x => float.IsFinite(x.Mass.X + x.Mass.Y + x.Ort.X + x.Ort.Y)), $"Zufall {saat}: alle Maße sind Zahlen (Bild {n})");
+    }
+    for (var id = 0; id < 4; id++) ui.Eingabe.FingerAbbrechen(id);
+    ui.Wurzel.Leeren();
+    for (var i = 0; i < 3; i++) sl.Bild(z += 16);
+    sl.GrafikNeu();
+    Pruefen(ui.Eingabe.Finger.Count == 0 && g.Texte == 0, $"Zufall {saat}: nichts bleibt hängen ({ui.Eingabe.Finger.Count} Finger, {g.Texte} Texte)");
+}
 Console.WriteLine("Alle Prüfungen bestanden.");
 
 // ---------------------------------------------------------------- Tempo ohne Grafik
@@ -393,6 +470,8 @@ internal sealed class OhneGrafik : IPlattform
     public void ZugangGeaendert(IReadOnlyList<ZugangsKnoten> knoten) { Zugang = [.. knoten]; ZugangMeldungen++; }
     public void TastaturZeigen(bool an) => Tastatur = an;
     public Bild BildErstellen(int breite, int hoehe, ReadOnlySpan<byte> rgba) => new(7, breite, hoehe);
+    public bool Misst;
+    public Vector2? TextMass(string text, float groesse, Schnitt schnitt) => Misst ? new(text.Length * groesse, groesse) : null;
     public Bild TextErstellen(string text, float groesse) { Texte++; return new(8, text.Length * groesse, groesse); }
     public void BildFreigeben(Bild bild) => Texte--;
     public void MenueZeigen(Menue? menue, bool pause) => Menue = menue;

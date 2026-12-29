@@ -75,6 +75,7 @@ void main() {
     private sealed class Textur(Action hochladen)
     {
         public int Id;
+        public bool Text; // gibt es nach einem Grafikverlust nicht mehr, die Engine macht sie neu
         public readonly Action Hochladen = hochladen;
     }
 
@@ -84,8 +85,17 @@ void main() {
     private sealed class AtlasSeite(int nummer, Bitmap bild)
     {
         public readonly int Nummer = nummer;
-        public readonly Bitmap Bild = bild;
+        public readonly Bitmap Bild = bild;       // nur solange sie gefüllt wird
+        public readonly Canvas Flaeche = new(bild);
         public int X, Y, Zeile, Lebend;
+        public int NeuX0 = Atlas, NeuY0 = Atlas, NeuX1, NeuY1; // so viel fehlt der Grafikkarte noch
+
+        public void Weg()
+        {
+            Flaeche.Dispose();
+            Bild.Recycle();
+            Bild.Dispose();
+        }
     }
 
     // Nur hier, das Web zeichnet Kreislinien als ganze Fläche. „reif“ über 0: nur der Reif aus so vielen Stücken
@@ -165,7 +175,15 @@ void main() {
         GLES30.GlEnable(GLES30.GlBlend);
         GLES30.GlBlendFunc(GLES30.GlOne, GLES30.GlOneMinusSrcAlpha); // Farben haben Alpha schon eingerechnet
         if (_bilder.Count == 0) Anlegen(0, Pixel(1, 1, [255, 255, 255, 255])); // Nummer 0: Formen, das Bild wird nie gelesen
-        else foreach (var t in _bilder.Values) Laden(t);
+        else
+        {
+            // Texte macht die Engine neu (Spielschleife.GrafikNeu)
+            foreach (var nummer in _bilder.Where(b => b.Value.Text).Select(b => b.Key).ToList()) _bilder.Remove(nummer);
+            if (_seiten.Count > 0) _seiten[^1].Weg();
+            _seiten.Clear();
+            _imAtlas.Clear();
+            foreach (var t in _bilder.Values) Laden(t);
+        }
     }
 
     /// <summary>Zählt jeden neuen Grafik-Kontext: Wer eigene GL-Dinge hat (Video), legt sie danach neu an.</summary>
@@ -257,53 +275,126 @@ void main() {
         finally { Messung[0] += uhr.Elapsed.TotalMilliseconds; Messung[1]++; }
     }
 
-    private Bild TextErstellenEcht(string text, float groesse, Schnitt schnitt)
+    // Ein Stift für alle Texte: Neu angelegt und eingestellt kostete er mehr als das Malen selbst
+    private readonly global::Android.Graphics.Paint _textStift = new(PaintFlags.AntiAlias) { TextAlign = global::Android.Graphics.Paint.Align.Center, Color = global::Android.Graphics.Color.White };
+    private (float Px, Schnitt Schnitt) _textStiftAn;
+    private readonly Dictionary<(float Px, Schnitt Schnitt), (float Hoch, float Tief)> _schriftMasse = [];
+
+    private void TextStiftAuf(float px, Schnitt schnitt)
     {
-        var px = Math.Clamp(groesse * _skala, 1, 512);
-        using var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias) { TextSize = px, TextAlign = global::Android.Graphics.Paint.Align.Center };
-        stift.SetTypeface(SchriftVon(schnitt));
-        stift.SetARGB(255, 255, 255, 255);
-        var breite = Math.Min(4096, (int)MathF.Ceiling(stift.MeasureText(text)) + 4);
+        if (_textStiftAn == (px, schnitt)) return;
+        _textStift.TextSize = px;
+        _textStift.SetTypeface(SchriftVon(schnitt));
+        _textStiftAn = (px, schnitt);
+    }
+
+    /// <summary>Größe des Textbilds in Pixeln und wo darin die Grundlinie liegt.</summary>
+    private (int Breite, int Hoehe, float Grund) TextPixel(string text, float groesse, Schnitt schnitt, float px)
+    {
+        if (!_schriftMasse.TryGetValue((px, schnitt), out var m))
+        {
+            TextStiftAuf(px, schnitt);
+            _schriftMasse[(px, schnitt)] = m = (_textStift.Ascent(), _textStift.Descent());
+        }
+        var breite = Math.Min(4096, (int)MathF.Ceiling(TextBreite(text, groesse, schnitt) * px / groesse) + 4);
         var hoehe = (int)MathF.Ceiling(px * 1.3f) + 2;
         if (EigeneSchrift.Ist(schnitt))
         {
             // Fremde Schriften ragen weiter hinaus: Schwünge zur Seite, hohe Ober- und Unterlängen
             breite = Math.Min(4096, breite + (int)(px * 0.5f));
-            hoehe = Math.Max(hoehe, Math.Min((int)(px * 3), (int)MathF.Ceiling(stift.Descent() - stift.Ascent()) + 4));
+            hoehe = Math.Max(hoehe, Math.Min((int)(px * 3), (int)MathF.Ceiling(m.Tief - m.Hoch) + 4));
         }
-        // Das Bild bleibt im Speicher, falls die Grafik verloren geht. Texte sind klein und werden wieder freigegeben.
-        var bitmap = Bitmap.CreateBitmap(breite, hoehe, Bitmap.Config.Argb8888!)!;
-        using (var flaeche = new Canvas(bitmap)) flaeche.DrawText(text, breite / 2f, hoehe / 2f - (stift.Ascent() + stift.Descent()) / 2, stift);
+        return (breite, hoehe, hoehe / 2f - (m.Hoch + m.Tief) / 2);
+    }
+
+    public System.Numerics.Vector2? TextMass(string text, float groesse, Schnitt schnitt)
+    {
+        var px = Math.Clamp(groesse * _skala, 1, 512);
+        var (breite, hoehe, _) = TextPixel(text, groesse, schnitt, px);
+        return new System.Numerics.Vector2(breite, hoehe) * (groesse / px);
+    }
+
+    private Bild TextErstellenEcht(string text, float groesse, Schnitt schnitt)
+    {
+        var px = Math.Clamp(groesse * _skala, 1, 512);
+        var (breite, hoehe, grund) = TextPixel(text, groesse, schnitt, px);
+        TextStiftAuf(px, schnitt);
         var einheit = groesse / px;
         if (breite + Luecke > Atlas || hoehe + Luecke > Atlas)
         {
+            var bitmap = Bitmap.CreateBitmap(breite, hoehe, Bitmap.Config.Argb8888!)!;
+            using (var eigene = new Canvas(bitmap)) eigene.DrawText(text, breite / 2f, grund, _textStift);
             var eigenes = Anlegen(_naechstes++, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
+            _bilder[eigenes].Text = true;
+            bitmap.Recycle();
+            bitmap.Dispose();
             return new Bild(eigenes, breite * einheit, hoehe * einheit);
         }
-        return InDenAtlas(bitmap, breite * einheit, hoehe * einheit);
+        var seite = Platz(breite, hoehe, out var x, out var y);
+        var flaeche = seite.Flaeche;
+        flaeche.Save();
+        flaeche.ClipRect(x, y, x + breite, y + hoehe);
+        flaeche.DrawText(text, x + breite / 2f, y + grund, _textStift);
+        flaeche.Restore();
+        return AusDemAtlas(seite, x, y, breite, hoehe, breite * einheit, hoehe * einheit);
     }
 
-    private Bild InDenAtlas(Bitmap bitmap, float breite, float hoehe)
+    private Bild AusDemAtlas(AtlasSeite seite, int x, int y, int b, int h, float breite, float hoehe)
     {
-        var (b, h) = (bitmap.Width, bitmap.Height);
-        var seite = Platz(b, h, out var x, out var y);
-        using (var flaeche = new Canvas(seite.Bild)) flaeche.DrawBitmap(bitmap, x, y, null);
-        GLES30.GlBindTexture(GLES30.GlTexture2d, _bilder[seite.Nummer].Id);
-        GLUtils.TexSubImage2D(GLES30.GlTexture2d, 0, x, y, bitmap);
-        bitmap.Recycle();
+        (seite.NeuX0, seite.NeuY0) = (Math.Min(seite.NeuX0, x), Math.Min(seite.NeuY0, y));
+        (seite.NeuX1, seite.NeuY1) = (Math.Max(seite.NeuX1, x + b), Math.Max(seite.NeuY1, y + h));
         seite.Lebend++;
         var bild = new Bild(seite.Nummer, breite, hoehe, x / (float)Atlas, y / (float)Atlas, (x + b) / (float)Atlas, (y + h) / (float)Atlas);
         _imAtlas[bild] = seite;
         return bild;
     }
 
-    // Je Attribut ein fertiger Ausdruck: Neu gebaut kostete das Lesen am Handy 4 ms pro Symbol
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, System.Text.RegularExpressions.Regex> Attribute = new();
+    /// <summary>
+    /// Alles seit dem letzten Mal Gemalte in einem Zug an die Grafikkarte, vor dem Zeichnen. Einzeln hochgeladen kostete
+    /// jeder Text am S10+ gut 1 ms, und eine neue Seite hat Dutzende.
+    /// </summary>
+    private unsafe void AtlasHochladen()
+    {
+        if (_seiten.Count == 0 || _seiten[^1] is not { NeuX1: > 0 } seite) return;
+        var (x, y, b, h) = (seite.NeuX0, seite.NeuY0, seite.NeuX1 - seite.NeuX0, seite.NeuY1 - seite.NeuY0);
+        (seite.NeuX0, seite.NeuY0, seite.NeuX1, seite.NeuY1) = (Atlas, Atlas, 0, 0);
+        var zeile = seite.Bild.RowBytes;
+        var punkte = (byte*)seite.Bild.LockPixels();
+        try
+        {
+            Gl.glBindTexture(GLES30.GlTexture2d, _bilder[seite.Nummer].Id);
+            Gl.glPixelStorei(GLES30.GlUnpackAlignment, 4);
+            Gl.glPixelStorei(GLES30.GlUnpackRowLength, zeile / 4);
+            Gl.glTexSubImage2D(GLES30.GlTexture2d, 0, x, y, b, h, GLES30.GlRgba, GLES30.GlUnsignedByte, punkte + y * zeile + x * 4);
+            Gl.glPixelStorei(GLES30.GlUnpackRowLength, 0);
+        }
+        finally { seite.Bild.UnlockPixels(); }
+    }
 
-    private static System.Text.RegularExpressions.Regex Attribut(string name) =>
-        Attribute.GetOrAdd(name, n => new System.Text.RegularExpressions.Regex($"\\b{n}=\"([^\"]*)\""));
+    /// <summary>Der Wert von name="…". Von Hand statt mit Regex: Deren erster Gebrauch hielt den Start auf.</summary>
+    private static string? Attribut(string text, string name)
+    {
+        for (var i = 0; (i = text.IndexOf(name, i, StringComparison.Ordinal)) >= 0; i += name.Length)
+        {
+            var wert = i + name.Length + 2;
+            if ((i > 0 && (char.IsLetterOrDigit(text[i - 1]) || text[i - 1] is '-' or '_')) || string.CompareOrdinal(text, wert - 2, "=\"", 0, 2) != 0) continue;
+            var ende = text.IndexOf('"', wert);
+            return ende < 0 ? null : text[wert..ende];
+        }
+        return null;
+    }
 
-    private static readonly System.Text.RegularExpressions.Regex SvgForm = new("<(path|circle|rect)\\b([^>]*)>", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static IEnumerable<(string Art, string Text)> SvgFormen(string svg)
+    {
+        for (var i = 0; (i = svg.IndexOf('<', i)) >= 0;)
+        {
+            var ende = svg.IndexOf('>', i);
+            if (ende < 0) yield break;
+            foreach (var art in (string[])["path", "circle", "rect"])
+                if (string.CompareOrdinal(svg, i + 1, art, 0, art.Length) == 0 && !char.IsLetterOrDigit(svg[i + 1 + art.Length])) yield return (art, svg[(i + 1 + art.Length)..ende]);
+            i = ende;
+        }
+    }
 
     public Bild? BildLaden(ReadOnlySpan<byte> datei, int maxPixel = 2048)
     {
@@ -321,18 +412,34 @@ void main() {
             catch (Exception fehler) { global::Android.Util.Log.Warn("AstrieSpiel", $"Bild nebenbei: {fehler.Message}"); }
             // Hochladen geht nur im Zeichen-Thread; fehlt die Ansicht (beendet), bleibt es eben weg
             if (flaeche.Ansicht is not { } ansicht) { bitmap?.Recycle(); return; }
-            ansicht.Auftrag(_ => fertig(bitmap == null ? null : Hochladen(bitmap)));
+            ansicht.Auftrag(_ => fertig(bitmap == null ? null : Hochladen(bitmap, datei, maxPixel)));
         });
     }
 
-    private Bild Hochladen(Bitmap bitmap)
+    /// <summary>
+    /// Die Pixel braucht nur die Grafikkarte. Geht sie verloren, wird die Datei noch einmal gelesen: Eine Kopie jedes Fotos
+    /// im Arbeitsspeicher kostete mit ein paar offenen Apps 100 MB.
+    /// </summary>
+    private Bild Hochladen(Bitmap bitmap, byte[] datei, int maxPixel)
     {
-        var nummer = Anlegen(_naechstes++, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
-        return new Bild(nummer, bitmap.Width, bitmap.Height);
+        var (breite, hoehe, erst) = (bitmap.Width, bitmap.Height, (Bitmap?)bitmap);
+        var nummer = Anlegen(_naechstes++, () =>
+        {
+            var b = erst ?? Dekodieren(datei, maxPixel);
+            erst = null;
+            if (b == null) return;
+            GLUtils.TexImage2D(GLES30.GlTexture2d, 0, b, 0);
+            b.Recycle();
+            b.Dispose();
+        });
+        return new Bild(nummer, breite, hoehe);
     }
 
-    private Bild? BildLadenEcht(ReadOnlySpan<byte> datei, int maxPixel) =>
-        Dekodieren(datei.ToArray(), maxPixel) is { } bitmap ? Hochladen(bitmap) : null;
+    private Bild? BildLadenEcht(ReadOnlySpan<byte> datei, int maxPixel)
+    {
+        var bytes = datei.ToArray();
+        return Dekodieren(bytes, maxPixel) is { } bitmap ? Hochladen(bitmap, bytes, maxPixel) : null;
+    }
 
     private static Bitmap? Dekodieren(byte[] bytes, int maxPixel)
     {
@@ -343,7 +450,9 @@ void main() {
         var faktor = 1;
         while (Math.Max(masse.OutWidth, masse.OutHeight) / (faktor * 2) >= maxPixel) faktor *= 2;
         using var laden = new BitmapFactory.Options { InSampleSize = faktor, InPreferredConfig = Bitmap.Config.Argb8888 };
-        var bitmap = BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, laden);
+        Bitmap? bitmap;
+        try { bitmap = BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length, laden); }
+        catch (Java.Lang.OutOfMemoryError) { return null; } // lieber ohne Foto als gar nicht
         if (bitmap == null) return null;
         if (Math.Max(bitmap.Width, bitmap.Height) > maxPixel)
         {
@@ -366,41 +475,79 @@ void main() {
         finally { Messung[2] += uhr.Elapsed.TotalMilliseconds; Messung[3]++; }
     }
 
+    private sealed record SymbolTeil(global::Android.Graphics.Path Pfad, global::Android.Graphics.Color? Fuellung, global::Android.Graphics.Color? Linie, float Breite);
+
+    // Schon gelesene Symbole: Dasselbe kommt in mehreren Größen vor und nach einer Weile wieder
+    private readonly Dictionary<string, (float X, float Y, float Breite, float Hoehe, SymbolTeil[] Teile)?> _symbole = [];
+    private readonly global::Android.Graphics.Paint _symbolStift = new(PaintFlags.AntiAlias);
+
     private Bild? SymbolErstellenEcht(string svg, float groesse)
     {
-        static string? Wert(string text, string name) =>
-            Attribut(name).Match(text) is { Success: true } m ? m.Groups[1].Value : null;
-        var kopf = svg[..Math.Max(0, svg.IndexOf('>'))];
-        var box = (Wert(kopf, "viewBox") ?? "0 0 24 24").Split([' ', ','], StringSplitOptions.RemoveEmptyEntries)
-            .Select(z => float.Parse(z, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-        if (box.Length != 4 || box[2] <= 0 || box[3] <= 0) return null;
-        var px = (int)Math.Clamp(MathF.Ceiling(groesse * _skala), 1, 512);
-        var bitmap = Bitmap.CreateBitmap(px, px, Bitmap.Config.Argb8888!)!;
-        using (var flaeche = new Canvas(bitmap))
+        if (!_symbole.TryGetValue(svg, out var symbol))
         {
-            flaeche.Scale(px / box[2], px / box[3]);
-            flaeche.Translate(-box[0], -box[1]);
-            var grundFarbe = Wert(kopf, "fill") ?? "#ffffff";
-            static float Zahl(string? z) => float.TryParse(z, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : 0;
-            foreach (System.Text.RegularExpressions.Match m in SvgForm.Matches(svg))
+            if (_symbole.Count >= 500) _symbole.Clear();
+            _symbole[svg] = symbol = SymbolLesen(svg);
+        }
+        if (symbol is not { } sy) return null;
+        var px = (int)Math.Clamp(MathF.Ceiling(groesse * _skala), 1, 512);
+        var seite = Platz(px, px, out var x, out var y);
+        var flaeche = seite.Flaeche;
+        flaeche.Save();
+        flaeche.ClipRect(x, y, x + px, y + px);
+        flaeche.Translate(x, y);
+        flaeche.Scale(px / sy.Breite, px / sy.Hoehe);
+        flaeche.Translate(-sy.X, -sy.Y);
+        foreach (var teil in sy.Teile)
+        {
+            if (teil.Fuellung is { } f)
             {
-                var a = m.Groups[2].Value;
-                using var pfad = m.Groups[1].Value switch
-                {
-                    "path" when Wert(a, "d") is { } d => AndroidX.Core.Graphics.PathParser.CreatePathFromPathData(d)!,
-                    "circle" => Kreis(Zahl(Wert(a, "cx")), Zahl(Wert(a, "cy")), Zahl(Wert(a, "r"))),
-                    "rect" => Eckig(Zahl(Wert(a, "x")), Zahl(Wert(a, "y")), Zahl(Wert(a, "width")), Zahl(Wert(a, "height")), Zahl(Wert(a, "rx"))),
-                    _ => null
-                };
-                if (pfad == null) continue;
-                if (Wert(a, "fill-rule") == "evenodd") pfad.SetFillType(global::Android.Graphics.Path.FillType.EvenOdd!);
-                var fuellung = Wert(a, "fill") ?? grundFarbe;
-                if (fuellung != "none") flaeche.DrawPath(pfad, Farbstift(fuellung, null));
-                if (Wert(a, "stroke") is { } linie && linie != "none")
-                    flaeche.DrawPath(pfad, Farbstift(linie, Wert(a, "stroke-width") is { } w ? Zahl(w) : 1));
+                _symbolStift.SetStyle(global::Android.Graphics.Paint.Style.Fill);
+                _symbolStift.Color = f;
+                flaeche.DrawPath(teil.Pfad, _symbolStift);
+            }
+            if (teil.Linie is { } l)
+            {
+                _symbolStift.SetStyle(global::Android.Graphics.Paint.Style.Stroke);
+                _symbolStift.StrokeWidth = teil.Breite;
+                _symbolStift.Color = l;
+                flaeche.DrawPath(teil.Pfad, _symbolStift);
             }
         }
-        return InDenAtlas(bitmap, groesse, groesse);
+        flaeche.Restore();
+        return AusDemAtlas(seite, x, y, px, px, groesse, groesse);
+    }
+
+    private static (float X, float Y, float Breite, float Hoehe, SymbolTeil[] Teile)? SymbolLesen(string svg)
+    {
+        static string? Wert(string text, string name) => Attribut(text, name);
+        static float Zahl(string? z) => float.TryParse(z, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : 0;
+        var kopf = svg[..Math.Max(0, svg.IndexOf('>'))];
+        var box = (Wert(kopf, "viewBox") ?? "0 0 24 24").Split([' ', ','], StringSplitOptions.RemoveEmptyEntries).Select(Zahl).ToArray();
+        if (box.Length != 4 || box[2] <= 0 || box[3] <= 0) return null;
+        var grundFarbe = Wert(kopf, "fill") ?? "#ffffff";
+        var teile = new List<SymbolTeil>();
+        foreach (var (art, a) in SvgFormen(svg))
+        {
+            var pfad = art switch
+            {
+                "path" when Wert(a, "d") is { } d => AndroidX.Core.Graphics.PathParser.CreatePathFromPathData(d),
+                "circle" => Kreis(Zahl(Wert(a, "cx")), Zahl(Wert(a, "cy")), Zahl(Wert(a, "r"))),
+                "rect" => Eckig(Zahl(Wert(a, "x")), Zahl(Wert(a, "y")), Zahl(Wert(a, "width")), Zahl(Wert(a, "height")), Zahl(Wert(a, "rx"))),
+                _ => null
+            };
+            if (pfad == null) continue;
+            if (Wert(a, "fill-rule") == "evenodd") pfad.SetFillType(global::Android.Graphics.Path.FillType.EvenOdd!);
+            var fuellung = Wert(a, "fill") ?? grundFarbe;
+            var linie = Wert(a, "stroke") is { } l && l != "none" ? l : null;
+            teile.Add(new(pfad, fuellung == "none" ? null : Farbwert(fuellung), linie == null ? null : Farbwert(linie), Wert(a, "stroke-width") is { } w ? Zahl(w) : 1));
+        }
+        return (box[0], box[1], box[2], box[3], [.. teile]);
+    }
+
+    private static global::Android.Graphics.Color Farbwert(string farbe)
+    {
+        try { return global::Android.Graphics.Color.ParseColor(farbe); }
+        catch (Java.Lang.IllegalArgumentException) { return global::Android.Graphics.Color.White; }
     }
 
     private static global::Android.Graphics.Path Kreis(float x, float y, float r)
@@ -417,20 +564,6 @@ void main() {
         return p;
     }
 
-    /// <summary>Füllen (linie = null) oder Linie zeichnen, Farbe wie im SVG.</summary>
-    private static global::Android.Graphics.Paint Farbstift(string farbe, float? linie)
-    {
-        var stift = new global::Android.Graphics.Paint(PaintFlags.AntiAlias);
-        try { stift.Color = global::Android.Graphics.Color.ParseColor(farbe); }
-        catch (Java.Lang.IllegalArgumentException) { stift.Color = global::Android.Graphics.Color.White; }
-        if (linie is { } breite)
-        {
-            stift.SetStyle(global::Android.Graphics.Paint.Style.Stroke);
-            stift.StrokeWidth = breite;
-        }
-        return stift;
-    }
-
     /// <summary>Zeilenweise füllen. Frei wird eine Seite erst, wenn keiner ihrer Texte mehr gebraucht wird.</summary>
     private AtlasSeite Platz(int breite, int hoehe, out int x, out int y)
     {
@@ -443,15 +576,27 @@ void main() {
         }
         if (seite == null || seite.Y + hoehe > Atlas)
         {
+            if (seite != null) SeiteVoll(seite);
             var bitmap = Bitmap.CreateBitmap(Atlas, Atlas, Bitmap.Config.Argb8888!)!;
             seite = new AtlasSeite(_naechstes++, bitmap);
             Anlegen(seite.Nummer, () => GLUtils.TexImage2D(GLES30.GlTexture2d, 0, bitmap, 0));
+            _bilder[seite.Nummer].Text = true;
             _seiten.Add(seite);
         }
         (x, y) = (seite.X, seite.Y);
         seite.X += breite + Luecke;
         seite.Zeile = Math.Max(seite.Zeile, hoehe);
         return seite;
+    }
+
+    // Eine volle Seite ändert sich nicht mehr: Ihre Kopie im Arbeitsspeicher (4 MB) kann weg
+    private void SeiteVoll(AtlasSeite seite)
+    {
+        AtlasHochladen();
+        seite.Weg();
+        if (seite.Lebend > 0) return;
+        _seiten.Remove(seite);
+        TexturWeg(seite.Nummer);
     }
 
     public int AtlasSeiten => _seiten.Count;
@@ -506,23 +651,23 @@ void main() {
 
     public void BildFreigeben(Bild bild)
     {
-        if (_imAtlas.Remove(bild, out var seite))
+        if (!_imAtlas.Remove(bild, out var seite)) { TexturWeg(bild.Nummer); return; }
+        if (--seite.Lebend > 0) return;
+        if (seite == _seiten[^1])
         {
-            if (--seite.Lebend > 0) return;
-            if (seite == _seiten[^1])
-            {
-                // Die Seite, die gerade gefüllt wird, bleibt und fängt leer von vorn an
-                (seite.X, seite.Y, seite.Zeile) = (0, 0, 0);
-                seite.Bild.EraseColor(0);
-                GLES30.GlBindTexture(GLES30.GlTexture2d, _bilder[seite.Nummer].Id);
-                GLUtils.TexImage2D(GLES30.GlTexture2d, 0, seite.Bild, 0);
-                return;
-            }
-            _seiten.Remove(seite);
-            seite.Bild.Recycle();
-            bild = new Bild(seite.Nummer, 1, 1);
+            // Die Seite, die gerade gefüllt wird, bleibt und fängt leer von vorn an
+            (seite.X, seite.Y, seite.Zeile) = (0, 0, 0);
+            seite.Bild.EraseColor(0);
+            (seite.NeuX0, seite.NeuY0, seite.NeuX1, seite.NeuY1) = (0, 0, Atlas, Atlas);
+            return;
         }
-        if (!_bilder.Remove(bild.Nummer, out var t)) return;
+        _seiten.Remove(seite);
+        TexturWeg(seite.Nummer);
+    }
+
+    private void TexturWeg(int nummer)
+    {
+        if (!_bilder.Remove(nummer, out var t)) return;
         _eins[0] = t.Id;
         GLES30.GlDeleteTextures(1, _eins, 0);
     }
@@ -569,6 +714,7 @@ void main() {
 
     public unsafe void Zeichnen(ReadOnlySpan<Sprite> sprites, ReadOnlySpan<Stapel> stapel, Farbe hintergrund, float breite, float hoehe)
     {
+        AtlasHochladen();
         Gl.glViewport(0, 0, PixelBreite, PixelHoehe);
         var f = hintergrund.Wert;
         Gl.glClearColor((f & 255) / 255f, (f >> 8 & 255) / 255f, (f >> 16 & 255) / 255f, 1);
@@ -698,6 +844,8 @@ void main() {
         [DllImport(Lib)] public static extern void glBindTexture(int ziel, int textur);
         [DllImport(Lib)] public static extern void glActiveTexture(int fach);
         [DllImport(Lib)] public static extern void glUseProgram(int programm);
+        [DllImport(Lib)] public static extern void glPixelStorei(int was, int wert);
+        [DllImport(Lib)] public static extern void glTexSubImage2D(int ziel, int stufe, int x, int y, int b, int h, int form, int art, void* daten);
         [DllImport(Lib)] public static extern void glBindBuffer(int ziel, int puffer);
         [DllImport(Lib)] public static extern void glEnableVertexAttribArray(int nummer);
         [DllImport(Lib)] public static extern void glDisableVertexAttribArray(int nummer);

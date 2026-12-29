@@ -103,12 +103,32 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
 
     public void MenueKnopf(int nummer) => Auftrag(() => _schleife?.MenueKnopf(nummer));
 
-    public void Halten() => Auftrag(() =>
+    public void Halten()
     {
-        if (_gehalten) return;
-        _gehalten = true;
-        _schleife?.Pause();
-    });
+        Auftrag(() =>
+        {
+            if (_gehalten) return;
+            _gehalten = true;
+            _schleife?.Pause();
+        });
+        GrafikverlustProben();
+    }
+
+    /// <summary>
+    /// Zum Testen, ob nach einem Grafikverlust alles wiederkommt (sonst sehr selten): adb shell setprop log.tag.AstrieGrafikweg DEBUG,
+    /// dann verliert die App sie bei jedem Verlassen.
+    /// </summary>
+    private void GrafikverlustProben()
+    {
+        if (!global::Android.Util.Log.IsLoggable("AstrieGrafikweg", global::Android.Util.LogPriority.Debug)) return;
+        PostDelayed(() =>
+        {
+            PreserveEGLContextOnPause = false;
+            OnPause();
+            PreserveEGLContextOnPause = true;
+            OnResume();
+        }, 300);
+    }
 
     public void Weiter() => Auftrag(() => _gehalten = false);
 
@@ -159,7 +179,11 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
             case MotionEventActions.Down or MotionEventActions.PointerDown: Melden(e, i, Phase.Beginn); break;
             case MotionEventActions.Up or MotionEventActions.PointerUp or MotionEventActions.Cancel:
                 if (e.ActionMasked != MotionEventActions.Cancel) Melden(e, i, Phase.Ende);
-                else for (var n = 0; n < e.PointerCount; n++) Melden(e, n, Phase.Ende);
+                else for (var n = 0; n < e.PointerCount; n++)
+                {
+                    var id = e.GetPointerId(n);
+                    Auftrag(() => _schleife?.Spiel.Eingabe.FingerAbbrechen(id));
+                }
                 break;
             case MotionEventActions.Move:
                 for (var n = 0; n < e.PointerCount; n++) Melden(e, n, Phase.Gehalten);
@@ -391,6 +415,7 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
             };
         }
         _plattform.Aufbauen();
+        _schleife?.GrafikNeu();
         Startzeit("Grafik bereit");
     });
 
@@ -425,11 +450,19 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
         BildrateHalten();
         var start = Java.Lang.JavaSystem.NanoTime();
         var cpu = global::Android.OS.Debug.ThreadCpuTimeNanos();
+        var (texte, symbole, fotos, zahlTexte, zahlSymbole, muell) = _messung == null ? default : (GlPlattform.Messung[0], GlPlattform.Messung[2], GlPlattform.Messung[4], GlPlattform.Messung[1], GlPlattform.Messung[3], GC.CollectionCount(0));
         while (_auftraege.TryDequeue(out var arbeit)) arbeit();
         if (_schleife == null) return;
+        var auftraege = (Java.Lang.JavaSystem.NanoTime() - start) / 1e6;
         var laeuft = !_gehalten && _schleife.Laeuft;
         if (laeuft) _schleife.Bild(_letzteZeit = Math.Max(_letzteZeit, (_grenzeAn == 0 ? Takt(start) : start) / 1e6)); // beim Umschalten nie rückwärts
         else _schleife.Zeichnen();
+        if (_messung != null && (Java.Lang.JavaSystem.NanoTime() - start) / 1e6 is > 20 and var lang)
+        {
+            // Wo ein Ruckler herkommt: Aufträge von außen, Rechnen (darin neue Texte und Symbole) oder Zeichnen
+            var (l, m) = (_schleife.Leistung, GlPlattform.Messung);
+            global::Android.Util.Log.Debug(Protokoll, FormattableString.Invariant($"lang {lang:0} ms: Aufträge {auftraege:0}, Rechnen {l.Rechenzeit:0} (Texte {m[1] - zahlTexte}× {m[0] - texte:0}, Symbole {m[3] - zahlSymbole}× {m[2] - symbole:0}, Fotos {m[4] - fotos:0}), Zeichnen {l.Zeichenzeit:0}, aufgeräumt {GC.CollectionCount(0) - muell}×"));
+        }
         if (!_erstesBild)
         {
             _erstesBild = true;
@@ -509,7 +542,7 @@ public sealed class SpielAnsicht : GLSurfaceView, GLSurfaceView.IRenderer
             Array.Sort(a);
             Array.Sort(r);
             global::Android.Util.Log.Debug(protokoll, FormattableString.Invariant(
-                $"fps={1000 * Anzahl / a.Sum():0.0} p95={a[Anzahl * 95 / 100]:0.0} max={a[^1]:0.0} rechnen={r[Anzahl / 2]:0.00} rechnen95={r[Anzahl * 95 / 100]:0.00} rechnenMax={r[^1]:0.0}"));
+                $"fps={1000 * Anzahl / a.Sum():0.0} p95={a[Anzahl * 95 / 100]:0.0} max={a[^1]:0.0} rechnen={r[Anzahl / 2]:0.00} rechnen95={r[Anzahl * 95 / 100]:0.00} rechnenMax={r[^1]:0.0} speicher={GC.GetTotalMemory(false) / 1e6:0}+{GC.GetGCMemoryInfo().HeapSizeBytes / 1e6:0}"));
             _letzter = 0; // das Schreiben selbst nicht mitmessen
         }
     }

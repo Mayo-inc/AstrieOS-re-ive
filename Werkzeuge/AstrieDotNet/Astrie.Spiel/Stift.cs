@@ -219,8 +219,19 @@ public sealed class Stift
     }
 
     /// <summary>Wie groß wird dieser Text? Legt das Bild dafür schon an, das spätere Zeichnen kostet dann nichts mehr.</summary>
-    public Vector2 TextMessen(string text, float groesse, Schnitt schnitt = Schnitt.Halbfett) =>
-        TextBild(text, groesse, schnitt) is { } bild ? new Vector2(bild.Breite, bild.Hoehe) : Vector2.Zero;
+    public Vector2 TextMessen(string text, float groesse, Schnitt schnitt = Schnitt.Halbfett)
+    {
+        if (text.Length == 0 || _plattform == null) return Vector2.Zero;
+        var art = (int)Wirklich(schnitt);
+        // Steht er schon da, weiß es das Bild. Sonst nur messen: Beim Umbrechen und außerhalb des Bildschirms braucht es keins
+        ref var eben = ref Eben(text, art);
+        if (ReferenceEquals(eben.Inhalt, text) && eben.Groesse == groesse && eben.Art == art && eben.Bild is { } da) return new(da.Breite, da.Hoehe);
+        if (_plattform.TextMass(text, groesse, (Schnitt)art) is { } mass) return mass;
+        return TextBild(text, groesse, schnitt) is { } bild ? new Vector2(bild.Breite, bild.Hoehe) : Vector2.Zero;
+    }
+
+    /// <summary>Das Bild eines Textes schon anlegen, bevor er gebraucht wird: Dann kostet das erste Zeigen nichts mehr.</summary>
+    public void TextVorbereiten(string text, float groesse, Schnitt schnitt = Schnitt.Halbfett) => TextBild(text, groesse, schnitt);
 
     /// <summary>
     /// SVG-Symbol, an <paramref name="mitte"/> ausgerichtet, eingefärbt mit <paramref name="farbe"/> (am besten mit weißen
@@ -246,9 +257,12 @@ public sealed class Stift
     // Dasselbe oft im selben Bild (tausende Kreise mit Ziffern): gleich nehmen, ohne jedes Mal den ganzen Text zu vergleichen
     private readonly (string? Inhalt, float Groesse, int Art, int Nummer, Bild? Bild)[] _eben = new (string?, float, int, int, Bild?)[64];
 
+    private ref (string? Inhalt, float Groesse, int Art, int Nummer, Bild? Bild) Eben(string inhalt, int art) =>
+        ref _eben[(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(inhalt) ^ art) & 63];
+
     private Bild? Holen(string inhalt, float groesse, int art)
     {
-        ref var eben = ref _eben[(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(inhalt) ^ art) & 63];
+        ref var eben = ref Eben(inhalt, art);
         if (ReferenceEquals(eben.Inhalt, inhalt) && eben.Groesse == groesse && eben.Art == art && eben.Nummer == _bildNummer) return eben.Bild;
         var schluessel = (inhalt, groesse, art);
         var bild = _texte.TryGetValue(schluessel, out var da) ? da.Bild
@@ -260,23 +274,32 @@ public sealed class Stift
 
     internal void Verbinden(IPlattform plattform) => _plattform = plattform;
 
-    /// <summary>Textbilder wegwerfen: alle (neue Auflösung) oder nur die gerade unbenutzten.</summary>
-    internal void TexteFreigeben(bool alle)
+    /// <summary>Textbilder wegwerfen: alle (neue Auflösung) oder nur die ältesten, bis <paramref name="behalten"/> übrig sind.</summary>
+    internal void TexteFreigeben(bool alle, int behalten = 0)
     {
         if (alle) Auflage++;
         Array.Clear(_eben);
-        foreach (var (schluessel, (bild, benutzt)) in _texte.ToArray())
+        var alte = alle ? _texte.ToList() : [.. _texte.Where(t => t.Value.Benutzt != _bildNummer).OrderBy(t => t.Value.Benutzt).Take(_texte.Count - behalten)];
+        foreach (var (schluessel, (bild, _)) in alte)
         {
-            if (!alle && benutzt == _bildNummer) continue;
             if (bild != null) _plattform!.BildFreigeben(bild);
             _texte.Remove(schluessel);
         }
     }
 
-    /// <summary>Nach dem Zeichnen: Ein Zähler erzeugt ständig neue Texte, die alten dürfen sich nicht stapeln.</summary>
+    private int _raeumenAb = MaxTexte;
+
+    /// <summary>
+    /// Nach dem Zeichnen: Ein Zähler erzeugt ständig neue Texte, die alten dürfen sich nicht stapeln. Nur die ältesten gehen,
+    /// sonst entstünde beim Zurückscrollen alles auf einmal neu.
+    /// </summary>
     internal void BildEnde()
     {
-        if (_texte.Count > MaxTexte) TexteFreigeben(alle: false);
+        if (_texte.Count > _raeumenAb)
+        {
+            TexteFreigeben(alle: false, MaxTexte * 3 / 4);
+            _raeumenAb = Math.Max(MaxTexte, _texte.Count + 50); // stehen so viele zugleich da, nicht in jedem Bild neu suchen
+        }
         _bildNummer++;
     }
 

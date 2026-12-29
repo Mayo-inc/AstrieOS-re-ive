@@ -56,7 +56,8 @@ internal sealed class Verteiler
             }
             if (f.Phase != Phase.Ende) continue;
             var o = zug.Kette[zug.Besitzer];
-            o.MeldeHoch(Lokal(o, f.Position), o.Gezeichnet && o.Bildschirm.Enthaelt(f.Position));
+            if (f.Abgebrochen) o.MeldeAbbruch();
+            else o.MeldeHoch(Lokal(o, f.Position), o.Gezeichnet && o.Bildschirm.Enthaelt(f.Position));
             _zuege.Remove(f.Id);
         }
 

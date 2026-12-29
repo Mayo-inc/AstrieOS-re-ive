@@ -36,7 +36,8 @@ public interface ITastaturText
 }
 
 /// <summary>Ein Finger auf dem Bildschirm. Die Maus ist auch einer, solange die Taste gedrückt ist.</summary>
-public readonly record struct Finger(int Id, Vector2 Position, Phase Phase);
+/// <param name="Abgebrochen">Nicht losgelassen: Das System hat ihn weggenommen (etwa für die Zurück-Geste). Endet auch mit <see cref="Phase.Ende"/>, soll aber nichts auslösen.</param>
+public readonly record struct Finger(int Id, Vector2 Position, Phase Phase, bool Abgebrochen = false);
 
 /// <summary>Eingaben, für alle Plattformen gleich. Tasten heißen wie im Web („ArrowLeft“, „KeyA“, „Space“).</summary>
 public sealed class Eingabe
@@ -113,7 +114,16 @@ public sealed class Eingabe
         // Kurzes Tippen beginnt und endet oft zwischen zwei Bildern. Das Spiel soll trotzdem beides sehen,
         // darum kommt das Ende dann erst im nächsten Bild.
         if (phase == Phase.Ende && alt == Phase.Beginn) _endeFolgt.Add(id);
-        _finger[i] = new Finger(id, position, phase == Phase.Ende && alt != Phase.Beginn ? Phase.Ende : alt);
+        _finger[i] = _finger[i] with { Position = position, Phase = phase == Phase.Ende && alt != Phase.Beginn ? Phase.Ende : alt };
+    }
+
+    /// <summary>Das System nimmt den Finger weg: Er endet, ohne dass ein Knopf darunter auslöst.</summary>
+    public void FingerAbbrechen(int id)
+    {
+        var i = _finger.FindIndex(f => f.Id == id);
+        if (i < 0) return;
+        _finger[i] = _finger[i] with { Abgebrochen = true };
+        FingerMelden(id, _finger[i].Position, Phase.Ende);
     }
 
     /// <summary>Fenster verliert den Fokus: Nichts darf gedrückt hängen bleiben.</summary>
@@ -121,7 +131,7 @@ public sealed class Eingabe
     {
         _gehalten.Clear();
         Maus = null;
-        for (var i = _finger.Count - 1; i >= 0; i--) FingerMelden(_finger[i].Id, _finger[i].Position, Phase.Ende);
+        for (var i = _finger.Count - 1; i >= 0; i--) FingerAbbrechen(_finger[i].Id);
     }
 
     internal void BildEnde()

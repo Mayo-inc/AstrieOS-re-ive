@@ -13,6 +13,12 @@ public interface IPlattform
     Bild TextErstellen(string text, float groesse, Schnitt schnitt) => TextErstellen(text, groesse);
 
     /// <summary>
+    /// So groß würde <see cref="TextErstellen(string, float, Schnitt)"/> das Bild machen, ohne es zu malen. null = kann diese
+    /// Plattform nicht, dann malt die Engine zum Messen.
+    /// </summary>
+    System.Numerics.Vector2? TextMass(string text, float groesse, Schnitt schnitt) => null;
+
+    /// <summary>
     /// Symbol aus einer SVG-Datei (Pfade wie bei Material Symbols), quadratisch, scharf in dieser Größe.
     /// null = kann diese Plattform (noch) nicht.
     /// </summary>

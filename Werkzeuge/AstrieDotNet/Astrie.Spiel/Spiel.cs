@@ -153,6 +153,13 @@ public sealed class Spielschleife
         Neuzeichnen();
     }
 
+    /// <summary>Die Plattform hat ihre Grafik neu aufgebaut: Textbilder gibt es dort nicht mehr.</summary>
+    public void GrafikNeu()
+    {
+        _stift.TexteFreigeben(alle: true);
+        Neuzeichnen();
+    }
+
     /// <summary>
     /// Anhalten: Fenster nicht mehr aktiv oder Pause-Knopf. Hat das Spiel selbst gerade ein Menü offen, bleibt es dabei.
     /// Die Pause zählt nicht als Spielzeit.
